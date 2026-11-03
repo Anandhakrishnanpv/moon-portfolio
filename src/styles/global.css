@@ -87,3 +87,10 @@ canvas { display: block; }
 .hud, .compass { transition: opacity 0.5s ease; }
 body.is-cinematic .hud, body.is-cinematic .compass, body.is-cinematic .prompt { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .letterbox i { transition: none; } }
+.dash { position: fixed; top: 64px; right: 16px; z-index: 9; width: 340px; max-width: calc(100vw - 32px); padding: 12px 14px; background: rgb(5 8 14 / 0.88); border: 1px solid var(--line); border-radius: 6px; font: 500 0.7rem/1.35 ui-monospace, monospace; color: var(--ink); pointer-events: none; }
+.dash__head { font-weight: 700; letter-spacing: 0.06em; margin-bottom: 8px; color: #8fdcff; }
+.dash__head kbd { margin-left: 6px; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font: inherit; color: var(--dim); }
+.dash table { width: 100%; border-collapse: collapse; }
+.dash th { text-align: left; font-weight: 500; color: var(--dim); padding: 2px 8px 2px 0; vertical-align: top; }
+.dash td { text-align: right; padding: 2px 0; word-break: break-word; }
+.dash canvas { display: block; width: 100%; height: 70px; margin-top: 8px; }

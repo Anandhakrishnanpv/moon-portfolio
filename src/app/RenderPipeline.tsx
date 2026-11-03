@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { timed } from '../utils/perfMarks'
 import { pipeline } from './pipelineState'
 import { gpuBegin, gpuEnd, gpuFrameMs, gpuPoll } from '../utils/gpuTimer'
+import { devStats, recordFrame } from './devStats'
 
 /**
  * The frame, rendered the way game engines keep a steady 60 FPS on any GPU:
@@ -101,6 +102,10 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
   }, [initialScale, msaa])
 
   useFrame((_, rawDt) => {
+    const cpu0 = performance.now()
+    recordFrame(rawDt * 1000, cpu0)
+    gl.info.autoReset = false // (counted per frame here: the scene pass's counters, not the blit's)
+    gl.info.reset()
     const W = gl.domElement.width,
       H = gl.domElement.height
     // The buffer: allocated at full size, again only when the window itself changes size (or MSAA does).
@@ -170,6 +175,10 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
       gl.render(scene, camera)
     })
     gpuEnd(tq)
+    devStats.calls = gl.info.render.calls
+    devStats.triangles = gl.info.render.triangles
+    devStats.points = gl.info.render.points
+    devStats.lines = gl.info.render.lines
     gl.setRenderTarget(null)
     const u = blit.mat.uniforms
     u.uTex.value = rt.texture
@@ -181,6 +190,7 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
     const tb = gpuBegin(ctx, 'blit')
     gl.render(blit.scene, blit.cam)
     gpuEnd(tb)
+    devStats.renderCpuMs = performance.now() - cpu0
     const win = window as unknown as { __resScale?: number }
     win.__resScale = pipeline.scale
   }, 1)

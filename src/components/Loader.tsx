@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 import { useWorld } from '../stores/world'
 import { useReveal } from '../stores/reveal'
+import { devStats } from '../app/devStats'
 
 /**
  * Loading: the rover model and textures (drei's loader progress) and the first ring of terrain chunks.
@@ -16,10 +17,13 @@ export function Loader() {
   const ready = !active && terrain > 0.98
   const setStage = useReveal((s) => s.setStage)
   useEffect(() => {
-    if (!ready) return
+    // Once: while driving, terrain streaming dips the progress below `ready` and back, which handed over
+    // again (re-entering the opening for a frame, a moment's lock on the controls).
+    if (!ready || done) return
     setDone(true)
     setStage('reveal') // hand over to the holographic reveal (experience/reveal)
-  }, [ready, setStage])
+    devStats.loadSeconds = performance.now() / 1000
+  }, [ready, done, setStage])
   return (
     <div className={`loader${done ? ' is-done' : ''}`} aria-hidden={done}>
       <p className="loader__label">MOON_POTO</p>

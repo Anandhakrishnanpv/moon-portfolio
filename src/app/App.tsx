@@ -7,6 +7,8 @@ import { Hud } from '../components/Hud'
 import { Compass } from '../components/Compass'
 import { MuteButton } from '../components/MuteButton'
 import { Letterbox } from '../components/Letterbox'
+import { DevDashboard } from '../components/DevDashboard'
+import { dashTarget } from './devStats'
 import { InteractionPrompt, StationPanel } from '../components/StationUI'
 import { PRESETS, useSettings } from '../stores/settings'
 import { flag } from '../stores/profileFlags'
@@ -49,6 +51,8 @@ export function App() {
         key={quality}
         onCreated={({ gl, scene }) => {
           if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene }) // (QA scripts: renderer stats, scene)
+          dashTarget.gl = gl
+          dashTarget.scene = scene
           // Clicking the game captures the mouse (look, aim, fire) once the world is handed over.
           attachMouse(gl.domElement, () => useReveal.getState().stage === 'done' && !useInteraction.getState().open)
         }}
@@ -71,6 +75,7 @@ export function App() {
         {debug && !flag('noperf') && <Perf position="top-left" minimal={false} showGraph />}
       </Canvas>
       <Letterbox />
+      <DevDashboard />
       <Hud />
       <Compass />
       <MuteButton />
