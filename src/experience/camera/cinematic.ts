@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { create } from 'zustand'
-import { EARTH_DIR } from '../world/constants'
-import { heightAt } from '../terrain/heightfield'
+import { groundPoint, keepAbove } from '../world/planet'
+import { skyFrame } from '../world/skyFrame'
 import type { RoverPose } from '../rover/RoverVehicle'
 
 /**
@@ -15,7 +15,7 @@ export const useCinematic = create<{ on: boolean; toggle: () => void }>((set) =>
   toggle: () => set((s) => ({ on: !s.on })),
 }))
 
-type Frame = { f: THREE.Vector3; r: THREE.Vector3; focus: THREE.Vector3; speed: number }
+type Frame = { f: THREE.Vector3; r: THREE.Vector3; up: THREE.Vector3; focus: THREE.Vector3; speed: number; earth: THREE.Vector3; earthFlat: THREE.Vector3 }
 type Shot = {
   name: string
   fov: number
@@ -26,16 +26,16 @@ type Shot = {
   smooth?: number // how quickly the camera follows (1/s); default 5
 }
 
-const up = new THREE.Vector3(0, 1, 0)
 const tmp = new THREE.Vector3()
-const earthFlat = new THREE.Vector3(EARTH_DIR.x, 0, EARTH_DIR.z).normalize()
+// (Shots are given in the rover's local frame: f forward, r right, up the local vertical. The rover is
+// 3.6 m long: distances suit that.)
 
 const SHOTS: Shot[] = [
   {
     name: 'track-side',
     fov: 40,
     place: (k, u, p, a) => {
-      p.copy(k.focus).addScaledVector(k.r, 5.5).addScaledVector(k.f, -1.5 + 3 * u).addScaledVector(up, 0.1)
+      p.copy(k.focus).addScaledVector(k.r, 6.8).addScaledVector(k.f, -2 + 4 * u).addScaledVector(k.up, 0.1)
       a.copy(k.focus).addScaledVector(k.f, 1.2)
     },
   },
@@ -43,8 +43,8 @@ const SHOTS: Shot[] = [
     name: 'hero-front',
     fov: 34,
     place: (k, u, p, a) => {
-      p.copy(k.focus).addScaledVector(k.f, 10 - 3 * u).addScaledVector(k.r, -1.8).addScaledVector(up, -0.45)
-      a.copy(k.focus).addScaledVector(up, 0.15)
+      p.copy(k.focus).addScaledVector(k.f, 12 - 3.5 * u).addScaledVector(k.r, -2.2).addScaledVector(k.up, -0.45)
+      a.copy(k.focus).addScaledVector(k.up, 0.15)
     },
   },
   {
@@ -52,16 +52,19 @@ const SHOTS: Shot[] = [
     fov: 72,
     smooth: 30,
     place: (k, u, p, a) => {
-      p.copy(k.focus).addScaledVector(k.f, 1.75).addScaledVector(k.r, -1.15).addScaledVector(up, -0.5)
-      a.copy(k.focus).addScaledVector(k.f, -3 - u).addScaledVector(k.r, -0.55).addScaledVector(up, -0.35)
+      p.copy(k.focus).addScaledVector(k.f, 2.3).addScaledVector(k.r, -1.5).addScaledVector(k.up, -0.65)
+      a.copy(k.focus).addScaledVector(k.f, -4 - u).addScaledVector(k.r, -0.7).addScaledVector(k.up, -0.45)
     },
   },
   {
     name: 'orbit',
     fov: 44,
     place: (k, u, p, a) => {
-      const h = Math.atan2(-k.f.z, k.f.x) + 0.5 + u * 1.6
-      p.set(Math.cos(h) * 8.5, 1.4 + 0.6 * u, -Math.sin(h) * 8.5).add(k.focus)
+      const t = 0.5 + u * 1.6 // round the rover, from its front-left
+      p.copy(k.focus)
+        .addScaledVector(k.f, Math.cos(t) * 9.5)
+        .addScaledVector(k.r, -Math.sin(t) * 9.5)
+        .addScaledVector(k.up, 1.4 + 0.6 * u)
       a.copy(k.focus)
     },
   },
@@ -70,7 +73,7 @@ const SHOTS: Shot[] = [
     fov: 50,
     place: (k, u, p, a) => {
       const e = u * u * (3 - 2 * u)
-      p.copy(k.focus).addScaledVector(k.f, -(5 + 5 * e)).addScaledVector(k.r, 1.5).addScaledVector(up, 0.6 + 16 * e)
+      p.copy(k.focus).addScaledVector(k.f, -(5 + 5 * e)).addScaledVector(k.r, 1.5).addScaledVector(k.up, 0.6 + 16 * e)
       a.copy(k.focus).addScaledVector(k.f, 2 + 4 * e)
     },
   },
@@ -83,7 +86,8 @@ const SHOTS: Shot[] = [
         .copy(k.focus)
         .addScaledVector(k.f, 6 + Math.abs(k.speed) * 3.2)
         .addScaledVector(k.r, 3.5)
-      anchor.y = heightAt(anchor.x, anchor.z, 1) + 0.7
+      groundPoint(anchor, tmp)
+      anchor.copy(tmp).addScaledVector(k.up, 0.8)
     },
     place: (k, _u, p, a, anchor) => {
       p.copy(anchor)
@@ -94,7 +98,7 @@ const SHOTS: Shot[] = [
     name: 'telephoto',
     fov: 13,
     place: (k, u, p, a) => {
-      p.copy(k.focus).addScaledVector(k.f, -32 + 4 * u).addScaledVector(k.r, 16).addScaledVector(up, 3.5)
+      p.copy(k.focus).addScaledVector(k.f, -32 + 4 * u).addScaledVector(k.r, 16).addScaledVector(k.up, 3.5)
       a.copy(k.focus)
     },
   },
@@ -103,15 +107,15 @@ const SHOTS: Shot[] = [
     fov: 36,
     place: (k, u, p, a) => {
       // Behind the rover as seen from Earth's direction, low: the rover against Earth in the sky.
-      p.copy(k.focus).addScaledVector(earthFlat, -(7.5 - 1.5 * u)).addScaledVector(tmp.set(-earthFlat.z, 0, earthFlat.x), 1.2).addScaledVector(up, -0.55)
-      a.copy(k.focus).addScaledVector(EARTH_DIR, 9)
+      p.copy(k.focus).addScaledVector(k.earthFlat, -(8.5 - 1.5 * u)).addScaledVector(tmp.crossVectors(k.earthFlat, k.up), 1.4).addScaledVector(k.up, -0.55)
+      a.copy(k.focus).addScaledVector(k.earth, 10)
     },
   },
   {
     name: 'drone',
     fov: 48,
     place: (k, u, p, a) => {
-      p.copy(k.focus).addScaledVector(up, 20 - 4 * u).addScaledVector(k.f, -2.5).addScaledVector(k.r, 1)
+      p.copy(k.focus).addScaledVector(k.up, 20 - 4 * u).addScaledVector(k.f, -2.5).addScaledVector(k.r, 1)
       a.copy(k.focus).addScaledVector(k.f, 2.5)
     },
   },
@@ -128,7 +132,15 @@ export class Director {
   private anchor = new THREE.Vector3()
   private pos = new THREE.Vector3()
   private aim = new THREE.Vector3()
-  private k: Frame = { f: new THREE.Vector3(), r: new THREE.Vector3(), focus: new THREE.Vector3(), speed: 0 }
+  private k: Frame = {
+    f: new THREE.Vector3(),
+    r: new THREE.Vector3(),
+    up: new THREE.Vector3(),
+    focus: new THREE.Vector3(),
+    speed: 0,
+    earth: new THREE.Vector3(),
+    earthFlat: new THREE.Vector3(),
+  }
   readonly look = new THREE.Vector3()
 
   /** Start over with a fresh cut (each time the mode is switched on). */
@@ -138,9 +150,12 @@ export class Director {
 
   update(camera: THREE.PerspectiveCamera, pose: RoverPose, focus: THREE.Vector3, dt: number) {
     const k = this.k
-    k.f.set(Math.cos(pose.heading), 0, -Math.sin(pose.heading))
-    k.r.set(-k.f.z, 0, k.f.x)
+    k.up.copy(pose.frame.up)
+    k.f.copy(pose.forward)
+    k.r.crossVectors(k.f, k.up)
     k.focus.copy(focus)
+    k.earth.copy(skyFrame.earth)
+    k.earthFlat.copy(k.earth).addScaledVector(k.up, -k.earth.dot(k.up)).normalize()
     k.speed = pose.speed
     this.t += dt
     if (this.t >= SHOT_SECONDS) {
@@ -157,8 +172,7 @@ export class Director {
     const shot = SHOTS[this.i]
     shot.place(k, this.t / SHOT_SECONDS, this.pos, this.aim, this.anchor)
     // Never under the ground.
-    const floor = heightAt(this.pos.x, this.pos.z, 1) + 0.3
-    if (this.pos.y < floor) this.pos.y = floor
+    keepAbove(this.pos, 0.3)
     if (this.cut) {
       camera.position.copy(this.pos)
       this.look.copy(this.aim)
@@ -171,6 +185,7 @@ export class Director {
       camera.fov += (shot.fov - camera.fov) * s
     }
     camera.updateProjectionMatrix()
+    camera.up.copy(k.up)
     camera.lookAt(this.look)
   }
 }

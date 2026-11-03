@@ -37,7 +37,7 @@ export const wheelContacts: WheelContact[] = Array.from({ length: 6 }, () => ({
 export const roverInput = { throttle: 0, brake: false, turbo: false }
 
 const q = new THREE.Quaternion()
-const up = new THREE.Vector3(0, 1, 0)
+const up = new THREE.Vector3()
 
 /** Reads the vehicle's wheels after a step of `dt` seconds. */
 export function readWheels(vc: RAPIER.DynamicRayCastVehicleController, dt: number) {
@@ -58,7 +58,7 @@ export function readWheels(vc: RAPIER.DynamicRayCastVehicleController, dt: numbe
     if (cp) w.point.set(cp.x, cp.y, cp.z)
     const steer = vc.wheelSteering(i) ?? 0
     w.forward.set(Math.cos(steer), 0, -Math.sin(steer)).applyQuaternion(q)
-    w.right.crossVectors(w.forward, up).normalize()
+    w.right.crossVectors(w.forward, up.set(0, 1, 0).applyQuaternion(q)).normalize() // (square to the chassis)
     w.load = load
     // Rapier reports impulses per step; forces are impulse / dt.
     w.drive = (vc.wheelForwardImpulse(i) ?? 0) / dt

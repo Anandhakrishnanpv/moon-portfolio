@@ -119,15 +119,16 @@ if (uRevealOn > 0.5) {
   vec3 pm = vObj * uScale; // metres, model frame
   if (pm.y > uRevealRoverH) discard;
   float edge = uRevealRoverH - pm.y;
-  float holo = 1.0 - smoothstep(0.0, 0.3, edge);
-  float g = revealGrid(pm, 0.12, length(fwidth(pm)));
-  if (holo > 0.5 && g < 0.4) discard; // at the scan line: wireframe only
+  float holo = 1.0 - smoothstep(0.0, 0.4, edge);
+  float g = revealGridLocal(pm, 0.12, length(fwidth(pm)));
+  // At the scan line: wireframe only, the solid filling in just below it (a soft, dithered edge).
+  if (g < 0.4 && revealDither() < smoothstep(0.35, 0.7, holo)) discard;
   gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - 0.9 * smoothstep(0.2, 0.6, holo)) + REVEAL_HOLO * (g * holo + exp(-edge / 0.03) * 1.2);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(0.75, 0.95, 1.1) + REVEAL_HOLO * g * 0.15, uRevealTint * 0.6);
 }`,
         )
     }
-    m.customProgramCacheKey = () => `rover-${finish}-v4`
+    m.customProgramCacheKey = () => `rover-${finish}-v5`
     out[finish] = m
   }
   return out

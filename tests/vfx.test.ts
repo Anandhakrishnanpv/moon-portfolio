@@ -8,7 +8,7 @@ describe('lunar dust', () => {
     const d = new DustSystem(8)
     const p = new THREE.Vector3(0, 0.03, 0),
       v = new THREE.Vector3(1, 2, 0)
-    d.emit(10, p, v, 0, 0.02)
+    d.emit(10, p, v, 0.03, 0.02) // (0.03 m above the ground, which is below along the local vertical, +y here)
     const land = d.points.geometry.getAttribute('aTime').getY(0)
     // y(t) = 0.03 + 2t − g t²/2 = 0 at landing.
     expect(0.03 + 2 * land - 0.5 * MOON_GRAVITY * land * land).toBeCloseTo(0, 6)

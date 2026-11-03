@@ -9,6 +9,15 @@ import { scatter } from '../src/experience/terrain/rockScatter'
 const idle = { throttle: 0, steer: 0, turbo: false, brake: false }
 
 describe('rover handling', () => {
+  it('settles upright on its wheels on the far side of the moon too (gravity toward the centre)', async () => {
+    const log = await simulate(() => idle, 6, [1300, 200], 1)
+    const end = log[log.length - 1]
+    expect(end.y).toBeLessThan(-800) // (the far side: "below" the moon's centre in world terms)
+    expect(end.up).toBeGreaterThan(0.95)
+    expect(end.contacts).toBeGreaterThanOrEqual(5)
+    expect(Math.abs(end.clear)).toBeLessThan(1)
+  })
+
   it('settles on its wheels and holds still', async () => {
     const log = await simulate(() => idle, 6, [0, 0], 1)
     const [a, b] = [log[2], log[6]]
@@ -48,16 +57,17 @@ describe('rover handling', () => {
     const log = await simulate(() => ({ ...idle, throttle: 1, turbo: true, steer: 0.3 }), 40, [120, 60], 1, false)
     expect(Math.min(...log.map((r) => r.clear))).toBeGreaterThan(-0.5)
     const end = log[log.length - 1]
-    expect(Math.hypot(end.x - 120, end.z - 60)).toBeGreaterThan(30)
+    expect(Math.hypot(end.x - log[0].x, end.y - log[0].y, end.z - log[0].z)).toBeGreaterThan(30)
   })
 
   it('is stopped by a boulder in its path', async () => {
-    // The biggest boulder near the origin; start 8 m west of it and drive east (+x) into it.
-    const b = scatter(0, 0, [])
+    // The biggest boulder near the landing point; start 9 m west of it and drive east into it. (Near the
+    // top of the moon, chart and world x, z agree to well under a metre.)
+    const b = scatter({ x: 0, y: 0, z: 0 }, [])
       .flat()
       .filter((r) => r.d > 1.6)
       .sort((p, q) => Math.hypot(p.x, p.z) - Math.hypot(q.x, q.z))[0]
-    const log = await simulate(() => ({ ...idle, throttle: 1 }), 12, [b.x - 8, b.z], 1)
+    const log = await simulate(() => ({ ...idle, throttle: 1 }), 12, [b.x - 9, b.z], 1)
     const end = log[log.length - 1]
     expect(end.x).toBeGreaterThan(b.x - 6) // it did drive up to it
     expect(end.x).toBeLessThan(b.x) // and never got past it
@@ -65,14 +75,17 @@ describe('rover handling', () => {
 }, 120_000)
 
 describe('autodrive', () => {
-  it('drives its loop on its own, round boulders, staying near the route', async () => {
+  it('drives round the moon on its own, round boulders, staying near the route', async () => {
     const { Autopilot } = await import('../src/systems/autodrive/autopilot')
-    const { roadDistance, ringAngle } = await import('../src/content/orbit')
+    const { roadDistance, ringAngle, ORBIT_RADIUS } = await import('../src/content/orbit')
+    const { frameAt, headingAt } = await import('../src/experience/world/planet')
+    const THREE = await import('three')
     const pilot = new Autopilot()
     let heading = 0.35,
-      last = { x: 0, z: 0, v: 0 }
+      speed = 0
+    const pos = new THREE.Vector3()
     const log = await simulate(
-      () => pilot.drive(last.x, last.z, heading, last.v, 1 / 60),
+      () => pilot.drive(pos, heading, speed, 1 / 60),
       240,
       [0, 0],
       1,
@@ -81,18 +94,18 @@ describe('autodrive', () => {
         const b = vc.chassis(),
           p = b.translation(),
           q = b.rotation()
-        const fx = 1 - 2 * (q.y * q.y + q.z * q.z),
-          fz = 2 * (q.x * q.z - q.w * q.y)
-        heading = Math.atan2(-fz, fx)
-        last = { x: p.x, z: p.z, v: vc.currentVehicleSpeed() }
+        pos.set(p.x, p.y, p.z)
+        const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w))
+        heading = headingAt(frameAt(pos), fwd)
+        speed = vc.currentVehicleSpeed()
       },
       0.35,
     )
     const end = log[log.length - 1]
-    // Without a graded track, the natural ground stops it at large crater walls (the loop crosses one ~360 m
-    // in): it gets round boulders and small craters, stays near its route and upright, but not a full lap.
-    expect(ringAngle(end.x, end.z) * 900).toBeGreaterThan(300)
-    expect(Math.max(...log.slice(5).map((r) => roadDistance(r.x, r.z)))).toBeLessThan(25)
+    // In 4 minutes it gets well round the moon (a lap is 3 km), round boulders and craters, staying near
+    // its route and upright.
+    expect(ringAngle(end) * ORBIT_RADIUS).toBeGreaterThan(500)
+    expect(Math.max(...log.slice(5).map((r) => roadDistance(r)))).toBeLessThan(25)
     expect(Math.min(...log.map((r) => r.up))).toBeGreaterThan(0.5)
   }, 120_000)
 })

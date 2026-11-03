@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { DishBrain, HandsBrain, MastBrain, toAim, type PointOfInterest } from './behaviours'
 import type { RoverRig } from '../Rover'
-import { EARTH_DIR } from '../../world/constants'
+import { skyFrame } from '../../world/skyFrame'
 import { scatter } from '../../terrain/rockScatter'
 
 const POI_RANGE = 25 // m: boulders the camera may turn to study
@@ -46,7 +46,7 @@ export class RigAnimator {
     const toLocal = this.q.invert()
 
     // Dish.
-    this.earth.copy(EARTH_DIR).applyQuaternion(toLocal)
+    this.earth.copy(skyFrame.earth).applyQuaternion(toLocal)
     const aim = this.dish.update(dt, this.earth, speed)
     this.rig.dish.yaw.quaternion.setFromAxisAngle(this.up, aim.az - this.dishRest.az)
     this.rig.dish.tilt.quaternion.setFromAxisAngle(this.tiltAxis, aim.el - this.dishRest.el)
@@ -64,15 +64,14 @@ export class RigAnimator {
   /** Big boulders within reach of the camera, relative to its head, in the rover frame. */
   private pois(frame: THREE.Object3D): PointOfInterest[] {
     const p = frame.getWorldPosition(new THREE.Vector3())
-    const cx = Math.round(p.x / 32) * 32,
-      cz = Math.round(p.z / 32) * 32
-    const key = `${cx},${cz}`
+    const c = p.clone().divideScalar(32).round().multiplyScalar(32)
+    const key = `${c.x},${c.y},${c.z}`
     if (key !== this.cell) {
       this.cell = key
-      this.boulders = scatter(cx, cz, [])
+      this.boulders = scatter(c, [])
         .flat()
-        .filter((r) => r.d >= POI_MIN && Math.hypot(r.x - cx, r.z - cz) < 60)
-        .map((r) => ({ key: `${r.x.toFixed(2)},${r.z.toFixed(2)}`, at: new THREE.Vector3(r.x, r.y, r.z) }))
+        .filter((r) => r.d >= POI_MIN && Math.hypot(r.x - c.x, r.y - c.y, r.z - c.z) < 60)
+        .map((r) => ({ key: `${r.x.toFixed(2)},${r.y.toFixed(2)},${r.z.toFixed(2)}`, at: new THREE.Vector3(r.x, r.y, r.z) }))
     }
     const out: PointOfInterest[] = []
     for (const b of this.boulders) {

@@ -1,10 +1,16 @@
 /**
- * The lunar surface as a pure, deterministic function of position: height (m) at (x, z), the regolith's
- * maturity (fresh ejecta is brighter) and how rocky the ground is. Used by the terrain worker (meshes,
- * baked sun shadows), the rock scatter, and the rover physics — so what you see is what you drive on.
+ * The surface of the little moon as a pure, deterministic function: height (m) above its datum sphere,
+ * the regolith's maturity (fresh ejecta is brighter) and how rocky the ground is. Used by the terrain
+ * worker (meshes, baked sun shadows), the rock scatter, and the rover physics — so what you see is what
+ * you drive on.
  *
- * The landscape is open, cratered lunar plain: no mountains, only gentle long-wavelength undulation and
- * craters from 0.8 m to 1.4 km.
+ * The moon is a sphere 3 km round (PLANET_R ≈ 477 m), centred straight below the landing point. Its
+ * surface is laid out on the six faces of a cube (equal-angle face coordinates in metres: `faceCoords`),
+ * each face carrying a 2D field of craters (`height2D`); near a face's edge the neighbouring faces'
+ * fields are blended in (`heightAtDir`), so there is no seam. The landing point is the middle of the top
+ * face, where face coordinates are just metres east (x) and south (z).
+ *
+ * The landscape is cratered regolith: gentle undulation and craters from 0.7 m to ~240 m.
  *
  * Science it follows (sources in docs/TERRAIN.md):
  *  - Crater numbers: the equilibrium size-frequency distribution of small mare craters,
@@ -17,7 +23,12 @@
  * x is east, z is south (three.js: y up, the camera looks along −z by default), heights in metres.
  */
 
+import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
+
 export const MOON_RADIUS = 1737.4e3
+/** The little moon: 3 km round. Its centre is (0, −PLANET_R, 0): the landing point is on top. */
+export const PLANET_CIRCUMFERENCE = 3000 // m
+export const PLANET_R = PLANET_CIRCUMFERENCE / (2 * Math.PI)
 
 // ── Deterministic hashing and value noise ──
 export function hash2(i: number, j: number, s: number): number {
@@ -58,13 +69,12 @@ const smooth = (a: number, b: number, x: number) => {
 // ── Craters ──
 // Size bands (m). Each band lives on its own hashed grid of cells ~3× the band's largest crater.
 const BANDS = [
-  [600, 1400], // the odd large crater on the valley floor
-  [150, 600],
-  [50, 150],
-  [18, 50],
-  [7, 18],
-  [2.5, 7],
-  [0.8, 2.5],
+  [100, 240], // the moon's great craters (a few; a quarter of a face across)
+  [40, 100],
+  [15, 40],
+  [6, 15],
+  [2.2, 6],
+  [0.7, 2.2],
 ] as const
 const K_SFD = 0.079 // N(≥D) per m², D in metres (equilibrium, small mare craters)
 
@@ -79,7 +89,7 @@ const BAND: Band[] = BANDS.map(([dmin, dmax], i) => {
   const cell = dmax * 3
   // Expected craters per cell from the cumulative distribution, thinned for the largest bands (a valley
   // floor isn't saturated at hundreds of metres).
-  const perM2 = K_SFD * (1 / (dmin * dmin) - 1 / (dmax * dmax)) * (dmin >= 150 ? 0.35 : 1)
+  const perM2 = K_SFD * (1 / (dmin * dmin) - 1 / (dmax * dmax)) * (dmin >= 100 ? 0.5 : 1)
   return { dmin, dmax, cell, expect: perM2 * cell * cell, seed: 7919 * (i + 1) }
 })
 
@@ -152,7 +162,7 @@ function craterProfile(c: Crater, d2: number): number {
 // The real lunar surface: no mountain walls, just the long, low undulation of the highland plains (tens
 // of metres over kilometres) under the craters of every size.
 function macro(x: number, z: number): number {
-  return fbm(x / 1600, z / 1600, 4, 19) * 40 + fbm(x / 300, z / 300, 3, 23) * 4
+  return fbm(x / 260, z / 260, 4, 19) * 10 + fbm(x / 60, z / 60, 3, 23) * 1.4
 }
 
 // Cell → craters, cached: height samples never allocate (a chunk takes tens of thousands of samples).
@@ -169,10 +179,10 @@ function craters(bi: number, b: Band, ci: number, cj: number): Crater[] {
   return list
 }
 /**
- * Height (m) at (x, z). minFeature (m): skip craters and noise finer than this (the mesh can't show them
- * there anyway) — the near ground passes ~0.25, distant chunks tens of metres.
+ * Height (m) of one face's field at face coordinates (x, z). minFeature (m): skip craters and noise finer
+ * than this (the mesh can't show them there anyway) — the near ground passes ~0.25, far chunks metres.
  */
-export function heightAt(x: number, z: number, minFeature = 0.25): number {
+export function height2D(x: number, z: number, minFeature = 0.25): number {
   return naturalHeight(x, z, minFeature)
 }
 
@@ -196,8 +206,6 @@ function naturalHeight(x: number, z: number, minFeature: number): number {
   }
   // Regolith micro-relief: decimetre bumps and ripples (only where the mesh is fine enough to show them).
   if (minFeature < 1) h += fbm(x / 3, z / 3, 3, 41) * 0.18 + fbm(x / 0.8, z / 0.8, 2, 43) * 0.05
-  // The Moon's curvature, from the origin.
-  h -= (x * x + z * z) / (2 * MOON_RADIUS)
   return h
 }
 
@@ -241,3 +249,130 @@ export function nearestCraters(x: number, z: number, minD: number): Crater[] {
   })
   return out.filter((c) => c.r * 2 >= minD)
 }
+
+// ── The sphere: cube faces and their blend ──
+// Face f: axis a (0 x, 1 y, 2 z), sign, and the two axes its coordinates run along. Face 2 (+y) is the
+// top, where the landing point is: its coordinates are metres east (x) and south (z) of it.
+const FACES = [
+  { a: 0, s: 1, u: 2, v: 1 },
+  { a: 0, s: -1, u: 2, v: 1 },
+  { a: 1, s: 1, u: 0, v: 2 },
+  { a: 1, s: -1, u: 0, v: 2 },
+  { a: 2, s: 1, u: 0, v: 1 },
+  { a: 2, s: -1, u: 0, v: 1 },
+] as const
+export const TOP_FACE = 2
+// Each face's field is offset (a different patch of craters on every face; none on the top one).
+const OFFSET = FACES.map((_, f) => (f === TOP_FACE ? [0, 0] : [f * 5003.7, f * 3001.3]))
+const BLEND = 40 // sharpness of the blend between faces near their edges (±~3° of each edge)
+
+/** The face a unit direction lies in (its largest component). */
+export function faceOf(dx: number, dy: number, dz: number): number {
+  const ax = Math.abs(dx),
+    ay = Math.abs(dy),
+    az = Math.abs(dz)
+  if (ax >= ay && ax >= az) return dx >= 0 ? 0 : 1
+  if (ay >= az) return dy >= 0 ? 2 : 3
+  return dz >= 0 ? 4 : 5
+}
+
+/** Face coordinates (m, equal-angle) of a unit direction on face f. */
+export function faceCoords(f: number, d: [number, number, number] | number[]): [number, number] {
+  const F = FACES[f]
+  const n = d[F.a] * F.s
+  return [PLANET_R * Math.atan2(d[F.u], n), PLANET_R * Math.atan2(d[F.v], n)]
+}
+
+/** The unit direction at face coordinates (u, v) (m) on face f. */
+export function dirFromFace(f: number, u: number, v: number, out: number[] = [0, 0, 0]): number[] {
+  const F = FACES[f]
+  out[F.a] = F.s
+  out[F.u] = Math.tan(u / PLANET_R)
+  out[F.v] = Math.tan(v / PLANET_R)
+  const l = Math.hypot(out[0], out[1], out[2])
+  out[0] /= l
+  out[1] /= l
+  out[2] /= l
+  return out
+}
+
+const dir3: number[] = [0, 0, 0]
+/** Height (m) above the datum sphere along the unit direction (dx, dy, dz): the cratered ground, levelled
+ * under the stations (a pad each, blended into the ground around). */
+export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.25): number {
+  const h = groundAtDir(dx, dy, dz, minFeature)
+  for (const p of PADS) {
+    const c = dx * p.d[0] + dy * p.d[1] + dz * p.d[2]
+    if (c < p.cosOuter) continue
+    const dist = PLANET_R * Math.acos(Math.min(1, c))
+    const w = 1 - smooth(p.r, p.r + 9, dist)
+    return h + (p.h - h) * w
+  }
+  return h
+}
+
+function groundAtDir(dx: number, dy: number, dz: number, minFeature: number): number {
+  dir3[0] = dx
+  dir3[1] = dy
+  dir3[2] = dz
+  const w0 = Math.abs(dx) ** BLEND,
+    w1 = Math.abs(dy) ** BLEND,
+    w2 = Math.abs(dz) ** BLEND
+  const wmax = Math.max(w0, w1, w2)
+  let h = 0,
+    wsum = 0
+  for (let a = 0; a < 3; a++) {
+    const w = a === 0 ? w0 : a === 1 ? w1 : w2
+    if (w < wmax * 0.002) continue
+    const f = a * 2 + (dir3[a] >= 0 ? 0 : 1)
+    const [u, v] = faceCoords(f, dir3)
+    h += w * height2D(u + OFFSET[f][0], v + OFFSET[f][1], minFeature)
+    wsum += w
+  }
+  return h / wsum
+}
+
+/** Surface character along a unit direction (from the face it lies in). */
+export function surfaceAtDir(dx: number, dy: number, dz: number, minFeature = 1) {
+  const f = faceOf(dx, dy, dz)
+  dir3[0] = dx
+  dir3[1] = dy
+  dir3[2] = dz
+  const [u, v] = faceCoords(f, dir3)
+  return surfaceAt(u + OFFSET[f][0], v + OFFSET[f][1], minFeature)
+}
+
+/** A face's field offset (for things laid out in face coordinates, like the rocks). */
+export const faceOffset = (f: number) => OFFSET[f]
+
+/** Whether a face's grid (u right, v down) winds clockwise seen from outside: its triangles are flipped. */
+export function faceFlipped(f: number): boolean {
+  const F = FACES[f]
+  const eu = [0, 0, 0],
+    ev = [0, 0, 0]
+  eu[F.u] = 1
+  ev[F.v] = 1
+  // The chunk's triangles face along ev × eu; outward is the face's axis, signed.
+  const c = [ev[1] * eu[2] - ev[2] * eu[1], ev[2] * eu[0] - ev[0] * eu[2], ev[0] * eu[1] - ev[1] * eu[0]]
+  return c[F.a] * F.s < 0
+}
+
+// ── Station pads ──
+// A level pad under each station (and its landmark), at the ground's height at its centre, so stations
+// and landers stand level wherever on the moon they are. (Station positions: chart metres east and south
+// of the landing point, along the ground — as world/planet.ts chartDir.)
+function chartDir(x: number, z: number): [number, number, number] {
+  const d = Math.hypot(x, z)
+  if (d < 1e-9) return [0, 1, 0]
+  const a = d / PLANET_R
+  return [(x / d) * Math.sin(a), Math.cos(a), (z / d) * Math.sin(a)]
+}
+const PADS = STATIONS.flatMap((st) => {
+  const list: { x: number; z: number; r: number }[] = [{ x: st.x, z: st.z, r: CLEARING_RADIUS }]
+  // (the landmark's offset is along the station's own east/south: near enough to chart offsets here)
+  if (st.landmark) list.push({ x: st.x + st.landmark.offset[0], z: st.z + st.landmark.offset[1], r: st.landmark.height * 0.9 })
+  return list
+}).map(({ x, z, r }) => {
+  const d = chartDir(x, z)
+  return { d, r, h: groundAtDir(d[0], d[1], d[2], 0.25), cosOuter: Math.cos((r + 9) / PLANET_R) }
+})

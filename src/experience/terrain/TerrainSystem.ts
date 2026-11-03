@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { timed } from '../../utils/perfMarks'
 import { chunkIndex, type ChunkData, type ChunkRequest } from './chunk'
 import { contains, parseKey, RES, selectLeaves, type Node } from './quadtree'
-import { heightAt } from './heightfield'
-import { createTerrainMaterial, lodUniforms } from './terrainMaterial'
+import { dirFromFace, faceFlipped, PLANET_R } from './heightfield'
+import { createTerrainMaterial } from './terrainMaterial'
 
 /**
  * Streams the terrain: picks the quadtree leaves for the camera, builds missing chunks in a pool of
@@ -14,11 +14,12 @@ import { createTerrainMaterial, lodUniforms } from './terrainMaterial'
  * WEBGL_multi_draw) instead of ~180 draw calls, each still culled against the view. Every chunk has the
  * same layout, so a retired chunk's slot is simply refilled by the next (no reallocation).
  */
-const MAX_CHUNKS = 280
+const MAX_CHUNKS = 360
 export class TerrainSystem {
   readonly group = new THREE.Group()
   readonly material = createTerrainMaterial()
   private index: THREE.BufferAttribute
+  private indexFlipped: THREE.BufferAttribute // (for the faces whose grid winds the other way)
   private workers: Worker[] = []
   private idle: Worker[] = []
   private queue: (ChunkRequest & { d: number })[] = []
@@ -28,6 +29,7 @@ export class TerrainSystem {
   private free: { geo: number; inst: number }[] = []
   private matrix = new THREE.Matrix4()
   private wanted: Node[] = []
+  private dir: number[] = [0, 0, 0]
   private wantedKeys = new Set<string>()
   private lastPick = -1e9
   private sun: [number, number, number]
@@ -37,6 +39,9 @@ export class TerrainSystem {
   constructor(sun: THREE.Vector3, workers = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1))) {
     this.sun = [sun.x, sun.y, sun.z]
     this.index = new THREE.BufferAttribute(chunkIndex(RES), 1)
+    const flipped = chunkIndex(RES)
+    for (let t = 0; t < flipped.length; t += 3) [flipped[t + 1], flipped[t + 2]] = [flipped[t + 2], flipped[t + 1]]
+    this.indexFlipped = new THREE.BufferAttribute(flipped, 1)
     this.group.name = 'terrain'
     const verts = (RES + 1) * (RES + 1) + 4 * (RES + 1)
     this.batch = new THREE.BatchedMesh(MAX_CHUNKS, MAX_CHUNKS * verts, MAX_CHUNKS * this.index.count, this.material)
@@ -61,7 +66,7 @@ export class TerrainSystem {
       let k = 0,
         best = Infinity
       this.built.forEach((b, i) => {
-        const d = Math.hypot(p.x - (b.c.x0 + b.c.size / 2), p.z - (b.c.z0 + b.c.size / 2))
+        const d = Math.hypot(p.x - b.c.origin[0], p.y - b.c.origin[1], p.z - b.c.origin[2])
         if (d < best) {
           best = d
           k = i
@@ -73,17 +78,15 @@ export class TerrainSystem {
     if (now - this.lastPick > 200) {
       this.lastPick = now
       const p = camera.position
-      const above = p.y - heightAt(p.x, p.z, 8)
-      this.wanted = selectLeaves(p.x, above, p.z)
-      // The morph in the shader must use the same camera the chunks were picked for.
-      lodUniforms.uLodCam.value.set(p.x, Math.max(0, above), p.z)
+      this.wanted = selectLeaves(p.x, p.y, p.z)
       this.wantedKeys = new Set(this.wanted.map((n) => n.key))
       this.queue = []
       const waiting = new Set(this.built.map((b) => b.c.key)) // built, not yet added
       for (const n of this.wanted) {
         if (this.meshes.has(n.key) || this.pending.has(n.key) || waiting.has(n.key)) continue
-        const d = Math.hypot(p.x - (n.x0 + n.size / 2), p.z - (n.z0 + n.size / 2))
-        this.queue.push({ key: n.key, x0: n.x0, z0: n.z0, size: n.size, res: RES, sun: this.sun, d })
+        dirFromFace(n.face, n.u0 + n.size / 2, n.v0 + n.size / 2, this.dir)
+        const d = Math.hypot(p.x - this.dir[0] * PLANET_R, p.y - (this.dir[1] - 1) * PLANET_R, p.z - this.dir[2] * PLANET_R)
+        this.queue.push({ key: n.key, face: n.face, u0: n.u0, v0: n.v0, size: n.size, res: RES, sun: this.sun, d })
       }
       this.queue.sort((a, b) => b.d - a.d) // nearest last (popped first)
       timed('retire', () => this.retire())
@@ -114,12 +117,9 @@ export class TerrainSystem {
     g.setAttribute('position', new THREE.BufferAttribute(c.positions, 3))
     g.setAttribute('normal', new THREE.BufferAttribute(c.normals, 3))
     g.setAttribute('aShade', new THREE.BufferAttribute(c.shade, 2))
-    g.setAttribute('aMorph', new THREE.BufferAttribute(c.morph, 4))
-    // The chunk's size (where it morphs), per vertex: a shared material can't take a per-chunk uniform.
-    g.setAttribute('aChunkSize', new THREE.BufferAttribute(new Float32Array(c.positions.length / 3).fill(c.size), 1))
-    g.setIndex(this.index)
+    g.setIndex(faceFlipped(parseKey(c.key).face) ? this.indexFlipped : this.index)
     // Exact bounds (the batch culls each chunk against the view with them; computing them would scan it).
-    g.boundingBox = new THREE.Box3(new THREE.Vector3(0, c.minY, 0), new THREE.Vector3(c.size, c.maxY, c.size))
+    g.boundingBox = new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max))
     g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere())
     // Into a free slot (refilled in place), or a new one while the batch still has room.
     let slot = this.free.pop()
@@ -131,7 +131,7 @@ export class TerrainSystem {
       const geo = this.batch.addGeometry(g, g.attributes.position.count, this.index.count)
       slot = { geo, inst: this.batch.addInstance(geo) }
     }
-    this.batch.setMatrixAt(slot.inst, this.matrix.makeTranslation(c.x0, 0, c.z0))
+    this.batch.setMatrixAt(slot.inst, this.matrix.makeTranslation(c.origin[0], c.origin[1], c.origin[2]))
     this.meshes.set(c.key, slot)
     this.retire()
   }

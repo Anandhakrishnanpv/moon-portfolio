@@ -13,6 +13,7 @@
 | E / Esc | Open / close a station |
 | M, or the speaker button (bottom right) | Sound on/off: music and the rover's sounds (remembered) |
 | R | Cinematic camera on/off |
+| Mouse wheel | Zoom, from close in to 700 m out (the whole moon) |
 
 **Gamepad** (standard mapping; Xbox, PlayStation and most others): RT accelerate, LT reverse/brake (both
 analogue), left stick steer, right stick look around, RB turbo, X brake, A open a station, B close, Y
@@ -67,3 +68,15 @@ has the lunar lander:
 - 7 m tall, built 1.98M → 120k triangles with 2K WebP textures (2 MB);
 - solid, casting shadows, rocks cleared around it;
 - its fully-metallic export toned down so its colours show under the black sky.
+
+## Station guides (`experience/stations/HoloAstronaut.tsx`)
+
+Each station has a holographic astronaut on a projector pad beside it: a spacesuited figure drawn in light
+(glowing edges, scan lines, a faint flicker). It powers up from the feet as the rover comes within ~34 m,
+turns to face you, breathes and sways while idle, waves when the rover is in reach (E to open), and opens
+its arms while the station's panel is open. `scripts/qa/holo.js` screenshots it.
+
+## Sky
+
+Earth is drawn 3.5× its true size, looming close over the little moon. The constellation figures show
+only their stars (no lines), and the gold P beside Earth.

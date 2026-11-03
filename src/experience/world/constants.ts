@@ -33,4 +33,4 @@ export function skyDir(elev: number, az: number, out = new THREE.Vector3()): THR
 }
 
 /** Distance at which the sky objects are drawn (inside the far plane; they keep their true angular size). */
-export const SKY_DISTANCE = 16000 // (beyond the massifs, world/Massifs.tsx, which reach 14.5 km)
+export const SKY_DISTANCE = 16000

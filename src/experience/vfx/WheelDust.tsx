@@ -5,6 +5,8 @@ import { DustSystem } from './dust'
 import { DustPlume } from './dustPlume'
 import { wheelContacts } from '../rover/telemetry'
 import { PRESETS, useSettings } from '../../stores/settings'
+import { dirOf } from '../world/planet'
+import { skyFrame } from '../world/skyFrame'
 
 // A light, standard kick-up (the user asked for less): a thin fan off each wheel, more when slipping.
 const RATE = 16 // grains per second per wheel, per m/s of speed (at the high preset)
@@ -41,6 +43,13 @@ export function WheelDust() {
   useFrame(({ clock, camera, size }, dt) => {
     const time = clock.elapsedTime
     const rateScale = capacity / PRESETS.high.dust
+    // Gravity and light where the rover is: the local vertical, and the Sun as it stands over it.
+    const on = wheelContacts.find((w) => w.contact)
+    if (on) dirOf(on.point, v.up)
+    for (const u of [dust.uniforms, plume.uniforms]) {
+      u.uUp.value.copy(v.up)
+      u.uSun.value.copy(skyFrame.sun)
+    }
     for (let i = 0; i < wheelContacts.length; i++) {
       const w = wheelContacts[i]
       const speed = Math.abs(w.speed)
@@ -78,14 +87,15 @@ export function WheelDust() {
           .copy(w.point)
           .addScaledVector(w.forward, -travel * (0.05 + 0.15 * r()))
           .addScaledVector(w.right, (r() - 0.5) * 0.16)
-        v.p.y += 0.03
+        v.p.addScaledVector(v.up, 0.03)
         if (sheet) {
           // The fine-dust sheet: thrown off the top of the tread, rising in a fan behind the wheel.
-          v.p.y += 0.12 + 0.1 * r()
-          plume.emit(time, v.p, v.vel, w.point.y - 0.01, 0.06 + 0.1 * r())
+          const lift = 0.15 + 0.13 * r()
+          v.p.addScaledVector(v.up, lift)
+          plume.emit(time, v.p, v.vel, 0.04 + lift, 0.07 + 0.12 * r())
         }
         // Each speck stands for a clod of grains: 1–4 cm.
-        else dust.emit(time, v.p, v.vel, w.point.y - 0.01, 0.01 + 0.03 * r() ** 2)
+        else dust.emit(time, v.p, v.vel, 0.04, 0.01 + 0.03 * r() ** 2)
       }
     }
     dust.update(time, camera as THREE.PerspectiveCamera, size.height)

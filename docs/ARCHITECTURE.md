@@ -1,5 +1,8 @@
 # Architecture
 
+> The world is a small round moon (docs/PLANET.md): every system works in the local frame of where it
+> is on the sphere (`world/planet.ts`).
+
 React 19 + TypeScript, rendered with Three.js through React Three Fiber, built with Vite. Rapier
 (physics) arrives in Phase 4.
 

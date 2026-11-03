@@ -3,6 +3,6 @@
  * stack on it. Its mass sits low, in the deck, as on the real vehicle, so it doesn't topple in turns.
  */
 export const CHASSIS_COLLIDERS: { half: [number, number, number]; at: [number, number, number]; mass: number }[] = [
-  { half: [1.25, 0.1, 0.42], at: [0, 0.46, 0], mass: 380 }, // deck, batteries, frame
-  { half: [0.55, 0.3, 0.32], at: [-0.25, 0.92, 0], mass: 70 }, // seat, astronaut, mast bases
+  { half: [1.62, 0.13, 0.55], at: [0, 0.6, 0], mass: 525 }, // deck, batteries, frame
+  { half: [0.72, 0.39, 0.42], at: [-0.32, 1.2, 0], mass: 95 }, // seat, astronaut, mast bases
 ]

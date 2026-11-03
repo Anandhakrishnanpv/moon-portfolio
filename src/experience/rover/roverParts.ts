@@ -148,5 +148,6 @@ export const SUSPENSION: Record<string, number> = { FR: 70, FL: 71, RL: 36, RR: 
 
 export const HANDS = { left: [95, 65, 90], right: [69] }
 
-/** Real-world length of the rover (metres): the model is 0.98 units long. */
-export const ROVER_LENGTH_M = 2.8
+/** The rover's length as drawn (metres): the model is 0.98 units long. (2.8 m, the LRV's length, until
+ * 2026-11-03; drawn 30% bigger since, to suit the little moon.) */
+export const ROVER_LENGTH_M = 3.64

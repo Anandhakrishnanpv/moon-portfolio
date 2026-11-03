@@ -1,32 +1,55 @@
 import { describe, expect, it } from 'vitest'
-import { heightAt, nearestCraters, surfaceAt, MOON_RADIUS } from '../src/experience/terrain/heightfield'
+import { dirFromFace, faceCoords, faceOf, height2D, heightAtDir, nearestCraters, PLANET_R, surfaceAt } from '../src/experience/terrain/heightfield'
 import { buildChunk } from '../src/experience/terrain/chunk'
+import { FACE_SIZE, selectLeaves } from '../src/experience/terrain/quadtree'
 import { scatter } from '../src/experience/terrain/rockScatter'
 import { EARTH_DIR, SKY, SUN_DIR } from '../src/experience/world/constants'
 
-describe('height field', () => {
-  it('is deterministic', () => {
-    for (const [x, z] of [
-      [0, 0],
-      [123.4, -987.6],
-      [-5000, 3000],
-    ])
-      expect(heightAt(x, z)).toBe(heightAt(x, z))
+const randDir = (i: number) => {
+  const z = (((Math.sin(i * 12.9898) * 43758.5453) % 1) + 1) % 1
+  const a = (((Math.sin(i * 78.233) * 12345.678) % 1) + 1) % 1
+  const zz = z * 2 - 1,
+    r = Math.sqrt(1 - zz * zz)
+  return [r * Math.cos(a * 6.283), zz, r * Math.sin(a * 6.283)]
+}
+
+describe('the little moon', () => {
+  it('is 3 km round', () => {
+    expect(2 * Math.PI * PLANET_R).toBeCloseTo(3000, 6)
   })
 
-  it('is finite and within a plausible relief everywhere on the map', () => {
+  it('has a deterministic, finite surface with plausible relief everywhere', () => {
     for (let i = 0; i < 400; i++) {
-      const x = ((Math.sin(i * 12.9898) * 43758.5453) % 1) * 8000,
-        z = ((Math.sin(i * 78.233) * 12345.678) % 1) * 8000
-      const h = heightAt(x, z)
+      const [x, y, z] = randDir(i)
+      const h = heightAtDir(x, y, z)
+      expect(h).toBe(heightAtDir(x, y, z))
       expect(Number.isFinite(h)).toBe(true)
-      expect(Math.abs(h)).toBeLessThan(4000)
+      expect(Math.abs(h)).toBeLessThan(60)
     }
   })
 
-  it('drops with the Moon’s curvature, d²/2R', () => {
-    // 5 km out, the curvature alone is ~7.2 m.
-    expect((5000 * 5000) / (2 * MOON_RADIUS)).toBeCloseTo(7.19, 1)
+  it('has no seams between cube faces (heights are continuous across every edge)', () => {
+    let worst = 0
+    for (let i = 0; i < 300; i++) {
+      // A point just inside a face edge, and one 2 cm away across it (in the neighbouring face).
+      const f = i % 6
+      const u = FACE_SIZE / 2 - 0.01,
+        v = (((Math.sin(i * 3.7) * 999) % 1) * FACE_SIZE) / 2.2
+      const a = dirFromFace(f, u, v),
+        b = dirFromFace(f, u + 0.02, v)
+      worst = Math.max(worst, Math.abs(heightAtDir(a[0], a[1], a[2]) - heightAtDir(b[0], b[1], b[2])))
+    }
+    expect(worst).toBeLessThan(0.05)
+  })
+
+  it("keeps the landing ground as it was: the top face's coordinates are metres east and south", () => {
+    const d = dirFromFace(2, 20, -14)
+    expect(faceOf(d[0], d[1], d[2])).toBe(2)
+    const [u, v] = faceCoords(2, d)
+    expect(u).toBeCloseTo(20, 6)
+    expect(v).toBeCloseTo(-14, 6)
+    // Mid-face, the height is that face's own field.
+    expect(heightAtDir(d[0], d[1], d[2])).toBeCloseTo(height2D(20, -14), 6)
   })
 
   it('makes craters no deeper than a fresh bowl (depth/diameter ≤ 0.2)', () => {
@@ -51,48 +74,69 @@ describe('height field', () => {
 
 describe('terrain chunks', () => {
   const sun = SUN_DIR.toArray() as [number, number, number]
+  const world = (c: ReturnType<typeof buildChunk>, v: number) => [0, 1, 2].map((k) => c.positions[v * 3 + k] + c.origin[k])
   it('match their neighbours along the shared edge (no cracks)', () => {
-    const a = buildChunk({ key: 'a', x0: 0, z0: 0, size: 32, res: 16, sun })
-    const b = buildChunk({ key: 'b', x0: 32, z0: 0, size: 32, res: 16, sun })
     const n = 17
-    for (let j = 0; j < n; j++) expect(a.positions[(j * n + 16) * 3 + 1]).toBeCloseTo(b.positions[j * n * 3 + 1], 5)
-  })
-  it('meet a coarser neighbour exactly once morphed (no cracks or walls between levels of detail)', () => {
-    // A 32 m chunk at its far edge (fully morphed) beside the 64 m chunk the quadtree puts next to it.
-    const fine = buildChunk({ key: 'f', x0: 32, z0: 0, size: 32, res: 64, sun })
-    const coarse = buildChunk({ key: 'c', x0: 64, z0: 0, size: 64, res: 64, sun })
-    const n = 65
+    const a = buildChunk({ key: 'a', face: 2, u0: 0, v0: 0, size: 24, res: 16, sun })
+    const b = buildChunk({ key: 'b', face: 2, u0: 24, v0: 0, size: 24, res: 16, sun })
     let worst = 0
     for (let j = 0; j < n; j++) {
-      const v = j * n + 64 // the fine chunk's east edge (x = 64)
-      const yFine = fine.positions[v * 3 + 1] + fine.morph[v * 4]
-      // The coarse chunk's west edge (x = 64), linear between its vertices.
-      const zc = j / 2,
-        j0 = Math.floor(zc),
-        t = zc - j0
-      const yC = (k: number) => coarse.positions[k * n * 3 + 1]
-      const yCoarse = t === 0 ? yC(j0) : yC(j0) * (1 - t) + yC(j0 + 1) * t
-      worst = Math.max(worst, Math.abs(yFine - yCoarse))
+      const pa = world(a, j * n + 16),
+        pb = world(b, j * n)
+      worst = Math.max(worst, Math.hypot(pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]))
     }
-    expect(worst).toBeLessThan(1e-4)
+    expect(worst).toBeLessThan(1e-3)
+  })
+  it('stand on the sphere, normals pointing out', () => {
+    const c = buildChunk({ key: 'c', face: 0, u0: -40, v0: -40, size: 80, res: 16, sun })
+    for (let v = 0; v < 17 * 17; v++) {
+      const [x, y, z] = world(c, v)
+      const r = Math.hypot(x, y + PLANET_R, z)
+      expect(Math.abs(r - PLANET_R)).toBeLessThan(60)
+      const out = c.normals[v * 3] * x + c.normals[v * 3 + 1] * (y + PLANET_R) + c.normals[v * 3 + 2] * z
+      expect(out).toBeGreaterThan(0)
+    }
   })
   it('bake sun visibility in 0…1', () => {
-    const c = buildChunk({ key: 'c', x0: -64, z0: -64, size: 64, res: 16, sun })
+    const c = buildChunk({ key: 'c', face: 2, u0: -64, v0: -64, size: 64, res: 16, sun })
     for (let i = 0; i < 17 * 17; i++) {
       expect(c.shade[i * 2]).toBeGreaterThanOrEqual(0)
       expect(c.shade[i * 2]).toBeLessThanOrEqual(1)
     }
   })
+  it('cover the whole moon, finely near the camera and coarsely beyond its horizon', () => {
+    const leaves = selectLeaves(0, 3, 0)
+    // The six faces are covered exactly: leaf areas (in face coordinates) add up to six faces.
+    const area = leaves.reduce((a, n) => a + n.size * n.size, 0)
+    expect(area / (6 * FACE_SIZE * FACE_SIZE)).toBeCloseTo(1, 6)
+    const near = leaves.filter((n) => n.face === 2 && Math.abs(n.u0 + n.size / 2) < 30 && Math.abs(n.v0 + n.size / 2) < 30)
+    expect(Math.min(...near.map((n) => n.size))).toBeLessThan(25)
+    expect(Math.max(...leaves.filter((n) => n.face === 3).map((n) => n.size))).toBe(FACE_SIZE) // the far side: one chunk
+    expect(leaves.length).toBeLessThan(260)
+  })
 })
 
 describe('rocks', () => {
-  it('scatter the same field every time, clear of the rover', () => {
-    const a = scatter(0, 0, [[0, 0, 2.6]]).flat(),
-      b = scatter(0, 0, [[0, 0, 2.6]]).flat()
+  it('scatter the same field every time, clear of the rover, sitting on the ground', () => {
+    const at = { x: 0, y: 0, z: 0 }
+    const a = scatter(at, [[0, 0, 0, 2.6]]).flat(),
+      b = scatter(at, [[0, 0, 0, 2.6]]).flat()
     expect(a.length).toBe(b.length)
     expect(a.length).toBeGreaterThan(100)
     expect(a.every((r, i) => r.x === b[i].x && r.z === b[i].z && r.d === b[i].d)).toBe(true)
-    expect(a.every((r) => Math.hypot(r.x, r.z) >= 2.6)).toBe(true)
+    expect(a.every((r) => Math.hypot(r.x, r.y, r.z) >= 2.6)).toBe(true)
+    for (const r of a.slice(0, 50)) {
+      const h = heightAtDir(r.up.x, r.up.y, r.up.z, 0.45)
+      const above = Math.hypot(r.x, r.y + PLANET_R, r.z) - PLANET_R - h
+      expect(Math.abs(above)).toBeLessThan(r.d) // partly buried, never floating
+    }
+  })
+  it('lie on every face of the moon (no gaps at the edges)', () => {
+    const corner = dirFromFace(0, FACE_SIZE / 2 - 2, FACE_SIZE / 2 - 2)
+    const p = { x: corner[0] * PLANET_R, y: corner[1] * PLANET_R - PLANET_R, z: corner[2] * PLANET_R }
+    const rocks = scatter(p).flat()
+    const faces = new Set(rocks.map((r) => faceOf(r.up.x, r.up.y, r.up.z)))
+    expect(faces.size).toBeGreaterThanOrEqual(3) // a cube corner: three faces meet
   })
 })
 

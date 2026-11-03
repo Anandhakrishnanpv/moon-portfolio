@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { STATIONS } from '../content/stations'
 import { useInteraction } from '../systems/interaction/interaction'
-import { bearing, formatDistance, view } from '../systems/interaction/view'
+import { formatDistance, view } from '../systems/interaction/view'
+import { STATION_POS } from '../experience/stations/stationPlace'
+import { arcDistance, bearingTo } from '../experience/world/planet'
 import { useReveal } from '../stores/reveal'
 
 const SPAN = 120 // degrees across the strip
@@ -40,14 +42,14 @@ export function Compass() {
       // Nearest first. On the strip: one row; a mark whose label would overlap a nearer one's shows only its
       // diamond. Off the strip: one arrow per side, at the edge, for the nearest station that way (with how
       // many more lie beyond it).
-      const order = STATIONS.map((s, i) => ({ s, i, d: Math.hypot(s.x - view.x, s.z - view.z) })).sort((a, b) => a.d - b.d)
+      const order = STATIONS.map((s, i) => ({ s, i, d: arcDistance(view.pos, STATION_POS[i]) })).sort((a, b) => a.d - b.d)
       const labels: number[] = []
       const edge = { [-1]: -1, [1]: -1 } as Record<number, number>
       const beyond = { [-1]: 0, [1]: 0 } as Record<number, number>
       for (const { s, i, d } of order) {
         const el = marks.current[i]
         if (!el) continue
-        const off = offset(bearing(view.x, view.z, s.x, s.z))
+        const off = offset(bearingTo(view.frame, view.pos, STATION_POS[i]))
         const dist = el.querySelector('i')
         if (dist) dist.textContent = formatDistance(d)
         // (Close to an edge counts as past it: a mark there would sit under the edge arrow.)

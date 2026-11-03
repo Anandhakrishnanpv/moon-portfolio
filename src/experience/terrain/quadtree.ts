@@ -1,61 +1,77 @@
 import { GPU } from '../../app/gpu'
+import { dirFromFace, PLANET_R } from './heightfield'
+
 /**
- * Level of detail: a fixed world-space quadtree over the map. A node splits while the camera is closer
- * than LOD_K × its size, down to MIN_SIZE; the leaves are the chunks to draw. Every chunk has the same
- * grid resolution, so near chunks (32 m) have ~0.5 m spacing and the farthest (4 km) ~64 m.
- * Keys are stable ("level:ix:iz"), so a chunk built once is reused while it stays in the set.
+ * Level of detail on the little moon: a quadtree on each of the six cube faces (equal-angle face
+ * coordinates, heightfield.ts). A node splits while the camera is closer than LOD_K × its size, down to
+ * MIN_SIZE; the leaves are the chunks to draw. Every chunk has the same grid resolution, so the nearest
+ * (≈23 m) have ~0.37 m spacing and a whole face (750 m) ~12 m. Ground beyond the horizon stays coarse.
+ * (Finer near chunks, 12 m at 0.18 m spacing, made 1.7 M terrain triangles and halved the frame rate on
+ * the reference GPU; the shader's relief carries the centimetre detail.)
+ * Keys are stable ("face:level:ix:iz"), so a chunk built once is reused while it stays in the set.
  */
 
-export const ROOT_SIZE = 16384 // m: the map is ±8 km around the start
-export const MIN_SIZE = 32
-// Cells per chunk side. Integrated graphics: 48 (44% fewer terrain vertices; near cells 0.67 m, still
-// finer than the craters it shows — the physics keeps its own 0.5 m grid).
+export const FACE_SIZE = (PLANET_R * Math.PI) / 2 // m: a face's side, in face coordinates (≈ 750 m)
+// Integrated graphics: fewer cells per chunk (48: 0.49 m spacing).
+export const MIN_SIZE = FACE_SIZE / 32
+// Cells per chunk side.
 export const RES = GPU.dedicated ? 64 : 48
-// How far each detail level reaches (× the chunk's size). Integrated graphics get a shorter reach — about
-// half the terrain triangles — the largest cost there (docs/PERFORMANCE.md); morphing hides the switch.
-export const LOD_K = GPU.dedicated ? 1.4 : 1.0
+// How far each detail level reaches (× the chunk's size).
+export const LOD_K = GPU.dedicated ? 1.5 : 1.2
 
 export interface Node {
   key: string
+  face: number
   level: number
   ix: number
   iz: number
-  x0: number
-  z0: number
+  /** Face coordinates (m) of the node's corner, and its side. */
+  u0: number
+  v0: number
   size: number
 }
 
-export function nodeAt(level: number, ix: number, iz: number): Node {
-  const size = ROOT_SIZE / 2 ** level
-  return { key: `${level}:${ix}:${iz}`, level, ix, iz, x0: -ROOT_SIZE / 2 + ix * size, z0: -ROOT_SIZE / 2 + iz * size, size }
+export function nodeAt(face: number, level: number, ix: number, iz: number): Node {
+  const size = FACE_SIZE / 2 ** level
+  return { key: `${face}:${level}:${ix}:${iz}`, face, level, ix, iz, u0: -FACE_SIZE / 2 + ix * size, v0: -FACE_SIZE / 2 + iz * size, size }
 }
 
 export function parseKey(key: string): Node {
-  const [l, i, j] = key.split(':').map(Number)
-  return nodeAt(l, i, j)
+  const [f, l, i, j] = key.split(':').map(Number)
+  return nodeAt(f, l, i, j)
 }
 
-/** The chunks to draw for a camera at (cx, cy, cz) (y: height above the local ground). */
+const d = [0, 0, 0]
+/** The chunks to draw for a camera at world (cx, cy, cz). */
 export function selectLeaves(cx: number, cy: number, cz: number): Node[] {
   const out: Node[] = []
+  // The camera relative to the centre, its distance and the angle to its horizon.
+  const px = cx,
+    py = cy + PLANET_R,
+    pz = cz
+  const pr = Math.hypot(px, py, pz)
+  const horizon = Math.acos(Math.min(1, PLANET_R / Math.max(pr, PLANET_R + 0.5))) + 0.12 // (+ ~60 m of relief)
   const visit = (n: Node) => {
-    const mx = n.x0 + n.size / 2,
-      mz = n.z0 + n.size / 2
-    // Distance to the node's square (0 inside it), with the camera's height counted in.
-    const ddx = Math.max(0, Math.abs(cx - mx) - n.size / 2),
-      ddz = Math.max(0, Math.abs(cz - mz) - n.size / 2)
-    const d = Math.hypot(ddx, ddz, Math.max(0, cy))
-    if (n.size > MIN_SIZE && d < n.size * LOD_K) {
-      for (let k = 0; k < 4; k++) visit(nodeAt(n.level + 1, n.ix * 2 + (k & 1), n.iz * 2 + (k >> 1)))
+    dirFromFace(n.face, n.u0 + n.size / 2, n.v0 + n.size / 2, d)
+    const wx = d[0] * PLANET_R,
+      wy = d[1] * PLANET_R,
+      wz = d[2] * PLANET_R
+    const half = n.size * 0.75 // (≈ the chunk's radius)
+    const dist = Math.max(0, Math.hypot(px - wx, py - wy, pz - wz) - half)
+    // Beyond the horizon (seen from the camera): never split, it can't be seen up close.
+    const ang = Math.acos(Math.max(-1, Math.min(1, (px * d[0] + py * d[1] + pz * d[2]) / pr)))
+    const hidden = ang - half / PLANET_R > horizon
+    if (n.size > MIN_SIZE * 1.01 && !hidden && dist < n.size * LOD_K) {
+      for (let k = 0; k < 4; k++) visit(nodeAt(n.face, n.level + 1, n.ix * 2 + (k & 1), n.iz * 2 + (k >> 1)))
     } else out.push(n)
   }
-  visit(nodeAt(0, 0, 0))
+  for (let f = 0; f < 6; f++) visit(nodeAt(f, 0, 0, 0))
   return out
 }
 
 /** Is node a an ancestor of node b (or b itself)? */
 export function contains(a: Node, b: Node): boolean {
-  if (b.level < a.level) return false
+  if (a.face !== b.face || b.level < a.level) return false
   const s = 2 ** (b.level - a.level)
   return Math.floor(b.ix / s) === a.ix && Math.floor(b.iz / s) === a.iz
 }

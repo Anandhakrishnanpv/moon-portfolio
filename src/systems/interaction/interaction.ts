@@ -1,5 +1,7 @@
+import * as THREE from 'three'
 import { create } from 'zustand'
 import { DISCOVER_RADIUS, INTERACT_RADIUS, STATIONS } from '../../content/stations'
+import { STATION_POS } from '../../experience/stations/stationPlace'
 
 /**
  * Interaction: what the rover is near, what has been discovered, and which panel is open.
@@ -11,12 +13,11 @@ import { DISCOVER_RADIUS, INTERACT_RADIUS, STATIONS } from '../../content/statio
 export interface Interactable {
   id: string
   label: string
-  x: number
-  z: number
+  pos: THREE.Vector3 // world
   radius: number
 }
 
-export const INTERACTABLES: Interactable[] = STATIONS.map((s) => ({ id: s.id, label: s.title, x: s.x, z: s.z, radius: INTERACT_RADIUS }))
+export const INTERACTABLES: Interactable[] = STATIONS.map((s, i) => ({ id: s.id, label: s.title, pos: STATION_POS[i], radius: INTERACT_RADIUS }))
 
 const STORAGE_KEY = 'moon_poto.discovered'
 function loadDiscovered(): string[] {
@@ -39,8 +40,8 @@ interface InteractionState {
   nearby: string | null // the interactable in reach, if any
   open: string | null // the one whose panel is open
   discovered: string[] // remembered on this device
-  /** Feeds the rover's position: updates `nearby` and discoveries. */
-  update: (x: number, z: number) => void
+  /** Feeds the rover's position (world): updates `nearby` and discoveries. */
+  update: (p: THREE.Vector3) => void
   interact: () => void
   close: () => void
 }
@@ -49,13 +50,13 @@ export const useInteraction = create<InteractionState>((set, get) => ({
   nearby: null,
   open: null,
   discovered: loadDiscovered(),
-  update: (x, z) => {
+  update: (p) => {
     const s = get()
     let nearby: string | null = null,
       best = Infinity
     let discovered = s.discovered
     for (const it of INTERACTABLES) {
-      const d = Math.hypot(it.x - x, it.z - z)
+      const d = it.pos.distanceTo(p)
       if (d < it.radius && d < best) {
         best = d
         nearby = it.id
@@ -73,8 +74,3 @@ export const useInteraction = create<InteractionState>((set, get) => ({
     if (get().open) set({ open: null })
   },
 }))
-
-/** Distance (m) and bearing (rad, counter-clockwise from +x, as the rover's heading) to an interactable. */
-export function relative(it: Interactable, x: number, z: number) {
-  return { distance: Math.hypot(it.x - x, it.z - z), bearing: Math.atan2(-(it.z - z), it.x - x) }
-}

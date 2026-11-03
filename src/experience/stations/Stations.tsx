@@ -4,8 +4,10 @@ import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { STATIONS, type StationDef } from '../../content/stations'
-import { heightAt } from '../terrain/heightfield'
 import { EARTH_DIR, SUN_DIR } from '../world/constants'
+import { groundPoint } from '../world/planet'
+import { STATION_POS, STATION_QUAT, STATION_FRAME, stationLocal } from './stationPlace'
+import { HoloAstronaut } from './HoloAstronaut'
 import { useInteraction } from '../../systems/interaction/interaction'
 import { stationGlow } from './stationGlow'
 
@@ -13,7 +15,10 @@ import { stationGlow } from './stationGlow'
  * The stations: small surface instrument packages in the manner of the Apollo surface experiments, one
  * per portfolio section. Each has a gold-foil base, a white electronics box, a solar panel turned square
  * to the Sun, a mast with a small dish aimed at Earth, and a beacon. A beam of light rises from it, seen
- * from afar so it can be found, fading as the rover arrives. Solid: the rover can't drive through it.
+ * from afar so it can be found, fading as the rover arrives, and a holographic astronaut guide
+ * (HoloAstronaut.tsx) powers up beside it as the rover nears. Solid: the rover can't drive through it.
+ * Each stands upright on the little moon in its own local frame (stationPlace.ts); the Sun and Earth are
+ * where they stand over every place (the sky turns with the rover: world/skyFrame.ts).
  */
 export function Stations() {
   const mats = useMemo(
@@ -38,7 +43,6 @@ export function Stations() {
 type Mats = Record<'foil' | 'white' | 'cells' | 'steel' | 'beacon', THREE.Material>
 
 function Station({ def, index, mats }: { def: StationDef; index: number; mats: Mats }) {
-  const y = useMemo(() => heightAt(def.x, def.z, 0.45), [def])
   // Facing: the panel square to the Sun, the dish at Earth (both fixed in the sky at the epoch).
   const sunYaw = Math.atan2(-SUN_DIR.z, SUN_DIR.x)
   const panelTilt = Math.asin(SUN_DIR.y) // from vertical: the Sun is 13° up, so nearly upright
@@ -51,7 +55,7 @@ function Station({ def, index, mats }: { def: StationDef; index: number; mats: M
     if (beacon.current) beacon.current.scale.setScalar(t < 0.18 ? 1 : 0.35)
   })
   return (
-    <group position={[def.x, y, def.z]}>
+    <group position={STATION_POS[index]} quaternion={STATION_QUAT[index]}>
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[0.7, 0.5, 0.55]} position={[0, 0.5, 0]} />
         <CuboidCollider args={[0.08, 1.2, 0.08]} position={[-0.45, 1.2, 0.35]} />
@@ -84,10 +88,11 @@ function Station({ def, index, mats }: { def: StationDef; index: number; mats: M
       <mesh ref={beacon} material={mats.beacon} position={[-0.45, 2.48, 0.35]}>
         <sphereGeometry args={[0.05, 12, 8]} />
       </mesh>
-      <Beam id={def.id} index={index} x={def.x} z={def.z} />
+      <Beam id={def.id} index={index} />
+      <HoloAstronaut index={index} />
       {def.landmark && (
         <Suspense fallback={null}>
-          <Landmark def={def} />
+          <Landmark def={def} index={index} />
         </Suspense>
       )}
     </group>
@@ -95,7 +100,7 @@ function Station({ def, index, mats }: { def: StationDef; index: number; mats: M
 }
 
 /** A tall beam of light to find the station by: visible from far, fading out as the rover arrives. */
-function Beam({ id, index, x, z }: { id: string; index: number; x: number; z: number }) {
+function Beam({ id, index }: { id: string; index: number }) {
   const mesh = useRef<THREE.Mesh>(null)
   const discovered = useInteraction((s) => s.discovered.includes(id))
   const mat = useMemo(
@@ -119,7 +124,7 @@ void main() {
   )
   useFrame(({ clock, camera }) => {
     // Never thinner than ~2 px on screen, so it can be seen across the plain.
-    const d = Math.hypot(camera.position.x - x, camera.position.z - z)
+    const d = camera.position.distanceTo(STATION_POS[index])
     if (mesh.current) mesh.current.scale.set(Math.max(1, (d * 0.0025) / 0.18), 1, Math.max(1, (d * 0.0025) / 0.18))
     mat.uniforms.uTime.value = clock.elapsedTime
     mat.uniforms.uFade.value = stationGlow.beam[index] ?? 1
@@ -137,7 +142,7 @@ void main() {
  * set level on the lowest ground under its footprint, solid, casting and receiving shadows. Its position
  * is relative to the station (this group sits at the station's centre).
  */
-function Landmark({ def }: { def: StationDef }) {
+function Landmark({ def, index }: { def: StationDef; index: number }) {
   const lm = def.landmark!
   const { scene } = useGLTF(lm.url)
   const { model, scale, half, ground } = useMemo(() => {
@@ -156,9 +161,10 @@ function Landmark({ def }: { def: StationDef }) {
     const size = box.getSize(new THREE.Vector3())
     const scale = lm.height / size.y
     const half = size.clone().multiplyScalar(scale / 2)
-    // Level on the lowest ground under its footprint (legs may sink a little into the regolith, as they would).
-    const wx = def.x + lm.offset[0],
-      wz = def.z + lm.offset[1]
+    // Level on the lowest ground under its footprint (legs may sink a little into the regolith, as they
+    // would): heights measured up the station's own vertical, from the station.
+    const f = STATION_FRAME[index]
+    const g = new THREE.Vector3()
     let ground = Infinity
     for (const [a, b] of [
       [0, 0],
@@ -166,14 +172,15 @@ function Landmark({ def }: { def: StationDef }) {
       [1, -1],
       [-1, 1],
       [-1, -1],
-    ])
-      ground = Math.min(ground, heightAt(wx + a * half.x, wz + b * half.z, 0.45))
+    ]) {
+      groundPoint(stationLocal(index, lm.offset[0] + a * half.x, 0, lm.offset[1] + b * half.z), g)
+      ground = Math.min(ground, g.sub(STATION_POS[index]).dot(f.up))
+    }
     model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)
     return { model, scale, half, ground }
-  }, [scene, lm, def.x, def.z])
-  const stationY = heightAt(def.x, def.z, 0.45)
+  }, [scene, lm, index])
   return (
-    <group position={[lm.offset[0], ground - stationY, lm.offset[1]]} rotation={[0, lm.yaw, 0]}>
+    <group position={[lm.offset[0], ground, lm.offset[1]]} rotation={[0, lm.yaw, 0]}>
       <group scale={scale}>
         <primitive object={model} />
       </group>

@@ -7,6 +7,7 @@ import type { RoverPose } from '../../experience/rover/RoverVehicle'
 import { view } from './view'
 import { stationGlow, stationUniforms } from '../../experience/stations/stationGlow'
 import { STATIONS } from '../../content/stations'
+import { STATION_POS } from '../../experience/stations/stationPlace'
 import * as THREE from 'three'
 
 /**
@@ -35,23 +36,28 @@ export function InteractionSystem({ pose }: { pose: React.RefObject<RoverPose> }
     const p = pose.current
     if (!p.ready) return
     if (stage === 'done') {
-      useInteraction.getState().update(p.position.x, p.position.z)
+      useInteraction.getState().update(p.position)
     }
     // For the compass: the camera's heading and where the rover is.
     camera.getWorldDirection(fwd.current)
-    view.heading = ((Math.atan2(fwd.current.x, -fwd.current.z) * 180) / Math.PI + 360) % 360
-    view.x = p.position.x
-    view.z = p.position.z
+    const f = p.frame
+    view.heading = ((Math.atan2(fwd.current.dot(f.east), -fwd.current.dot(f.south)) * 180) / Math.PI + 360) % 360
+    view.pos.copy(p.position)
+    view.frame.up.copy(f.up)
+    view.frame.east.copy(f.east)
+    view.frame.south.copy(f.south)
     view.ready = stage === 'done'
     // Stations: the beam fades as the rover arrives; the ring on the ground brightens and, once in
     // reach, pulses gently.
     const nearby = useInteraction.getState().nearby
     STATIONS.forEach((s, i) => {
-      const d = Math.hypot(s.x - p.position.x, s.z - p.position.z)
+      const d = STATION_POS[i].distanceTo(p.position)
       stationGlow.beam[i] = THREE.MathUtils.smoothstep(d, 12, 45)
       const near = 1 - THREE.MathUtils.smoothstep(d, 12, 30)
+      // The holographic astronaut comes up as the rover nears (stations/HoloAstronaut.tsx).
+      stationGlow.holo[i] = stage === 'done' ? 1 - THREE.MathUtils.smoothstep(d, 18, 34) : 0
       const pulse = nearby === s.id ? 0.75 + 0.25 * Math.sin(clock.elapsedTime * 3) : 0.55
-      stationUniforms.uStations.value[i].w = stage === 'done' ? near * pulse : 0
+      stationUniforms.uStationGlow.value[i] = stage === 'done' ? near * pulse : 0
     })
   })
   return null

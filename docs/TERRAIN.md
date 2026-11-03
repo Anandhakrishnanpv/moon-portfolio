@@ -1,5 +1,9 @@
 # Lunar surface
 
+> Since 2026-11-03 the world is a small sphere 3 km round: see docs/PLANET.md. The crater model below
+> still applies, laid on the six faces of a cube (`heightAtDir`); the curvature notes describe the old
+> flat map.
+
 The surface is a pure function of position, `heightAt(x, z, minFeature)` in
 `src/experience/terrain/heightfield.ts`. The terrain meshes, the baked sun shadows, the rock scatter and
 (from Phase 4) the rover physics all read it, so what you see is what you drive on.

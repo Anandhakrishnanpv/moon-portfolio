@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { dirOf, frameAt } from '../world/planet'
 
 /**
  * Wheel tracks: where the wheels have pressed into the regolith, kept in a texture laid over the ground
@@ -8,6 +9,10 @@ import * as THREE from 'three'
  *
  * The map is centred on the rover and re-centred (its contents shifted) as the rover drives, so the
  * tracks stay laid where they were made. Tracks older than the map's reach are forgotten.
+ *
+ * On the little moon the map lies on the ground's tangent plane at its centre O (axes e1, e2 along the
+ * ground). When it re-centres, its axes are carried over the surface with it (parallel transport), so the
+ * old tracks stay put: within the map's 40 m reach the plane and the curved ground differ by centimetres.
  */
 
 export const TRACK_SIZE = 80 // m
@@ -17,7 +22,9 @@ const RECENTER = 14 // m from the centre before the map shifts
 /** Shared with the terrain material (read in its shader). */
 export const trackUniforms = {
   uTrack: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) as THREE.Texture },
-  uTrackOrigin: { value: new THREE.Vector2(-1e6, -1e6) }, // world x,z of the map's corner
+  uTrackO: { value: new THREE.Vector3(0, -1e6, 0) }, // the map's centre (world)
+  uTrackE1: { value: new THREE.Vector3(1, 0, 0) }, // its axes along the ground
+  uTrackE2: { value: new THREE.Vector3(0, 0, 1) },
   uTrackSize: { value: TRACK_SIZE },
 }
 trackUniforms.uTrack.value.needsUpdate = true
@@ -28,6 +35,7 @@ const fullQuad = () => {
   return g
 }
 
+/** A stamp, in map coordinates (m along e1 and e2 from the map's centre). */
 export interface Stamp {
   x: number
   z: number
@@ -41,7 +49,13 @@ export interface Stamp {
 export class TrackMap {
   private rts: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]
   private cur = 0
-  readonly origin = new THREE.Vector2()
+  readonly origin = new THREE.Vector2(-TRACK_SIZE / 2, -TRACK_SIZE / 2) // the corner, in map coordinates
+  readonly O = new THREE.Vector3()
+  readonly e1 = new THREE.Vector3(1, 0, 0)
+  readonly e2 = new THREE.Vector3(0, 0, 1)
+  private up = new THREE.Vector3(0, 1, 0)
+  private tmp = new THREE.Vector3()
+  private rot = new THREE.Quaternion()
   private scene = new THREE.Scene()
   private camera = new THREE.Camera()
   private stamps: THREE.InstancedMesh
@@ -120,14 +134,22 @@ void main() {
     return this.rts[this.cur]
   }
 
-  /** Keeps the map centred near (x, z); call before stamping. */
-  follow(gl: THREE.WebGLRenderer, x: number, z: number) {
+  /** Map coordinates (m along e1, e2 from the centre) of world point p. */
+  coords(p: THREE.Vector3, out: THREE.Vector2) {
+    this.tmp.copy(p).sub(this.O)
+    return out.set(this.tmp.dot(this.e1), this.tmp.dot(this.e2))
+  }
+
+  /** Keeps the map centred near world point p; call before stamping. */
+  follow(gl: THREE.WebGLRenderer, p: THREE.Vector3) {
     const texel = TRACK_SIZE / RES
-    const ox = Math.round((x - TRACK_SIZE / 2) / texel) * texel,
-      oz = Math.round((z - TRACK_SIZE / 2) / texel) * texel
     if (!this.started) {
       this.started = true
-      this.origin.set(ox, oz)
+      const f = frameAt(p)
+      this.O.copy(p)
+      this.e1.copy(f.east)
+      this.e2.copy(f.south)
+      this.up.copy(f.up)
       this.clear(gl)
       // Compile both shaders now (at load), not on the first stamp or shift mid-drive (a visible freeze).
       // (Into the map's own target: a shader drawn off-screen is a different program from on-screen.)
@@ -136,16 +158,31 @@ void main() {
       gl.compile(this.scene, this.camera)
       gl.compile(this.copyScene, this.camera)
       gl.setRenderTarget(prev)
-    } else if (Math.abs(x - (this.origin.x + TRACK_SIZE / 2)) > RECENTER || Math.abs(z - (this.origin.y + TRACK_SIZE / 2)) > RECENTER) {
-      const prev = this.target
-      this.cur = 1 - this.cur
-      this.copyMat.uniforms.uPrev.value = prev.texture
-      this.copyMat.uniforms.uShift.value.set((ox - this.origin.x) / TRACK_SIZE, (oz - this.origin.y) / TRACK_SIZE)
-      this.render(gl, this.copyScene)
-      this.origin.set(ox, oz)
+    } else {
+      this.tmp.copy(p).sub(this.O)
+      const s = this.tmp.dot(this.e1),
+        t = this.tmp.dot(this.e2)
+      if (Math.abs(s) > RECENTER || Math.abs(t) > RECENTER) {
+        // Shift by whole texels (no blurring), then carry the axes over the surface to the new centre.
+        const ds = Math.round(s / texel) * texel,
+          dt = Math.round(t / texel) * texel
+        const prev = this.target
+        this.cur = 1 - this.cur
+        this.copyMat.uniforms.uPrev.value = prev.texture
+        this.copyMat.uniforms.uShift.value.set(ds / TRACK_SIZE, dt / TRACK_SIZE)
+        this.render(gl, this.copyScene)
+        this.O.addScaledVector(this.e1, ds).addScaledVector(this.e2, dt)
+        const up = dirOf(this.O, this.tmp)
+        this.rot.setFromUnitVectors(this.up, up)
+        this.up.copy(up)
+        this.e1.applyQuaternion(this.rot)
+        this.e2.applyQuaternion(this.rot)
+      }
     }
     trackUniforms.uTrack.value = this.target.texture
-    trackUniforms.uTrackOrigin.value.copy(this.origin)
+    trackUniforms.uTrackO.value.copy(this.O)
+    trackUniforms.uTrackE1.value.copy(this.e1)
+    trackUniforms.uTrackE2.value.copy(this.e2)
   }
 
   /** Presses this frame's wheel stamps into the map. */

@@ -7,8 +7,8 @@ import { Rover, ROVER_SCALE, type RoverRig } from './Rover'
 import { CHASSIS_COLLIDERS } from './chassis'
 import { createVehicle, drive, staticSag, VEHICLE, type DriveState, type WheelDef } from './vehicle'
 import { GroundTracker } from '../physics/groundPatch'
-import { heightAt } from '../terrain/heightfield'
 import { MOON_GRAVITY } from '../world/constants'
+import { chartPoint, frameAt, headingAt, newFrame } from '../world/planet'
 import { controls } from '../../systems/input/controls'
 import { useDrive } from '../../stores/drive'
 import { RigAnimator } from './rig/RigAnimator'
@@ -20,12 +20,8 @@ import { Autopilot, useAutodrive } from '../../systems/autodrive/autopilot'
 import { roverDust } from './roverMaterials'
 import { updateRoverAudio } from '../../systems/audio/roverAudio'
 
-export interface RoverPose {
-  position: THREE.Vector3 // the rover's origin (ground under its middle), interpolated for rendering
-  heading: number // yaw (rad), 0 = facing +x
-  speed: number // m/s along its heading
-  ready: boolean // the rover is in the world (its pose is real)
-}
+import type { RoverPose } from './pose'
+export type { RoverPose }
 
 /**
  * The drivable rover: a Rapier rigid body (the chassis) carried by a six-wheel ray-cast vehicle
@@ -41,7 +37,16 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   const onRig = useCallback((r: RoverRig) => setRig(r), [])
   // The dish, the camera mast and the astronaut's hands (Phase 5).
   const animator = useMemo(() => (rig ? new RigAnimator(rig, ROVER_SCALE) : null), [rig])
-  const spawnY = useMemo(() => heightAt(start[0], start[1], 0.45) + 0.25, [start])
+  // Spawn: on the ground at the start (chart position: metres east and south of the landing point),
+  // a little above it, upright in the local frame and facing `heading`.
+  const spawn = useMemo(() => {
+    const p = chartPoint(start[0], start[1], 0.35)
+    const f = frameAt(p)
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.east, f.up, f.south)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading))
+    return { p, q }
+    // (start is read by value)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start[0], start[1], heading])
 
   // The physics ground, following the rover (built before the first physics step, which waits a frame).
   const ground = useRef<GroundTracker | null>(null)
@@ -49,7 +54,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     // The next patch is computed in a worker while driving (it costs ~170 ms: done here, it stuttered).
     const worker = new Worker(new URL('../physics/patch.worker.ts', import.meta.url), { type: 'module' })
     const g = new GroundTracker(rapier as typeof RAPIER, world as unknown as RAPIER.World, true, worker)
-    g.update(start[0], start[1])
+    g.update(chartPoint(start[0], start[1]))
     ground.current = g
     return () => {
       ground.current = null
@@ -96,16 +101,16 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     }
     const p = b.translation()
     const lv = b.linvel()
-    ground.current.update(p.x, p.z, lv.x, lv.z)
+    ground.current.update(p, lv)
     // Autodrive (Q) drives the ORBIT circuit until any driving key takes over.
     const auto = useAutodrive.getState()
     if (auto.on && controls.driving()) auto.set(false)
-    const q = b.rotation(),
-      fx = 1 - 2 * (q.y * q.y + q.z * q.z),
-      fz = 2 * (q.x * q.z - q.w * q.y)
+    const q = b.rotation()
+    pv.set(p.x, p.y, p.z)
+    pf.set(1, 0, 0).applyQuaternion(pq.set(q.x, q.y, q.z, q.w))
     const input =
       auto.on && !controls.locked()
-        ? pilot.drive(p.x, p.z, Math.atan2(-fz, fx), s.vc.currentVehicleSpeed(), w.timestep)
+        ? pilot.drive(pv, headingAt(frameAt(pv, pfr), pf), s.vc.currentVehicleSpeed(), w.timestep)
         : { throttle: controls.throttle(), steer: controls.steer(), turbo: controls.turbo(), brake: controls.brake() }
     roverInput.throttle = input.throttle
     roverInput.brake = input.brake
@@ -115,6 +120,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   })
 
   const pilot = useMemo(() => new Autopilot(), [])
+  const [pv, pf, pq, pfr] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), newFrame()] as const, [])
   useEffect(
     () =>
       controls.onPress((a) => {
@@ -152,7 +158,9 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     f.getWorldPosition(pose.current.position)
     f.getWorldQuaternion(q)
     fwd.set(1, 0, 0).applyQuaternion(q)
-    pose.current.heading = Math.atan2(-fwd.z, fwd.x)
+    const fr = frameAt(pose.current.position, pose.current.frame)
+    pose.current.heading = headingAt(fr, fwd)
+    pose.current.forward.copy(fwd).addScaledVector(fr.up, -fwd.dot(fr.up)).normalize()
     pose.current.speed = s.vc.currentVehicleSpeed()
     pose.current.ready = true
     setSpeed(pose.current.speed, controls.turbo())
@@ -163,8 +171,8 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     <RigidBody
       ref={body}
       colliders={false}
-      position={[start[0], spawnY, start[1]]}
-      rotation={[0, heading, 0]}
+      position={spawn.p.toArray()}
+      quaternion={spawn.q.toArray() as [number, number, number, number]}
       ccd
       canSleep={false}
       linearDamping={0}

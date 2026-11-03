@@ -1,30 +1,40 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
+import * as THREE from 'three'
 import { buildGroundPatch, PATCH_SIZE } from '../src/experience/physics/groundPatch'
-import { heightAt } from '../src/experience/terrain/heightfield'
+import { heightAtDir, PLANET_R } from '../src/experience/terrain/heightfield'
+import { chartPoint } from '../src/experience/world/planet'
 
 beforeAll(async () => {
   await RAPIER.init()
 })
 
 describe('physics ground', () => {
-  it('matches the drawn terrain: a ray down hits heightAt within a few centimetres', () => {
-    const world = new RAPIER.World({ x: 0, y: -1.62, z: 0 })
-    const patch = buildGroundPatch(RAPIER, world, 13, -21)
-    world.step()
-    let worst = 0
-    for (let k = 0; k < 200; k++) {
-      // Points across the patch, away from its edges, avoiding rock colliders by using the heightfield only.
-      const x = patch.cx + Math.sin(k * 12.9898) * 0.5 * (PATCH_SIZE - 4)
-      const z = patch.cz + Math.cos(k * 78.233) * 0.5 * (PATCH_SIZE - 4)
-      const ray = new RAPIER.Ray({ x, y: 500, z }, { x: 0, y: -1, z: 0 })
-      const hit = world.castRay(ray, 1000, true, undefined, undefined, undefined, undefined, (c) => c.handle === patch.colliders[0].handle)
-      expect(hit).not.toBeNull()
-      const y = 500 - hit!.timeOfImpact
-      worst = Math.max(worst, Math.abs(y - heightAt(x, z, 0.45)))
-    }
-    // Between samples the field is linear while heightAt is curved: allow a few cm.
-    expect(worst).toBeLessThan(0.06)
-    world.free()
-  })
+  // On top of the moon, and partway round it (where the patch is tilted to the local vertical).
+  for (const [name, at] of [
+    ['on top', chartPoint(13, -21)],
+    ['a third of the way round', chartPoint(700, 300)],
+  ] as const)
+    it(`matches the drawn terrain ${name}: a ray toward the centre hits the ground within a few cm`, () => {
+      const world = new RAPIER.World({ x: 0, y: 0, z: 0 })
+      const patch = buildGroundPatch(RAPIER, world, at, false)
+      world.step()
+      let worst = 0
+      const c = new THREE.Vector3(0, -PLANET_R, 0)
+      for (let k = 0; k < 200; k++) {
+        // Points across the patch, away from its edges.
+        const s = Math.sin(k * 12.9898) * 0.5 * (PATCH_SIZE - 6),
+          t = Math.cos(k * 78.233) * 0.5 * (PATCH_SIZE - 6)
+        const dir = patch.c.clone().sub(c).normalize().multiplyScalar(PLANET_R).addScaledVector(patch.f.east, s).addScaledVector(patch.f.south, t).normalize()
+        const from = c.clone().addScaledVector(dir, PLANET_R + 200)
+        const ray = new RAPIER.Ray(from, { x: -dir.x, y: -dir.y, z: -dir.z })
+        const hit = world.castRay(ray, 400, true, undefined, undefined, undefined, undefined, (cl) => cl.handle === patch.colliders[0].handle)
+        expect(hit).not.toBeNull()
+        const r = PLANET_R + 200 - hit!.timeOfImpact
+        worst = Math.max(worst, Math.abs(r - (PLANET_R + heightAtDir(dir.x, dir.y, dir.z, 0.45))))
+      }
+      // Between samples the field is linear while the ground is curved: allow a few cm.
+      expect(worst).toBeLessThan(0.08)
+      world.free()
+    })
 })

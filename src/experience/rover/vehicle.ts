@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
+import { PLANET_R } from '../terrain/heightfield'
 
 /**
  * The rover as a six-wheel ray-cast vehicle (Rapier's DynamicRayCastVehicleController): a rigid chassis
@@ -15,37 +16,40 @@ import type RAPIER from '@dimforge/rapier3d-compat'
  *  - Anti-roll bars link each axle's left and right springs: flat through turns, still free over rocks.
  *  - Long-travel suspension (22 cm) that soaks up bumps, firmer on rebound so it doesn't pogo.
  *  - Quick, speed-sensitive four-wheel steering; drive force fades in near top speed.
+ *  - The moon is a little sphere: gravity pulls toward its centre (applied here each step; the physics
+ *    world itself has none), and "level" means square to the local vertical.
  */
 export const GRIP_GRAVITY = 4.2 // m/s²: effective gravity while the wheels are on the ground
-const AIR = { level: 6, damp: 3 } // air control: rad/s² per unit tilt toward level, 1/s damping of roll and pitch
+const AIR = { level: 6, damp: 3 }
+const MOON_G = 1.62 // m/s² // air control: rad/s² per unit tilt toward level, 1/s damping of roll and pitch
 
 export const VEHICLE = {
-  mass: 450, // kg: the rover with its payload and a suited astronaut
-  wheelRadius: 0.215, // m (the model's wheels, 0.43 m across)
-  restLength: 0.3, // m: suspension rest length
-  maxTravel: 0.22, // m: long travel, so the wheels follow the ground and the body stays level
-  stiffness: 10, // suspension spring, per unit chassis mass (Rapier/Bullet convention): sag ≈ 7 cm
-  compression: 2.4, // damping while compressing (takes the hit)
-  relaxation: 3.4, // damping while extending (firmer: no pogoing)
+  mass: 620, // kg: the rover (drawn 3.6 m long) with its payload and a suited astronaut
+  wheelRadius: 0.28, // m (the model's wheels, 0.56 m across)
+  restLength: 0.39, // m: suspension rest length
+  maxTravel: 0.29, // m: long travel, so the wheels follow the ground and the body stays level
+  stiffness: 8, // suspension spring, per unit chassis mass (Rapier/Bullet convention): sag ≈ 9 cm
+  compression: 2.2, // damping while compressing (takes the hit)
+  relaxation: 3.2, // damping while extending (firmer: no pogoing)
   frictionSlip: 1.5, // longitudinal grip
   sideStiffness: 1.3,
   maxSteer: 0.55, // rad, corner wheels
   steerRate: 3.2, // rad/s the steering can move
-  engine: 230, // N per wheel: ~3 m/s²
-  turboEngine: 300,
+  engine: 315, // N per wheel: ~3 m/s²
+  turboEngine: 410,
   topSpeed: 7, // m/s (25 km/h)
   turboSpeed: 10, // m/s (36 km/h)
   reverseSpeed: 3,
   // Braking goes through the wheels' drive force, which Rapier limits by traction like any wheel force
   // (its own wheel brake isn't traction-limited: it stopped the rover abruptly and flipped it).
-  brake: 330, // N per wheel (Space): ~4.4 m/s²
-  rolling: 22, // N per wheel when coasting: wheel and drive losses (no air drag on the Moon)
-  hold: 140, // Rapier wheel brake at a standstill: the motors hold the rover on a slope
+  brake: 450, // N per wheel (Space): ~4.4 m/s²
+  rolling: 30, // N per wheel when coasting: wheel and drive losses (no air drag on the Moon)
+  hold: 190, // Rapier wheel brake at a standstill: the motors hold the rover on a slope
   // The sideways acceleration the steering lock is limited to at speed, under the tipping point (with
   // the grip force and the anti-roll bars, ~3.4 m/s²).
   lateralGrip: 2.8,
-  antiRoll: 3500, // N per m of left/right spring difference, per axle
-  wheelbase: 2.36, // m, front to rear axle
+  antiRoll: 4800, // N per m of left/right spring difference, per axle
+  wheelbase: 3.07, // m, front to rear axle
 }
 
 export interface WheelDef {
@@ -108,14 +112,33 @@ export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
   // its velocity swings off its heading (a landing from a hop, a turn taken too fast).
   const body = vc.chassis()
   const q = body.rotation(),
-    lv = body.linvel()
-  const fx = 1 - 2 * (q.y * q.y + q.z * q.z),
-    fz = 2 * (q.x * q.z - q.w * q.y) // chassis forward, on the ground
-  const speed = Math.hypot(lv.x, lv.z)
+    lv = body.linvel(),
+    bp = body.translation()
+  // The local vertical, and the chassis forward and velocity along the ground (square to it).
+  const ul = Math.hypot(bp.x, bp.y + PLANET_R, bp.z)
+  const ux = bp.x / ul,
+    uy = (bp.y + PLANET_R) / ul,
+    uz = bp.z / ul
+  let fx = 1 - 2 * (q.y * q.y + q.z * q.z),
+    fy = 2 * (q.x * q.y + q.w * q.z),
+    fz = 2 * (q.x * q.z - q.w * q.y) // chassis forward (world)
+  const fu = fx * ux + fy * uy + fz * uz
+  fx -= fu * ux
+  fy -= fu * uy
+  fz -= fu * uz
+  const vu = lv.x * ux + lv.y * uy + lv.z * uz
+  const gx = lv.x - vu * ux,
+    gy = lv.y - vu * uy,
+    gz = lv.z - vu * uz
+  const speed = Math.hypot(gx, gy, gz)
   let slip = 0
   if (speed > 1.5 && Math.abs(v) > 0.5) {
-    // Signed angle from heading to velocity, positive when the velocity points to the rover's left.
-    slip = Math.atan2(fx * -lv.z + fz * lv.x, fx * lv.x + fz * lv.z) * Math.sign(v)
+    // Signed angle from heading to velocity, positive when the velocity points to the rover's left
+    // (counter-clockwise about the local vertical).
+    const cx = fy * gz - fz * gy,
+      cy = fz * gx - fx * gz,
+      cz = fx * gy - fy * gx
+    slip = Math.atan2(cx * ux + cy * uy + cz * uz, fx * gx + fy * gy + fz * gz) * Math.sign(v)
     if (v < 0) slip = Math.atan2(Math.sin(slip + Math.PI), Math.cos(slip + Math.PI))
   }
   const assist = Math.abs(slip) > 0.08 ? Math.max(-VEHICLE.maxSteer, Math.min(VEHICLE.maxSteer, slip * 1.2)) : 0
@@ -160,23 +183,43 @@ function groundForces(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
   let on = 0
   for (let i = 0; i < wheels.length; i++) if (vc.wheelIsInContact(i)) on++
   const q = body.rotation()
+  // Gravity, toward the moon's centre (the physics world has none of its own).
+  const bp = body.translation()
+  const gl = Math.hypot(bp.x, bp.y + PLANET_R, bp.z)
+  const lx = bp.x / gl,
+    ly = (bp.y + PLANET_R) / gl,
+    lz = bp.z / gl
+  const gj = -m * MOON_G * dt
+  body.applyImpulse({ x: lx * gj, y: ly * gj, z: lz * gj }, true)
   // Chassis up (the grip force acts along it, as a ground-normal load would).
   const ux = 2 * (q.x * q.y - q.w * q.z),
     uy = 1 - 2 * (q.x * q.x + q.z * q.z),
     uz = 2 * (q.y * q.z + q.w * q.x)
   if (on < 3) {
     // Air control: off the ground (a jump off a crest), roll and pitch are damped and eased back toward
-    // level, as a driver balances a jump; yaw is left alone. Lands on its wheels instead of tumbling.
+    // level (square to the local vertical), as a driver balances a jump; spin about the vertical is left
+    // alone. Lands on its wheels instead of tumbling.
     const w = body.angvel()
-    const ax = -uz, // chassis up × world up: the axis that levels it (|·| = sin of the tilt)
-      az = ux
+    // chassis up × local up: the axis that levels it (|·| = sin of the tilt)
+    const ax = uy * lz - uz * ly,
+      ay = uz * lx - ux * lz,
+      az = ux * ly - uy * lx
     const k = on === 0 ? 1 : 0.5
     const damp = Math.max(0, 1 - AIR.damp * k * dt)
-    body.setAngvel({ x: w.x * damp + ax * AIR.level * k * dt, y: w.y, z: w.z * damp + az * AIR.level * k * dt }, true)
+    const wv = w.x * lx + w.y * ly + w.z * lz // (the spin about the vertical is kept)
+    const s = AIR.level * k * dt
+    body.setAngvel(
+      {
+        x: lx * wv + (w.x - lx * wv) * damp + ax * s,
+        y: ly * wv + (w.y - ly * wv) * damp + ay * s,
+        z: lz * wv + (w.z - lz * wv) * damp + az * s,
+      },
+      true,
+    )
   }
   if (on === 0) return
-  if (uy > 0.3) {
-    const j = -m * (GRIP_GRAVITY - 1.62) * (on / wheels.length) * dt
+  if (ux * lx + uy * ly + uz * lz > 0.3) {
+    const j = -m * (GRIP_GRAVITY - MOON_G) * (on / wheels.length) * dt
     body.applyImpulse({ x: ux * j, y: uy * j, z: uz * j }, true)
   }
   // Anti-roll: for each left/right pair, push the more compressed side's corner up and the other down.
@@ -214,18 +257,72 @@ function groundForces(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
  */
 function recover(body: RAPIER.RigidBody, state: DriveState, dt: number) {
   const q = body.rotation()
-  const up = 1 - 2 * (q.x * q.x + q.z * q.z) // chassis up · world up
+  const p = body.translation()
+  const l = Math.hypot(p.x, p.y + PLANET_R, p.z)
+  const ux = p.x / l,
+    uy = (p.y + PLANET_R) / l,
+    uz = p.z / l // the local vertical
+  // chassis up · local up
+  const up = 2 * (q.x * q.y - q.w * q.z) * ux + (1 - 2 * (q.x * q.x + q.z * q.z)) * uy + 2 * (q.y * q.z + q.w * q.x) * uz
   const lv = body.linvel()
   state.flipped = up < 0.35 && Math.hypot(lv.x, lv.y, lv.z) < 1 ? state.flipped + dt : 0
   if (state.flipped < 2.5) return
-  // Heading: the chassis forward (+x) projected on the ground.
-  const fx = 1 - 2 * (q.y * q.y + q.z * q.z),
+  // Stand it up square to the local vertical, facing the way its forward (+x) points along the ground.
+  let fx = 1 - 2 * (q.y * q.y + q.z * q.z),
+    fy = 2 * (q.x * q.y + q.w * q.z),
     fz = 2 * (q.x * q.z - q.w * q.y)
-  const yaw = Math.atan2(-fz, fx)
-  const p = body.translation()
-  body.setTranslation({ x: p.x, y: p.y + 1.2, z: p.z }, true)
-  body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true)
+  const fu = fx * ux + fy * uy + fz * uz
+  fx -= fu * ux
+  fy -= fu * uy
+  fz -= fu * uz
+  let fl = Math.hypot(fx, fy, fz)
+  if (fl < 1e-3) {
+    // (pointing straight up or down: any heading)
+    fx = uy
+    fy = -ux
+    fz = 0
+    fl = Math.hypot(fx, fy) || 1
+  }
+  fx /= fl
+  fy /= fl
+  fz /= fl
+  // The chassis axes: x forward, y the local vertical, z = x × y.
+  const rx = fy * uz - fz * uy,
+    ry = fz * ux - fx * uz,
+    rz = fx * uy - fy * ux
+  const rot = quatFromBasis(fx, fy, fz, ux, uy, uz, rx, ry, rz)
+  body.setTranslation({ x: p.x + ux * 1.5, y: p.y + uy * 1.5, z: p.z + uz * 1.5 }, true)
+  body.setRotation(rot, true)
   body.setLinvel({ x: 0, y: 0, z: 0 }, true)
   body.setAngvel({ x: 0, y: 0, z: 0 }, true)
   state.flipped = 0
+}
+
+/** The rotation whose x, y, z axes are the given (orthonormal) vectors. */
+function quatFromBasis(xx: number, xy: number, xz: number, yx: number, yy: number, yz: number, zx: number, zy: number, zz: number) {
+  // Rotation matrix with the axes as columns: m00 = xx, m10 = xy, m20 = xz, m01 = yx, …
+  const m00 = xx,
+    m10 = xy,
+    m20 = xz,
+    m01 = yx,
+    m11 = yy,
+    m21 = yz,
+    m02 = zx,
+    m12 = zy,
+    m22 = zz
+  const tr = m00 + m11 + m22
+  if (tr > 0) {
+    const S = Math.sqrt(tr + 1) * 2
+    return { w: 0.25 * S, x: (m21 - m12) / S, y: (m02 - m20) / S, z: (m10 - m01) / S }
+  }
+  if (m00 > m11 && m00 > m22) {
+    const S = Math.sqrt(1 + m00 - m11 - m22) * 2
+    return { w: (m21 - m12) / S, x: 0.25 * S, y: (m01 + m10) / S, z: (m02 + m20) / S }
+  }
+  if (m11 > m22) {
+    const S = Math.sqrt(1 + m11 - m00 - m22) * 2
+    return { w: (m02 - m20) / S, x: (m01 + m10) / S, y: 0.25 * S, z: (m12 + m21) / S }
+  }
+  const S = Math.sqrt(1 + m22 - m00 - m11) * 2
+  return { w: (m10 - m01) / S, x: (m02 + m20) / S, y: (m12 + m21) / S, z: 0.25 * S }
 }

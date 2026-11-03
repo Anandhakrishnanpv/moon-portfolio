@@ -26,6 +26,7 @@ export class DustPlume {
     uTime: { value: 0 },
     uGravity: { value: MOON_GRAVITY },
     uSun: { value: SUN_DIR.clone() },
+    uUp: { value: new THREE.Vector3(0, 1, 0) }, // the local vertical (gravity pulls the other way)
     uAspect: { value: 1 },
   }
 
@@ -54,6 +55,7 @@ export class DustPlume {
       depthWrite: false,
       vertexShader: /* glsl */ `
 uniform float uTime, uGravity, uAspect;
+uniform vec3 uUp;
 attribute vec3 aP0, aV0;
 attribute vec2 aTime, aShape;
 varying vec2 vUv;
@@ -69,8 +71,8 @@ void main() {
   vSeed = aShape.y;
   if (age < 0.0 || age > land + 0.25) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vAlpha = 0.0; return; }
   float t = min(age, land);
-  vec3 p = aP0 + aV0 * t + vec3(0.0, -0.5 * uGravity * t * t, 0.0);
-  vec3 vel = aV0 + vec3(0.0, -uGravity * t, 0.0);
+  vec3 p = aP0 + aV0 * t - uUp * (0.5 * uGravity * t * t);
+  vec3 vel = aV0 - uUp * (uGravity * t);
   vWorld = p;
   // The streak: the distance flown in ~1/30 s, at least the particle's own size.
   float size = aShape.x * (1.0 + 0.6 * t); // the fan spreads as it flies
@@ -118,11 +120,12 @@ void main() {
     this.mesh.renderOrder = 2
   }
 
-  /** Launches a particle from `p` with velocity `v`; it lands back at height `groundY`. */
-  emit(time: number, p: THREE.Vector3, v: THREE.Vector3, groundY: number, size: number) {
+  /** Launches a particle from `p` with velocity `v`, `above` m over the ground (along the local vertical). */
+  emit(time: number, p: THREE.Vector3, v: THREE.Vector3, above: number, size: number) {
     const i = (this.emitted++ % this.capacity) * STRIDE
     const g = MOON_GRAVITY,
-      h = Math.max(0, p.y - groundY)
+      h = Math.max(0, above),
+      vu = v.dot(this.uniforms.uUp.value)
     const d = this.data
     d[i] = p.x
     d[i + 1] = p.y
@@ -131,7 +134,7 @@ void main() {
     d[i + 4] = v.y
     d[i + 5] = v.z
     d[i + 6] = time
-    d[i + 7] = (v.y + Math.sqrt(v.y * v.y + 2 * g * h)) / g
+    d[i + 7] = (vu + Math.sqrt(vu * vu + 2 * g * h)) / g
     d[i + 8] = size
     d[i + 9] = Math.random()
   }

@@ -26,6 +26,7 @@ export class DustSystem {
     uTime: { value: 0 },
     uGravity: { value: MOON_GRAVITY },
     uSun: { value: SUN_DIR.clone() },
+    uUp: { value: new THREE.Vector3(0, 1, 0) }, // the local vertical (gravity pulls the other way)
     uPixels: { value: 500 }, // pixels per unit of size/distance (viewport height / 2·tan(fov/2))
   }
 
@@ -51,6 +52,7 @@ export class DustSystem {
       depthWrite: false,
       vertexShader: /* glsl */ `
 uniform float uTime, uGravity, uPixels;
+uniform vec3 uUp;
 attribute vec3 aVel;
 attribute vec2 aTime, aShape;
 varying float vAlpha;
@@ -63,7 +65,7 @@ void main() {
   float settle = 1.6; // s: a landed grain fades into the ground it fell on
   if (age < 0.0 || age > land + settle) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vAlpha = 0.0; return; }
   float t = min(age, land);
-  vec3 p = position + aVel * t + vec3(0.0, -0.5 * uGravity * t * t, 0.0);
+  vec3 p = position + aVel * t - uUp * (0.5 * uGravity * t * t);
   vWorld = p;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
@@ -100,13 +102,14 @@ void main() {
     this.points.renderOrder = 2
   }
 
-  /** Launches one grain from `p` with velocity `v`; it lands back at height `groundY`. */
-  emit(time: number, p: THREE.Vector3, v: THREE.Vector3, groundY: number, size: number) {
+  /** Launches one grain from `p` with velocity `v`, `above` m over the ground (along the local vertical). */
+  emit(time: number, p: THREE.Vector3, v: THREE.Vector3, above: number, size: number) {
     const i = (this.emitted++ % this.capacity) * STRIDE
-    // Flight time to come back down to the ground: y0 + vy·t − g·t²/2 = groundY.
+    // Flight time to come back down to the ground: h + vu·t − g·t²/2 = 0 (vu: up the local vertical).
     const g = MOON_GRAVITY,
-      h = Math.max(0, p.y - groundY)
-    const land = (v.y + Math.sqrt(v.y * v.y + 2 * g * h)) / g
+      h = Math.max(0, above),
+      vu = v.dot(this.uniforms.uUp.value)
+    const land = (vu + Math.sqrt(vu * vu + 2 * g * h)) / g
     const d = this.data
     d[i] = p.x
     d[i + 1] = p.y

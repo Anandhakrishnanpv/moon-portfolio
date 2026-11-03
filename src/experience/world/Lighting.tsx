@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { EARTH_DIR, SKY, SUN_DIR } from './constants'
 import { LOOK } from './look'
+import { skyFrame, updateSkyFrame } from './skyFrame'
 import { revealUniforms } from '../reveal/reveal'
 
 const SUN_INTENSITY = 3.4
@@ -57,6 +58,8 @@ void main() {
     return rt.texture
   }, [gl])
 
+  const hemi = useRef<THREE.HemisphereLight>(null)
+  const earthLight = useRef<THREE.DirectionalLight>(null)
   useEffect(() => {
     scene.environment = env
     scene.background = new THREE.Color(0x000000)
@@ -80,6 +83,12 @@ void main() {
     const f = focus.current
     const l = sun.current
     if (!f || !l) return
+    // The sky over the rover (always daytime: world/skyFrame.ts), and everything lit from it.
+    updateSkyFrame(f)
+    scene.environmentRotation.setFromQuaternion(skyFrame.q)
+    hemi.current?.position.copy(skyFrame.frame.up)
+    earthLight.current?.position.copy(skyFrame.earth).multiplyScalar(100)
+    l.shadow.camera.up.copy(skyFrame.frame.up) // (never parallel to the low Sun)
     // Shadows come up at the end of the opening (reveal/reveal.ts).
     l.shadow.intensity = revealUniforms.uRevealShadow.value
     const s = fresh.current
@@ -97,7 +106,7 @@ void main() {
     const texel = 70 / mapSize
     target.position.set(Math.round(f.x / texel) * texel, f.y, Math.round(f.z / texel) * texel)
     target.updateMatrixWorld()
-    l.position.copy(target.position).addScaledVector(SUN_DIR, 400)
+    l.position.copy(target.position).addScaledVector(skyFrame.sun, 400)
     gl.shadowMap.needsUpdate = true
     timed('shadowRedraw', () => 0)
   })
@@ -124,9 +133,9 @@ void main() {
       {/* Earthshine, from where Earth stands: sunlight reflected by Earth (albedo ~0.3) from a disc 1.8°
           across, times the share of it that is lit. About 1/18,000 of the sunlight: it changes nothing on
           sunlit ground, only in the deepest shadows. */}
-      <directionalLight color={new THREE.Color(0.55, 0.68, 1)} intensity={SUN_INTENSITY * EARTHSHINE} position={EARTH_DIR.clone().multiplyScalar(100)} />
+      <directionalLight ref={earthLight} color={new THREE.Color(0.55, 0.68, 1)} intensity={SUN_INTENSITY * EARTHSHINE} position={EARTH_DIR.clone().multiplyScalar(100)} />
       {/* The fill: cool from the sky, warm bounce from below. */}
-      <hemisphereLight args={[LOOK.fillSky, LOOK.fillGround, LOOK.fill]} />
+      <hemisphereLight ref={hemi} args={[LOOK.fillSky, LOOK.fillGround, LOOK.fill]} />
     </>
   )
 }

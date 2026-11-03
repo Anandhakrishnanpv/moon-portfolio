@@ -1,43 +1,55 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
-import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import * as THREE from 'three'
-import { EARTH_DIR } from '../world/constants'
-import { heightAt } from '../terrain/heightfield'
 import { revealProgress } from '../reveal/reveal'
 import { useAutodrive } from '../../systems/autodrive/autopilot'
 import { mouse } from '../../systems/input/mouse'
 import { controls as input, pollGamepad } from '../../systems/input/controls'
 import { Director, useCinematic } from './cinematic'
+import { headingAt, headingDir, keepAbove } from '../world/planet'
+import { skyFrame } from '../world/skyFrame'
+import { useReveal } from '../../stores/reveal'
 import type { RoverPose } from '../rover/RoverVehicle'
 
-const FOCUS_HEIGHT = 0.9 // m above the rover's origin: the middle of the rover
-const CHASE_AFTER = 1.6 // s without orbiting before the camera swings back behind a moving rover
+const FOCUS_HEIGHT = 1.15 // m above the rover's origin: the middle of the rover
+const CHASE_AFTER = 1.5 // s without looking around before the camera swings back behind a moving rover
+const HANDOVER = 2.6 // s: from the opening shot to the driving view, once the hologram has finished
+const MIN_DIST = 3.5,
+  MAX_DIST = 700 // m (far enough out to see the whole little moon)
 
 /**
- * The camera: an orbit around the rover that travels with it. It opens on the milestone shot (low beside
- * the rover, looking toward Earth). The mouse orbits and zooms at any time; once the rover is moving
- * and the mouse has been left alone, the camera eases round behind it, like a chase camera.
+ * The camera, in the rover's local frame (the moon is a sphere: "up" is away from its centre wherever
+ * the rover is). A third-person orbit round the rover — `yaw` the heading it looks along, `pitch` how far
+ * above the rover it sits, `dist` how far — that travels with it:
+ *  - the opening: a slow move in to the milestone shot (low beside the rover, looking toward Earth)
+ *    while the world is rebuilt as a hologram; once it's done, a smooth move to the driving view;
+ *  - mouse (once captured by a click) or the gamepad's right stick look around; the wheel zooms, from
+ *    close in to far enough out to see the whole moon; the right button pulls in over the shoulder;
+ *  - left alone while driving, it swings back round behind the rover, like a chase camera;
+ *  - autodrive: a side-on view, the rover crossing the screen;
+ *  - R: the cinematic camera (cinematic.ts).
  */
 export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
-  const controls = useRef<OrbitControlsImpl>(null)
-  const { camera } = useThree()
+  const { camera, gl } = useThree()
   const state = useRef({
     placed: false,
-    last: new THREE.Vector3(),
-    idle: 99,
-    dragging: false,
-    frozen: false,
-    side: 0,
-    gta: false,
-    wasCine: false,
     yaw: 0,
-    pitch: 0,
-    shot: new THREE.Vector3(),
-    aim: new THREE.Vector3(),
+    pitch: 0.22,
+    dist: 9,
+    idle: 99,
+    side: 0,
+    wasCine: false,
+    handover: -1, // seconds into the move to the driving view (−1: not started)
+    shot: { pos: new THREE.Vector3(), target: new THREE.Vector3() }, // the opening shot, in local coordinates
+    target: new THREE.Vector3(),
+    frozen: false,
   })
+  const v = useMemo(
+    () => ({ focus: new THREE.Vector3(), dir: new THREE.Vector3(), want: new THREE.Vector3(), aim: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3() }),
+    [],
+  )
   const director = useMemo(() => new Director(), [])
+
   // R (or View on a gamepad): the cinematic camera on and off.
   useEffect(
     () =>
@@ -48,23 +60,31 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       }),
     [director],
   )
-  const v = useMemo(() => ({ focus: new THREE.Vector3(), delta: new THREE.Vector3(), want: new THREE.Vector3(), off: new THREE.Vector3() }), [])
+  // The wheel zooms (out to the whole moon).
+  useEffect(() => {
+    const el = gl.domElement
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const s = state.current
+      s.dist = THREE.MathUtils.clamp(s.dist * Math.exp(e.deltaY * 0.0012), MIN_DIST, MAX_DIST)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [gl])
 
-  // Dev-only handle for the headless QA scripts (scripts/qa/rig.js): place the camera exactly.
+  // Dev-only handle for the headless QA scripts (scripts/qa/*.js): place the camera exactly.
   useEffect(() => {
     if (!import.meta.env.DEV) return
     const w = window as unknown as { __cam?: unknown }
     w.__cam = {
       // `frozen`: stay put instead of travelling with the rover (to watch it drive by).
-      set: (p: [number, number, number], t: [number, number, number], frozen = false) => {
+      set: (p: [number, number, number], t: [number, number, number], frozen = true) => {
         camera.position.set(...p)
-        if (controls.current) {
-          controls.current.maxPolarAngle = frozen ? Math.PI * 0.98 : Math.PI * 0.62 // posed: free to look up
-          controls.current.target.set(...t)
-        }
-        state.current.idle = -1e9 // no chase while posed
+        state.current.target.set(...t)
         state.current.frozen = frozen
+        camera.lookAt(state.current.target)
       },
+      release: () => void (state.current.frozen = false),
       fov: (f: number) => {
         const c = camera as THREE.PerspectiveCamera
         c.fov = f
@@ -74,183 +94,150 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     return () => void delete w.__cam
   }, [camera])
 
-  useEffect(() => {
-    const c = controls.current
-    if (!c) return
-    const start = () => {
-      state.current.dragging = true
-      state.current.idle = 0
-    }
-    const end = () => {
-      state.current.dragging = false
-    }
-    c.addEventListener('start', start)
-    c.addEventListener('end', end)
-    return () => {
-      c.removeEventListener('start', start)
-      c.removeEventListener('end', end)
-    }
-  }, [])
-
-  useFrame((_, dt) => {
+  useFrame((_, rawDt) => {
     pollGamepad()
-    const c = controls.current
+    const dt = Math.min(rawDt, 0.1)
     const p = pose.current
-    if (!c) return
     const s = state.current
-    v.focus.copy(p.position).y += FOCUS_HEIGHT
-    if (!s.placed) {
-      if (!p.ready) return // the rover isn't in the world yet
-      // The milestone shot: low beside the rover, looking up toward Earth over it.
-      const look = new THREE.Vector3(EARTH_DIR.x, 0, EARTH_DIR.z).normalize()
-      camera.position
-        .copy(v.focus)
-        .addScaledVector(look, -6.2)
-        .add(new THREE.Vector3(0, -0.35, 0))
-        .addScaledVector(new THREE.Vector3(-look.z, 0, look.x), 1.6)
-      c.target
-        .copy(v.focus)
-        .addScaledVector(look, 2)
-        .add(new THREE.Vector3(0, 1.5, 0))
-      s.last.copy(v.focus)
-      s.shot.copy(camera.position).sub(v.focus) // the opening shot, relative to the rover
-      s.aim.copy(c.target).sub(v.focus)
-      s.placed = true
-      c.update()
+    const cam = camera as THREE.PerspectiveCamera
+    if (!p.ready) return
+    const f = p.frame
+    cam.up.copy(f.up)
+    v.focus.copy(p.position).addScaledVector(f.up, FOCUS_HEIGHT)
+    // Local coordinates (east, up, south) of the focus's frame → world.
+    const toWorld = (l: THREE.Vector3, out: THREE.Vector3) =>
+      out.copy(v.focus).addScaledVector(f.east, l.x).addScaledVector(f.up, l.y).addScaledVector(f.south, l.z)
+    const look = (target: THREE.Vector3) => {
+      s.target.copy(target)
+      camera.lookAt(target)
+    }
+    if (s.frozen) {
+      camera.lookAt(s.target)
       return
     }
+
+    if (!s.placed) {
+      // The milestone shot: low beside the rover, looking up toward Earth over it.
+      const lookH = headingAt(f, skyFrame.earth)
+      const lx = Math.cos(lookH),
+        lz = -Math.sin(lookH) // (local east, south)
+      s.shot.pos.set(-lx * 7.8 + -lz * 2.0, -0.45, -lz * 7.8 + lx * 2.0)
+      s.shot.target.set(lx * 2.5, 1.9, lz * 2.5)
+      s.yaw = p.heading
+      s.placed = true
+    }
+
     // The opening (reveal/reveal.ts): a slow move in to the opening shot, starting closer, higher and a
     // quarter-turn round the rover, while it is scanned into being.
-    if (revealProgress.active) {
-      const k = revealProgress.camera
-      const a1 = Math.atan2(s.shot.z, s.shot.x),
-        r1 = Math.hypot(s.shot.x, s.shot.z)
+    const stage = useReveal.getState().stage
+    if (revealProgress.active || (stage !== 'done' && s.handover < 0)) {
+      const k = revealProgress.active ? revealProgress.camera : stage === 'loading' ? 0 : 1
+      const a1 = Math.atan2(s.shot.pos.z, s.shot.pos.x),
+        r1 = Math.hypot(s.shot.pos.x, s.shot.pos.z)
       const a = a1 + 1.25 * (1 - k),
         r = r1 * (0.5 + 0.5 * k),
-        h = s.shot.y + 1.6 * (1 - k)
-      camera.position.set(v.focus.x + Math.cos(a) * r, v.focus.y + h, v.focus.z + Math.sin(a) * r)
-      c.target
-        .copy(v.focus)
-        .addScaledVector(s.aim, k)
-        .add(v.delta.set(0, 0.2 * (1 - k), 0))
-      s.last.copy(v.focus)
-      c.update()
+        h = s.shot.pos.y + 1.8 * (1 - k)
+      toWorld(v.a.set(Math.cos(a) * r, h, Math.sin(a) * r), camera.position)
+      toWorld(v.b.copy(s.shot.target).multiplyScalar(k).add(v.dir.set(0, 0.2 * (1 - k), 0)), v.aim)
+      look(v.aim)
       return
     }
+    // Then, once: a smooth move from the opening shot to the driving view behind the rover.
+    if (s.handover < 0) {
+      s.handover = 0
+      s.yaw = p.heading
+      s.pitch = 0.22
+      s.dist = 9
+    }
+    const handing = s.handover < HANDOVER
+    if (handing) s.handover += dt
+
     // The cinematic camera: the director has the camera; the orbit picks up from wherever it leaves it.
-    if (useCinematic.getState().on) {
-      c.enabled = false
-      director.update(camera as THREE.PerspectiveCamera, p, v.focus, Math.min(dt, 0.1))
-      c.target.copy(director.look)
-      s.last.copy(v.focus)
+    if (useCinematic.getState().on && !handing) {
+      director.update(cam, p, v.focus, dt)
+      s.target.copy(director.look)
       s.wasCine = true
       return
     }
     if (s.wasCine) {
+      // Back from the cinematic camera: pick the orbit up from where the camera is, then swing behind.
       s.wasCine = false
-      s.idle = 99 // swing back round behind the rover
-      c.target.copy(v.focus)
+      v.dir.copy(v.focus).sub(camera.position)
+      s.yaw = headingAt(f, v.dir)
+      s.pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(-v.dir.dot(f.up) / Math.max(1e-3, v.dir.length()), -1, 1)), -0.1, 1.3)
+      s.idle = 99
     }
-    // With the mouse captured: the third-person vehicle camera of a driving-and-shooting game. The mouse
-    // looks around freely; leave it and, while moving, the view swings back behind the rover. Holding
-    // aim (right button) pulls in over the shoulder with a tighter field of view, and stays where you
-    // point it. (Autodrive keeps its side-on view unless you're aiming.)
-    c.enabled = !mouse.locked
-    // Gamepad right stick: look around (the orbit), like dragging the mouse.
-    const look = input.look()
-    if (!mouse.locked && (look.x || look.y)) {
-      c.setAzimuthalAngle(c.getAzimuthalAngle() - look.x * dt * 2.4)
-      c.setPolarAngle(THREE.MathUtils.clamp(c.getPolarAngle() + look.y * dt * 1.6, 0.2, Math.PI * 0.62))
-      s.idle = 0
-    }
-    const cam = camera as THREE.PerspectiveCamera
+
+    // Looking around: the captured mouse, or the gamepad's right stick.
     const aiming = mouse.locked && mouse.aim
+    let looked = false
+    if (mouse.locked) {
+      const m = mouse.take()
+      if (m.dx || m.dy) {
+        const sens = aiming ? 0.0013 : 0.0022
+        s.yaw -= m.dx * sens
+        s.pitch = THREE.MathUtils.clamp(s.pitch + m.dy * sens, -0.15, 1.35)
+        looked = true
+      }
+    }
+    const pad = input.look()
+    if (pad.x || pad.y) {
+      s.yaw -= pad.x * dt * 2.4
+      s.pitch = THREE.MathUtils.clamp(s.pitch + pad.y * dt * 1.6, -0.15, 1.35)
+      looked = true
+    }
+    s.idle = looked ? 0 : s.idle + dt
+    // Chase: swing back round behind the rover when it's moving and nobody is looking around.
+    if (!aiming && s.idle > CHASE_AFTER && Math.abs(p.speed) > 0.8) {
+      const behind = p.speed < 0 ? p.heading + Math.PI : p.heading
+      const k = 1 - Math.exp(-dt * 1.6)
+      s.yaw += Math.atan2(Math.sin(behind - s.yaw), Math.cos(behind - s.yaw)) * k
+      s.pitch += (0.22 - s.pitch) * k
+    }
+    // Autodrive: the side-on view of a hill-climb game — the rover crossing the screen left to right.
+    s.side += ((useAutodrive.getState().on && !aiming ? 1 : 0) - s.side) * (1 - Math.exp(-dt * 2.5))
+
+    // Where the orbit puts the camera.
     const fov = aiming ? 48 : 62
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 10))
       cam.updateProjectionMatrix()
     }
-    if (mouse.locked && (aiming || !useAutodrive.getState().on)) {
-      if (!s.gta) {
-        // Take over from wherever the camera is.
-        v.off.copy(c.target).sub(camera.position).normalize()
-        s.yaw = Math.atan2(-v.off.z, v.off.x)
-        s.pitch = Math.asin(THREE.MathUtils.clamp(v.off.y, -0.99, 0.99))
-        s.gta = true
-      }
-      const m = mouse.take()
-      const sens = aiming ? 0.0013 : 0.0022
-      s.yaw -= m.dx * sens
-      s.pitch = THREE.MathUtils.clamp(s.pitch - m.dy * sens, -0.55, 1.2) // well up: fighters attack from above
-      // Recentre behind the rover when the mouse has been still for a while and it's moving.
-      if (!aiming && performance.now() - mouse.lastMove > 1500 && Math.abs(p.speed) > 1) {
-        const behind = p.speed < 0 ? p.heading + Math.PI : p.heading
-        const k = 1 - Math.exp(-dt * 1.6)
-        s.yaw += Math.atan2(Math.sin(behind - s.yaw), Math.cos(behind - s.yaw)) * k
-        s.pitch += (-0.12 - s.pitch) * k
-      }
-      const dist = aiming ? 4.2 : 7.5
-      const shoulder = aiming ? 0.9 : 0
-      const dx = Math.cos(s.pitch) * Math.cos(s.yaw),
-        dy = Math.sin(s.pitch),
-        dz = -Math.cos(s.pitch) * Math.sin(s.yaw)
-      const pivotY = v.focus.y + 1.0
-      v.want.set(v.focus.x - dx * dist + -dz * shoulder, pivotY - dy * dist + 0.6, v.focus.z - dz * dist + dx * shoulder)
-      const floor = heightAt(v.want.x, v.want.z, 2) + 0.5
-      if (v.want.y < floor) v.want.y = floor
-      // Follow tightly (a car camera lags a touch; aiming is direct).
-      camera.position.lerp(v.want, aiming ? 1 : 1 - Math.exp(-dt * 18))
-      c.target.set(camera.position.x + dx * 30, camera.position.y + dy * 30, camera.position.z + dz * 30)
-      camera.lookAt(c.target)
-      s.last.copy(v.focus)
-      s.idle = 0
-      return
-    }
-    s.gta = false
-    // Autodrive: the side-on view of a hill-climb game — level horizon, the rover crossing the screen left
-    // to right, a little ahead of centre so you see the ground coming. Eased in and out.
-    s.side += ((useAutodrive.getState().on && !s.frozen ? 1 : 0) - s.side) * (1 - Math.exp(-dt * 2.5))
+    let yaw = s.yaw,
+      pitch = s.pitch,
+      dist = aiming ? 4.6 : s.dist
+    let lead = 2.5 // m ahead of the rover the camera aims (to see the ground coming)
     if (s.side > 0.001) {
-      const h = p.heading
-      const fx = Math.cos(h),
-        fz = -Math.sin(h) // forward, on the ground
-      const rx = -fz, // the rover's right: forward × up
-        rz = fx
-      // Camera on the rover's right, looking across it: screen-right is then the rover's forward.
-      v.want.set(v.focus.x + rx * 11 + fx * 2.5, v.focus.y + 1.6, v.focus.z + rz * 11 + fz * 2.5)
-      v.off.set(v.focus.x + fx * 2.5, v.focus.y + 0.3, v.focus.z + fz * 2.5)
-      camera.position.lerp(v.want, s.side)
-      c.target.lerp(v.off, s.side)
-      s.last.copy(v.focus)
-      s.idle = 0
-      c.update()
+      const sideYaw = p.heading + Math.PI / 2
+      yaw += Math.atan2(Math.sin(sideYaw - yaw), Math.cos(sideYaw - yaw)) * s.side
+      pitch += (0.1 - pitch) * s.side
+      dist += (13 - dist) * s.side
+      lead += 0.5 * s.side
+    }
+    headingDir(f, yaw, v.dir) // the way the camera looks, along the ground
+    v.want
+      .copy(v.focus)
+      .addScaledVector(v.dir, -Math.cos(pitch) * dist)
+      .addScaledVector(f.up, Math.sin(pitch) * dist + 0.4)
+    if (aiming) v.want.addScaledVector(v.a.crossVectors(v.dir, f.up), 0.9) // over the shoulder
+    keepAbove(v.want, 0.5)
+    v.aim.copy(v.focus).addScaledVector(headingDir(f, p.heading, v.b), lead * Math.min(1, dist / 12) * (p.speed < -0.2 ? -1 : 1))
+    if (dist > 60) v.aim.copy(v.focus) // (far out: the moon itself is the subject)
+
+    if (handing) {
+      // Ease from the opening shot to the driving view.
+      const x = Math.min(1, s.handover / HANDOVER),
+        e = x * x * x * (x * (x * 6 - 15) + 10)
+      toWorld(s.shot.pos, v.a)
+      toWorld(s.shot.target, v.b)
+      camera.position.copy(v.a).lerp(v.want, e)
+      keepAbove(camera.position, 0.5)
+      look(v.b.lerp(v.aim, e))
       return
     }
-    // Travel with the rover.
-    v.delta.copy(v.focus).sub(s.last)
-    if (!s.frozen) {
-      camera.position.add(v.delta)
-      c.target.add(v.delta)
-    }
-    s.last.copy(v.focus)
-    // Chase: swing round behind the rover when it's moving and the mouse is idle.
-    s.idle += dt
-    if (!s.dragging && s.idle > CHASE_AFTER && Math.abs(p.speed) > 0.6) {
-      const k = 1 - Math.exp(-dt * 1.2)
-      const back = Math.sign(p.speed) // reversing: look from the front
-      const dist = THREE.MathUtils.clamp(v.off.copy(camera.position).sub(v.focus).setY(0).length(), 6, 11)
-      v.want
-        .set(-Math.cos(p.heading) * back, 0, Math.sin(p.heading) * back)
-        .multiplyScalar(dist)
-        .add(v.focus)
-      v.want.y = v.focus.y + 1.8
-      camera.position.lerp(v.want, k)
-      c.target.lerp(v.off.copy(v.focus).add(new THREE.Vector3(Math.cos(p.heading) * 3 * back, 0.4, -Math.sin(p.heading) * 3 * back)), k)
-    }
-    // Never under the ground.
-    const floor = heightAt(camera.position.x, camera.position.z, 2) + 0.4
-    if (camera.position.y < floor) camera.position.y = floor
-    c.update()
+    camera.position.lerp(v.want, aiming ? 1 : 1 - Math.exp(-dt * 12))
+    keepAbove(camera.position, 0.4)
+    look(s.target.lerp(v.aim, 1 - Math.exp(-dt * 14)))
   })
-  return <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.08} minDistance={1.5} maxDistance={400} maxPolarAngle={Math.PI * 0.62} />
+  return null
 }

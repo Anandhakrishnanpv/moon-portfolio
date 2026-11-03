@@ -22,7 +22,7 @@ export function ContactShadow() {
   }, [])
   return (
     <mesh material={mat} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]} renderOrder={1}>
-      <planeGeometry args={[3.6, 2.0]} />
+      <planeGeometry args={[4.7, 2.6]} />
     </mesh>
   )
 }
