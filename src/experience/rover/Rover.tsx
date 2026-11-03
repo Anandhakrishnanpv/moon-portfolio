@@ -79,6 +79,9 @@ export function Rover({ onRig }: { onRig?: (rig: RoverRig) => void }) {
       m.material = SHADOW_ONLY
       m.castShadow = true
       m.receiveShadow = false
+      // Without real-time shadows (integrated graphics) it has nothing to do, and would still cost its
+      // vertices in the main pass.
+      if (!GPU.dedicated) m.visible = false
     })
     // Pivots are placed from the parts' bounds in model space (independent of where the model is now).
     model.updateWorldMatrix(true, true)

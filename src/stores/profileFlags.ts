@@ -23,5 +23,6 @@ export const flag = (
     | 'noperf'
     | 'notimer'
     | 'dash'
+    | 'fixres'
     | 'dpr1',
 ) => set.has(name)

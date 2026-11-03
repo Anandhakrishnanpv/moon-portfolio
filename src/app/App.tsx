@@ -71,7 +71,7 @@ export function App() {
       >
         <Experience />
         {/* Renders every frame: stall-free dynamic resolution, sharpened upscale, quality fallback. */}
-        <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : 0.8} sharpen={GPU.dedicated} />
+        <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : 0.9} sharpen={GPU.dedicated} />
         {debug && !flag('noperf') && <Perf position="top-left" minimal={false} showGraph />}
       </Canvas>
       <Letterbox />

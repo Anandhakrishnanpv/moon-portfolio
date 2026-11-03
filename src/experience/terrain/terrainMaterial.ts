@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { NOISE_GLSL, PERTURB_GLSL } from '../../shaders/common'
+import { noiseUniforms, TNOISE_GLSL } from '../../shaders/noiseTextures'
 import { trackUniforms } from '../vfx/tracks'
 import { REVEAL_GLSL, revealUniforms } from '../reveal/reveal'
 import { stationUniforms } from '../stations/stationGlow'
@@ -22,7 +23,7 @@ export function createTerrainMaterial(): THREE.MeshStandardMaterial {
   // game camera hardly resolves, and a large share of the terrain's cost there.
   if (!GPU.dedicated) mat.defines = { LITE: '' }
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, trackUniforms, revealUniforms, stationUniforms) // shared objects
+    Object.assign(shader.uniforms, trackUniforms, revealUniforms, stationUniforms, noiseUniforms) // shared objects
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -62,6 +63,7 @@ vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
 varying vec2 vShade;
 varying vec3 vWorld;
 ${NOISE_GLSL}
+${TNOISE_GLSL}
 ${PERTURB_GLSL}
 ${REVEAL_GLSL}
 uniform vec4 uStationPos[8]; // x, y, z (world), radius
@@ -70,11 +72,11 @@ uniform float uStationGlow[8];
 // octaves faded by the pixel footprint fw (m per pixel).
 float regolithBump(vec3 p, float fw) {
   float h = 0.0;
-  h += (vnoise3(p * 0.35) - 0.5) * 0.12 * (1.0 - smoothstep(0.6, 2.4, fw));
-  h += (vnoise3(p * 1.7) - 0.5) * 0.05 * (1.0 - smoothstep(0.12, 0.5, fw));
+  h += (tnoise3(p * 0.35) - 0.5) * 0.12 * (1.0 - smoothstep(0.6, 2.4, fw));
+  h += (tnoise3(p * 1.7) - 0.5) * 0.05 * (1.0 - smoothstep(0.12, 0.5, fw));
 #ifndef LITE
-  h += (vnoise3(p * 7.0) - 0.5) * 0.016 * (1.0 - smoothstep(0.03, 0.12, fw));
-  h += (vnoise3(p * 19.0) - 0.5) * 0.005 * (1.0 - smoothstep(0.01, 0.04, fw));
+  h += (tnoise3(p * 7.0) - 0.5) * 0.016 * (1.0 - smoothstep(0.03, 0.12, fw));
+  h += (tnoise3(p * 19.0) - 0.5) * 0.005 * (1.0 - smoothstep(0.01, 0.04, fw));
   // Pebbles (gravel too small for the rock instances): sparse, fully jittered bumps in a 3D lattice
   // turned off the world axes, so no grid shows. Only near the camera, where they're more than a pixel.
   float pf = 1.0 - smoothstep(0.02, 0.06, fw);
@@ -123,8 +125,8 @@ vec2 tp = trackCoords(vWorld);
 vec4 trk = trackAt(tp);
 {
   vec3 p = vWorld;
-  float m = vnoise3(p * 0.03) * 0.5 + vnoise3(p * 0.12) * 0.3 + vnoise3(p * 0.5) * 0.2;
-  float speck = (vnoise3(p * 9.0) - 0.5) * (1.0 - smoothstep(0.02, 0.1, fw));
+  float m = tnoise3(p * 0.03) * 0.5 + tnoise3(p * 0.12) * 0.3 + tnoise3(p * 0.5) * 0.2;
+  float speck = (tnoise3(p * 9.0) - 0.5) * (1.0 - smoothstep(0.02, 0.1, fw));
   float a = 0.085 * (0.78 + 0.45 * m) + speck * 0.012;
   a = mix(a, 0.2, vShade.y * 0.85); // immature, bright ejecta around young craters
   a *= 1.0 - 0.1 * clamp(trk.r, 0.0, 1.0) * smoothstep(0.0, 0.3, trk.a); // compacted regolith: a little darker
@@ -156,6 +158,6 @@ for (int i = 0; i < 8; i++) {
 gl_FragColor = revealGround(gl_FragColor, vWorld, fw);`,
       )
   }
-  mat.customProgramCacheKey = () => 'lunar-regolith-v14' + (GPU.dedicated ? '' : '-lite')
+  mat.customProgramCacheKey = () => 'lunar-regolith-v15' + (GPU.dedicated ? '' : '-lite')
   return mat
 }

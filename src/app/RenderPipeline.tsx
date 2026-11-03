@@ -5,6 +5,7 @@ import { timed } from '../utils/perfMarks'
 import { pipeline } from './pipelineState'
 import { gpuBegin, gpuEnd, gpuFrameMs, gpuPoll } from '../utils/gpuTimer'
 import { devStats, recordFrame } from './devStats'
+import { flag } from '../stores/profileFlags'
 
 /**
  * The frame, rendered the way game engines keep a steady 60 FPS on any GPU:
@@ -27,7 +28,8 @@ import { devStats, recordFrame } from './devStats'
  *    the GPU was mostly idle is the CPU's: fewer pixels wouldn't help, so the resolution isn't lowered.
  */
 
-const MIN_SCALE = 0.5
+// Never below 70% (at 50% the picture went visibly soft); past that, quality gives way instead.
+const MIN_SCALE = 0.7
 const TARGET_MS = 1000 / 60 // defend 60 FPS
 const MISS_MS = TARGET_MS * 1.25 // a frame this long missed its refresh at 60 Hz
 const GPU_BUDGET = TARGET_MS * 0.75 // aimed-for GPU time per frame (room for the CPU and spikes)
@@ -120,11 +122,14 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
     c.t += rawDt
     c.frames.push({ t: c.t, miss: ms > MISS_MS })
     while (c.frames.length && c.t - c.frames[0].t > 2) c.frames.shift()
-    if (c.t > 4) {
+    if (flag('fixres')) pipeline.scale = 1 // (profiling: resolution held at 100%)
+    else if (c.t > 4) {
       // (not in the first seconds: loading, the first chunks)
       const missFrac = c.frames.filter((f) => f.miss).length / Math.max(1, c.frames.length)
       const gpu = gpuFrameMs() // 0: not measured
-      const gpuRoom = gpu > 0 && gpu < TARGET_MS * 0.6 // the GPU isn't what's slow
+      // The GPU isn't what's slow: frames missed while it was under 80% busy are the CPU's (or another
+      // program's); fewer pixels wouldn't help, they'd only blur the picture.
+      const gpuRoom = gpu > 0 && gpu < TARGET_MS * 0.8
       c.cool -= rawDt
       c.ceilingFor -= rawDt
       if (c.ceilingFor <= 0) c.ceiling = 1

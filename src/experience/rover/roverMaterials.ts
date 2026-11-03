@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { NOISE_GLSL } from '../../shaders/common'
+import { noiseUniforms, TNOISE_GLSL } from '../../shaders/noiseTextures'
 import { REVEAL_GLSL, revealUniforms } from '../reveal/reveal'
 import type { Finish } from './roverParts'
 
@@ -59,7 +60,7 @@ export function createRoverMaterials(groundY: number, scale: number): Record<Fin
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uDust = { value: s.dust }
       shader.uniforms.uDustLevel = roverDust
-      Object.assign(shader.uniforms, revealUniforms)
+      Object.assign(shader.uniforms, revealUniforms, noiseUniforms)
       shader.uniforms.uLow = { value: s.low }
       shader.uniforms.uScale = { value: scale }
       shader.uniforms.uGround = { value: groundY }
@@ -76,11 +77,12 @@ export function createRoverMaterials(groundY: number, scale: number): Record<Fin
 varying vec3 vObj; varying vec3 vObjN;${visor ? '\nvarying float vVisor;' : ''}
 uniform float uDust, uLow, uScale, uGround, uDustLevel;
 ${NOISE_GLSL}
+${TNOISE_GLSL}
 ${REVEAL_GLSL}
 // Triplanar value noise in model space (metres = model units × uScale).
 float tri(vec3 p, vec3 n) {
   vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z);
-  return vnoise2(p.yz) * w.x + vnoise2(p.xz) * w.y + vnoise2(p.xy) * w.z;
+  return tnoise2(p.yz) * w.x + tnoise2(p.xz) * w.y + tnoise2(p.xy) * w.z;
 }`,
         )
         .replace(
@@ -128,7 +130,7 @@ if (uRevealOn > 0.5) {
 }`,
         )
     }
-    m.customProgramCacheKey = () => `rover-${finish}-v5`
+    m.customProgramCacheKey = () => `rover-${finish}-v6`
     out[finish] = m
   }
   return out

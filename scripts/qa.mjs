@@ -10,7 +10,7 @@ const steps = readFileSync(stepsFile, 'utf8')
 const CHROME = process.env.QA_BROWSER || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const port = 9333 + Math.floor(Math.random() * 400)
 const prof = mkdtempSync(join(tmpdir(), 'qa-chrome-'))
-const proc = spawn(CHROME, [`--remote-debugging-port=${port}`, ...(process.env.QA_HEADED ? [] : ['--headless=new']), `--user-data-dir=${prof}`, '--window-size=' + (process.env.QA_SIZE || '1280,760'), '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.env.QA_HIGHGPU ? ['--force_high_performance_gpu'] : []), ...(process.env.QA_LOWGPU ? ['--force_low_power_gpu'] : []), ...(process.env.QA_DPR ? [`--force-device-scale-factor=${process.env.QA_DPR}`] : []), '--autoplay-policy=no-user-gesture-required', '--no-first-run', 'about:blank'], { stdio: 'ignore' })
+const proc = spawn(CHROME, [`--remote-debugging-port=${port}`, ...(process.env.QA_HEADED ? [] : ['--headless=new']), `--user-data-dir=${prof}`, '--window-size=' + (process.env.QA_SIZE || '1280,760'), '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.env.QA_HIGHGPU ? ['--force_high_performance_gpu'] : []), ...(process.env.QA_LOWGPU ? ['--force_low_power_gpu'] : []), ...(process.env.QA_DPR ? [`--force-device-scale-factor=${process.env.QA_DPR}`] : []), '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--no-first-run', 'about:blank'], { stdio: 'ignore' })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 let wsUrl
 for (let i = 0; i < 50 && !wsUrl; i++) {

@@ -10,6 +10,7 @@ const WHITE = new THREE.Color(1, 1, 1)
 
 const CAPACITY = [2600, 700] // instances per shape variant: cobbles, boulders (well above the densest fields)
 import { NOISE_GLSL } from '../../shaders/common'
+import { noiseUniforms, TNOISE_GLSL } from '../../shaders/noiseTextures'
 import { REVEAL_GLSL, revealUniforms } from '../reveal/reveal'
 
 /**
@@ -38,7 +39,7 @@ function rockMaterial(): THREE.MeshStandardMaterial {
   // Rock is a little brighter than mature soil (albedo ~0.12–0.18), dusted on top.
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0 })
   m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, revealUniforms)
+    Object.assign(shader.uniforms, revealUniforms, noiseUniforms)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRockP;\nvarying vec3 vRockN;\nvarying vec3 vRockW;')
       .replace(
@@ -46,18 +47,18 @@ function rockMaterial(): THREE.MeshStandardMaterial {
         '#include <begin_vertex>\nvRockP = position;\nvRockN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);\nvRockW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;',
       )
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vRockP;\nvarying vec3 vRockN;\nvarying vec3 vRockW;\n${NOISE_GLSL}\n${REVEAL_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vRockP;\nvarying vec3 vRockN;\nvarying vec3 vRockW;\n${NOISE_GLSL}\n${TNOISE_GLSL}\n${REVEAL_GLSL}`)
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor = revealGround(gl_FragColor, vRockW, length(fwidth(vRockW)) * 0.7);')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-float grain = vnoise3(vRockP * 23.0) * 0.6 + vnoise3(vRockP * 61.0) * 0.4;
+float grain = tnoise3(vRockP * 23.0) * 0.6 + tnoise3(vRockP * 61.0) * 0.4;
 float dusty = smoothstep(0.25, 0.85, dot(vRockN, normalize(vRockW + vec3(0.0, ${PLANET_R.toFixed(3)}, 0.0)))); // (local up)
 diffuseColor.rgb *= 0.145 * (0.8 + 0.45 * grain);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.095, 0.093, 0.09), dusty * 0.7);`,
       )
   }
-  m.customProgramCacheKey = () => 'lunar-rock-v3'
+  m.customProgramCacheKey = () => 'lunar-rock-v4'
   return m
 }
 

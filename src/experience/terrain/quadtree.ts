@@ -17,7 +17,7 @@ export const MIN_SIZE = FACE_SIZE / 32
 // Cells per chunk side.
 export const RES = GPU.dedicated ? 64 : 48
 // How far each detail level reaches (× the chunk's size).
-export const LOD_K = GPU.dedicated ? 1.5 : 1.2
+export const LOD_K = GPU.dedicated ? 1.5 : 1.0
 
 export interface Node {
   key: string

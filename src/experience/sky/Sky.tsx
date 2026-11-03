@@ -133,7 +133,7 @@ void main() {
       }),
     [],
   )
-  return <points geometry={geo} material={mat} frustumCulled={false} renderOrder={-3} />
+  return <points geometry={geo} material={mat} frustumCulled={false} renderOrder={902} />
 }
 
 /** The Milky Way: a faint band along the galactic plane, brightest toward the galactic centre. */
@@ -176,7 +176,7 @@ void main() {
     [],
   )
   return (
-    <mesh material={mat} renderOrder={-4} frustumCulled={false}>
+    <mesh material={mat} renderOrder={901} frustumCulled={false}>
       <sphereGeometry args={[SKY_DISTANCE * 1.45, 48, 24]} />
     </mesh>
   )
@@ -195,12 +195,12 @@ function Sun() {
   })
   return (
     <group ref={g} position={p}>
-      <mesh renderOrder={-2}>
+      <mesh renderOrder={903}>
         <sphereGeometry args={[r, 24, 12]} />
         <meshBasicMaterial color={new THREE.Color(1, 0.98, 0.94).multiplyScalar(40)} toneMapped={false} fog={false} />
       </mesh>
       {/* A soft glare from the camera's optics (there's no air to make a halo). */}
-      <sprite scale={[r * 14, r * 14, 1]} renderOrder={-2}>
+      <sprite scale={[r * 14, r * 14, 1]} renderOrder={903}>
         <spriteMaterial
           map={glareTexture()}
           color={new THREE.Color(1, 0.97, 0.9).multiplyScalar(2.2)}
@@ -214,6 +214,9 @@ function Sun() {
     </group>
   )
 }
+
+// (All the sky draws after the ground, which the depth test then spares: only the sky pixels that show
+// are shaded. Drawn first, the dome alone shaded the whole screen, ~3 ms a frame on integrated graphics.)
 
 /**
  * The sky behind everything (the game's look, not the airless black): a glow along the horizon the colour
@@ -243,7 +246,7 @@ void main() {
     [],
   )
   return (
-    <mesh material={mat} renderOrder={-5} frustumCulled={false}>
+    <mesh material={mat} renderOrder={900} frustumCulled={false}>
       <sphereGeometry args={[SKY_DISTANCE * 1.4, 32, 16]} />
     </mesh>
   )
@@ -304,7 +307,7 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
     pointMat.uniforms.uPx.value = gl.getPixelRatio()
   })
   return (
-<points geometry={points} material={pointMat} renderOrder={-3} frustumCulled={false} />
+<points geometry={points} material={pointMat} renderOrder={902} frustumCulled={false} />
   )
 }
 
@@ -388,7 +391,7 @@ void main() {
     m.quaternion.setFromRotationMatrix(b.m)
   })
   return (
-    <mesh ref={mesh} position={EARTH_DIR.clone().multiplyScalar(SKY_DISTANCE)} material={mat} renderOrder={-2}>
+    <mesh ref={mesh} position={EARTH_DIR.clone().multiplyScalar(SKY_DISTANCE)} material={mat} renderOrder={903}>
       <sphereGeometry args={[r, 64, 32]} />
     </mesh>
   )
