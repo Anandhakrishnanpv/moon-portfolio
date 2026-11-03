@@ -1,0 +1,24 @@
+/**
+ * Which GPU the browser gave us, read once at start. The canvas always asks for the high-performance GPU
+ * (powerPreference); whether a laptop with two GPUs grants it is the operating system's choice per
+ * browser (docs/PERFORMANCE.md shows how to set it on Windows). Whatever we get decides the default
+ * quality: a dedicated GPU renders the high preset at up to 2× pixel density; integrated graphics the
+ * medium preset at up to 1.5×. Dynamic resolution then holds 60 FPS either way.
+ */
+function detect() {
+  if (typeof document === 'undefined') return { renderer: '', dedicated: false }
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' })
+    const ext = gl?.getExtension('WEBGL_debug_renderer_info')
+    const renderer = (ext ? gl!.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER)) as string
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    const dedicated =
+      /nvidia|geforce|quadro|rtx|gtx|radeon (rx|pro)|amd radeon(?! graphics)|arc a\d/i.test(renderer) && !/intel.*(uhd|iris|hd graphics)/i.test(renderer)
+    return { renderer, dedicated }
+  } catch {
+    return { renderer: '', dedicated: false }
+  }
+}
+
+export const GPU = detect()
+if (typeof console !== 'undefined' && GPU.renderer) console.info(`[moon_poto] GPU: ${GPU.renderer} (${GPU.dedicated ? 'dedicated' : 'integrated'})`)

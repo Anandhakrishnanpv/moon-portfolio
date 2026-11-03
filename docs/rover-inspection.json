@@ -1,0 +1,1958 @@
+{
+ "src": "references/rover/rover-source.glb",
+ "bounds": {
+  "min": [
+   -0.48964163661003113,
+   0,
+   -0.19070935249328613
+  ],
+  "max": [
+   0.48964163661003113,
+   0.5144973993301392,
+   0.19070935249328613
+  ]
+ },
+ "tris": 1951534,
+ "parts": [
+  {
+   "name": "tripo_part_0",
+   "tris": 96768,
+   "verts": 48433,
+   "center": [
+    -0.179,
+    0.444,
+    0
+   ],
+   "size": [
+    0.248,
+    0.14,
+    0.242
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_1",
+   "tris": 69865,
+   "verts": 35299,
+   "center": [
+    0.191,
+    0.104,
+    0.031
+   ],
+   "size": [
+    0.472,
+    0.102,
+    0.209
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_2",
+   "tris": 93410,
+   "verts": 47598,
+   "center": [
+    0.19,
+    0.105,
+    -0.03
+   ],
+   "size": [
+    0.472,
+    0.103,
+    0.211
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_3",
+   "tris": 45213,
+   "verts": 22898,
+   "center": [
+    -0.119,
+    0.263,
+    0
+   ],
+   "size": [
+    0.07,
+    0.165,
+    0.128
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_4",
+   "tris": 59177,
+   "verts": 30262,
+   "center": [
+    -0.328,
+    0.216,
+    0.003
+   ],
+   "size": [
+    0.19,
+    0.115,
+    0.163
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_5",
+   "tris": 48313,
+   "verts": 24367,
+   "center": [
+    0.413,
+    0.074,
+    0.15
+   ],
+   "size": [
+    0.153,
+    0.147,
+    0.061
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_6",
+   "tris": 47799,
+   "verts": 24113,
+   "center": [
+    -0.411,
+    0.076,
+    0.15
+   ],
+   "size": [
+    0.157,
+    0.152,
+    0.061
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_7",
+   "tris": 45920,
+   "verts": 23172,
+   "center": [
+    -0.022,
+    0.072,
+    -0.15
+   ],
+   "size": [
+    0.107,
+    0.106,
+    0.082
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_8",
+   "tris": 45570,
+   "verts": 22989,
+   "center": [
+    0.413,
+    0.074,
+    -0.15
+   ],
+   "size": [
+    0.152,
+    0.148,
+    0.061
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_9",
+   "tris": 51530,
+   "verts": 26681,
+   "center": [
+    -0.205,
+    0.145,
+    0.026
+   ],
+   "size": [
+    0.227,
+    0.075,
+    0.219
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_10",
+   "tris": 46435,
+   "verts": 23433,
+   "center": [
+    -0.022,
+    0.075,
+    0.15
+   ],
+   "size": [
+    0.154,
+    0.149,
+    0.061
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_11",
+   "tris": 45200,
+   "verts": 22820,
+   "center": [
+    -0.047,
+    0.077,
+    -0.148
+   ],
+   "size": [
+    0.154,
+    0.149,
+    0.061
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_12",
+   "tris": 36519,
+   "verts": 18438,
+   "center": [
+    -0.214,
+    0.314,
+    0
+   ],
+   "size": [
+    0.097,
+    0.151,
+    0.046
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_13",
+   "tris": 50108,
+   "verts": 25777,
+   "center": [
+    0.002,
+    0.129,
+    0
+   ],
+   "size": [
+    0.359,
+    0.071,
+    0.179
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_14",
+   "tris": 34052,
+   "verts": 17386,
+   "center": [
+    -0.411,
+    0.075,
+    0.156
+   ],
+   "size": [
+    0.11,
+    0.109,
+    0.07
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_15",
+   "tris": 47311,
+   "verts": 23871,
+   "center": [
+    -0.411,
+    0.076,
+    -0.151
+   ],
+   "size": [
+    0.157,
+    0.153,
+    0.061
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_16",
+   "tris": 30201,
+   "verts": 15283,
+   "center": [
+    0.374,
+    0.179,
+    0
+   ],
+   "size": [
+    0.098,
+    0.089,
+    0.164
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_17",
+   "tris": 20312,
+   "verts": 10324,
+   "center": [
+    0.132,
+    0.183,
+    -0.008
+   ],
+   "size": [
+    0.095,
+    0.113,
+    0.088
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_18",
+   "tris": 12423,
+   "verts": 6417,
+   "center": [
+    0.266,
+    0.1,
+    0.046
+   ],
+   "size": [
+    0.19,
+    0.04,
+    0.026
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_19",
+   "tris": 30405,
+   "verts": 15550,
+   "center": [
+    0.413,
+    0.072,
+    -0.156
+   ],
+   "size": [
+    0.106,
+    0.105,
+    0.069
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_20",
+   "tris": 32411,
+   "verts": 16624,
+   "center": [
+    -0.133,
+    0.217,
+    0.003
+   ],
+   "size": [
+    0.071,
+    0.124,
+    0.167
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_21",
+   "tris": 26559,
+   "verts": 13443,
+   "center": [
+    0.031,
+    0.172,
+    0.037
+   ],
+   "size": [
+    0.145,
+    0.091,
+    0.084
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_22",
+   "tris": 47521,
+   "verts": 24280,
+   "center": [
+    -0.268,
+    0.125,
+    -0.001
+   ],
+   "size": [
+    0.203,
+    0.121,
+    0.155
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_23",
+   "tris": 21594,
+   "verts": 11021,
+   "center": [
+    -0.411,
+    0.075,
+    -0.168
+   ],
+   "size": [
+    0.108,
+    0.108,
+    0.045
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_24",
+   "tris": 30094,
+   "verts": 15433,
+   "center": [
+    -0.023,
+    0.073,
+    0.156
+   ],
+   "size": [
+    0.107,
+    0.105,
+    0.07
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_25",
+   "tris": 21360,
+   "verts": 10895,
+   "center": [
+    -0.2,
+    0.144,
+    -0.102
+   ],
+   "size": [
+    0.219,
+    0.044,
+    0.066
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_26",
+   "tris": 19966,
+   "verts": 10235,
+   "center": [
+    -0.277,
+    0.229,
+    0.023
+   ],
+   "size": [
+    0.077,
+    0.118,
+    0.169
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_27",
+   "tris": 19588,
+   "verts": 9837,
+   "center": [
+    0.153,
+    0.218,
+    -0.057
+   ],
+   "size": [
+    0.052,
+    0.155,
+    0.033
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_28",
+   "tris": 19997,
+   "verts": 10180,
+   "center": [
+    0.237,
+    0.327,
+    -0.001
+   ],
+   "size": [
+    0.087,
+    0.119,
+    0.086
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_29",
+   "tris": 34594,
+   "verts": 17671,
+   "center": [
+    -0.391,
+    0.296,
+    0.074
+   ],
+   "size": [
+    0.094,
+    0.268,
+    0.098
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_30",
+   "tris": 20564,
+   "verts": 10509,
+   "center": [
+    -0.202,
+    0.202,
+    0.04
+   ],
+   "size": [
+    0.099,
+    0.088,
+    0.119
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_31",
+   "tris": 14443,
+   "verts": 7418,
+   "center": [
+    0.413,
+    0.073,
+    0.124
+   ],
+   "size": [
+    0.094,
+    0.095,
+    0.03
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_32",
+   "tris": 13892,
+   "verts": 7146,
+   "center": [
+    -0.412,
+    0.075,
+    0.123
+   ],
+   "size": [
+    0.096,
+    0.098,
+    0.03
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_33",
+   "tris": 18976,
+   "verts": 9899,
+   "center": [
+    0.082,
+    0.148,
+    0
+   ],
+   "size": [
+    0.185,
+    0.049,
+    0.161
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_34",
+   "tris": 17471,
+   "verts": 8887,
+   "center": [
+    -0.396,
+    0.224,
+    -0.074
+   ],
+   "size": [
+    0.091,
+    0.076,
+    0.103
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_35",
+   "tris": 14381,
+   "verts": 7390,
+   "center": [
+    0.414,
+    0.073,
+    -0.124
+   ],
+   "size": [
+    0.092,
+    0.095,
+    0.029
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_36",
+   "tris": 40535,
+   "verts": 20540,
+   "center": [
+    -0.373,
+    0.076,
+    -0.079
+   ],
+   "size": [
+    0.177,
+    0.108,
+    0.162
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_37",
+   "tris": 36012,
+   "verts": 18561,
+   "center": [
+    0.244,
+    0.152,
+    0
+   ],
+   "size": [
+    0.166,
+    0.075,
+    0.219
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_38",
+   "tris": 30097,
+   "verts": 15408,
+   "center": [
+    0.413,
+    0.073,
+    0.156
+   ],
+   "size": [
+    0.105,
+    0.105,
+    0.07
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_39",
+   "tris": 29063,
+   "verts": 14737,
+   "center": [
+    0.03,
+    0.175,
+    -0.021
+   ],
+   "size": [
+    0.148,
+    0.096,
+    0.116
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_40",
+   "tris": 26087,
+   "verts": 13197,
+   "center": [
+    0.257,
+    0.357,
+    0.006
+   ],
+   "size": [
+    0.089,
+    0.059,
+    0.115
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_41",
+   "tris": 23483,
+   "verts": 11860,
+   "center": [
+    -0.06,
+    0.316,
+    0
+   ],
+   "size": [
+    0.087,
+    0.089,
+    0.075
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_42",
+   "tris": 22249,
+   "verts": 11463,
+   "center": [
+    -0.231,
+    0.199,
+    -0.067
+   ],
+   "size": [
+    0.167,
+    0.087,
+    0.065
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_43",
+   "tris": 21567,
+   "verts": 11119,
+   "center": [
+    -0.045,
+    0.222,
+    0.006
+   ],
+   "size": [
+    0.084,
+    0.11,
+    0.115
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_44",
+   "tris": 17860,
+   "verts": 9053,
+   "center": [
+    -0.356,
+    0.115,
+    0.1
+   ],
+   "size": [
+    0.139,
+    0.112,
+    0.036
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_45",
+   "tris": 17903,
+   "verts": 9008,
+   "center": [
+    0.32,
+    0.201,
+    0
+   ],
+   "size": [
+    0.062,
+    0.05,
+    0.092
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_46",
+   "tris": 17531,
+   "verts": 9169,
+   "center": [
+    -0.163,
+    0.202,
+    -0.024
+   ],
+   "size": [
+    0.168,
+    0.088,
+    0.145
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_47",
+   "tris": 16720,
+   "verts": 8507,
+   "center": [
+    -0.273,
+    0.23,
+    -0.062
+   ],
+   "size": [
+    0.074,
+    0.116,
+    0.091
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_48",
+   "tris": 15115,
+   "verts": 7776,
+   "center": [
+    -0.022,
+    0.073,
+    0.134
+   ],
+   "size": [
+    0.096,
+    0.097,
+    0.047
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_49",
+   "tris": 14790,
+   "verts": 7413,
+   "center": [
+    0.079,
+    0.247,
+    0
+   ],
+   "size": [
+    0.041,
+    0.046,
+    0.106
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_50",
+   "tris": 13325,
+   "verts": 6760,
+   "center": [
+    -0.392,
+    0.176,
+    -0.074
+   ],
+   "size": [
+    0.09,
+    0.028,
+    0.084
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_51",
+   "tris": 13224,
+   "verts": 6687,
+   "center": [
+    -0.352,
+    0.086,
+    0.046
+   ],
+   "size": [
+    0.136,
+    0.052,
+    0.082
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_52",
+   "tris": 12671,
+   "verts": 6436,
+   "center": [
+    0.247,
+    0.236,
+    0
+   ],
+   "size": [
+    0.046,
+    0.115,
+    0.041
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_53",
+   "tris": 12410,
+   "verts": 6413,
+   "center": [
+    0.266,
+    0.1,
+    -0.046
+   ],
+   "size": [
+    0.191,
+    0.04,
+    0.027
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_54",
+   "tris": 10866,
+   "verts": 5580,
+   "center": [
+    -0.399,
+    0.22,
+    0.074
+   ],
+   "size": [
+    0.086,
+    0.066,
+    0.104
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_55",
+   "tris": 9692,
+   "verts": 4941,
+   "center": [
+    0.006,
+    0.245,
+    0.059
+   ],
+   "size": [
+    0.073,
+    0.036,
+    0.038
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_56",
+   "tris": 9639,
+   "verts": 5001,
+   "center": [
+    -0.092,
+    0.22,
+    -0.039
+   ],
+   "size": [
+    0.087,
+    0.123,
+    0.069
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_57",
+   "tris": 8984,
+   "verts": 4601,
+   "center": [
+    -0.059,
+    0.176,
+    -0.065
+   ],
+   "size": [
+    0.1,
+    0.068,
+    0.045
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_58",
+   "tris": 8480,
+   "verts": 4423,
+   "center": [
+    -0.097,
+    0.22,
+    0.038
+   ],
+   "size": [
+    0.061,
+    0.124,
+    0.066
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_59",
+   "tris": 8260,
+   "verts": 4262,
+   "center": [
+    -0.036,
+    0.146,
+    0.065
+   ],
+   "size": [
+    0.118,
+    0.071,
+    0.045
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_60",
+   "tris": 8038,
+   "verts": 4104,
+   "center": [
+    -0.328,
+    0.141,
+    -0.1
+   ],
+   "size": [
+    0.085,
+    0.061,
+    0.037
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_61",
+   "tris": 7852,
+   "verts": 3994,
+   "center": [
+    0.234,
+    0.19,
+    -0.051
+   ],
+   "size": [
+    0.074,
+    0.022,
+    0.055
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_62",
+   "tris": 7824,
+   "verts": 3992,
+   "center": [
+    0.234,
+    0.189,
+    0.051
+   ],
+   "size": [
+    0.074,
+    0.022,
+    0.055
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_63",
+   "tris": 7802,
+   "verts": 3930,
+   "center": [
+    0.424,
+    0.232,
+    0
+   ],
+   "size": [
+    0.052,
+    0.029,
+    0.052
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_64",
+   "tris": 7823,
+   "verts": 4288,
+   "center": [
+    -0.411,
+    0.077,
+    -0.146
+   ],
+   "size": [
+    0.11,
+    0.106,
+    0.051
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_65",
+   "tris": 7462,
+   "verts": 3823,
+   "center": [
+    0.047,
+    0.245,
+    -0.051
+   ],
+   "size": [
+    0.051,
+    0.032,
+    0.043
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_66",
+   "tris": 7473,
+   "verts": 3804,
+   "center": [
+    0.11,
+    0.144,
+    -0.07
+   ],
+   "size": [
+    0.058,
+    0.041,
+    0.048
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_67",
+   "tris": 7431,
+   "verts": 3794,
+   "center": [
+    0.111,
+    0.144,
+    0.069
+   ],
+   "size": [
+    0.057,
+    0.04,
+    0.048
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_68",
+   "tris": 7344,
+   "verts": 3807,
+   "center": [
+    -0.056,
+    0.264,
+    -0.058
+   ],
+   "size": [
+    0.073,
+    0.069,
+    0.042
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_69",
+   "tris": 7312,
+   "verts": 3696,
+   "center": [
+    0.055,
+    0.247,
+    0.046
+   ],
+   "size": [
+    0.038,
+    0.028,
+    0.043
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_70",
+   "tris": 7231,
+   "verts": 3645,
+   "center": [
+    0.377,
+    0.076,
+    0.06
+   ],
+   "size": [
+    0.094,
+    0.031,
+    0.064
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_71",
+   "tris": 7145,
+   "verts": 3603,
+   "center": [
+    0.377,
+    0.076,
+    -0.058
+   ],
+   "size": [
+    0.093,
+    0.03,
+    0.06
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_72",
+   "tris": 6861,
+   "verts": 3562,
+   "center": [
+    -0.054,
+    0.263,
+    0.059
+   ],
+   "size": [
+    0.074,
+    0.068,
+    0.039
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_73",
+   "tris": 6353,
+   "verts": 3243,
+   "center": [
+    -0.077,
+    0.185,
+    0.075
+   ],
+   "size": [
+    0.099,
+    0.051,
+    0.013
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_74",
+   "tris": 5833,
+   "verts": 3104,
+   "center": [
+    0,
+    0.105,
+    -0.001
+   ],
+   "size": [
+    0.19,
+    0.018,
+    0.097
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_75",
+   "tris": 5649,
+   "verts": 2924,
+   "center": [
+    -0.244,
+    0.226,
+    0.056
+   ],
+   "size": [
+    0.016,
+    0.08,
+    0.039
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_76",
+   "tris": 5408,
+   "verts": 2784,
+   "center": [
+    -0.071,
+    0.128,
+    0.099
+   ],
+   "size": [
+    0.069,
+    0.04,
+    0.036
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_77",
+   "tris": 5348,
+   "verts": 2764,
+   "center": [
+    -0.384,
+    0.165,
+    0.002
+   ],
+   "size": [
+    0.052,
+    0.042,
+    0.079
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_78",
+   "tris": 5218,
+   "verts": 2677,
+   "center": [
+    -0.069,
+    0.127,
+    -0.097
+   ],
+   "size": [
+    0.067,
+    0.042,
+    0.036
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_79",
+   "tris": 4865,
+   "verts": 2514,
+   "center": [
+    -0.01,
+    0.246,
+    -0.06
+   ],
+   "size": [
+    0.041,
+    0.037,
+    0.036
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_80",
+   "tris": 4498,
+   "verts": 2364,
+   "center": [
+    0.206,
+    0.119,
+    0.066
+   ],
+   "size": [
+    0.092,
+    0.02,
+    0.041
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_81",
+   "tris": 4108,
+   "verts": 2172,
+   "center": [
+    -0.392,
+    0.258,
+    -0.072
+   ],
+   "size": [
+    0.079,
+    0.029,
+    0.075
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_82",
+   "tris": 4080,
+   "verts": 2133,
+   "center": [
+    0.213,
+    0.124,
+    -0.069
+   ],
+   "size": [
+    0.08,
+    0.025,
+    0.033
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_83",
+   "tris": 3733,
+   "verts": 1926,
+   "center": [
+    0.173,
+    0.166,
+    0.024
+   ],
+   "size": [
+    0.04,
+    0.041,
+    0.02
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_84",
+   "tris": 3545,
+   "verts": 1926,
+   "center": [
+    -0.059,
+    0.269,
+    0.019
+   ],
+   "size": [
+    0.083,
+    0.068,
+    0.053
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_85",
+   "tris": 3335,
+   "verts": 1691,
+   "center": [
+    -0.333,
+    0.288,
+    0
+   ],
+   "size": [
+    0.03,
+    0.051,
+    0.03
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_86",
+   "tris": 3160,
+   "verts": 1745,
+   "center": [
+    0.349,
+    0.128,
+    0
+   ],
+   "size": [
+    0.048,
+    0.021,
+    0.141
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_87",
+   "tris": 2829,
+   "verts": 1556,
+   "center": [
+    -0.058,
+    0.27,
+    -0.032
+   ],
+   "size": [
+    0.082,
+    0.067,
+    0.025
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_88",
+   "tris": 2721,
+   "verts": 1414,
+   "center": [
+    0.181,
+    0.173,
+    -0.024
+   ],
+   "size": [
+    0.024,
+    0.027,
+    0.02
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_89",
+   "tris": 2644,
+   "verts": 1375,
+   "center": [
+    -0.349,
+    0.219,
+    -0.088
+   ],
+   "size": [
+    0.012,
+    0.06,
+    0.046
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_90",
+   "tris": 2560,
+   "verts": 1338,
+   "center": [
+    0.06,
+    0.247,
+    -0.035
+   ],
+   "size": [
+    0.026,
+    0.025,
+    0.022
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_91",
+   "tris": 2456,
+   "verts": 1267,
+   "center": [
+    -0.279,
+    0.149,
+    0.129
+   ],
+   "size": [
+    0.031,
+    0.032,
+    0.014
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_92",
+   "tris": 2415,
+   "verts": 1243,
+   "center": [
+    -0.279,
+    0.149,
+    -0.129
+   ],
+   "size": [
+    0.031,
+    0.032,
+    0.014
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_93",
+   "tris": 2374,
+   "verts": 1236,
+   "center": [
+    -0.349,
+    0.224,
+    0.092
+   ],
+   "size": [
+    0.007,
+    0.05,
+    0.037
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_94",
+   "tris": 2257,
+   "verts": 1164,
+   "center": [
+    0.228,
+    0.202,
+    0
+   ],
+   "size": [
+    0.02,
+    0.04,
+    0.011
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_95",
+   "tris": 2041,
+   "verts": 1090,
+   "center": [
+    0.016,
+    0.242,
+    -0.059
+   ],
+   "size": [
+    0.017,
+    0.031,
+    0.031
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  },
+  {
+   "name": "tripo_part_96",
+   "tris": 1,
+   "verts": 3,
+   "center": [
+    -0.352,
+    0.233,
+    -0.071
+   ],
+   "size": [
+    0,
+    0.001,
+    0
+   ],
+   "attrs": [
+    "POSITION",
+    "NORMAL",
+    "mat:material:1.00,1.00,1.00,1.00"
+   ]
+  }
+ ]
+}

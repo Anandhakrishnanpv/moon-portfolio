@@ -1,0 +1,132 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { timed } from '../../utils/perfMarks'
+import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import { EARTH_DIR, SKY, SUN_DIR } from './constants'
+import { LOOK } from './look'
+import { revealUniforms } from '../reveal/reveal'
+
+const SUN_INTENSITY = 3.4
+const EARTHSHINE = 0.3 * (6371 / SKY.earthDistanceKm) ** 2 * SKY.earthLit
+import { PRESETS, useSettings } from '../../stores/settings'
+
+/**
+ * Light on the Moon: one hard light source, the Sun, and nothing from the black sky. What fills the
+ * shadows is light reflected from the sunlit regolith around you (and a whisper of earthshine), which is
+ * also what metals reflect: the environment map is black above the horizon and lit grey ground below.
+ *
+ * The shadow map follows the focus point (the rover), covering a ~70 m square at up to 2048² (by quality
+ * preset): the rover, rocks and their shadows are sharp. The terrain's own long shadows are baked (chunk.ts).
+ */
+export function Lighting({ focus }: { focus: React.RefObject<THREE.Vector3 | null> }) {
+  const sun = useRef<THREE.DirectionalLight>(null)
+  const { gl, scene } = useThree()
+  const mapSize = PRESETS[useSettings((s) => s.quality)].shadowMap
+
+  // Lunar environment for reflections and diffuse fill: black sky, sunlit ground.
+  const env = useMemo(() => {
+    const s = new THREE.Scene()
+    const geo = new THREE.SphereGeometry(10, 64, 32)
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: { uSun: { value: SUN_DIR.clone() }, uEarth: { value: EARTH_DIR.clone() } },
+      vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec3 vD; uniform vec3 uSun; uniform vec3 uEarth;
+void main() {
+  vec3 d = normalize(vD);
+  // Ground below the horizon: sunlit regolith (albedo ~0.1, sun 13° up), brighter toward the Sun's side
+  // (the back-scattering regolith) — and the black sky above.
+  float below = smoothstep(0.02, -0.04, d.y);
+  float side = 0.6 + 0.4 * max(dot(normalize(vec3(uSun.x, 0.0, uSun.z)), normalize(vec3(d.x, 0.0, d.z))), 0.0);
+  vec3 ground = vec3(0.13, 0.12, 0.11) * side;
+  // The sky the metal reflects: the horizon glow fading to deep blue overhead, warm toward the Sun.
+  float up = max(d.y, 0.0);
+  vec3 sky = mix(vec3(0.09, 0.11, 0.17), vec3(0.012, 0.016, 0.03), smoothstep(0.0, 0.6, up));
+  sky += vec3(0.5, 0.35, 0.2) * pow(max(dot(d, uSun), 0.0), 12.0) * 0.3;
+  // Earth: a small bright spot high in the sky.
+  float earth = smoothstep(0.9995, 0.9999, dot(d, uEarth)) * 2.0;
+  gl_FragColor = vec4(mix(sky, ground, below) + vec3(0.35, 0.5, 0.8) * earth, 1.0);
+}`,
+    })
+    s.add(new THREE.Mesh(geo, mat))
+    const pm = new THREE.PMREMGenerator(gl)
+    const rt = pm.fromScene(s, 0.02)
+    pm.dispose()
+    geo.dispose()
+    mat.dispose()
+    return rt.texture
+  }, [gl])
+
+  useEffect(() => {
+    scene.environment = env
+    scene.background = new THREE.Color(0x000000)
+    scene.fog = new THREE.FogExp2(LOOK.haze, LOOK.hazeDensity)
+    return () => {
+      scene.environment = null
+      scene.fog = null
+    }
+  }, [scene, env])
+
+  const target = useMemo(() => new THREE.Object3D(), [])
+  // The shadow map is redrawn only when something in it may have changed: when the rover has moved (more
+  // than its suspension's millimetre jitter at rest), and for a short while after a shadow caster is
+  // added (the rover, rocks). Redrawing it every frame cost ~20 FPS at rest (docs/PERFORMANCE.md).
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false
+    return () => void (gl.shadowMap.autoUpdate = true)
+  }, [gl])
+  const fresh = useRef({ frames: 90, children: -1, drawn: new THREE.Vector3(Infinity, 0, 0) })
+  useFrame(() => {
+    const f = focus.current
+    const l = sun.current
+    if (!f || !l) return
+    // Shadows come up at the end of the opening (reveal/reveal.ts).
+    l.shadow.intensity = revealUniforms.uRevealShadow.value
+    const s = fresh.current
+    if (f.distanceToSquared(s.drawn) > 0.004 * 0.004) s.frames = Math.max(s.frames, 1)
+    let n = 0
+    scene.traverse((o) => void (o.castShadow && n++))
+    if (n !== s.children) {
+      s.children = n
+      s.frames = Math.max(s.frames, 30)
+    }
+    if (s.frames <= 0) return
+    s.frames--
+    s.drawn.copy(f)
+    // Centre the shadow camera on the focus, snapped to whole shadow texels (no shimmering), and redraw.
+    const texel = 70 / mapSize
+    target.position.set(Math.round(f.x / texel) * texel, f.y, Math.round(f.z / texel) * texel)
+    target.updateMatrixWorld()
+    l.position.copy(target.position).addScaledVector(SUN_DIR, 400)
+    gl.shadowMap.needsUpdate = true
+    timed('shadowRedraw', () => 0)
+  })
+
+  return (
+    <>
+      <primitive object={target} />
+      <directionalLight
+        ref={sun}
+        target={target}
+        color={LOOK.key}
+        intensity={SUN_INTENSITY}
+        castShadow
+        shadow-mapSize={[mapSize, mapSize]}
+        shadow-camera-left={-35}
+        shadow-camera-right={35}
+        shadow-camera-top={35}
+        shadow-camera-bottom={-35}
+        shadow-camera-near={300}
+        shadow-camera-far={520}
+        shadow-bias={-0.00025}
+        shadow-normalBias={0.03}
+      />
+      {/* Earthshine, from where Earth stands: sunlight reflected by Earth (albedo ~0.3) from a disc 1.8°
+          across, times the share of it that is lit. About 1/18,000 of the sunlight: it changes nothing on
+          sunlit ground, only in the deepest shadows. */}
+      <directionalLight color={new THREE.Color(0.55, 0.68, 1)} intensity={SUN_INTENSITY * EARTHSHINE} position={EARTH_DIR.clone().multiplyScalar(100)} />
+      {/* The fill: cool from the sky, warm bounce from below. */}
+      <hemisphereLight args={[LOOK.fillSky, LOOK.fillGround, LOOK.fill]} />
+    </>
+  )
+}

@@ -1,0 +1,11 @@
+node_modules
+dist
+*.log
+.DS_Store
+# The supplied source model (45 MB) stays local; the optimised build in public/ is committed.
+references/rover/rover-source.glb
+benchmarks/raw
+tsconfig.tsbuildinfo
+# Supplied models: kept local (large), web copies in public/models
+references/titan/titan-source.glb
+references/lander/lander-source.glb

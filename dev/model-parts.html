@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Model parts (dev)</title>
+<style>html,body{margin:0;height:100%;background:#e8e8ea;overflow:hidden;font:600 10px monospace}#l span{position:absolute;transform:translate(-50%,-50%);color:#000;background:#fff9;padding:0 2px;border-radius:2px}</style></head>
+<body><div id="l"></div><script type="module">
+// Dev tool: every rover part in its own colour with its index, from a chosen view: view('side'|'front'|'top'|'tq'|'back').
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(1); document.body.append(r.domElement)
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe8e8ea)
+scene.add(new THREE.HemisphereLight(0xffffff, 0x777777, 2.2)); const d = new THREE.DirectionalLight(0xffffff, 1.4); d.position.set(1, 2, 1.5); scene.add(d)
+const cam = new THREE.PerspectiveCamera(24, 1, 0.01, 50)
+const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync((new URLSearchParams(location.search).get('m') || '/models/rover/rover.glb'))
+scene.add(gltf.scene)
+const parts = []
+gltf.scene.traverse((o) => { if (o.isMesh) { const i = +o.name.replace(/\D+/g, ''); o.material = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL((i * 0.618) % 1, 0.65, 0.55), roughness: 0.6 }); o.geometry.computeBoundingBox(); parts.push({ o, i }) } })
+const show = new Set(window.__only || [])
+window.only = (list) => { for (const p of parts) p.o.visible = !list || list.includes(p.i) }
+const V = { side: [0, 0.25, 2.6], front: [2.6, 0.25, 0], back: [-2.6, 0.25, 0], top: [0.001, 2.8, 0], tq: [1.7, 1.0, 1.9], tqb: [-1.7, 1.0, 1.9], under: [0.2, -2, 0.3] }
+window.view = (k) => { cam.position.set(...V[k]); cam.lookAt(0, 0.22, 0) }
+window.look = (p, t, fov = 24) => { cam.position.set(...p); cam.lookAt(...t); cam.fov = fov }
+view('side')
+const lab = document.getElementById('l')
+const loop = () => {
+  r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix()
+  r.render(scene, cam)
+  lab.innerHTML = ''
+  for (const p of parts) { if (!p.o.visible) continue; const c = p.o.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(p.o.matrixWorld).project(cam); const s = document.createElement('span'); s.textContent = p.i; s.style.left = ((c.x * 0.5 + 0.5) * innerWidth) + 'px'; s.style.top = ((-c.y * 0.5 + 0.5) * innerHeight) + 'px'; lab.append(s) }
+  requestAnimationFrame(loop)
+}
+loop(); window.__ok = true
+</script></body></html>

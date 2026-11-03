@@ -1,0 +1,101 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
+import { DustSystem } from './dust'
+import { DustPlume } from './dustPlume'
+import { wheelContacts } from '../rover/telemetry'
+import { PRESETS, useSettings } from '../../stores/settings'
+
+// A light, standard kick-up (the user asked for less): a thin fan off each wheel, more when slipping.
+const RATE = 16 // grains per second per wheel, per m/s of speed (at the high preset)
+const PLUME_RATE = 20 // rooster-tail sprites per second per wheel, per m/s
+const deg = THREE.MathUtils.degToRad
+
+/**
+ * The dust each wheel throws, from what it's doing to the ground (rover/telemetry.ts):
+ *  - Rolling: the tread lifts regolith and releases it backwards and up, 20–65° — arcs that rise higher
+ *    the faster the rover goes.
+ *  - Driving hard (accelerating, climbing): more grains, thrown lower and further back as the wheel digs.
+ *  - Braking: the soil is shoved forward, ahead of the wheel.
+ *  - Turning: the wheels push soil out of the turn, a sideways spray.
+ * How hard is measured by the share of the wheel's grip in use, so a slipping wheel throws the most.
+ * Two layers from the same launch physics: the rooster-tail sheet of fine dust (dustPlume.ts, soft
+ * streaks that read as continuous fans) and coarse grains and clods (dust.ts, specks).
+ */
+export function WheelDust() {
+  const quality = useSettings((s) => s.quality)
+  const capacity = PRESETS[quality].dust
+  const dust = useMemo(() => new DustSystem(capacity), [capacity])
+  const plume = useMemo(() => new DustPlume(Math.round(capacity * 0.6)), [capacity])
+  useEffect(
+    () => () => {
+      dust.dispose()
+      plume.dispose()
+    },
+    [dust, plume],
+  )
+  const owed = useRef(new Float32Array(6))
+  const owedPlume = useRef(new Float32Array(6))
+  const v = useMemo(() => ({ p: new THREE.Vector3(), vel: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) }), [])
+
+  useFrame(({ clock, camera, size }, dt) => {
+    const time = clock.elapsedTime
+    const rateScale = capacity / PRESETS.high.dust
+    for (let i = 0; i < wheelContacts.length; i++) {
+      const w = wheelContacts[i]
+      const speed = Math.abs(w.speed)
+      if (!w.contact || (speed < 0.15 && w.grip < 0.5)) {
+        owed.current[i] = owedPlume.current[i] = 0
+        continue
+      }
+      const grip = Math.max(1, 0.9 * w.load)
+      const driveU = Math.min(1.5, Math.abs(w.drive) / grip) // share of grip used along the wheel
+      const sideU = Math.min(1.5, Math.abs(w.side) / grip) // and across it
+      const slip = Math.max(0, w.grip - 0.5)
+      const amount = (speed + 0.6 * slip) * (1 + 1.5 * slip) * Math.min(dt, 0.05) * rateScale
+      owed.current[i] += RATE * amount
+      owedPlume.current[i] += PLUME_RATE * amount
+      const travel = Math.sign(w.speed) || 1
+      while (owed.current[i] >= 1 || owedPlume.current[i] >= 1) {
+        const sheet = owedPlume.current[i] >= 1
+        if (sheet) owedPlume.current[i] -= 1
+        else owed.current[i] -= 1
+        const r = Math.random
+        const dig = Math.max(0, Math.sign(w.drive) === travel ? driveU - 0.4 : 0) // accelerating or climbing
+        const a = deg(20 + 45 * r()) - deg(15) * dig
+        const s = (speed * (0.25 + 0.6 * r()) + 0.2) * 0.65 // low arcs: knee-high, not over the rover
+        v.vel
+          .copy(v.up)
+          .multiplyScalar(s * Math.sin(a))
+          .addScaledVector(w.forward, -travel * s * Math.cos(a) * 0.55) // off the back of the tread
+          .addScaledVector(w.forward, w.speed * (0.2 + 0.4 * r())) // carried along with the wheel
+          .addScaledVector(w.right, (r() - 0.5) * 0.6 * s)
+          // Soil goes opposite to the force the ground puts on the rover: back when driving, ahead
+          // when braking, out of the turn when cornering.
+          .addScaledVector(w.forward, -Math.sign(w.drive) * driveU * s * 0.8)
+          .addScaledVector(w.right, -Math.sign(w.side) * sideU * s * 0.9)
+        v.p
+          .copy(w.point)
+          .addScaledVector(w.forward, -travel * (0.05 + 0.15 * r()))
+          .addScaledVector(w.right, (r() - 0.5) * 0.16)
+        v.p.y += 0.03
+        if (sheet) {
+          // The fine-dust sheet: thrown off the top of the tread, rising in a fan behind the wheel.
+          v.p.y += 0.12 + 0.1 * r()
+          plume.emit(time, v.p, v.vel, w.point.y - 0.01, 0.06 + 0.1 * r())
+        }
+        // Each speck stands for a clod of grains: 1–4 cm.
+        else dust.emit(time, v.p, v.vel, w.point.y - 0.01, 0.01 + 0.03 * r() ** 2)
+      }
+    }
+    dust.update(time, camera as THREE.PerspectiveCamera, size.height)
+    plume.update(time, size.width / Math.max(1, size.height))
+  })
+
+  return (
+    <>
+      <primitive object={plume.mesh} />
+      <primitive object={dust.points} />
+    </>
+  )
+}

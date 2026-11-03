@@ -1,0 +1,183 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { CuboidCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
+import type RAPIER from '@dimforge/rapier3d-compat'
+import * as THREE from 'three'
+import { Rover, ROVER_SCALE, type RoverRig } from './Rover'
+import { CHASSIS_COLLIDERS } from './chassis'
+import { createVehicle, drive, staticSag, VEHICLE, type DriveState, type WheelDef } from './vehicle'
+import { GroundTracker } from '../physics/groundPatch'
+import { heightAt } from '../terrain/heightfield'
+import { MOON_GRAVITY } from '../world/constants'
+import { controls } from '../../systems/input/controls'
+import { useDrive } from '../../stores/drive'
+import { RigAnimator } from './rig/RigAnimator'
+import { RevealSparks } from '../reveal/RevealSparks'
+import { ContactShadow } from './ContactShadow'
+import { GPU } from '../../app/gpu'
+import { readWheels, roverInput, wheelContacts } from './telemetry'
+import { Autopilot, useAutodrive } from '../../systems/autodrive/autopilot'
+import { roverDust } from './roverMaterials'
+import { updateRoverAudio } from '../../systems/audio/roverAudio'
+
+export interface RoverPose {
+  position: THREE.Vector3 // the rover's origin (ground under its middle), interpolated for rendering
+  heading: number // yaw (rad), 0 = facing +x
+  speed: number // m/s along its heading
+  ready: boolean // the rover is in the world (its pose is real)
+}
+
+/**
+ * The drivable rover: a Rapier rigid body (the chassis) carried by a six-wheel ray-cast vehicle
+ * (vehicle.ts) over a patch of physics ground that follows it (groundPatch.ts), with the model's wheels
+ * spun, steered and sprung from the simulation every frame. Publishes its pose for the camera, the
+ * shadow light and the HUD.
+ */
+export function RoverVehicle({ start, heading, pose }: { start: [number, number]; heading: number; pose: React.RefObject<RoverPose> }) {
+  const { world, rapier } = useRapier()
+  const body = useRef<RapierRigidBody>(null)
+  const frame = useRef<THREE.Group>(null)
+  const [rig, setRig] = useState<RoverRig | null>(null)
+  const onRig = useCallback((r: RoverRig) => setRig(r), [])
+  // The dish, the camera mast and the astronaut's hands (Phase 5).
+  const animator = useMemo(() => (rig ? new RigAnimator(rig, ROVER_SCALE) : null), [rig])
+  const spawnY = useMemo(() => heightAt(start[0], start[1], 0.45) + 0.25, [start])
+
+  // The physics ground, following the rover (built before the first physics step, which waits a frame).
+  const ground = useRef<GroundTracker | null>(null)
+  useEffect(() => {
+    // The next patch is computed in a worker while driving (it costs ~170 ms: done here, it stuttered).
+    const worker = new Worker(new URL('../physics/patch.worker.ts', import.meta.url), { type: 'module' })
+    const g = new GroundTracker(rapier as typeof RAPIER, world as unknown as RAPIER.World, true, worker)
+    g.update(start[0], start[1])
+    ground.current = g
+    return () => {
+      ground.current = null
+      g.dispose()
+      worker.terminate()
+    }
+    // (start is read by value: a new array with the same numbers keeps the ground)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rapier, world, start[0], start[1]])
+
+  // The vehicle, built on the first physics step once the chassis body exists and the model's wheels are
+  // known — and rebuilt if the body is replaced (React's dev StrictMode remounts the rigid body, which
+  // would leave a vehicle driving a deleted body).
+  type Sim = { vc: RAPIER.DynamicRayCastVehicleController; wheels: WheelDef[]; state: DriveState; body: RapierRigidBody; rig: RoverRig }
+  const sim = useRef<Sim | null>(null)
+  const drop = useCallback(() => {
+    const s = sim.current
+    sim.current = null
+    if (s) world.removeVehicleController(s.vc as never)
+  }, [world])
+  useEffect(() => drop, [drop])
+  // Dev-only handle for the headless QA scripts (scripts/qa/drive.js).
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    const w = window as unknown as { __rover?: unknown }
+    w.__rover = { sim, body, pose, rig, animator }
+    return () => void delete w.__rover
+  }, [rig, pose, animator])
+
+  useBeforePhysicsStep((w) => {
+    const b = body.current
+    if (!rig || !b || !b.isValid() || !ground.current) return
+    let s = sim.current
+    if (!s || s.body !== b || s.rig !== rig) {
+      drop()
+      const wheels: WheelDef[] = rig.wheels.map((wh) => ({
+        x: wh.base.x * ROVER_SCALE,
+        y: wh.base.y * ROVER_SCALE,
+        z: wh.base.z * ROVER_SCALE,
+        steer: !wh.steers ? 0 : wh.base.x > 0 ? 1 : -1,
+      }))
+      const vc = createVehicle(world as unknown as RAPIER.World, b as unknown as RAPIER.RigidBody, wheels, MOON_GRAVITY)
+      s = sim.current = { vc, wheels, state: { steer: 0, flipped: 0 }, body: b, rig }
+    }
+    const p = b.translation()
+    const lv = b.linvel()
+    ground.current.update(p.x, p.z, lv.x, lv.z)
+    // Autodrive (Q) drives the ORBIT circuit until any driving key takes over.
+    const auto = useAutodrive.getState()
+    if (auto.on && controls.driving()) auto.set(false)
+    const q = b.rotation(),
+      fx = 1 - 2 * (q.y * q.y + q.z * q.z),
+      fz = 2 * (q.x * q.z - q.w * q.y)
+    const input =
+      auto.on && !controls.locked()
+        ? pilot.drive(p.x, p.z, Math.atan2(-fz, fx), s.vc.currentVehicleSpeed(), w.timestep)
+        : { throttle: controls.throttle(), steer: controls.steer(), turbo: controls.turbo(), brake: controls.brake() }
+    roverInput.throttle = input.throttle
+    roverInput.brake = input.brake
+    roverInput.turbo = input.turbo
+    drive(s.vc, s.wheels, input, s.state, w.timestep)
+    readWheels(s.vc, w.timestep)
+  })
+
+  const pilot = useMemo(() => new Autopilot(), [])
+  useEffect(
+    () =>
+      controls.onPress((a) => {
+        if (a === 'autodrive' && !controls.locked()) useAutodrive.getState().set(!useAutodrive.getState().on)
+      }),
+    [],
+  )
+  const sag = staticSag(MOON_GRAVITY)
+  const q = useMemo(() => new THREE.Quaternion(), [])
+  const fwd = useMemo(() => new THREE.Vector3(), [])
+  const setSpeed = useDrive((s) => s.setSpeed)
+  const driven = useRef(0) // m
+  useFrame((_, dt) => {
+    const s = sim.current,
+      f = frame.current
+    if (!s || !f || !rig) return
+    // Wheels: spring travel, steering and rolling from the simulation.
+    for (const [i, w] of rig.wheels.entries()) {
+      const len = s.vc.wheelSuspensionLength(i) ?? VEHICLE.restLength - sag
+      const travel = (VEHICLE.restLength - sag - len) / ROVER_SCALE // + up (model units)
+      w.pivot.position.y = w.base.y + travel
+      // The arm swings about its chassis end so its outer end stays with the wheel.
+      const arm = rig.arms[i]
+      if (arm) arm.pivot.quaternion.setFromAxisAngle(arm.axis, -Math.asin(THREE.MathUtils.clamp(travel / arm.lever, -0.9, 0.9)))
+      w.pivot.rotation.y = s.vc.wheelSteering(i) ?? 0
+      w.pivot.rotation.z = -(s.vc.wheelRotation(i) ?? 0)
+    }
+    const steer = s.state.steer / VEHICLE.maxSteer
+    const throttle = controls.brake() ? -1 : controls.throttle()
+    animator?.update(Math.min(dt, 0.1), f, s.vc.currentVehicleSpeed(), steer, throttle)
+    // Dust gathers with distance driven, faster when the wheels slip and spray (approaching a limit).
+    const slip = wheelContacts.reduce((a, w) => a + Math.max(0, w.grip - 0.5), 0) / wheelContacts.length
+    driven.current += Math.abs(s.vc.currentVehicleSpeed()) * Math.min(dt, 0.1) * (1 + slip)
+    roverDust.value = 0.8 + 0.4 * (1 - Math.exp(-driven.current / 400))
+    f.getWorldPosition(pose.current.position)
+    f.getWorldQuaternion(q)
+    fwd.set(1, 0, 0).applyQuaternion(q)
+    pose.current.heading = Math.atan2(-fwd.z, fwd.x)
+    pose.current.speed = s.vc.currentVehicleSpeed()
+    pose.current.ready = true
+    setSpeed(pose.current.speed, controls.turbo())
+    updateRoverAudio(dt)
+  })
+
+  return (
+    <RigidBody
+      ref={body}
+      colliders={false}
+      position={[start[0], spawnY, start[1]]}
+      rotation={[0, heading, 0]}
+      ccd
+      canSleep={false}
+      linearDamping={0}
+      angularDamping={0.05}
+    >
+      {CHASSIS_COLLIDERS.map((c, i) => (
+        <CuboidCollider key={i} args={c.half} position={c.at} mass={c.mass} friction={0.6} />
+      ))}
+      <group ref={frame}>
+        <Rover onRig={onRig} />
+        <RevealSparks />
+        {!GPU.dedicated && <ContactShadow />}
+      </group>
+    </RigidBody>
+  )
+}

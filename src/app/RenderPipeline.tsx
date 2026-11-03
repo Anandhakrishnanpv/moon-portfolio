@@ -1,0 +1,205 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import { timed } from '../utils/perfMarks'
+import { pipeline } from './pipelineState'
+import { gpuBegin, gpuEnd, gpuFrameMs, gpuPoll } from '../utils/gpuTimer'
+
+/**
+ * The frame, rendered the way game engines keep a steady 60 FPS on any GPU:
+ *
+ * 1. Dynamic resolution without stalls. The scene is drawn into an offscreen buffer allocated once,
+ *    at the screen's full size. To lighten a frame, it's drawn into a smaller corner of that same buffer
+ *    (viewport + scissor) — nothing is ever reallocated, so changing the resolution is free. (Resizing
+ *    the canvas instead stalled the game for up to 2.4 s: docs/PERFORMANCE.md.)
+ * 2. Upscale with sharpening. That HDR image is stretched to the screen through contrast-adaptive
+ *    sharpening (after AMD FidelityFX CAS) on dedicated GPUs, which restores the detail a lower
+ *    resolution softens, then tone-mapped (ACES) and converted to sRGB.
+ * 3. A controller that watches missed frames, not frame time: on a 60 Hz screen every frame lasts 16.7 ms
+ *    whether the GPU has room or not, but a frame that misses its refresh shows. Over 8% of the last 2 s
+ *    missed → 10% fewer pixels; 3 clean seconds → 5% more, never past a level that missed in the last
+ *    10 s. On faster screens it only defends 60 FPS (it never gives up resolution to chase 144).
+ * 4. Quality fallback: if even half resolution misses frames, MSAA goes off, then shadow detail halves —
+ *    in place, without reloading anything.
+ * 5. Where the GPU's own time is measured (timer queries), the controller aims straight at the resolution
+ *    the GPU can afford (its time grows with the pixel count), instead of 5% steps. A frame missed while
+ *    the GPU was mostly idle is the CPU's: fewer pixels wouldn't help, so the resolution isn't lowered.
+ */
+
+const MIN_SCALE = 0.5
+const TARGET_MS = 1000 / 60 // defend 60 FPS
+const MISS_MS = TARGET_MS * 1.25 // a frame this long missed its refresh at 60 Hz
+const GPU_BUDGET = TARGET_MS * 0.75 // aimed-for GPU time per frame (room for the CPU and spikes)
+
+const BLIT_VS = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`
+const BLIT_FS = /* glsl */ `
+uniform sampler2D uTex;
+uniform vec2 uScale; // the used part of the buffer
+uniform vec2 uTexel; // one buffer pixel, in uv
+uniform float uSharp; // 0…1
+uniform float uExposure;
+varying vec2 vUv;
+vec3 RRTAndODTFit(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
+vec3 aces(vec3 c) { // three.js's ACESFilmicToneMapping
+  const mat3 IN = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
+  const mat3 OUT = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
+  c *= uExposure / 0.6;
+  return clamp(OUT * RRTAndODTFit(IN * c), 0.0, 1.0);
+}
+vec3 tap(vec2 uv) { return texture2D(uTex, min(uv, uScale - uTexel * 0.5)).rgb; }
+vec3 srgb(vec3 c) { return mix(pow(c, vec3(1.0 / 2.4)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
+void main() {
+  vec2 uv = vUv * uScale;
+  vec3 c = tap(uv);
+  if (uSharp > 0.0) {
+    // Contrast-adaptive sharpening (AMD FidelityFX CAS, simplified). Weights from a cheap tone curve
+    // (x/(1+x)) so HDR values behave; the sharpening itself on the linear values; ACES once, after.
+    vec3 n = tap(uv + vec2(0.0, uTexel.y)), s = tap(uv - vec2(0.0, uTexel.y));
+    vec3 e = tap(uv + vec2(uTexel.x, 0.0)), w = tap(uv - vec2(uTexel.x, 0.0));
+    vec3 cm = c / (1.0 + c), nm = n / (1.0 + n), sm = s / (1.0 + s), em = e / (1.0 + e), wm = w / (1.0 + w);
+    vec3 mn = min(cm, min(min(nm, sm), min(em, wm))), mx = max(cm, max(max(nm, sm), max(em, wm)));
+    vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-4), 0.0, 1.0));
+    vec3 wgt = amp * (-1.0 / mix(8.0, 5.0, uSharp));
+    c = max((c + (n + s + e + w) * wgt) / (1.0 + 4.0 * wgt), 0.0);
+  }
+  gl_FragColor = vec4(srgb(aces(c)), 1.0);
+}`
+
+export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msaa: number; initialScale?: number; sharpen?: boolean }) {
+  const { gl, scene, camera } = useThree()
+  const blit = useMemo(() => {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTex: { value: null },
+        uScale: { value: new THREE.Vector2(1, 1) },
+        uTexel: { value: new THREE.Vector2() },
+        uSharp: { value: 0 },
+        uExposure: { value: 1.2 },
+      },
+      vertexShader: BLIT_VS,
+      fragmentShader: BLIT_FS,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    })
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat)
+    quad.frustumCulled = false
+    const s = new THREE.Scene()
+    s.add(quad)
+    return { scene: s, cam: new THREE.Camera(), mat }
+  }, [])
+  const ctl = useRef({ frames: [] as { t: number; miss: boolean }[], clean: 0, cool: 0, ceiling: 1, ceilingFor: 0, floored: 0, t: 0 })
+
+  useEffect(() => {
+    pipeline.scale = initialScale
+    pipeline.msaa = msaa
+    pipeline.tier = 0
+    return () => {
+      pipeline.rt?.dispose()
+      pipeline.rt = null
+    }
+  }, [initialScale, msaa])
+
+  useFrame((_, rawDt) => {
+    const W = gl.domElement.width,
+      H = gl.domElement.height
+    // The buffer: allocated at full size, again only when the window itself changes size (or MSAA does).
+    let rt = pipeline.rt
+    if (!rt || rt.width !== W || rt.height !== H || rt.samples !== pipeline.msaa) {
+      rt?.dispose()
+      rt = pipeline.rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: pipeline.msaa, depthBuffer: true })
+    }
+    // Controller: the share of missed frames over the last 2 s (a sustained trend, not a burst).
+    const c = ctl.current
+    const ms = rawDt * 1000
+    c.t += rawDt
+    c.frames.push({ t: c.t, miss: ms > MISS_MS })
+    while (c.frames.length && c.t - c.frames[0].t > 2) c.frames.shift()
+    if (c.t > 4) {
+      // (not in the first seconds: loading, the first chunks)
+      const missFrac = c.frames.filter((f) => f.miss).length / Math.max(1, c.frames.length)
+      const gpu = gpuFrameMs() // 0: not measured
+      const gpuRoom = gpu > 0 && gpu < TARGET_MS * 0.6 // the GPU isn't what's slow
+      c.cool -= rawDt
+      c.ceilingFor -= rawDt
+      if (c.ceilingFor <= 0) c.ceiling = 1
+      if (missFrac > 0.08 && c.cool <= 0 && !gpuRoom) {
+        // Missing frames: fewer pixels, and don't come back up to this level for a while.
+        c.ceiling = Math.min(c.ceiling, pipeline.scale)
+        c.ceilingFor = 10
+        const floored = pipeline.scale <= MIN_SCALE + 1e-3
+        const fit = gpu > 0 ? pipeline.scale * Math.sqrt(GPU_BUDGET / gpu) : 1
+        pipeline.scale = Math.max(MIN_SCALE, Math.min(pipeline.scale * 0.9, fit))
+        c.cool = 1
+        c.clean = 0
+        // Still missing at the floor for a while: give up quality, not smoothness.
+        c.floored = floored && missFrac > 0.15 ? c.floored + 1 : 0
+        if (c.floored >= 4) {
+          c.floored = 0
+          fallback(scene)
+        }
+      } else {
+        if (gpu > 0) {
+          // Measured: once a second, up to what the GPU can afford.
+          c.clean += rawDt
+          const fit = Math.min(1, pipeline.scale * Math.sqrt(GPU_BUDGET / gpu))
+          if (c.clean > 1 && fit > pipeline.scale * 1.03) {
+            pipeline.scale = Math.min(fit, pipeline.scale * 1.25)
+            c.clean = 0
+          }
+        } else {
+          c.clean = missFrac === 0 ? c.clean + rawDt : 0
+          if (c.clean > 3 && pipeline.scale < c.ceiling * 0.97) {
+            pipeline.scale = Math.min(c.ceiling * 0.97, 1, pipeline.scale * 1.05)
+            c.clean = 0
+          }
+        }
+      }
+    }
+    const w = Math.max(1, Math.round(W * pipeline.scale)),
+      h = Math.max(1, Math.round(H * pipeline.scale))
+    rt.viewport.set(0, 0, w, h)
+    rt.scissor.set(0, 0, w, h)
+    rt.scissorTest = true
+    const ctx = gl.getContext() as WebGL2RenderingContext
+    gpuPoll()
+    const tq = gpuBegin(ctx, 'scene')
+    timed('scene', () => {
+      gl.setRenderTarget(rt)
+      gl.clear()
+      gl.render(scene, camera)
+    })
+    gpuEnd(tq)
+    gl.setRenderTarget(null)
+    const u = blit.mat.uniforms
+    u.uTex.value = rt.texture
+    u.uScale.value.set(w / W, h / H)
+    u.uTexel.value.set(1 / W, 1 / H)
+    // Sharpen in proportion to how far below native we are; at (near) native, none (one texture read).
+    // (Off on integrated graphics: its five reads of the full-size buffer cost ~2.5 ms there.)
+    u.uSharp.value = !sharpen || pipeline.scale >= 0.95 ? 0 : THREE.MathUtils.clamp(0.3 + (1 - pipeline.scale) * 1.4, 0, 1)
+    const tb = gpuBegin(ctx, 'blit')
+    gl.render(blit.scene, blit.cam)
+    gpuEnd(tb)
+    const win = window as unknown as { __resScale?: number }
+    win.__resScale = pipeline.scale
+  }, 1)
+
+  return null
+}
+
+/** Quality fallbacks, in order: MSAA off, then shadow detail halved (in place). */
+function fallback(scene: THREE.Scene) {
+  pipeline.tier++
+  if (pipeline.msaa > 0) {
+    pipeline.msaa = 0
+    return
+  }
+  scene.traverse((o) => {
+    const l = o as THREE.DirectionalLight
+    if (!l.isDirectionalLight || !l.castShadow || l.shadow.mapSize.x <= 1024) return
+    l.shadow.mapSize.multiplyScalar(0.5)
+    l.shadow.map?.dispose()
+    l.shadow.map = null
+  })
+}

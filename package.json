@@ -1,0 +1,48 @@
+{
+  "name": "moon-poto",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "MOON_POTO: an open-world lunar exploration portfolio (React, Three.js, React Three Fiber, Rapier).",
+  "scripts": {
+    "dev": "vite --port 5210 --strictPort",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --port 5211",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "typecheck": "tsc -b --noEmit",
+    "test": "vitest run",
+    "rover:inspect": "node scripts/rover-inspect.mjs",
+    "rover:build": "node scripts/rover-build.mjs"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/rapier": "^2.2.0",
+    "r3f-perf": "^7.2.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.171.0",
+    "zustand": "^5.0.16"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.171.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.26",
+    "globals": "^15.15.0",
+    "meshoptimizer": "^0.22.0",
+    "prettier": "^3.9.10",
+    "typescript": "5.7",
+    "typescript-eslint": "^8.72.1",
+    "vite": "^6.4.5",
+    "vitest": "^3.2.7"
+  }
+}

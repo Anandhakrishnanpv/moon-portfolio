@@ -1,0 +1,92 @@
+// Headless Chrome QA over the DevTools protocol (no packages): node qa.mjs <url> <steps.js> [out-prefix]
+// steps.js holds the body of an async function run in the page; `shot('name')` inside it saves a PNG.
+import { spawn } from 'node:child_process'
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const [url, stepsFile, prefix = 'qa'] = process.argv.slice(2)
+const steps = readFileSync(stepsFile, 'utf8')
+const CHROME = process.env.QA_BROWSER || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+const port = 9333 + Math.floor(Math.random() * 400)
+const prof = mkdtempSync(join(tmpdir(), 'qa-chrome-'))
+const proc = spawn(CHROME, [`--remote-debugging-port=${port}`, ...(process.env.QA_HEADED ? [] : ['--headless=new']), `--user-data-dir=${prof}`, '--window-size=' + (process.env.QA_SIZE || '1280,760'), '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.env.QA_HIGHGPU ? ['--force_high_performance_gpu'] : []), ...(process.env.QA_LOWGPU ? ['--force_low_power_gpu'] : []), ...(process.env.QA_DPR ? [`--force-device-scale-factor=${process.env.QA_DPR}`] : []), '--autoplay-policy=no-user-gesture-required', '--no-first-run', 'about:blank'], { stdio: 'ignore' })
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+let wsUrl
+for (let i = 0; i < 50 && !wsUrl; i++) {
+  await sleep(200)
+  try {
+    const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
+    wsUrl = list.find((t) => t.type === 'page')?.webSocketDebuggerUrl
+  } catch {}
+}
+const ws = new WebSocket(wsUrl)
+await new Promise((r) => (ws.onopen = r))
+let id = 0
+const pending = new Map()
+const logs = []
+ws.onmessage = (e) => {
+  const m = JSON.parse(e.data)
+  if (m.id && pending.has(m.id)) {
+    pending.get(m.id)(m)
+    pending.delete(m.id)
+  } else if (m.method === 'Runtime.consoleAPICalled') logs.push(`[${m.params.type}] ` + m.params.args.map((a) => a.value ?? a.description).join(' '))
+  else if (m.method === 'Runtime.exceptionThrown') logs.push('[exception] ' + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text))
+}
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
+await send('Runtime.enable')
+await send('Page.enable')
+await send('Page.navigate', { url })
+await sleep(1500)
+// shot(name): the page asks us for a screenshot through a binding.
+await send('Runtime.addBinding', { name: '__qaShot' })
+await send('Runtime.addBinding', { name: '__qaProf' })
+async function report() {
+  const prof = (await send('Profiler.stop')).result.profile
+  const self = new Map(), byId = new Map(prof.nodes.map((n) => [n.id, n]))
+  const dt = new Map()
+  prof.samples.forEach((sid, k) => dt.set(sid, (dt.get(sid) || 0) + (prof.timeDeltas[k] || 0)))
+  for (const [sid, us] of dt) {
+    const f = byId.get(sid).callFrame
+    const key = `${f.functionName || '(anon)'} ${f.url.split('/').pop()}:${f.lineNumber + 1}`
+    self.set(key, (self.get(key) || 0) + us)
+  }
+  const total = [...self.values()].reduce((a, b) => a + b, 0)
+  console.log('PROFILE (self time, top 30 of ' + (total / 1000).toFixed(0) + ' ms):')
+  for (const [k, us] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(((us / total) * 100).toFixed(1).padStart(5) + '%  ' + (us / 1000).toFixed(0).padStart(6) + ' ms  ' + k)
+}
+
+const shots = []
+ws.addEventListener('message', async (e) => {
+  const m = JSON.parse(e.data)
+  if (m.method === 'Runtime.bindingCalled' && m.params.name === '__qaProf') {
+    // profile('start') / profile('stop'): sample the main thread's CPU between the two, print where it went.
+    if (m.params.payload === 'start') {
+      await send('Profiler.enable')
+      await send('Profiler.setSamplingInterval', { interval: 500 })
+      await send('Profiler.start')
+    } else await report()
+    await send('Runtime.evaluate', { expression: 'window.__qaProfDone && window.__qaProfDone()' })
+  }
+  if (m.method === 'Runtime.bindingCalled' && m.params.name === '__qaShot') {
+    const r = await send('Page.captureScreenshot', { format: 'png' })
+    const f = `${prefix}-${m.params.payload}.png`
+    writeFileSync(f, Buffer.from(r.result.data, 'base64'))
+    shots.push(f)
+    await send('Runtime.evaluate', { expression: `window.__qaDone && window.__qaDone(${JSON.stringify(m.params.payload)})` })
+  }
+})
+const wrapped = `(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const shot = (n) => new Promise((r) => { window.__qaDone = () => r(); __qaShot(n) });
+  const profile = (what) => new Promise((r) => { window.__qaProfDone = () => r(); __qaProf(what) });
+  const kd = (k, hold = 0) => { dispatchEvent(new KeyboardEvent('keydown', { key: k })); if (hold >= 0) setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { key: k })), hold) };
+  ${steps}
+})()`
+const r = await send('Runtime.evaluate', { expression: wrapped, awaitPromise: true, returnByValue: true, timeout: 600000 })
+
+console.log(JSON.stringify(r.result?.result?.value ?? r.result?.exceptionDetails?.exception?.description ?? r, null, 1))
+console.log(logs.filter((l) => !l.includes('pointer lock')).slice(-25).join('\n'))
+console.log('shots:', shots.join(' '))
+ws.close()
+proc.kill()
