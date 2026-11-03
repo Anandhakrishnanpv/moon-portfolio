@@ -12,6 +12,7 @@ import { RoverVehicle, type RoverPose } from './rover/RoverVehicle'
 import { newPose } from './rover/pose'
 import { CameraRig } from './camera/CameraRig'
 import { WheelDust } from './vfx/WheelDust'
+import { WaypointGuide } from './vfx/WaypointGuide'
 import { WheelTracks } from './vfx/WheelTracks'
 import { RevealDirector } from './reveal/RevealDirector'
 import { Stations } from './stations/Stations'
@@ -42,6 +43,7 @@ export function Experience() {
         {!flag('norover') && !flag('nodust') && <WheelDust />}
         {!flag('norover') && !flag('notracks') && <WheelTracks pose={pose} />}
       </Suspense>
+      <WaypointGuide pose={pose} />
       <CameraRig pose={pose} />
       <RevealDirector pose={pose} />
       <InteractionSystem pose={pose} />

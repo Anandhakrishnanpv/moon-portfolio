@@ -4,6 +4,7 @@ import { useInteraction } from '../systems/interaction/interaction'
 import { formatDistance, view } from '../systems/interaction/view'
 import { STATION_POS } from '../experience/stations/stationPlace'
 import { arcDistance, bearingTo } from '../experience/world/planet'
+import { useWaypoint } from '../systems/interaction/waypoint'
 import { useReveal } from '../stores/reveal'
 
 const SPAN = 120 // degrees across the strip
@@ -59,7 +60,7 @@ export function Compass() {
             edge[side] = i
             el.style.visibility = 'visible'
             el.style.left = side < 0 ? '4%' : '96%'
-            el.className = `compass__mark is-edge ${side < 0 ? 'is-left' : 'is-right'}${found.current.includes(s.id) ? ' is-found' : ''}`
+            el.className = `compass__mark is-edge ${side < 0 ? 'is-left' : 'is-right'}${found.current.includes(s.id) ? ' is-found' : ''}${useWaypoint.getState().next === i ? ' is-next' : ''}`
           } else {
             beyond[side]++
             el.style.visibility = 'hidden'
@@ -73,7 +74,8 @@ export function Compass() {
         // (Its label would overlap another's, or an edge arrow's label: just the diamond.)
         const crowded = left < 18 || left > 82 || labels.some((l) => Math.abs(l - left) < 13)
         if (!crowded) labels.push(left)
-        el.className = `compass__mark${crowded ? ' is-compact' : ''}${found.current.includes(s.id) ? ' is-found' : ''}`
+        const isNext = useWaypoint.getState().next === i
+        el.className = `compass__mark${crowded && !isNext ? ' is-compact' : ''}${found.current.includes(s.id) ? ' is-found' : ''}${isNext ? ' is-next' : ''}`
       }
       for (const side of [-1, 1]) {
         const el = marks.current[edge[side]]
@@ -96,7 +98,7 @@ export function Compass() {
       {STATIONS.map((s, i) => (
         <div key={s.id} ref={(el) => void (marks.current[i] = el)} className={`compass__mark${discovered.includes(s.id) ? ' is-found' : ''}`}>
           <b />
-          {discovered.includes(s.id) && <span>{s.title}</span>}
+          <span className={discovered.includes(s.id) ? '' : 'compass__name-next'}>{s.title}</span>
           <i />
           <em />
         </div>

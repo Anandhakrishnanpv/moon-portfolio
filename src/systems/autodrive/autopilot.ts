@@ -6,7 +6,9 @@ import { scatter } from '../../experience/terrain/rockScatter'
 import { frameAt, groundPoint, headingAt, headingDir, newFrame, PLANET_R, type Frame } from '../../experience/world/planet'
 
 /**
- * Autodrive (Q): the rover drives right round the little moon by itself (content/orbit.ts). Pure pursuit: it steers for a point on
+ * Autodrive (Q): the rover drives itself — to the next waypoint (systems/interaction/waypoint.ts) when
+ * there is one, slowing as it arrives and stopping inside the station's ring; otherwise right round the
+ * little moon (content/orbit.ts). Pure pursuit: it steers for a point on
  * the route a little ahead (further ahead the faster it goes), and from anywhere off the
  * route that same point leads it back on. A local planner steers it round boulder fields and steep crater walls (rejoining the loop after), it eases off for bends and, if it ever stalls (a
  * crater wall), backs out and tries again. Any driving key hands control back.
@@ -14,6 +16,7 @@ import { frameAt, groundPoint, headingAt, headingDir, newFrame, PLANET_R, type F
 export const useAutodrive = create<{ on: boolean; set: (on: boolean) => void }>((set) => ({ on: false, set: (on) => set({ on }) }))
 
 const CRUISE = 5.5 // m/s
+const ARRIVE = 5 // m from a waypoint's centre: inside its ring (7 m)
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
 export class Autopilot {
@@ -27,14 +30,31 @@ export class Autopilot {
 
   private frame = newFrame()
   private v = new THREE.Vector3()
+  /** Set once the rover has arrived at its target (within ARRIVE m, stopped). */
+  arrived = false
 
-  /** `p`: the rover (world); `heading`: rad in its local frame, as the rover's pose. */
-  drive(p: THREE.Vector3, heading: number, speed: number, dt: number): DriveInput {
-    // (after repeated stalls, aim further along the route: round the obstacle, not up it again)
-    const ahead = 10 + 2.2 * Math.abs(speed) + this.skip
-    this.skip = Math.max(0, this.skip - Math.max(0, speed) * dt * 0.5)
-    const t = ringAngle(p) + ahead / ORBIT_RADIUS
-    const target = ringPoint(t).p
+  /**
+   * `p`: the rover (world); `heading`: rad in its local frame, as the rover's pose; `goal`: where to go
+   * (a waypoint, world), or none to drive round the moon.
+   */
+  drive(p: THREE.Vector3, heading: number, speed: number, dt: number, goal?: THREE.Vector3): DriveInput {
+    let target: THREE.Vector3
+    let dist = Infinity
+    if (goal) {
+      dist = p.distanceTo(goal)
+      if (dist < ARRIVE) {
+        // There: stop, and say so.
+        if (Math.abs(speed) < 0.3) this.arrived = true
+        return { throttle: 0, steer: 0, turbo: false, brake: true }
+      }
+      this.arrived = false
+      target = goal
+    } else {
+      // (after repeated stalls, aim further along the route: round the obstacle, not up it again)
+      const ahead = 10 + 2.2 * Math.abs(speed) + this.skip
+      this.skip = Math.max(0, this.skip - Math.max(0, speed) * dt * 0.5)
+      target = ringPoint(ringAngle(p) + ahead / ORBIT_RADIUS).p
+    }
     // Local planner: four times a second, try thirteen headings within ±90° of the route's direction and
     // take the cheapest — turning away from the route costs a little, steep ground and boulders a lot.
     const f = frameAt(p, this.frame)
@@ -64,7 +84,9 @@ export class Autopilot {
       }
     }
     // Facing well away (just switched on, pointing the wrong way): turn on the spot-ish, slowly.
-    const want2 = Math.abs(err) > 1.2 ? 1.6 : (this.rough ? 3 : CRUISE) - 3 * Math.min(1, Math.abs(err)) * (this.rough ? 0.5 : 1)
+    let want2 = Math.abs(err) > 1.2 ? 1.6 : (this.rough ? 3 : CRUISE) - 3 * Math.min(1, Math.abs(err)) * (this.rough ? 0.5 : 1)
+    // Arriving: slow down over the last 25 m (to ~1.5 m/s at the ring).
+    if (dist < 25) want2 = Math.min(want2, 1.2 + (dist - ARRIVE) * 0.2)
     const steer = Math.max(-1, Math.min(1, err * 2.2))
     if (speed > want2 + 0.6) return { throttle: 0, steer, turbo: false, brake: true }
     return { throttle: speed < want2 ? 1 : 0, steer, turbo: false, brake: false }

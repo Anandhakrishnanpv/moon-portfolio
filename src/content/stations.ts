@@ -4,7 +4,8 @@
  *
  * Positions (x east, z south, metres from the landing point) were chosen on the flattest, least rocky
  * ground near a spread of nominal spots (relief under 0.35 m within 9 m; rocks cleared around them).
- * The first is 24 m away, in the opening view; the rest lie 175–611 m out, to be found.
+ * The first, "Building our portfolio", is at the landing point beside the lunar lander the rover starts
+ * from; the rest are visited in order as waypoints (systems/interaction/waypoint.ts), 24–611 m out.
  */
 export interface StationDef {
   id: string
@@ -17,8 +18,11 @@ export interface StationDef {
 }
 
 export const STATIONS: StationDef[] = [
+  // The landing point: the lunar lander the rover drove off, and the first stop. The rover starts here.
+  { id: 'start', title: 'Building our portfolio', x: 7, z: -6, landmark: { url: '/models/lander/lander.glb', height: 7, offset: [7, -5], yaw: 0.6 } },
+  // Then the waypoints, in this order (systems/interaction/waypoint.ts).
   { id: 'about', title: 'About', x: -20, z: -14 },
-  { id: 'skills', title: 'Skills', x: 160, z: -70, landmark: { url: '/models/lander/lander.glb', height: 7, offset: [14, -6], yaw: 0.6 } },
+  { id: 'skills', title: 'Skills', x: 160, z: -70 },
   { id: 'projects', title: 'Projects', x: -260, z: -206 },
   { id: 'experience', title: 'Experience', x: 356, z: 182 },
   { id: 'education', title: 'Education', x: -158, z: 262 },

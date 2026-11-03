@@ -43,13 +43,14 @@ describe('the little moon', () => {
   })
 
   it("keeps the landing ground as it was: the top face's coordinates are metres east and south", () => {
-    const d = dirFromFace(2, 20, -14)
+    // (A point clear of the levelled station pads.)
+    const d = dirFromFace(2, 60, 40)
     expect(faceOf(d[0], d[1], d[2])).toBe(2)
     const [u, v] = faceCoords(2, d)
-    expect(u).toBeCloseTo(20, 6)
-    expect(v).toBeCloseTo(-14, 6)
+    expect(u).toBeCloseTo(60, 6)
+    expect(v).toBeCloseTo(40, 6)
     // Mid-face, the height is that face's own field.
-    expect(heightAtDir(d[0], d[1], d[2])).toBeCloseTo(height2D(20, -14), 6)
+    expect(heightAtDir(d[0], d[1], d[2])).toBeCloseTo(height2D(60, 40), 6)
   })
 
   it('makes craters no deeper than a fresh bowl (depth/diameter ≤ 0.2)', () => {

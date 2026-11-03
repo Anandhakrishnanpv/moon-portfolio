@@ -7,7 +7,7 @@ import { STATION_FRAME, STATION_POS, stationLocal } from '../src/experience/stat
 import { bearingTo, chartPoint, frameAt, groundPoint } from '../src/experience/world/planet'
 import { scatter } from '../src/experience/terrain/rockScatter'
 
-const at = (east: number, south = 0) => stationLocal(0, east, 0, south) // near the first station (About)
+const at = (east: number, south = 0) => stationLocal(1, east, 0, south) // near About (station 1; 0 is the lander's start)
 
 describe('interaction', () => {
   beforeEach(() => useInteraction.setState({ nearby: null, open: null, discovered: [] }))

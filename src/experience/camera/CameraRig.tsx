@@ -9,11 +9,22 @@ import { Director, useCinematic } from './cinematic'
 import { headingAt, headingDir, keepAbove } from '../world/planet'
 import { skyFrame } from '../world/skyFrame'
 import { useReveal } from '../../stores/reveal'
+import { STATIONS } from '../../content/stations'
+import { stationLocal } from '../stations/stationPlace'
 import type { RoverPose } from '../rover/RoverVehicle'
 
 const FOCUS_HEIGHT = 1.15 // m above the rover's origin: the middle of the rover
 const CHASE_AFTER = 1.5 // s without looking around before the camera swings back behind a moving rover
 const HANDOVER = 2.6 // s: from the opening shot to the driving view, once the hologram has finished
+// Solid things the camera keeps out of: the lunar lander (a sphere round its middle).
+const LANDMARKS = STATIONS.flatMap((s, i) => (s.landmark ? [{ c: stationLocal(i, s.landmark.offset[0], s.landmark.height * 0.45, s.landmark.offset[1]), r: s.landmark.height * 0.75 }] : []))
+function keepOut(p: THREE.Vector3) {
+  for (const { c, r } of LANDMARKS) {
+    const d = p.distanceTo(c)
+    if (d < r) p.sub(c).multiplyScalar(r / Math.max(d, 1e-3)).add(c)
+  }
+  return p
+}
 const MIN_DIST = 3.5,
   MAX_DIST = 700 // m (far enough out to see the whole little moon)
 
@@ -21,7 +32,7 @@ const MIN_DIST = 3.5,
  * The camera, in the rover's local frame (the moon is a sphere: "up" is away from its centre wherever
  * the rover is). A third-person orbit round the rover — `yaw` the heading it looks along, `pitch` how far
  * above the rover it sits, `dist` how far — that travels with it:
- *  - the opening: a slow move in to the milestone shot (low beside the rover, looking toward Earth)
+ *  - the opening: a slow move in to the opening shot (low behind the rover, the lunar lander beyond it)
  *    while the world is rebuilt as a hologram; once it's done, a smooth move to the driving view;
  *  - mouse (once captured by a click) or the gamepad's right stick look around; the wheel zooms, from
  *    close in to far enough out to see the whole moon; the right button pulls in over the shoulder;
@@ -117,8 +128,10 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     }
 
     if (!s.placed) {
-      // The milestone shot: low beside the rover, looking up toward Earth over it.
-      const lookH = headingAt(f, skyFrame.earth)
+      // The opening shot: low behind the rover, looking past it to the lunar lander it drove off (the
+      // start: content/stations.ts), Earth up in the sky.
+      const lm = STATIONS[0].landmark
+      const lookH = lm ? headingAt(f, stationLocal(0, lm.offset[0], 0, lm.offset[1]).sub(p.position)) : headingAt(f, skyFrame.earth)
       const lx = Math.cos(lookH),
         lz = -Math.sin(lookH) // (local east, south)
       s.shot.pos.set(-lx * 7.8 + -lz * 2.0, -0.45, -lz * 7.8 + lx * 2.0)
@@ -220,6 +233,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       .addScaledVector(v.dir, -Math.cos(pitch) * dist)
       .addScaledVector(f.up, Math.sin(pitch) * dist + 0.4)
     if (aiming) v.want.addScaledVector(v.a.crossVectors(v.dir, f.up), 0.9) // over the shoulder
+    keepOut(v.want)
     keepAbove(v.want, 0.5)
     v.aim.copy(v.focus).addScaledVector(headingDir(f, p.heading, v.b), lead * Math.min(1, dist / 12) * (p.speed < -0.2 ? -1 : 1))
     if (dist > 60) v.aim.copy(v.focus) // (far out: the moon itself is the subject)
@@ -236,6 +250,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       return
     }
     camera.position.lerp(v.want, aiming ? 1 : 1 - Math.exp(-dt * 12))
+    keepOut(camera.position)
     keepAbove(camera.position, 0.4)
     look(s.target.lerp(v.aim, 1 - Math.exp(-dt * 14)))
   })

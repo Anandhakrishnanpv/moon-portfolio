@@ -7,6 +7,7 @@ import { Hud } from '../components/Hud'
 import { Compass } from '../components/Compass'
 import { MuteButton } from '../components/MuteButton'
 import { Letterbox } from '../components/Letterbox'
+import { WaypointHud } from '../components/WaypointHud'
 import { DevDashboard } from '../components/DevDashboard'
 import { dashTarget } from './devStats'
 import { InteractionPrompt, StationPanel } from '../components/StationUI'
@@ -78,6 +79,7 @@ export function App() {
       <DevDashboard />
       <Hud />
       <Compass />
+      <WaypointHud />
       <MuteButton />
       <InteractionPrompt />
       <StationPanel />

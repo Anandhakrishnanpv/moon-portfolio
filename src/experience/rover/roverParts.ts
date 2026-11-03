@@ -124,6 +124,11 @@ export const WHEELS = [
  * opposite wheel (where tyre and rim share a centre within 1 mm).
  */
 export const CONCENTRIC = [{ tyre: 11, rim: 7 }] as const
+/**
+ * The middle-left wheel has no hub part of its own (the model merged it into its dark rim), so it showed
+ * no gold hub and its spin barely read. It gets a copy of the middle-right wheel's hub (48), on its outer face.
+ */
+export const MIRRORED_HUB = { from: 'MR', part: 48, to: 'ML' } as const
 
 /**
  * High-gain antenna: the dish with its feed and gimbal (part 0) on its stalk (12). Measured from the

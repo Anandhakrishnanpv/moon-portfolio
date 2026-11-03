@@ -15,11 +15,12 @@ import { STATION_POS, stationLocal } from '../stations/stationPlace'
  * without gaps or doubles. Positions are world points; `up` is the local vertical a rock sits on.
  */
 
+// (Half the density of a real lunar field since 2026-11-03, at the owner's request: fewer rocks.)
 export const TIERS = [
   // cobbles: everywhere near the viewer (a light mesh: they're small; past ~35 m they'd be ~1 px)
-  { dmin: 0.08, dmax: 0.7, base: 0.24, rocky: 1.5, radius: 35, seed: 101, detail: 1, cell: 8 },
+  { dmin: 0.08, dmax: 0.7, base: 0.12, rocky: 0.75, radius: 35, seed: 101, detail: 1, cell: 8 },
   // boulders: mostly on blocky ejecta, visible from afar (coarser cells: few rocks, a wide field)
-  { dmin: 0.7, dmax: 3.2, base: 0.0008, rocky: 0.06, radius: 160, seed: 202, detail: 2, cell: 32 },
+  { dmin: 0.7, dmax: 3.2, base: 0.0004, rocky: 0.03, radius: 160, seed: 202, detail: 2, cell: 32 },
 ]
 export const VARIANTS = 4
 

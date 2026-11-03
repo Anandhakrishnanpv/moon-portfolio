@@ -8,6 +8,7 @@ import { EARTH_DIR, SUN_DIR } from '../world/constants'
 import { groundPoint } from '../world/planet'
 import { STATION_POS, STATION_QUAT, STATION_FRAME, stationLocal } from './stationPlace'
 import { HoloAstronaut } from './HoloAstronaut'
+import { useWaypoint } from '../../systems/interaction/waypoint'
 import { useInteraction } from '../../systems/interaction/interaction'
 import { stationGlow } from './stationGlow'
 
@@ -106,18 +107,20 @@ function Beam({ id, index }: { id: string; index: number }) {
   const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
-        uniforms: { uFade: { value: 1 }, uTime: { value: 0 }, uFound: { value: 0 } },
+        uniforms: { uFade: { value: 1 }, uTime: { value: 0 }, uFound: { value: 0 }, uNext: { value: 0 } },
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `uniform float uFade, uTime, uFound; varying vec2 vUv;
+        fragmentShader: `uniform float uFade, uTime, uFound, uNext; varying vec2 vUv;
 void main() {
   float up = vUv.y;
   float a = (1.0 - smoothstep(0.0, 1.0, up)) * (0.55 + 0.45 * smoothstep(0.0, 0.02, up));
   a *= 0.85 + 0.15 * sin(uTime * 2.0 - up * 30.0);
-  gl_FragColor = vec4(vec3(0.32, 0.82, 1.0) * a * uFade * mix(0.5, 0.25, uFound), 1.0);
+  // The next waypoint's beam: gold, and brighter.
+  vec3 col = mix(vec3(0.32, 0.82, 1.0) * mix(0.5, 0.25, uFound), vec3(1.0, 0.72, 0.3) * 0.9, uNext);
+  gl_FragColor = vec4(col * a * uFade, 1.0);
 }`,
       }),
     [],
@@ -129,6 +132,7 @@ void main() {
     mat.uniforms.uTime.value = clock.elapsedTime
     mat.uniforms.uFade.value = stationGlow.beam[index] ?? 1
     mat.uniforms.uFound.value = discovered ? 1 : 0
+    mat.uniforms.uNext.value += ((useWaypoint.getState().next === index ? 1 : 0) - mat.uniforms.uNext.value) * 0.1
   })
   return (
     <mesh ref={mesh} material={mat} position={[-0.45, 60, 0.35]} renderOrder={4} frustumCulled={false}>

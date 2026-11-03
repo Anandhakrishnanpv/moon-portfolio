@@ -171,7 +171,7 @@ export class Director {
     }
     const shot = SHOTS[this.i]
     shot.place(k, this.t / SHOT_SECONDS, this.pos, this.aim, this.anchor)
-    // Never under the ground.
+    // Never under the ground (nor inside the lander: CameraRig keeps the driving camera out of it too).
     keepAbove(this.pos, 0.3)
     if (this.cut) {
       camera.position.copy(this.pos)

@@ -17,6 +17,8 @@ import { ContactShadow } from './ContactShadow'
 import { GPU } from '../../app/gpu'
 import { readWheels, roverInput, wheelContacts } from './telemetry'
 import { Autopilot, useAutodrive } from '../../systems/autodrive/autopilot'
+import { useWaypoint } from '../../systems/interaction/waypoint'
+import { STATION_POS } from '../stations/stationPlace'
 import { roverDust } from './roverMaterials'
 import { updateRoverAudio } from '../../systems/audio/roverAudio'
 
@@ -108,10 +110,18 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     const q = b.rotation()
     pv.set(p.x, p.y, p.z)
     pf.set(1, 0, 0).applyQuaternion(pq.set(q.x, q.y, q.z, q.w))
+    // Autodrive goes to the waypoint that was next when it was switched on (or round the moon once all
+    // are reached), stops there and hands back — it doesn't carry on to the one after.
+    if (!auto.on) goal.current = -2
+    else if (goal.current === -2) goal.current = useWaypoint.getState().next
     const input =
       auto.on && !controls.locked()
-        ? pilot.drive(pv, headingAt(frameAt(pv, pfr), pf), s.vc.currentVehicleSpeed(), w.timestep)
+        ? pilot.drive(pv, headingAt(frameAt(pv, pfr), pf), s.vc.currentVehicleSpeed(), w.timestep, goal.current >= 0 ? STATION_POS[goal.current] : undefined)
         : { throttle: controls.throttle(), steer: controls.steer(), turbo: controls.turbo(), brake: controls.brake() }
+    if (auto.on && pilot.arrived) {
+      pilot.arrived = false
+      auto.set(false)
+    }
     roverInput.throttle = input.throttle
     roverInput.brake = input.brake
     roverInput.turbo = input.turbo
@@ -120,6 +130,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   })
 
   const pilot = useMemo(() => new Autopilot(), [])
+  const goal = useRef(-2) // autodrive's station (−1: round the moon; −2: off)
   const [pv, pf, pq, pfr] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), newFrame()] as const, [])
   useEffect(
     () =>

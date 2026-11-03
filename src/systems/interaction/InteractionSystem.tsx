@@ -5,6 +5,7 @@ import { controls } from '../input/controls'
 import { useReveal } from '../../stores/reveal'
 import type { RoverPose } from '../../experience/rover/RoverVehicle'
 import { view } from './view'
+import { useWaypoint } from './waypoint'
 import { stationGlow, stationUniforms } from '../../experience/stations/stationGlow'
 import { STATIONS } from '../../content/stations'
 import { STATION_POS } from '../../experience/stations/stationPlace'
@@ -37,6 +38,9 @@ export function InteractionSystem({ pose }: { pose: React.RefObject<RoverPose> }
     if (!p.ready) return
     if (stage === 'done') {
       useInteraction.getState().update(p.position)
+      // Reaching a station (its ring) completes it as a waypoint.
+      const near = useInteraction.getState().nearby
+      if (near) useWaypoint.getState().reach(near)
     }
     // For the compass: the camera's heading and where the rover is.
     camera.getWorldDirection(fwd.current)

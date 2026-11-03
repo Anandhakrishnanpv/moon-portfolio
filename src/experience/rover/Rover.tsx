@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { ANTENNA, CAMERA_HEAD, CONCENTRIC, FINISH, HANDS, ROVER_LENGTH_M, SUSPENSION, WHEELS, type Finish } from './roverParts'
+import { ANTENNA, CAMERA_HEAD, CONCENTRIC, FINISH, MIRRORED_HUB, HANDS, ROVER_LENGTH_M, SUSPENSION, WHEELS, type Finish } from './roverParts'
 import { createRoverMaterials } from './roverMaterials'
 import { GPU } from '../../app/gpu'
 
@@ -129,6 +129,21 @@ export function Rover({ onRig }: { onRig?: (rig: RoverRig) => void }) {
       pivot.rotation.order = 'YZX' // steer about the vertical, then spin about the axle
       return { id: w.id, pivot, base: pivot.position.clone(), steers: w.steer }
     })
+    // The middle-left wheel's missing hub: a copy of the middle-right one's, on its outer face (roverParts.ts).
+    {
+      const src = parts.get(MIRRORED_HUB.part)
+      const from = wheels.find((w) => w.id === MIRRORED_HUB.from)!.pivot
+      const to = wheels.find((w) => w.id === MIRRORED_HUB.to)!.pivot
+      if (src) {
+        from.updateMatrixWorld(true)
+        const local = new THREE.Matrix4().copy(from.matrixWorld).invert().multiply(src.matrixWorld)
+        // (Same placement: the right wheel's inner side is the left wheel's outer side, where it shows.)
+        const hub = src.clone()
+        hub.name = 'mirrored-hub'
+        local.decompose(hub.position, hub.quaternion, hub.scale)
+        to.add(hub)
+      }
+    }
 
     // Suspension: each wheel's arm swings about its chassis end (the point farthest from the wheel).
     const arms = WHEELS.map((w, wi) => {

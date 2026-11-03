@@ -117,7 +117,7 @@ export function buildChunk(q: ChunkRequest): ChunkData {
   }
   // Sun visibility and freshness vary slowly: compute them on a coarser lattice (every `st` vertices) and
   // interpolate. Near the rover the real-time shadow map adds the fine shadows anyway.
-  const st = size <= 48 ? 4 : 2
+  const st = 2 // (every 4th vertex left stair-stepped shadow edges on crater rims)
   const m = res / st + 1
   const visC = new Float32Array(m * m),
     freshC = new Float32Array(m * m)
