@@ -1,6 +1,6 @@
 import { toggleMute, useMusic } from '../systems/audio/music'
 
-/** Music on/off (also M). Bottom right, out of the way of the driving HUD. */
+/** Sound on/off (also M). Bottom right, out of the way of the driving HUD. */
 export function MuteButton() {
   const muted = useMusic((s) => s.muted)
   return (
@@ -9,8 +9,8 @@ export function MuteButton() {
       className="mute"
       onClick={() => toggleMute()}
       aria-pressed={muted}
-      aria-label={muted ? 'Unmute music (M)' : 'Mute music (M)'}
-      title={muted ? 'Unmute music (M)' : 'Mute music (M)'}
+      aria-label={muted ? 'Unmute sound (M)' : 'Mute sound (M)'}
+      title={muted ? 'Unmute sound (M)' : 'Mute sound (M)'}
     >
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
         <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />

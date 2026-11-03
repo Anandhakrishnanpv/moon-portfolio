@@ -8,7 +8,7 @@
  *  - Brakes: a squeal and a gritty scrape while braking at speed.
  *  - Big hits: a thump and a short spring creak when a spring is struck hard or the rover lands a jump.
  *  - Small parts: clicks and rattles of loose parts, more often the rougher the ground.
- * Muted with the music (M, or the speaker button).
+ * Muted with M or the speaker button.
  */
 import { useMusic, whenSoundAllowed } from './music'
 import { roverInput, wheelContacts } from '../../experience/rover/telemetry'

@@ -11,7 +11,7 @@
 | Right button (held) | Closer, over-the-shoulder view |
 | Q | Autodrive on/off (any driving key takes back control) |
 | E / Esc | Open / close a station |
-| M, or the speaker button (bottom right) | Sound on/off: music and the rover's sounds (remembered) |
+| M, or the speaker button (bottom right) | Sound on/off: the rover's sounds (remembered). No background music (removed 2026-11-03) |
 | R | Cinematic camera on/off |
 | Mouse wheel | Zoom, from close in to 700 m out (the whole moon) |
 
@@ -44,10 +44,11 @@ screenshots it through several cuts.
 - eased in and out.
 
 
-## Music (`systems/audio/music.ts`)
+## Sound (`systems/audio/music.ts`)
 
-The supplied track `D-Minor Sonority.mp3` (`public/audio/d-minor-sonority.mp3`) loops in the background,
-fading in on the first key press or click (browsers require one). M or the speaker button toggles it.
+No background music: the soundtrack was removed on 2026-11-03. The only sounds are the rover's (motor,
+ground, brakes, suspension, rattles: `systems/audio/roverAudio.ts`), starting on the first key press or
+click (browsers require one). M or the speaker button mutes them.
 
 ## GPU
 
