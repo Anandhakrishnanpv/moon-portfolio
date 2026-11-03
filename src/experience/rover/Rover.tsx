@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { ANTENNA, CAMERA_HEAD, FINISH, HANDS, ROVER_LENGTH_M, SUSPENSION, WHEELS, type Finish } from './roverParts'
+import { ANTENNA, CAMERA_HEAD, CONCENTRIC, FINISH, HANDS, ROVER_LENGTH_M, SUSPENSION, WHEELS, type Finish } from './roverParts'
 import { createRoverMaterials } from './roverMaterials'
 import { GPU } from '../../app/gpu'
 
@@ -93,6 +93,17 @@ export function Rover({ onRig }: { onRig?: (rig: RoverRig) => void }) {
         box.union(m.geometry.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)))
       }
       return box
+    }
+    // Tyres modelled off their rims: moved onto them (roverParts.ts), with their shadow copies.
+    for (const { tyre, rim } of CONCENTRIC) {
+      const delta = boxOf([rim]).getCenter(new THREE.Vector3()).sub(boxOf([tyre]).getCenter(new THREE.Vector3()))
+      delta.z = 0 // (across the wheel they line up already)
+      for (const m of [parts.get(tyre), casterParts.get(tyre)]) {
+        if (!m) continue
+        model.attach(m) // now in model space
+        m.position.add(delta)
+        m.updateMatrixWorld(true)
+      }
     }
     // A pivot at `at` (model space) under `parent`, carrying the parts (and their shadow-copy parts).
     const pivotAt = (name: string, parent: THREE.Object3D, at: THREE.Vector3, ids: readonly number[]) => {

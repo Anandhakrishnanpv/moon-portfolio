@@ -68,7 +68,8 @@ export function Compass() {
         const more = el.querySelector('em')
         if (more) more.textContent = ''
         const left = 50 + (off / SPAN) * 100
-        const crowded = labels.some((l) => Math.abs(l - left) < 13)
+        // (Its label would overlap another's, or an edge arrow's label: just the diamond.)
+        const crowded = left < 18 || left > 82 || labels.some((l) => Math.abs(l - left) < 13)
         if (!crowded) labels.push(left)
         el.className = `compass__mark${crowded ? ' is-compact' : ''}${found.current.includes(s.id) ? ' is-found' : ''}`
       }

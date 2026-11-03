@@ -119,6 +119,13 @@ export const WHEELS = [
 ] as const
 
 /**
+ * Modelling faults fixed at load: the middle-left tyre (11) is modelled 2.5 cm (model units) off its rim
+ * (7), so the rim wobbled round inside it as the wheel turned. The tyre is moved onto the rim, as on the
+ * opposite wheel (where tyre and rim share a centre within 1 mm).
+ */
+export const CONCENTRIC = [{ tyre: 11, rim: 7 }] as const
+
+/**
  * High-gain antenna: the dish with its feed and gimbal (part 0) on its stalk (12). Measured from the
  * geometry (scripts/rover-axes.mjs): the stalk's top, the yaw axis, is at (x, z) = (−0.1973, −0.0001),
  * y 0.3895; the gimbal block runs up to y ≈ 0.392, where the bowl's tilt joint is.
