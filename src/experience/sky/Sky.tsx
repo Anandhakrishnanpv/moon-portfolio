@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
-import { EARTH_ANGULAR_DIAMETER, EARTH_DIR, EPOCH_JD, SKY, SKY_DISTANCE, SUN_ANGULAR_DIAMETER, SUN_DIR } from '../world/constants'
+import { EARTH_ANGULAR_DIAMETER, EARTH_DIR, EPOCH_JD, SKY, SKY_DISTANCE, SUN_ANGULAR_DIAMETER, SUN_DIR, skyDir } from '../world/constants'
 import { NOISE_GLSL } from '../../shaders/common'
 import { gmst, type Vec3 } from './ephemeris'
 import { BRIGHT_STARS, GALACTIC_CENTRE, GALACTIC_POLE, radec, starColour } from './stars'
@@ -9,6 +9,7 @@ import { GPU } from '../../app/gpu'
 import { flag } from '../../stores/profileFlags'
 import { revealUniforms } from '../reveal/reveal'
 import { LOOK } from '../world/look'
+import { FIGURES, P_FIGURE } from './constellations'
 
 /**
  * The lunar sky at the epoch (world/constants.ts), every body where it really was (sky/ephemeris.ts):
@@ -33,6 +34,7 @@ export function Sky() {
       <SkyDome />
       {!flag('nomilky') && GPU.dedicated && <MilkyWay />}
       {!flag('nostars') && <StarsAndPlanets />}
+      {!flag('nostars') && <Constellations />}
       {!flag('nosun') && <Sun />}
       {!flag('noearth') && <Earth />}
     </group>
@@ -238,6 +240,88 @@ void main() {
     <mesh material={mat} renderOrder={-5} frustumCulled={false}>
       <sphereGeometry args={[SKY_DISTANCE * 1.4, 32, 16]} />
     </mesh>
+  )
+}
+
+/**
+ * Constellation figures (sky/constellations.ts): faint blue lines between the true stars, each figure's
+ * stars drawn as points; and the P, our own figure beside Earth, in warm gold. Lines stop short of each
+ * star so the star itself stays clean.
+ */
+function Constellations() {
+  const { lines, points, mats } = useMemo(() => {
+    const seg: number[] = [],
+      segCol: number[] = [],
+      pts: number[] = [],
+      ptCol: number[] = [],
+      ptSize: number[] = []
+    const R = SKY_DISTANCE * 0.98
+    const blue = [0.3, 0.5, 0.85],
+      gold = [1.0, 0.72, 0.32]
+    const add = (dirs: THREE.Vector3[], pairs: [number, number][], mags: number[], col: number[], lineK: number) => {
+      for (const [a, b] of pairs) {
+        // Trim each end by a little so the line doesn't run into the star.
+        const A = dirs[a],
+          B = dirs[b]
+        const ang = A.angleTo(B)
+        const trim = Math.min(0.25, 0.006 / Math.max(ang, 1e-4))
+        const p = A.clone().lerp(B, trim).normalize().multiplyScalar(R)
+        const q = A.clone().lerp(B, 1 - trim).normalize().multiplyScalar(R)
+        seg.push(p.x, p.y, p.z, q.x, q.y, q.z)
+        for (let k = 0; k < 2; k++) segCol.push(col[0] * lineK, col[1] * lineK, col[2] * lineK)
+      }
+      dirs.forEach((d, i) => {
+        const p = d.clone().multiplyScalar(R)
+        pts.push(p.x, p.y, p.z)
+        const b = Math.min(2.2, 1.8 * Math.pow(10, -0.4 * (mags[i] - 1)))
+        ptCol.push(col === gold ? b : 0.9 * b, col === gold ? b * 0.85 : 0.95 * b, col === gold ? b * 0.6 : b)
+        ptSize.push(col === gold ? 5 : 2.5 + 2.5 * Math.min(1, b))
+      })
+    }
+    for (const f of FIGURES) {
+      const dirs = f.stars.map(([, ra, dec]) => local(radec(ra, dec)).normalize())
+      add(dirs, f.lines, f.stars.map((st) => st[3]), blue, 0.2)
+    }
+    // The P, beside Earth.
+    const earthAz = Math.atan2(EARTH_DIR.x, -EARTH_DIR.z)
+    const deg = Math.PI / 180
+    const pDirs = P_FIGURE.points.map(([el, daz]) => skyDir(el * deg, earthAz + (P_FIGURE.azimuthFromEarth + daz / Math.cos(el * deg)) * deg))
+    add(pDirs, P_FIGURE.lines, pDirs.map(() => 0.6), gold, 0.75)
+
+    const lg = new THREE.BufferGeometry()
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3))
+    lg.setAttribute('color', new THREE.Float32BufferAttribute(segCol, 3))
+    const pg = new THREE.BufferGeometry()
+    pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+    pg.setAttribute('color', new THREE.Float32BufferAttribute(ptCol, 3))
+    pg.setAttribute('size', new THREE.Float32BufferAttribute(ptSize, 1))
+    // (Drawn in the opaque pass, first, like the stars: the massifs and ground then simply paint over them.
+    // As transparent objects they'd draw last and show through the far ridges.)
+    const lineMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: false, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })
+    const pointMat = new THREE.ShaderMaterial({
+      uniforms: { uFade: { value: 0 }, uPx: { value: 1 } },
+      vertexShader: `attribute float size; attribute vec3 color; varying vec3 vC; uniform float uPx;
+void main() { vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * uPx; }`,
+      fragmentShader: `varying vec3 vC; uniform float uFade;
+void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; gl_FragColor = vec4(vC * exp(-r * 4.0) * uFade, 1.0); }`,
+      transparent: false,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+    return { lines: lg, points: pg, mats: { lineMat, pointMat } }
+  }, [])
+  useFrame(({ gl }) => {
+    // Come up with the sky in the opening; points sized for the screen's pixel ratio.
+    const k = revealUniforms.uRevealSky.value
+    mats.lineMat.color.setScalar(k)
+    mats.pointMat.uniforms.uFade.value = k
+    mats.pointMat.uniforms.uPx.value = gl.getPixelRatio()
+  })
+  return (
+    <>
+      <lineSegments geometry={lines} material={mats.lineMat} renderOrder={-3} frustumCulled={false} />
+      <points geometry={points} material={mats.pointMat} renderOrder={-3} frustumCulled={false} />
+    </>
   )
 }
 

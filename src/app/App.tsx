@@ -6,6 +6,7 @@ import { Loader } from '../components/Loader'
 import { Hud } from '../components/Hud'
 import { Compass } from '../components/Compass'
 import { MuteButton } from '../components/MuteButton'
+import { Letterbox } from '../components/Letterbox'
 import { InteractionPrompt, StationPanel } from '../components/StationUI'
 import { PRESETS, useSettings } from '../stores/settings'
 import { flag } from '../stores/profileFlags'
@@ -69,6 +70,7 @@ export function App() {
         <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : 0.8} sharpen={GPU.dedicated} />
         {debug && !flag('noperf') && <Perf position="top-left" minimal={false} showGraph />}
       </Canvas>
+      <Letterbox />
       <Hud />
       <Compass />
       <MuteButton />

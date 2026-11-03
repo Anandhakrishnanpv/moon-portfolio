@@ -17,7 +17,7 @@ export function Hud() {
         <kbd>W</kbd>
         <kbd>A</kbd>
         <kbd>S</kbd>
-        <kbd>D</kbd> drive · <kbd>Shift</kbd> turbo · <kbd>Space</kbd> brake · <kbd>Q</kbd> autodrive · click to look around
+        <kbd>D</kbd> drive · <kbd>Shift</kbd> turbo · <kbd>Space</kbd> brake · <kbd>Q</kbd> autodrive · <kbd>R</kbd> cinematic · click to look around
       </p>
     </div>
   )

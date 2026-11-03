@@ -8,6 +8,7 @@ import { warmScatter } from './terrain/rockScatter'
 import { GPU } from '../app/gpu'
 import { Sky } from './sky/Sky'
 import { Lighting } from './world/Lighting'
+import { Massifs } from './world/Massifs'
 import { RoverVehicle, type RoverPose } from './rover/RoverVehicle'
 import { CameraRig } from './camera/CameraRig'
 import { WheelDust } from './vfx/WheelDust'
@@ -30,6 +31,7 @@ export function Experience() {
     <>
       <Lighting focus={focus} />
       {!flag('noterrain') && <Terrain />}
+      {!flag('noterrain') && !flag('nomassif') && <Massifs />}
       {!flag('norocks') && <RocksAround pose={pose} />}
       <Suspense fallback={null}>
         {!flag('nosky') && <Sky />}

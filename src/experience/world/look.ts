@@ -11,5 +11,5 @@ export const LOOK = {
   fillGround: new THREE.Color(0.3, 0.27, 0.24), // warm bounce from the lit ground
   fill: 0.75,
   haze: new THREE.Color(0.028, 0.034, 0.05), // distance haze = the sky's horizon colour
-  hazeDensity: 0.00032,
+  hazeDensity: 0.00042,
 }

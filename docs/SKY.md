@@ -99,3 +99,18 @@ The sky and light are lit like a game rather than a photograph (`world/look.ts`,
   halo around the Sun. The environment map the metals reflect has the same sky.
 - **Haze:** exponential distance haze the colour of the horizon glow, so the far plain melts into it.
 - **Exposure** 1.2 (was 1.05).
+- **Massifs** (`world/Massifs.tsx`): a ring of mountains 9–14.5 km out, up to ~2.2 km high, beyond the
+  drivable map, like the walls of Apollo 17's valley. The curvature hides flat ground past ~2.5 km, so
+  without them the horizon was a bare line. Lit like the ground, with haze laid over them in the shader,
+  thicker at the foot than on the peaks, so the ranges stand in layers. One mesh (~15k vertices).
+- **Haze** density 0.00042 (was 0.00032).
+- **Sky distance** 16 km (was 12 km), beyond the massifs. Sun and Earth keep their true angular sizes.
+
+## Constellations (`sky/constellations.ts`)
+
+Sixteen figures drawn as faint blue lines between their true stars (J2000 catalogue positions, rounded):
+Orion, Canis Major, Crux, Centaurus, Scorpius, Sagittarius, Leo, Gemini, Taurus, Corvus, Triangulum
+Australe, Aquila, Cygnus, Pegasus, Grus, Carina. From 42.9° S the southern ones climb high and some
+northern ones never rise. Plus **the P**: a figure of our own, a letter P in gold stars, 30° west of
+Earth's azimuth, so it's in the opening view. The lines draw first, in the opaque pass with the stars:
+as transparent objects they drew last and showed through the massifs' far ridges.

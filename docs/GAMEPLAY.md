@@ -11,7 +11,21 @@
 | Right button (held) | Closer, over-the-shoulder view |
 | Q | Autodrive on/off (any driving key takes back control) |
 | E / Esc | Open / close a station |
-| M, or the speaker button (bottom right) | Music on/off (remembered) |
+| M, or the speaker button (bottom right) | Sound on/off: music and the rover's sounds (remembered) |
+| R | Cinematic camera on/off |
+
+**Gamepad** (standard mapping; Xbox, PlayStation and most others): RT accelerate, LT reverse/brake (both
+analogue), left stick steer, right stick look around, RB turbo, X brake, A open a station, B close, Y
+autodrive, View/Share cinematic camera. Read once a frame through the Gamepad API (`systems/input/controls.ts`).
+
+## Cinematic camera (`experience/camera/cinematic.ts`)
+
+R (or View) hands the camera to a director that cuts between shots every 7 s while you keep driving,
+never the same shot twice running: tracking alongside, low from the front as the rover drives at the
+lens, down by a wheel looking back, a slow orbit, a crane rising away, a fixed fly-by it passes, a long
+telephoto, the rover against Earth, a drone overhead. Letterbox bars come in and the HUD fades out. R again
+returns to the normal camera, which swings back round behind the rover. `scripts/qa/cinematic.js`
+screenshots it through several cuts.
 
 
 ## Autodrive (`systems/autodrive/autopilot.ts`)

@@ -8,6 +8,8 @@ import { heightAt } from '../terrain/heightfield'
 import { revealProgress } from '../reveal/reveal'
 import { useAutodrive } from '../../systems/autodrive/autopilot'
 import { mouse } from '../../systems/input/mouse'
+import { controls as input, pollGamepad } from '../../systems/input/controls'
+import { Director, useCinematic } from './cinematic'
 import type { RoverPose } from '../rover/RoverVehicle'
 
 const FOCUS_HEIGHT = 0.9 // m above the rover's origin: the middle of the rover
@@ -29,11 +31,23 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     frozen: false,
     side: 0,
     gta: false,
+    wasCine: false,
     yaw: 0,
     pitch: 0,
     shot: new THREE.Vector3(),
     aim: new THREE.Vector3(),
   })
+  const director = useMemo(() => new Director(), [])
+  // R (or View on a gamepad): the cinematic camera on and off.
+  useEffect(
+    () =>
+      input.onPress((a) => {
+        if (a !== 'cinematic' || revealProgress.active) return
+        useCinematic.getState().toggle()
+        director.reset()
+      }),
+    [director],
+  )
   const v = useMemo(() => ({ focus: new THREE.Vector3(), delta: new THREE.Vector3(), want: new THREE.Vector3(), off: new THREE.Vector3() }), [])
 
   // Dev-only handle for the headless QA scripts (scripts/qa/rig.js): place the camera exactly.
@@ -79,6 +93,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
   }, [])
 
   useFrame((_, dt) => {
+    pollGamepad()
     const c = controls.current
     const p = pose.current
     if (!c) return
@@ -122,11 +137,32 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       c.update()
       return
     }
+    // The cinematic camera: the director has the camera; the orbit picks up from wherever it leaves it.
+    if (useCinematic.getState().on) {
+      c.enabled = false
+      director.update(camera as THREE.PerspectiveCamera, p, v.focus, Math.min(dt, 0.1))
+      c.target.copy(director.look)
+      s.last.copy(v.focus)
+      s.wasCine = true
+      return
+    }
+    if (s.wasCine) {
+      s.wasCine = false
+      s.idle = 99 // swing back round behind the rover
+      c.target.copy(v.focus)
+    }
     // With the mouse captured: the third-person vehicle camera of a driving-and-shooting game. The mouse
     // looks around freely; leave it and, while moving, the view swings back behind the rover. Holding
     // aim (right button) pulls in over the shoulder with a tighter field of view, and stays where you
     // point it. (Autodrive keeps its side-on view unless you're aiming.)
     c.enabled = !mouse.locked
+    // Gamepad right stick: look around (the orbit), like dragging the mouse.
+    const look = input.look()
+    if (!mouse.locked && (look.x || look.y)) {
+      c.setAzimuthalAngle(c.getAzimuthalAngle() - look.x * dt * 2.4)
+      c.setPolarAngle(THREE.MathUtils.clamp(c.getPolarAngle() + look.y * dt * 1.6, 0.2, Math.PI * 0.62))
+      s.idle = 0
+    }
     const cam = camera as THREE.PerspectiveCamera
     const aiming = mouse.locked && mouse.aim
     const fov = aiming ? 48 : 62
