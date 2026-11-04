@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
-import { PLANET_R } from '../terrain/heightfield'
+import { heightAtDir, PLANET_R } from '../terrain/heightfield'
 
 /**
  * The rover as a six-wheel ray-cast vehicle (Rapier's DynamicRayCastVehicleController): a rigid chassis
@@ -11,10 +11,12 @@ import { PLANET_R } from '../terrain/heightfield'
  *  - True lunar physics gives a sixth of Earth's grip (the wheels press with a sixth of the force), so it
  *    could only accelerate, brake and corner at ~1.4 m/s², and the narrow rover tipped at about the same.
  *    As in arcade off-road games, extra grip force presses the chassis down while its wheels are on the
- *    ground (GRIP_GRAVITY): firm traction and steering. In the air it's lunar gravity alone, so jumps
- *    still float.
+ *    ground (GRIP_GRAVITY), growing with speed (downforce) and still pressing while the wheels are just
+ *    off the ground over a small crest (terrain following), so it stays planted and can brake at speed.
+ *    In the air it's lunar gravity alone, so real jumps still float.
  *  - Anti-roll bars link each axle's left and right springs: flat through turns, still free over rocks.
- *  - Long-travel suspension (22 cm) that soaks up bumps, firmer on rebound so it doesn't pogo.
+ *  - Long-travel suspension (13 cm droop, 27 cm bump) with soft compression that soaks up bumps at speed
+ *    and firmer rebound so it doesn't pogo.
  *  - Quick, speed-sensitive four-wheel steering; drive force fades in near top speed.
  *  - The moon is a little sphere: gravity pulls toward its centre (applied here each step; the physics
  *    world itself has none), and "level" means square to the local vertical.
@@ -26,11 +28,15 @@ const MOON_G = 1.62 // m/s² // air control: rad/s² per unit tilt toward level,
 export const VEHICLE = {
   mass: 620, // kg: the rover (drawn 3.6 m long) with its payload and a suited astronaut
   wheelRadius: 0.28, // m (the model's wheels, 0.56 m across)
-  restLength: 0.39, // m: suspension rest length
-  maxTravel: 0.29, // m: long travel, so the wheels follow the ground and the body stays level
-  stiffness: 8, // suspension spring, per unit chassis mass (Rapier/Bullet convention): sag ≈ 9 cm
-  compression: 2.2, // damping while compressing (takes the hit)
-  relaxation: 3.2, // damping while extending (firmer: no pogoing)
+  // The ray-cast wheel only finds the ground within its rest length, so a wheel can droop just as far as
+  // the spring sags (Rapier's springs have no preload): with a stiff spring (8, 9 cm of droop) the wheels
+  // left the ground over every 10 cm dip at speed, and with them went the grip force and the brakes. A
+  // softer spring droops 13 cm; the longer rest length and travel keep the full bump stroke.
+  restLength: 0.5, // m: suspension rest length (the spring top sits higher; the wheel is where modelled)
+  maxTravel: 0.4, // m: long travel, so the wheels follow the ground and the body stays level
+  stiffness: 5.5, // suspension spring, per unit chassis mass (Rapier/Bullet convention): sag ≈ 13 cm
+  compression: 1.2, // damping while compressing: soft, so a bump at speed is soaked up, not a launch
+  relaxation: 3.2, // damping while extending (firmer: no pogoing, and the spring can't throw it up)
   frictionSlip: 1.5, // longitudinal grip
   sideStiffness: 1.3,
   maxSteer: 0.55, // rad, corner wheels
@@ -50,6 +56,13 @@ export const VEHICLE = {
   lateralGrip: 2.8,
   antiRoll: 4800, // N per m of left/right spring difference, per axle
   wheelbase: 3.07, // m, front to rear axle
+  // Terrain following: the grip force keeps pressing while the chassis is within this height over the
+  // ground with its wheels just off it (a small crest at speed), fading out above it. A real jump (the
+  // ground falling away) leaves the band within a moment and floats in lunar gravity.
+  followBand: 0.5, // m
+  // Speed-sensitive grip force, like a racing car's downforce: m/s² per (m/s)² of ground speed, added
+  // while the wheels touch or the chassis is in the band. 1.5 m/s² at 7 m/s, 3 m/s² at turbo 10 m/s.
+  downforce: 0.03,
 }
 
 export interface WheelDef {
@@ -217,11 +230,23 @@ function groundForces(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
       true,
     )
   }
-  if (on === 0) return
-  if (ux * lx + uy * ly + uz * lz > 0.3) {
-    const j = -m * (GRIP_GRAVITY - MOON_G) * (on / wheels.length) * dt
-    body.applyImpulse({ x: ux * j, y: uy * j, z: uz * j }, true)
+  // The grip force: in proportion to the wheels on the ground, or in full while the chassis is still
+  // close over the ground (terrain following: its height over the drawn surface; the chassis origin
+  // rests ~0.02 m up, and the band starts 0.1 m up), plus downforce growing with the square of the ground speed.
+  const gap = gl - PLANET_R - heightAtDir(lx, ly, lz, 0.45)
+  const near = Math.max(0, Math.min(1, 1 - (gap - 0.1) / VEHICLE.followBand))
+  const share = Math.max(on / wheels.length, near)
+  if (share === 0) return
+  const lv = body.linvel()
+  const vu = lv.x * lx + lv.y * ly + lv.z * lz
+  const ground2 = Math.max(0, lv.x * lv.x + lv.y * lv.y + lv.z * lv.z - vu * vu)
+  const j = -m * (GRIP_GRAVITY - MOON_G + VEHICLE.downforce * ground2) * share * dt
+  if (on === 0) {
+    // (wheels just off the ground: toward it, along the local vertical)
+    body.applyImpulse({ x: lx * j, y: ly * j, z: lz * j }, true)
+    return
   }
+  if (ux * lx + uy * ly + uz * lz > 0.3) body.applyImpulse({ x: ux * j, y: uy * j, z: uz * j }, true)
   // Anti-roll: for each left/right pair, push the more compressed side's corner up and the other down.
   const p = body.translation()
   for (let i = 0; i < wheels.length; i++) {

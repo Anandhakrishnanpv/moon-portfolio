@@ -60,6 +60,89 @@ describe('rover handling', () => {
     expect(Math.hypot(end.x - log[0].x, end.y - log[0].y, end.z - log[0].z)).toBeGreaterThan(30)
   })
 
+  // At turbo the rover used to hop off every small crest (only ~9 cm of wheel droop, and the grip force
+  // let go the moment the wheels did), so it was airborne half the time and its brakes had nothing to
+  // push on. With the softer, longer-drooping springs, terrain following and downforce it stays planted.
+  it('keeps its wheels on rough ground at turbo, and brakes from turbo to a stop within ~3 s', async () => {
+    const runs: [number, number, number][] = [
+      [0, 0, 0],
+      [120, 60, 0],
+      [300, -200, 2],
+    ]
+    for (const [x, z, heading] of runs) {
+      // Turbo over the ground with its rocks for 12 s, then brake.
+      let steps = 0,
+        planted = 0,
+        t0 = -1,
+        v0 = 0,
+        stopped = -1,
+        dist = 0
+      let from = { x: 0, y: 0, z: 0 }
+      const log = await simulate(
+        (t) => (t < 12 ? { ...idle, throttle: 1, turbo: true } : { ...idle, brake: true }),
+        18,
+        [x, z],
+        0.5,
+        true,
+        (t, vc) => {
+          const p = vc.chassis().translation()
+          if (t >= 5 && t < 12) {
+            let c = 0
+            for (let i = 0; i < 6; i++) if (vc.wheelIsInContact(i)) c++
+            steps++
+            if (c >= 4) planted++
+          }
+          if (t >= 12 && t0 < 0) {
+            t0 = t
+            v0 = vc.currentVehicleSpeed()
+            from = { ...p }
+          }
+          if (t0 >= 0 && stopped < 0 && Math.abs(vc.currentVehicleSpeed()) < 0.3) {
+            stopped = t - t0
+            dist = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z)
+          }
+        },
+        heading,
+      )
+      // (before: 46%, 70% and 42% of the time with four or more wheels down; now 93–99%)
+      expect(planted / steps).toBeGreaterThan(0.8)
+      expect(v0).toBeGreaterThan(9)
+      // (before: 4.4 s / 29 m, 3.0 s / 16 m, 5.4 s / 39 m; now 2.6–2.9 s, 13–15 m)
+      expect(stopped).toBeGreaterThan(0)
+      expect(stopped).toBeLessThan(3.5)
+      expect(dist).toBeLessThan(19)
+      expect(Math.min(...log.map((r) => r.up))).toBeGreaterThan(0.75)
+    }
+  })
+
+  it('still floats off a big crest at speed and lands on its wheels', async () => {
+    // A steep drop near [-500, 700] heading east: a real jump (6 m high, 3.5 s in the air), then another.
+    let run = 0,
+      longest = 0,
+      landed = -1
+    const log = await simulate(
+      () => ({ ...idle, throttle: 1, turbo: true }),
+      20,
+      [-500, 700],
+      0.5,
+      true,
+      (t, vc) => {
+        let c = 0
+        for (let i = 0; i < 6; i++) if (vc.wheelIsInContact(i)) c++
+        if (c === 0) run += 1 / 60
+        else {
+          if (run > 1.5 && landed < 0) landed = t
+          run = 0
+        }
+        longest = Math.max(longest, run)
+      },
+    )
+    expect(longest).toBeGreaterThan(1.5)
+    expect(Math.min(...log.map((r) => r.up))).toBeGreaterThan(0.5)
+    // On its wheels again within a second of landing.
+    expect(log.some((r) => r.t > landed && r.t < landed + 1 && r.contacts >= 5 && r.up > 0.8)).toBe(true)
+  })
+
   it('is stopped by a boulder in its path', async () => {
     // The biggest boulder near the landing point; start 9 m west of it and drive east into it. (Near the
     // top of the moon, chart and world x, z agree to well under a metre.)

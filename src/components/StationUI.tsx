@@ -63,7 +63,7 @@ export function StationPanel() {
           Close <kbd>Esc</kbd>
         </button>
       </header>
-      <div className="panel__body">{content ?? <p className="panel__pending">This section's content is added in Phase 10.</p>}</div>
+      <div className="panel__body">{content}</div>
     </aside>
   )
 }
