@@ -14,7 +14,8 @@ export function Loader() {
   const terrain = useWorld((s) => s.terrainProgress)
   const total = Math.round((progress / 100) * 40 + terrain * 60)
   const [done, setDone] = useState(false)
-  const ready = !active && terrain > 0.98
+  const started = useReveal((s) => s.started)
+  const ready = !active && terrain > 0.98 && started // (the world loads behind the start page; hand over after PLAY)
   const setStage = useReveal((s) => s.setStage)
   useEffect(() => {
     // Once: while driving, terrain streaming dips the progress below `ready` and back, which handed over

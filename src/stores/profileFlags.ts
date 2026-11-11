@@ -24,5 +24,6 @@ export const flag = (
     | 'notimer'
     | 'dash'
     | 'fixres'
-    | 'dpr1',
+    | 'dpr1'
+    | 'skipstart',
 ) => set.has(name)

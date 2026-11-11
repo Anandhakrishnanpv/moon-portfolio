@@ -3,6 +3,7 @@ import { Perf } from 'r3f-perf'
 import * as THREE from 'three'
 import { Experience } from '../experience/Experience'
 import { Loader } from '../components/Loader'
+import { StartScreen } from '../components/StartScreen'
 import { Hud } from '../components/Hud'
 import { Compass } from '../components/Compass'
 import { MuteButton } from '../components/MuteButton'
@@ -46,35 +47,38 @@ const MSAA_OK = BUFFER_PIXELS <= 1920 * 1200 * 1.1
 export function App() {
   const debug = useSettings((s) => s.debug)
   const quality = useSettings((s) => s.quality)
+  const worldLoad = useReveal((s) => s.worldLoad)
   return (
     <>
-      <Canvas
-        key={quality}
-        onCreated={({ gl, scene }) => {
-          if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene }) // (QA scripts: renderer stats, scene)
-          dashTarget.gl = gl
-          dashTarget.scene = scene
-          // Clicking the game captures the mouse (look, aim, fire) once the world is handed over.
-          attachMouse(gl.domElement, () => useReveal.getState().stage === 'done' && !useInteraction.getState().open)
-        }}
-        // Real-time shadows on dedicated GPUs; integrated graphics use the terrain's baked shadows and a
-        // contact shadow under the rover (the shadow pass and sampling were a large share of their frame).
-        shadows={flag('noshadow') || !GPU.dedicated ? false : { type: THREE.PCFShadowMap }}
-        dpr={flag('dpr1') ? 1 : MAX_DPR}
-        gl={{
-          antialias: false, // (anti-aliasing happens in the render pipeline's own buffer)
-          logarithmicDepthBuffer: flag('logdepth'),
-          powerPreference: 'high-performance',
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.2,
-        }}
-        camera={{ fov: 62, near: 0.25, far: 30000, position: [6, 2, 6] }}
-      >
-        <Experience />
-        {/* Renders every frame: stall-free dynamic resolution, sharpened upscale, quality fallback. */}
-        <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : 0.9} sharpen={GPU.dedicated} />
-        {debug && !flag('noperf') && <Perf position="top-left" minimal={false} showGraph />}
-      </Canvas>
+      {worldLoad && (
+        <Canvas
+          key={quality}
+          onCreated={({ gl, scene }) => {
+            if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene }) // (QA scripts: renderer stats, scene)
+            dashTarget.gl = gl
+            dashTarget.scene = scene
+            // Clicking the game captures the mouse (look, aim, fire) once the world is handed over.
+            attachMouse(gl.domElement, () => useReveal.getState().stage === 'done' && !useInteraction.getState().open)
+          }}
+          // Real-time shadows on dedicated GPUs; integrated graphics use the terrain's baked shadows and a
+          // contact shadow under the rover (the shadow pass and sampling were a large share of their frame).
+          shadows={flag('noshadow') || !GPU.dedicated ? false : { type: THREE.PCFShadowMap }}
+          dpr={flag('dpr1') ? 1 : MAX_DPR}
+          gl={{
+            antialias: false, // (anti-aliasing happens in the render pipeline's own buffer)
+            logarithmicDepthBuffer: flag('logdepth'),
+            powerPreference: 'high-performance',
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: 1.2,
+          }}
+          camera={{ fov: 62, near: 0.25, far: 30000, position: [6, 2, 6] }}
+        >
+          <Experience />
+          {/* Renders every frame: stall-free dynamic resolution, sharpened upscale, quality fallback. */}
+          <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : 0.9} sharpen={GPU.dedicated} />
+          {debug && !flag('noperf') && <Perf position="top-left" minimal={false} showGraph />}
+        </Canvas>
+      )}
       <Letterbox />
       <DevDashboard />
       <Hud />
@@ -84,6 +88,7 @@ export function App() {
       <InteractionPrompt />
       <StationPanel />
       <Loader />
+      <StartScreen />
     </>
   )
 }
