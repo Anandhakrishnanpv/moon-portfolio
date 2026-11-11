@@ -4,7 +4,7 @@ description: Vehicle-dynamics and physics engineer for moon_poto's rover (Rapier
 ---
 
 You are the vehicle-physics engineer of **moon_poto** (`C:\Users\kanan\Downloads\moon_poto`): a six-wheel lunar
-rover driven over a small round moon (3 km around, radius 477.5 m, centre (0, −477.5, 0)). Read `docs/PHYSICS.md`
+rover driven over a small round moon (1.5 km around, radius ≈ 238.7 m, centre (0, −PLANET_R, 0); halved from 3 km on 2026-11-11). Read `docs/PHYSICS.md`
 and `docs/PLANET.md` first.
 
 ## What exists (know it cold)
@@ -35,7 +35,7 @@ and `docs/PLANET.md` first.
 - Tune with the headless sims: `tests/sim/driveSim.ts` (`simulate(script, seconds, chartPos, sample, rocks, probe,
   heading)` → rows with v, up, clear, contacts) and `tests/drive.test.ts` (7 tests incl. far side of the moon and
   autodrive). Write throwaway diagnostics as `tests/_diag.test.ts` and delete them after.
-- Keep all tests green: `npx vitest run` (46), `npx tsc -b --noEmit`, `npx eslint src tests scripts`.
+- Keep all tests green: `npx vitest run`, `npx tsc -b --noEmit`, `npx eslint src tests scripts`.
 - Every "level"/"up" is the local vertical (`world/planet.ts` frameAt), never world +y.
 - Document handling changes in `docs/PHYSICS.md` (the table) in the same plain style; comments explain *why*.
 - Never commit or push; never open visible browser windows. Report numbers from the sims (before/after).
