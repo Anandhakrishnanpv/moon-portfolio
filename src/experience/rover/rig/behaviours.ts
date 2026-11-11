@@ -95,6 +95,10 @@ export interface PointOfInterest {
   at: THREE.Vector3 // in the rover frame, relative to the camera head (m)
 }
 
+/** How far the mast camera pans either side of straight ahead (rad, ≈80°). It was ±2.4 (137°): the head ended
+ * up looking back over the astronaut, which read as broken. */
+const PAN_LIMIT = 1.4
+
 /**
  * The stereo camera on the front mast: a robotic eye. It pans and tilts to a new spot, holds still to
  * "observe" (as a survey camera must, for sharp frames), then moves on. Parked, it looks all around and
@@ -125,7 +129,7 @@ export class MastBrain {
     if (driving) {
       // The way ahead (behind when reversing), leaning into the turn.
       const ahead = speed < 0 ? Math.PI : 0
-      this.target = { pan: THREE.MathUtils.clamp(ahead + steer * 0.55 + between(r, -0.25, 0.25), -2.4, 2.4), tilt: between(r, -0.14, 0.02) }
+      this.target = { pan: THREE.MathUtils.clamp(ahead + steer * 0.55 + between(r, -0.25, 0.25), -PAN_LIMIT, PAN_LIMIT), tilt: between(r, -0.14, 0.02) }
       this.dwell = between(r, 0.4, 1.4)
       return
     }
@@ -135,13 +139,13 @@ export class MastBrain {
       this.studied.add(p.key)
       this.studying = p.key
       this.target = {
-        pan: THREE.MathUtils.clamp(Math.atan2(-p.at.z, p.at.x), -2.4, 2.4),
+        pan: THREE.MathUtils.clamp(Math.atan2(-p.at.z, p.at.x), -PAN_LIMIT, PAN_LIMIT),
         tilt: THREE.MathUtils.clamp(Math.atan2(p.at.y, Math.hypot(p.at.x, p.at.z)), -0.5, 0.3),
       }
       this.dwell = between(r, 2, 3.5)
       return
     }
-    this.target = { pan: between(r, -2.1, 2.1), tilt: between(r, -0.3, 0.12) }
+    this.target = { pan: between(r, -PAN_LIMIT * 0.9, PAN_LIMIT * 0.9), tilt: between(r, -0.3, 0.12) }
     this.dwell = between(r, 0.6, 2.4)
   }
 }

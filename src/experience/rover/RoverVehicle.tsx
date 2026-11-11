@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { CuboidCollider, RigidBody, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
+import { CuboidCollider, RigidBody, useAfterPhysicsStep, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import type RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { Rover, ROVER_SCALE, type RoverRig } from './Rover'
@@ -8,7 +8,7 @@ import { CHASSIS_COLLIDERS } from './chassis'
 import { createVehicle, drive, staticSag, VEHICLE, type DriveState, type WheelDef } from './vehicle'
 import { GroundTracker } from '../physics/groundPatch'
 import { MOON_GRAVITY } from '../world/constants'
-import { chartPoint, frameAt, headingAt, newFrame } from '../world/planet'
+import { altitude, chartPoint, frameAt, headingAt, newFrame } from '../world/planet'
 import { controls } from '../../systems/input/controls'
 import { useDrive } from '../../stores/drive'
 import { RigAnimator } from './rig/RigAnimator'
@@ -16,6 +16,7 @@ import { RevealSparks } from '../reveal/RevealSparks'
 import { ContactShadow } from './ContactShadow'
 import { GPU } from '../../app/gpu'
 import { readWheels, roverInput, wheelContacts } from './telemetry'
+import { PHYSICS_STEP } from '../physics/step'
 import { Autopilot, useAutodrive } from '../../systems/autodrive/autopilot'
 import { useWaypoint } from '../../systems/interaction/waypoint'
 import { STATION_POS } from '../stations/stationPlace'
@@ -78,13 +79,15 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     if (s) world.removeVehicleController(s.vc as never)
   }, [world])
   useEffect(() => drop, [drop])
+  // The drawn wheels' state (see the after-step hook and the frame loop below).
+  const wheelState = useMemo(() => ({ prev: new Float32Array(18), cur: new Float32Array(18), n: 0, primed: false, acc: 0, settle: new Float32Array(6) }), [])
   // Dev-only handle for the headless QA scripts (scripts/qa/drive.js).
   useEffect(() => {
     if (!import.meta.env.DEV) return
     const w = window as unknown as { __rover?: unknown }
-    w.__rover = { sim, body, pose, rig, animator }
+    w.__rover = { sim, body, pose, rig, animator, wheelState }
     return () => void delete w.__rover
-  }, [rig, pose, animator])
+  }, [rig, pose, animator, wheelState])
 
   useBeforePhysicsStep((w) => {
     const b = body.current
@@ -129,6 +132,29 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     readWheels(s.vc, w.timestep)
   })
 
+  // The wheels' state after each of the last two physics steps (suspension length, spin, steering). The
+  // chassis is drawn interpolated between steps (<Physics interpolate>); the wheels must be too, or at any
+  // frame rate other than exactly 60 they advance in uneven jumps (0, 1 or 2 steps a frame) against a
+  // smoothly moving body: the wheel jitter.
+  const [wc, wa, wb, wDown, wFwd] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const, [])
+  useAfterPhysicsStep(() => {
+    const s = sim.current
+    if (!s) return
+    const ws = wheelState
+    const n = s.wheels.length
+    ws.n = n
+    ws.prev.set(ws.cur)
+    for (let i = 0; i < n; i++) {
+      ws.cur[i * 3] = s.vc.wheelSuspensionLength(i) ?? VEHICLE.restLength - staticSag(MOON_GRAVITY)
+      ws.cur[i * 3 + 1] = s.vc.wheelRotation(i) ?? 0
+      ws.cur[i * 3 + 2] = s.vc.wheelSteering(i) ?? 0
+    }
+    if (!ws.primed) {
+      ws.prev.set(ws.cur)
+      ws.primed = true
+    }
+  })
+
   const pilot = useMemo(() => new Autopilot(), [])
   const goal = useRef(-2) // autodrive's station (−1: round the moon; −2: off)
   const [pv, pf, pq, pfr] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), newFrame()] as const, [])
@@ -148,16 +174,49 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     const s = sim.current,
       f = frame.current
     if (!s || !f || !rig) return
-    // Wheels: spring travel, steering and rolling from the simulation.
+    // The physics step's own interpolation factor, mirrored: <Physics> runs fixed 1/60 s steps from an
+    // accumulator of this same frame delta (clamped to 0.5 s), and draws bodies `accumulator / timeStep`
+    // of the way from the previous step to the latest.
+    const ws = wheelState
+    ws.acc += THREE.MathUtils.clamp(dt, 0, 0.5)
+    while (ws.acc >= PHYSICS_STEP) ws.acc -= PHYSICS_STEP
+    const a = ws.acc / PHYSICS_STEP
+    const lerp = (k: number) => ws.prev[k] + (ws.cur[k] - ws.prev[k]) * a
+    // Wheels: spring travel, steering and rolling from the simulation, between its last two steps —
+    // then settled onto the ground that's drawn. The physics wheel only reaches the ground within its
+    // spring's sag (13 cm; Rapier's springs have no preload), so over a dip, a crest or a slope it hung in
+    // the air; and the physics ground is sampled every 0.5 m, so it can sit a few cm off the drawn terrain.
+    // Each drawn wheel measures the gap from its tyre to the drawn ground (the highest point under its
+    // tread: front, middle and back) and closes it — down its arm into a dip (up to 30 cm further), or up
+    // where the physics ground is low (up to 12 cm) — eased so it never pops. The physics is unchanged.
+    const model = rig.wheels[0]?.pivot.parent
+    model?.updateWorldMatrix(true, false)
+    f.getWorldQuaternion(q)
+    wDown.set(0, -1, 0).applyQuaternion(q)
+    wFwd.set(1, 0, 0).applyQuaternion(q)
+    const ease = 1 - Math.exp(-Math.min(dt, 0.1) * 45)
     for (const [i, w] of rig.wheels.entries()) {
-      const len = s.vc.wheelSuspensionLength(i) ?? VEHICLE.restLength - sag
-      const travel = (VEHICLE.restLength - sag - len) / ROVER_SCALE // + up (model units)
+      if (i >= ws.n || !ws.primed) break
+      const len = lerp(i * 3)
+      let travel = (VEHICLE.restLength - sag - len) / ROVER_SCALE // + up (model units)
+      if (model) {
+        wc.set(w.base.x, w.base.y + travel, w.base.z)
+        model.localToWorld(wc)
+        // Height of the tyre's centre over the ground, along the chassis' down (the wheel moves that way).
+        const cos = Math.max(0.5, -wDown.dot(frameAt(wc, pfr).up))
+        wa.copy(wc).addScaledVector(wFwd, 0.17)
+        wb.copy(wc).addScaledVector(wFwd, -0.17)
+        const over = Math.min(altitude(wc), altitude(wa), altitude(wb)) / cos
+        const gap = THREE.MathUtils.clamp(over - VEHICLE.wheelRadius, -0.12, 0.3) // m, + = floating
+        ws.settle[i] += (gap - ws.settle[i]) * ease
+        travel -= ws.settle[i] / ROVER_SCALE
+      }
       w.pivot.position.y = w.base.y + travel
       // The arm swings about its chassis end so its outer end stays with the wheel.
       const arm = rig.arms[i]
       if (arm) arm.pivot.quaternion.setFromAxisAngle(arm.axis, -Math.asin(THREE.MathUtils.clamp(travel / arm.lever, -0.9, 0.9)))
-      w.pivot.rotation.y = s.vc.wheelSteering(i) ?? 0
-      w.pivot.rotation.z = -(s.vc.wheelRotation(i) ?? 0)
+      w.pivot.rotation.y = lerp(i * 3 + 2)
+      w.pivot.rotation.z = -lerp(i * 3 + 1)
     }
     const steer = s.state.steer / VEHICLE.maxSteer
     const throttle = controls.brake() ? -1 : controls.throttle()

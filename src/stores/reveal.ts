@@ -14,8 +14,13 @@ interface Reveal {
   loadWorld: () => void
 }
 
-/** Automated runs (QA scripts drive a headless browser) and `?x=skipstart` go straight past the start page. */
-const SKIP_START = flag('skipstart') || (typeof navigator !== 'undefined' && navigator.webdriver === true)
+/**
+ * Automated runs go straight past the start page: `?x=skipstart`, WebDriver, and headless Chrome (the QA
+ * scripts drive it over the DevTools protocol, where `navigator.webdriver` is false).
+ */
+const SKIP_START =
+  flag('skipstart') ||
+  (typeof navigator !== 'undefined' && (navigator.webdriver === true || /HeadlessChrome/.test(navigator.userAgent)))
 
 export const useReveal = create<Reveal>((set) => ({
   stage: 'loading',

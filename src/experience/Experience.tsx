@@ -1,6 +1,7 @@
 import { Suspense, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
+import { PHYSICS_STEP } from './physics/step'
 import * as THREE from 'three'
 import { Terrain } from './terrain/Terrain'
 import { Rocks } from './terrain/Rocks'
@@ -35,7 +36,7 @@ export function Experience() {
       <Suspense fallback={null}>
         {!flag('nosky') && <Sky />}
         {!flag('norover') && (
-          <Physics gravity={[0, 0, 0]} timeStep={1 / 60} interpolate>
+          <Physics gravity={[0, 0, 0]} timeStep={PHYSICS_STEP} interpolate>
             <RoverVehicle start={START} heading={START_HEADING} pose={pose} />
             {!flag('nostations') && <Stations />}
           </Physics>

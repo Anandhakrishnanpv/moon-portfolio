@@ -9,9 +9,9 @@
 
 export type Finish =
   | 'paint' // white painted aluminium panels and boxes
-  | 'gunmetal' // dark anodised suspension arms, wheel spokes
+  | 'gunmetal' // dark anodised suspension arms
   | 'steel' // polished/satin steel masts and tubes
-  | 'gold' // gold anodised hubs, rings, fittings
+  | 'gold' // gold anodised wheel rims and hubs, rings, fittings
   | 'tyre' // woven steel-mesh tyre with dark tread plates
   | 'dish' // satin aluminium antenna dish
   | 'suit' // EVA suit fabric (white, matte)
@@ -29,12 +29,13 @@ export const FINISH: Record<number, Finish> = {
   10: 'tyre',
   11: 'tyre',
   15: 'tyre',
-  7: 'gunmetal',
-  14: 'gunmetal',
-  19: 'gunmetal',
-  23: 'gunmetal',
-  24: 'gunmetal',
-  38: 'gunmetal',
+  // Rims: gold on all six wheels (owner's request, 2026-11-11; they were dark gunmetal).
+  7: 'gold',
+  14: 'gold',
+  19: 'gold',
+  23: 'gold',
+  24: 'gold',
+  38: 'gold',
   31: 'gold',
   32: 'gold',
   35: 'gold',
@@ -140,7 +141,10 @@ export const ANTENNA = { parts: [0], axis: [-0.1973, -0.0001] as const, tiltY: 0
  * Front stereo camera: the pan unit and head pan together on the mast (28 + 40); the head (40) tilts
  * within it.
  */
-export const CAMERA_HEAD = { pan: [28, 40], tilt: [40], axis: [0.2419, 0.0028] as const } // pan axis: the pan unit's foot (measured)
+// Pan axis: the centre of the post it turns on (part 52, x 0.2470 z 0.0001 from its foot to its top, measured
+// 2026-11-11); the pan unit's foot ring sits on it within 2 mm. It was (0.2419, 0.0028), 5 mm off (~2 cm on
+// the rover): the head swung off its post as it turned, which read as a broken joint.
+export const CAMERA_HEAD = { pan: [28, 40], tilt: [40], axis: [0.247, 0.0001] as const }
 /**
  * Astronaut's hands on the control console (49): left hand and wrist band (95, 65, 90), right hand (69).
  * They move at the wrist, so they stay joined to the sleeves (suit parts 79 and 55).
