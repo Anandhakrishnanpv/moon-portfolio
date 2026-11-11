@@ -6,11 +6,12 @@ import { useAutodrive } from '../../systems/autodrive/autopilot'
 import { mouse } from '../../systems/input/mouse'
 import { controls as input, pollGamepad } from '../../systems/input/controls'
 import { Director, useCinematic } from './cinematic'
-import { headingAt, headingDir, keepAbove } from '../world/planet'
+import { frameAt, headingAt, headingDir, keepAbove, newFrame } from '../world/planet'
 import { skyFrame } from '../world/skyFrame'
 import { useReveal } from '../../stores/reveal'
 import { STATIONS } from '../../content/stations'
-import { stationLocal } from '../stations/stationPlace'
+import { STATION_POS, stationLocal } from '../stations/stationPlace'
+import { useInteraction } from '../../systems/interaction/interaction'
 import type { RoverPose } from '../rover/RoverVehicle'
 
 const FOCUS_HEIGHT = 1.15 // m above the rover's origin: the middle of the rover
@@ -54,9 +55,11 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     shot: { pos: new THREE.Vector3(), target: new THREE.Vector3() }, // the opening shot, in local coordinates
     target: new THREE.Vector3(),
     frozen: false,
+    holo: 0, // 0…1: how far into the station framing (a panel is open)
+    holoT: 0, // s the framing has been held (its slow drift)
   })
   const v = useMemo(
-    () => ({ focus: new THREE.Vector3(), dir: new THREE.Vector3(), want: new THREE.Vector3(), aim: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3() }),
+    () => ({ focus: new THREE.Vector3(), dir: new THREE.Vector3(), want: new THREE.Vector3(), aim: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), sf: newFrame() }),
     [],
   )
   const director = useMemo(() => new Director(), [])
@@ -237,6 +240,28 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     keepAbove(v.want, 0.5)
     v.aim.copy(v.focus).addScaledVector(headingDir(f, p.heading, v.b), lead * Math.min(1, dist / 12) * (p.speed < -0.2 ? -1 : 1))
     if (dist > 60) v.aim.copy(v.focus) // (far out: the moon itself is the subject)
+
+    // A station's panel open: a cinematic framing of the station, its hologram rising over the pad. The
+    // camera glides out to a raised three-quarter view from the rover's side of the station (the rover in
+    // the foreground) and drifts slowly round it while the panel is up; closing glides back to the orbit.
+    const openIdx = STATIONS.findIndex((st) => st.id === useInteraction.getState().open)
+    s.holo += ((openIdx >= 0 ? 1 : 0) - s.holo) * (1 - Math.exp(-dt * 1.8))
+    s.holoT = openIdx >= 0 ? s.holoT + dt : 0
+    if (s.holo > 0.001 && openIdx >= 0) {
+      const st = STATION_POS[openIdx],
+        sf = frameAt(st, v.sf)
+      const away = v.c.copy(p.position).sub(st)
+      away.addScaledVector(sf.up, -away.dot(sf.up))
+      if (away.lengthSq() < 0.01) headingDir(sf, p.heading + Math.PI, away)
+      away.normalize()
+      const side = v.d.crossVectors(sf.up, away)
+      const a = 0.42 + 0.1 * Math.sin(s.holoT * 0.12) // ≈24° off the rover's line, drifting ±6°
+      const e = s.holo * s.holo * (3 - 2 * s.holo)
+      v.a.copy(st).addScaledVector(away, Math.cos(a) * 11).addScaledVector(side, Math.sin(a) * 11).addScaledVector(sf.up, 2.6)
+      keepAbove(v.a, 1)
+      v.want.lerp(v.a, e)
+      v.aim.lerp(v.b.copy(st).addScaledVector(sf.up, 2.4), e)
+    }
 
     if (handing) {
       // Ease from the opening shot to the driving view.
