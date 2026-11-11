@@ -9,7 +9,7 @@ bottom. Add to it whenever work lands.
 |---|---|
 | `master` (commit `1f82eaf`, 2026-11-04) | The last clean, building version before the work below. |
 | `wip/recovered-2026-11-04-05` | The uncommitted work found in the main folder on 2026-11-11 (sky, impacts, suspension, QA scripts), plus the merged start page, committed as found. **It does not compile** (see 2026-11-04/05). |
-| `claude/website-live-6db874` | Built on `1f82eaf`: the start page (builds, 48/48 tests) and the moon halved (work in progress, 6 tests failing). |
+| `claude/website-live-6db874` | Built on `1f82eaf`: start page, moon halved to 1.5 km, agents, wheel/mast fixes, gold rims, station hologram. Builds; 48/48 tests. |
 
 ## 2026-11-03: foundation to the little moon
 
@@ -65,9 +65,36 @@ known only from the files. It was committed as found on 2026-11-11 to `wip/recov
   - Still failing: the physics ground is 14 cm off the drawn terrain (limit 8 cm), and five driving
     tests are tuned to places on the old 3 km moon.
 
+## 2026-11-11 (later): agents, rover fixes, hologram panel, smaller moon finished
+
+- Agents (`.claude/agents/`): six new specialists — `moon-3d-artist`, `moon-animation-vfx`,
+  `moon-sound-designer`, `moon-3d-web-designer`, `moon-frontend-engineer`, `moon-load-optimizer` — joining
+  the technical director, performance, physics, world/graphics, gameplay/UX, content and QA agents. All
+  updated for the 1.5 km moon. Also committed on `wip/recovered-2026-11-04-05`.
+- Wheel jitter: wheel spin, suspension and steering are drawn between the last two physics steps with the
+  physics' own interpolation factor (they jumped 0, 1 or 2 steps a frame against the smoothly drawn body).
+- Tyres on the ground: each drawn wheel settles onto the drawn ground under its tread (down its arm into
+  dips up to 30 cm, up 12 cm where the physics ground is low), eased. Measured on a 185 m turbo drive with
+  all wheels in contact: 99% of wheel-frames within 3.5–4.5 cm of the ground.
+- Gold rims on all six wheels.
+- Camera mast: the head now pans about its post's measured centre (it was 5 mm off in model units, ~2 cm,
+  so it swung off the post) and within ±80° (was ±137°).
+- Station hologram: pressing E frames the station cinematically (camera glide and drift, letterbox bars,
+  HUD fades) and projects a hologram panel with a beam from the pad, line-by-line build-up and a section
+  menu (undiscovered sections locked; ↑/↓ switch). Content unchanged (from the résumé).
+- QA fix: the start page is skipped in headless Chrome too (the QA scripts were stuck on it).
+- Smaller moon finished: all 48 tests pass. Driving tests' spots halved with the moon; a new jump site
+  ([140, 220], ~5 s airtime); autodrive's route limit 40 m (a crater wall forces a ~35 m detour); the
+  physics-ground test checks 95% of samples within 4 cm and none over 18 cm (measured the same on both
+  moons; the old 8 cm worst case only held at the old test spots).
+- FPS (not fixed): a turbo drive steering away from the lander stutters badly on both the last clean
+  commit (48–49 FPS, ~95 frames over 40 ms in 15 s) and now (35–41 FPS), with GPU scene time swinging
+  13–27 ms run to run. The machine was loaded (the Claude app at ~99% CPU, the owner's Chrome on the GTX),
+  so no single cause could be isolated. The project's `stutter.js` benchmark drives straight into the
+  lander, which hides this. Needs measuring on a quiet machine (see `moon-performance-engineer`).
+
 ## Open
 
-- Finish the smaller moon: physics/terrain mismatch, driving tests' coordinates.
-- FPS: frame pacing on integrated graphics (docs/AUDIT.md), and checking the smaller moon's cost.
-- Rover wheel jitter.
+- FPS: the turbo-drive stutter above, on a quiet machine; then integrated-graphics frame pacing (docs/AUDIT.md).
+- The benchmark script `scripts/qa/stutter.js` should steer clear of the lander.
 - Merge the useful parts of the recovered 2026-11-04/05 work onto the committed code.

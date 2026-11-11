@@ -1,11 +1,12 @@
 # The little moon (2026-11-03)
 
-The world is a small sphere 3 km round (radius 477.5 m): drive straight in any direction and you come
-back to where you started (a lap is about 7 minutes at 25 km/h). Before this, it was a flat 16 × 16 km map.
+The world is a small sphere 1.5 km round (radius ≈ 238.7 m; halved from 3 km on 2026-11-11): drive straight in
+any direction and you come back to where you started (a lap is about 4 minutes at 25 km/h). Before the
+little moon, it was a flat 16 × 16 km map.
 
 ## Geometry (`world/planet.ts`, `terrain/heightfield.ts`)
 
-- The centre is (0, −477.5, 0): the landing point, the world origin, is on top.
+- The centre is (0, −PLANET_R, 0) ≈ (0, −238.7, 0): the landing point, the world origin, is on top.
 - Every point has a local frame: `up` (away from the centre), `east` (round the pole axis, world −z is
   north) and `south`. At the landing point it is the world's own (x east, y up, z south), so everything
   near there works as on flat ground. The frame is undefined at the two poles, as on any globe; the
@@ -20,9 +21,11 @@ back to where you started (a lap is about 7 minutes at 25 km/h). Before this, it
   the existing 2D crater field (`height2D`), and near a face's edge the neighbouring faces' fields are
   blended in (`heightAtDir`, ±~3° of each edge), so there is no seam. The top face's coordinates are
   metres east and south of the landing point, so the ground around the start is as it was.
-- Crater sizes re-tuned for a small body: 0.7 m to 240 m (was up to 1.4 km), gentler long undulation.
+- Crater sizes re-tuned for a small body: 0.7 m to 120 m (240 m on the 3 km moon; up to 1.4 km on the flat
+  map), gentle long undulation (halved with the moon).
 - A level pad under each station and the lunar lander, blended into the ground around.
-- Terrain chunks: a quadtree on each cube face (`terrain/quadtree.ts`), 23 m chunks near the camera
+- Terrain chunks: a quadtree on each cube face (`terrain/quadtree.ts`; one level fewer since the moon was
+  halved, so the finest chunk stays the same size), 23 m chunks near the camera
   (64 cells: 0.37 m spacing; 48 cells on integrated graphics), one chunk per face beyond the horizon.
   Each vertex stands along its direction from the centre (`terrain/chunk.ts`). Faces whose grid winds the
   other way get a flipped index. All chunks are drawn by one `BatchedMesh` (one multi-draw call).
@@ -35,7 +38,7 @@ back to where you started (a lap is about 7 minutes at 25 km/h). Before this, it
   plus the off-road grip force while its wheels are down.
 - The ground patch under the rover is a heightfield on the tangent plane at its centre, turned to the
   local vertical, with heights measured up from that plane (so the curvature is in the heights: −2.4 m at
-  its edge). Sample points are refined twice so they sit exactly over the ground (`tests/physics.test.ts`:
+  its edge on the 3 km moon). It is 64 m across (96 m on the 3 km moon). Sample points are refined twice so they sit exactly over the ground (`tests/physics.test.ts`:
   within a few cm, on top and a third of the way round).
 - Air control, rollover recovery and slide detection all use the local vertical.
 - The next patch is centred at most 14 m ahead of the rover (it was 3 s of travel: at 36 km/h turbo that

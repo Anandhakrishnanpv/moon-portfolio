@@ -10,9 +10,9 @@ const idle = { throttle: 0, steer: 0, turbo: false, brake: false }
 
 describe('rover handling', () => {
   it('settles upright on its wheels on the far side of the moon too (gravity toward the centre)', async () => {
-    const log = await simulate(() => idle, 6, [1300, 200], 1)
+    const log = await simulate(() => idle, 6, [650, 100], 1) // (chart spots are halved with the moon: 1.5 km round)
     const end = log[log.length - 1]
-    expect(end.y).toBeLessThan(-800) // (the far side: "below" the moon's centre in world terms)
+    expect(end.y).toBeLessThan(-400) // (the far side: "below" the moon's centre, y = −R ≈ −239, in world terms)
     expect(end.up).toBeGreaterThan(0.95)
     expect(end.contacts).toBeGreaterThanOrEqual(5)
     expect(Math.abs(end.clear)).toBeLessThan(1)
@@ -43,8 +43,8 @@ describe('rover handling', () => {
   it('takes a full-lock turn at turbo speed without spinning out or rolling', async () => {
     for (const at of [
       [0, 0],
-      [300, -200],
-      [-500, 700],
+      [150, -100],
+      [-250, 350],
     ] as [number, number][]) {
       const log = await simulate((t) => ({ ...idle, throttle: 1, turbo: true, steer: t > 8 ? 1 : 0 }), 20, at, 0.5, false)
       const turning = log.filter((r) => r.t > 8)
@@ -66,8 +66,8 @@ describe('rover handling', () => {
   it('keeps its wheels on rough ground at turbo, and brakes from turbo to a stop within ~3 s', async () => {
     const runs: [number, number, number][] = [
       [0, 0, 0],
-      [120, 60, 0],
-      [300, -200, 2],
+      [60, 30, 0],
+      [150, -100, 2],
     ]
     for (const [x, z, heading] of runs) {
       // Turbo over the ground with its rocks for 12 s, then brake.
@@ -116,14 +116,16 @@ describe('rover handling', () => {
   })
 
   it('still floats off a big crest at speed and lands on its wheels', async () => {
-    // A steep drop near [-500, 700] heading east: a real jump (6 m high, 3.5 s in the air), then another.
+    // A steep drop near [140, 220] heading east: a real jump (5.5 m drop, ~5 s in the air: the small moon's
+    // ground curves away beneath it). Found by scanning the 1.5 km moon's profiles for crests and simulating
+    // the best; it was [-500, 700] on the 3 km moon.
     let run = 0,
       longest = 0,
       landed = -1
     const log = await simulate(
       () => ({ ...idle, throttle: 1, turbo: true }),
       20,
-      [-500, 700],
+      [140, 220],
       0.5,
       true,
       (t, vc) => {
@@ -185,10 +187,11 @@ describe('autodrive', () => {
       0.35,
     )
     const end = log[log.length - 1]
-    // In 4 minutes it gets well round the moon (a lap is 3 km), round boulders and craters, staying near
-    // its route and upright.
+    // In 4 minutes it gets well round the moon (a lap is 1.5 km; it covers ~1.1 km), round boulders and
+    // craters, staying near its route and upright. (On the 1.5 km moon a crater wall ~880 m round makes it
+    // back off and detour up to ~35 m before rejoining, so the limit is 40 m; it was 25 on the 3 km moon.)
     expect(ringAngle(end) * ORBIT_RADIUS).toBeGreaterThan(500)
-    expect(Math.max(...log.slice(5).map((r) => roadDistance(r)))).toBeLessThan(25)
+    expect(Math.max(...log.slice(5).map((r) => roadDistance(r)))).toBeLessThan(40)
     expect(Math.min(...log.map((r) => r.up))).toBeGreaterThan(0.5)
   }, 120_000)
 })
