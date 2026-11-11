@@ -29,6 +29,18 @@
   .start__art {
     -webkit-mask-image: linear-gradient(transparent, #000 18%);
     mask-image: linear-gradient(transparent, #000 18%);
+  }  /* (a thumb-sized PLAY on phones: 1.6× wider and taller, same centre) */
+  .start .start__play {
+    left: 39.96%;
+    top: 44.14%;
+    width: 20.48%;
+    height: 8.13%;
+  }
+  .start .start__rail--l {
+    left: 32.8%;
+  }
+  .start .start__rail--r {
+    left: 61.2%;
   }
 }
 .start__cam {
@@ -117,27 +129,26 @@
   opacity: 0;
   mix-blend-mode: screen;
   background: linear-gradient(90deg, transparent, rgb(255 210 150 / 0.9) 20%, #fff 50%, rgb(140 200 255 / 0.9) 80%, transparent);
-  box-shadow: 0 0 24px 6px rgb(255 200 140 / 0.45);
+  box-shadow: 0 0 18px 3px rgb(255 200 140 / 0.3);
+  height: 1px;
 }
 
 .start__title {
   position: absolute;
   left: 0;
   right: 0;
-  top: 11%;
+  top: 33%;
   margin: 0;
   z-index: 2;
   text-align: center;
   font:
-    900 4.6cqw/1 Orbitron,
+    600 2.1cqw/1 Orbitron,
     ui-sans-serif,
     sans-serif;
-  letter-spacing: 0.22em;
-  padding-left: 0.22em;
-  color: #eef8ff;
-  text-shadow:
-    0 0 0.35em rgb(90 190 255 / 0.65),
-    0 0 1.2em rgb(40 120 255 / 0.4);
+  letter-spacing: 0.7em;
+  padding-left: 0.7em;
+  color: #f1f6ff;
+  text-shadow: 0 0 0.8em rgb(90 170 255 / 0.25);
 }
 .start__title span {
   display: inline-block;
@@ -146,85 +157,47 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 21.5%;
+  top: 38.4%;
   margin: 0;
   z-index: 2;
   text-align: center;
   font:
-    500 1.05cqw/1 Orbitron,
+    400 0.62cqw/1 Orbitron,
     ui-sans-serif,
     sans-serif;
-  letter-spacing: 0.55em;
-  padding-left: 0.55em;
+  letter-spacing: 0.6em;
+  padding-left: 0.6em;
   text-transform: uppercase;
-  color: rgb(170 215 255 / 0.85);
-}
-
-.start__rings {
-  position: absolute;
-  left: 50.2%;
-  top: 45.3%;
-  width: 24%;
-  translate: -50% -50%;
-  overflow: visible;
-  pointer-events: none;
-  z-index: 2;
-}
-.start__ring,
-.start__ticks {
-  fill: none;
-  stroke: var(--cyan);
-  transform-box: view-box;
-  transform-origin: 50% 50%;
-}
-.start__ring--a {
-  stroke-width: 0.7;
-  stroke-dasharray: 0.004 0.011;
-  opacity: 0.6;
-}
-.start__ring--b {
-  stroke-width: 1.4;
-  stroke-dasharray: 0.28 0.05 0.05 0.05 0.12 0.45;
-  opacity: 0.5;
-}
-.start__ring--c {
-  stroke-width: 0.5;
-  stroke-dasharray: 0.002 0.006;
-  opacity: 0.55;
-}
-.start__ticks {
-  stroke-width: 0.8;
-  opacity: 0.45;
+  color: rgb(190 210 235 / 0.6);
 }
 
 .start__rail {
   position: absolute;
-  top: 45.3%;
-  height: 0.16cqw;
-  width: 22%;
+  top: 48.6%;
+  height: 1px;
+  width: 6%;
   translate: 0 -50%;
   pointer-events: none;
   z-index: 2;
-  box-shadow: 0 0 0.8cqw 0.15cqw rgb(60 170 255 / 0.55);
-  border-radius: 1px;
+  opacity: 0.55;
 }
 .start__rail--l {
-  left: 13.2%;
+  left: 36.4%;
   transform-origin: right center;
   background: linear-gradient(90deg, transparent, var(--cyan));
 }
 .start__rail--r {
-  left: 64.8%;
+  left: 57.6%;
   transform-origin: left center;
   background: linear-gradient(270deg, transparent, var(--cyan));
 }
 
 .start__play {
   position: absolute;
-  left: 34.9%;
-  top: 39.5%;
-  width: 30.3%;
-  height: 12%;
+  left: 43.6%;
+  top: 46.2%;
+  width: 12.8%;
+  height: 5.08%;
   padding: 0;
   border: 0;
   background: none;
@@ -244,12 +217,12 @@
   height: 100%;
   display: block;
   overflow: visible;
-  filter: drop-shadow(0 0 0.35cqw rgb(80 190 255 / 0.9)) drop-shadow(0 0 1.4cqw rgb(30 120 255 / 0.55));
+  filter: drop-shadow(0 0 0.3cqw rgb(80 180 255 / 0.35));
 }
 .start__play:not(:disabled):hover,
 .start__play:focus-visible {
-  transform: scale(1.03);
-  filter: brightness(1.25);
+  transform: scale(1.02);
+  filter: brightness(1.3);
   outline: none;
 }
 .start__play:not(:disabled):active {
@@ -257,40 +230,27 @@
 }
 .start__btn-frame {
   fill: none;
-  stroke: var(--cyan);
-  stroke-width: 3;
+  stroke: rgb(140 210 255 / 0.85);
+  stroke-width: 2.4;
   stroke-dasharray: 1;
-}
-.start__btn-inner {
-  fill: none;
-  stroke: var(--cyan);
-  stroke-width: 1;
-  opacity: 0.45;
-  stroke-dasharray: 1;
-}
-.start__btn-accent {
-  fill: none;
-  stroke: #e6fbff;
-  stroke-width: 4;
-  stroke-linecap: round;
 }
 .start__btn-icon {
-  fill: #c9f1ff;
+  fill: #e8f4ff;
 }
 .start__btn-text {
-  fill: #f2fbff;
+  fill: #f4f9ff;
   font:
-    900 50px Orbitron,
+    600 38px Orbitron,
     ui-sans-serif,
     sans-serif;
-  letter-spacing: 8px;
+  letter-spacing: 16px;
 }
 .start__sweep {
   position: absolute;
   inset: 0 auto 0 0;
   width: 22%;
   translate: -150% 0;
-  background: linear-gradient(100deg, transparent, rgb(200 240 255 / 0.5), transparent);
+  background: linear-gradient(100deg, transparent, rgb(200 240 255 / 0.18), transparent);
   mix-blend-mode: screen;
   pointer-events: none;
 }
@@ -369,25 +329,16 @@
   animation: start-streak 1.2s ease-out 2.35s;
 }
 .is-intro .start__title span {
-  animation: start-glitch-in 0.75s cubic-bezier(0.2, 0.9, 0.3, 1) calc(3s + var(--i) * 0.07s) backwards;
+  animation: start-letter-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) calc(3.1s + var(--i) * 0.06s) backwards;
 }
 .is-intro .start__subtitle {
   animation: start-rise 0.8s ease-out 3.75s backwards;
 }
-.is-intro .start__rings {
-  animation: start-rings-in 1.1s cubic-bezier(0.2, 0.9, 0.3, 1) 3.3s backwards;
-}
 .is-intro .start__btn-frame {
   animation: start-draw 0.9s cubic-bezier(0.6, 0, 0.3, 1) 3.6s backwards;
 }
-.is-intro .start__btn-inner {
-  animation: start-draw 0.9s cubic-bezier(0.6, 0, 0.3, 1) 3.78s backwards;
-}
 .is-intro .start__btn-fill {
   animation: start-fade-in 0.45s ease 4.15s backwards;
-}
-.is-intro .start__btn-accent {
-  animation: start-blink 0.5s steps(4) 4.25s backwards;
 }
 .is-intro .start__btn-icon {
   animation: start-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) 4.3s backwards;
@@ -418,21 +369,6 @@
 .is-launch .start__beacon {
   animation: start-beacon 1.8s steps(1) infinite;
 }
-.is-ready .start__ring--a {
-  animation: start-spin 40s linear infinite;
-}
-.is-ready .start__ring--b {
-  animation: start-spin 22s linear infinite reverse;
-}
-.is-ready .start__ring--c {
-  animation: start-spin 60s linear infinite;
-}
-.is-ready .start__ticks {
-  animation: start-spin 90s linear infinite reverse;
-}
-.is-ready .start__title {
-  animation: start-glitch 7s steps(1) 1.5s infinite;
-}
 .is-ready .start__play svg {
   animation: start-glow 2.6s ease-in-out infinite;
 }
@@ -455,9 +391,6 @@
   animation:
     start-press 0.5s ease-out forwards,
     start-fade-out 0.45s ease 0.45s forwards;
-}
-.is-launch .start__rings {
-  animation: start-rings-out 1s cubic-bezier(0.3, 0, 0.2, 1) 0.1s forwards;
 }
 .is-launch .start__rail {
   animation: start-rail-out 0.7s ease-in 0.1s forwards;
@@ -538,46 +471,11 @@
     transform: scaleX(1.4);
   }
 }
-@keyframes start-glitch-in {
-  0% {
+@keyframes start-letter-in {
+  from {
     opacity: 0;
-    transform: translateY(-0.5em) scale(1.8);
-    filter: blur(10px);
-  }
-  40% {
-    opacity: 1;
-    filter: blur(0);
-    text-shadow:
-      -0.08em 0 #ff2bd6,
-      0.08em 0 #2bf0ff;
-  }
-  55% {
-    transform: translateX(0.05em);
-    text-shadow:
-      0.06em 0 #ff2bd6,
-      -0.06em 0 #2bf0ff;
-  }
-  70% {
-    transform: translateX(-0.03em);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes start-glitch {
-  0%,
-  94%,
-  100% {
-    transform: none;
-    filter: none;
-  }
-  95% {
-    transform: translateX(0.4%) skewX(-8deg);
-    filter: drop-shadow(-3px 0 #ff2bd6) drop-shadow(3px 0 #2bf0ff);
-  }
-  97% {
-    transform: translateX(-0.3%);
-    filter: drop-shadow(3px 0 #ff2bd6) drop-shadow(-3px 0 #2bf0ff);
+    transform: translateY(0.4em);
+    filter: blur(6px);
   }
 }
 @keyframes start-rise {
@@ -587,26 +485,9 @@
     letter-spacing: 1.2em;
   }
 }
-@keyframes start-rings-in {
-  from {
-    opacity: 0;
-    scale: 0.35;
-    rotate: -120deg;
-  }
-}
 @keyframes start-draw {
   from {
     stroke-dashoffset: 1;
-  }
-}
-@keyframes start-blink {
-  0%,
-  50% {
-    opacity: 0;
-  }
-  25%,
-  75% {
-    opacity: 1;
   }
 }
 @keyframes start-pop {
@@ -660,14 +541,9 @@
     opacity: 0.15;
   }
 }
-@keyframes start-spin {
-  to {
-    rotate: 360deg;
-  }
-}
 @keyframes start-glow {
   50% {
-    filter: drop-shadow(0 0 0.55cqw rgb(120 210 255 / 1)) drop-shadow(0 0 2.2cqw rgb(30 130 255 / 0.8));
+    filter: drop-shadow(0 0 0.45cqw rgb(110 200 255 / 0.6));
   }
 }
 @keyframes start-sweep {
@@ -706,13 +582,6 @@
   100% {
     transform: scale(1.12);
     filter: brightness(3);
-  }
-}
-@keyframes start-rings-out {
-  to {
-    scale: 5;
-    opacity: 0;
-    rotate: 90deg;
   }
 }
 @keyframes start-rail-out {

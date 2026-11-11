@@ -9,9 +9,9 @@ import '../styles/start.css'
  * The start page, played like a game's title sequence:
  *   1. boot — system lines type in on black;
  *   2. reveal — the camera pushes in on the key art (public/start/start-bg-clean.webp) with a sunrise flare;
- *   3. title — MOON_POTO glitches in letter by letter;
- *   4. button — the HUD rings and the PLAY frame draw themselves, light rails shoot out, PLAY lights up;
- *   5. idle — stars twinkle, shooting stars, dust, rings turn, a light sweep crosses PLAY;
+ *   3. title — MOON_POTO settles in letter by letter;
+ *   4. button — the PLAY frame draws itself, two thin rails extend, PLAY fades up;
+ *   5. idle — stars twinkle, shooting stars, dust, a faint light sweep crosses PLAY;
  *   6. launch (PLAY / Enter) — warp: stars streak, the scene dives into the button, a white flash, the game.
  * Enter or a click during the intro skips straight to the button. The world loads behind all of it; if it
  * isn't ready at launch the regular loader shows until it is.
@@ -120,17 +120,6 @@ export function StartScreen() {
         </h1>
         <p className="start__subtitle">Lunar exploration · Portfolio</p>
 
-        <svg className="start__rings" viewBox="0 0 200 200" aria-hidden>
-          <circle className="start__ring start__ring--a" cx="100" cy="100" r="96" pathLength={1} />
-          <circle className="start__ring start__ring--b" cx="100" cy="100" r="82" pathLength={1} />
-          <circle className="start__ring start__ring--c" cx="100" cy="100" r="68" pathLength={1} />
-          <g className="start__ticks">
-            {Array.from({ length: 24 }, (_, i) => (
-              <line key={i} x1="100" y1="1" x2="100" y2={i % 6 === 0 ? 9 : 5} transform={`rotate(${i * 15} 100 100)`} />
-            ))}
-          </g>
-        </svg>
-
         <i className="start__rail start__rail--l" />
         <i className="start__rail start__rail--r" />
 
@@ -138,16 +127,14 @@ export function StartScreen() {
           <svg viewBox="0 0 507 113" aria-hidden>
             <defs>
               <linearGradient id="start-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#0d2747" stopOpacity="0.92" />
-                <stop offset="1" stopColor="#040b18" stopOpacity="0.92" />
+                <stop offset="0" stopColor="#0b1a30" stopOpacity="0.55" />
+                <stop offset="1" stopColor="#050c18" stopOpacity="0.55" />
               </linearGradient>
             </defs>
             <path className="start__btn-fill" d="M28 1.5H479L505.5 56.5 479 111.5H28L1.5 56.5Z" fill="url(#start-fill)" />
             <path className="start__btn-frame" d="M28 1.5H479L505.5 56.5 479 111.5H28L1.5 56.5Z" pathLength={1} />
-            <path className="start__btn-inner" d="M36 10H471L493 56.5 471 103H36L14 56.5Z" pathLength={1} />
-            <path className="start__btn-accent" d="M120 1.5H220M287 111.5H387M479 1.5 505.5 56.5M28 111.5 1.5 56.5" />
-            <polygon className="start__btn-icon" points="148,32 148,81 190,56.5" />
-            <text className="start__btn-text" x="330" y="57" textAnchor="middle" dominantBaseline="central">
+            <polygon className="start__btn-icon" points="150,40 150,73 178,56.5" />
+            <text className="start__btn-text" x="318" y="57" textAnchor="middle" dominantBaseline="central">
               PLAY
             </text>
           </svg>
