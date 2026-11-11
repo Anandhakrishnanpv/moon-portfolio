@@ -5,15 +5,15 @@ import { dirFromFace, PLANET_R } from './heightfield'
  * Level of detail on the little moon: a quadtree on each of the six cube faces (equal-angle face
  * coordinates, heightfield.ts). A node splits while the camera is closer than LOD_K × its size, down to
  * MIN_SIZE; the leaves are the chunks to draw. Every chunk has the same grid resolution, so the nearest
- * (≈23 m) have ~0.37 m spacing and a whole face (750 m) ~12 m. Ground beyond the horizon stays coarse.
+ * (≈23 m) have ~0.37 m spacing and a whole face (375 m) ~6 m. Ground beyond the horizon stays coarse.
  * (Finer near chunks, 12 m at 0.18 m spacing, made 1.7 M terrain triangles and halved the frame rate on
  * the reference GPU; the shader's relief carries the centimetre detail.)
  * Keys are stable ("face:level:ix:iz"), so a chunk built once is reused while it stays in the set.
  */
 
-export const FACE_SIZE = (PLANET_R * Math.PI) / 2 // m: a face's side, in face coordinates (≈ 750 m)
+export const FACE_SIZE = (PLANET_R * Math.PI) / 2 // m: a face's side, in face coordinates (≈ 375 m)
 // Integrated graphics: fewer cells per chunk (48: 0.49 m spacing).
-export const MIN_SIZE = FACE_SIZE / 32
+export const MIN_SIZE = FACE_SIZE / 16 // (≈23 m; the moon was halved, so one level fewer keeps the chunk size)
 // Cells per chunk side.
 export const RES = GPU.dedicated ? 64 : 48
 // How far each detail level reaches (× the chunk's size).

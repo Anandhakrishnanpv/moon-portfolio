@@ -3,7 +3,7 @@ import { PLANET_R } from '../experience/terrain/heightfield'
 
 /**
  * The autodrive route (Q): an invisible great circle right round the little moon, through the landing
- * point along the rover's start heading — a 3 km lap that comes back to where it began.
+ * point along the rover's start heading — a 1.5 km lap that comes back to where it began.
  */
 const START_HEADING = 0.35 // rad (the rover's start heading: see Experience.tsx)
 export const ORBIT_RADIUS = PLANET_R // m (a great circle)

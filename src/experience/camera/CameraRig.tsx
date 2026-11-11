@@ -26,7 +26,7 @@ function keepOut(p: THREE.Vector3) {
   return p
 }
 const MIN_DIST = 3.5,
-  MAX_DIST = 700 // m (far enough out to see the whole little moon)
+  MAX_DIST = 400 // m (far enough out to see the whole little moon)
 
 /**
  * The camera, in the rover's local frame (the moon is a sphere: "up" is away from its centre wherever

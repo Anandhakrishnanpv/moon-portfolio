@@ -13,9 +13,9 @@ import { CENTRE, frameAt, frameQuaternion, type Frame } from '../world/planet'
  * ~2.4 m at the patch's edge) is in the heights. It is rebuilt (moved) when the rover nears its edge.
  */
 
-export const PATCH_SIZE = 96 // m
-export const PATCH_CELLS = 192 // 0.5 m cells: the nearest terrain chunks' resolution
-export const PATCH_MOVE = 24 // rebuild when the rover is this far from the patch centre
+export const PATCH_SIZE = 64 // m (96 before the moon was halved: the patch is flat-based, so it shrinks with the curvature)
+export const PATCH_CELLS = 128 // 0.5 m cells: the nearest terrain chunks' resolution
+export const PATCH_MOVE = 16 // rebuild when the rover is this far from the patch centre
 const ROCK_MIN = 0.35 // m: smaller rocks are driven over (the wheels' raycasts ignore them anyway)
 
 type P3 = { x: number; y: number; z: number }

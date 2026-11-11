@@ -13,7 +13,7 @@ describe('physics ground', () => {
   // On top of the moon, and partway round it (where the patch is tilted to the local vertical).
   for (const [name, at] of [
     ['on top', chartPoint(13, -21)],
-    ['a third of the way round', chartPoint(700, 300)],
+    ['a third of the way round', chartPoint(350, 150)],
   ] as const)
     it(`matches the drawn terrain ${name}: a ray toward the centre hits the ground within a few cm`, () => {
       const world = new RAPIER.World({ x: 0, y: 0, z: 0 })

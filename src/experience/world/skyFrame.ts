@@ -3,7 +3,7 @@ import { EARTH_DIR, SUN_DIR } from './constants'
 import { frameAt, frameQuaternion, newFrame } from './planet'
 
 /**
- * The sky over the rover. On a moon 3 km round, the real Sun would set as you drove: here it is always
+ * The sky over the rover. On a moon 1.5 km round, the real Sun would set as you drove: here it is always
  * daytime instead — the whole sky (Sun, Earth, stars) turns with the rover's position, so wherever it is,
  * the Sun stands 13° over the same point of its horizon and Earth over another, as at the landing point.
  *

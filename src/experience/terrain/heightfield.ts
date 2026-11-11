@@ -4,13 +4,13 @@
  * worker (meshes, baked sun shadows), the rock scatter, and the rover physics — so what you see is what
  * you drive on.
  *
- * The moon is a sphere 3 km round (PLANET_R ≈ 477 m), centred straight below the landing point. Its
+ * The moon is a sphere 1.5 km round (PLANET_R ≈ 239 m), centred straight below the landing point. Its
  * surface is laid out on the six faces of a cube (equal-angle face coordinates in metres: `faceCoords`),
  * each face carrying a 2D field of craters (`height2D`); near a face's edge the neighbouring faces'
  * fields are blended in (`heightAtDir`), so there is no seam. The landing point is the middle of the top
  * face, where face coordinates are just metres east (x) and south (z).
  *
- * The landscape is cratered regolith: gentle undulation and craters from 0.7 m to ~240 m.
+ * The landscape is cratered regolith: gentle undulation and craters from 0.7 m to ~120 m.
  *
  * Science it follows (sources in docs/TERRAIN.md):
  *  - Crater numbers: the equilibrium size-frequency distribution of small mare craters,
@@ -18,7 +18,7 @@
  *  - Fresh simple craters: depth ≈ 0.2 D, rim ≈ 0.04 D above the plain, ejecta thinning as (r/R)⁻³ out
  *    to ~2.5 radii. Older craters are shallower and softer (diffusive degradation).
  *  - Craters wider than ~4× the regolith depth (~6 m on the maria) dig into bedrock and are blocky.
- *  - The Moon is curved: the ground falls away by d²/2R, so from a rover the horizon is ~2.4 km off.
+ *  - The Moon is curved: the ground falls away by d²/2R, so from a rover the horizon is close.
  *
  * x is east, z is south (three.js: y up, the camera looks along −z by default), heights in metres.
  */
@@ -26,8 +26,8 @@
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
 
 export const MOON_RADIUS = 1737.4e3
-/** The little moon: 3 km round. Its centre is (0, −PLANET_R, 0): the landing point is on top. */
-export const PLANET_CIRCUMFERENCE = 3000 // m
+/** The little moon: 1.5 km round (halved from 3 km on 2026-11-11). Its centre is (0, −PLANET_R, 0): the landing point is on top. */
+export const PLANET_CIRCUMFERENCE = 1500 // m
 export const PLANET_R = PLANET_CIRCUMFERENCE / (2 * Math.PI)
 
 // ── Deterministic hashing and value noise ──
@@ -69,8 +69,8 @@ const smooth = (a: number, b: number, x: number) => {
 // ── Craters ──
 // Size bands (m). Each band lives on its own hashed grid of cells ~3× the band's largest crater.
 const BANDS = [
-  [100, 240], // the moon's great craters (a few; a quarter of a face across)
-  [40, 100],
+  [50, 120], // the moon's great craters (a few; a third of a face across)
+  [40, 50], // (the two largest bands halved with the moon; the rest keep their sizes and seeds)
   [15, 40],
   [6, 15],
   [2.2, 6],
@@ -89,7 +89,7 @@ const BAND: Band[] = BANDS.map(([dmin, dmax], i) => {
   const cell = dmax * 3
   // Expected craters per cell from the cumulative distribution, thinned for the largest bands (a valley
   // floor isn't saturated at hundreds of metres).
-  const perM2 = K_SFD * (1 / (dmin * dmin) - 1 / (dmax * dmax)) * (dmin >= 100 ? 0.5 : 1)
+  const perM2 = K_SFD * (1 / (dmin * dmin) - 1 / (dmax * dmax)) * (dmin >= 50 ? 0.5 : 1)
   return { dmin, dmax, cell, expect: perM2 * cell * cell, seed: 7919 * (i + 1) }
 })
 
@@ -162,7 +162,7 @@ function craterProfile(c: Crater, d2: number): number {
 // The real lunar surface: no mountain walls, just the long, low undulation of the highland plains (tens
 // of metres over kilometres) under the craters of every size.
 function macro(x: number, z: number): number {
-  return fbm(x / 260, z / 260, 4, 19) * 10 + fbm(x / 60, z / 60, 3, 23) * 1.4
+  return fbm(x / 130, z / 130, 4, 19) * 5 + fbm(x / 60, z / 60, 3, 23) * 1.4
 }
 
 // Cell → craters, cached: height samples never allocate (a chunk takes tens of thousands of samples).
