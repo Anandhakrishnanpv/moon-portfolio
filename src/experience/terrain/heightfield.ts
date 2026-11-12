@@ -303,13 +303,15 @@ const dir3: number[] = [0, 0, 0]
 /** Height (m) above the datum sphere along the unit direction (dx, dy, dz): the cratered ground, levelled
  * under the stations (a pad each, blended into the ground around). */
 export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.25): number {
-  const h = groundAtDir(dx, dy, dz, minFeature)
+  let h = groundAtDir(dx, dy, dz, minFeature)
+  // Every pad in reach blends in, one after another (where two overlap — a station and its lander — taking
+  // only the first left a step of up to ~1.2 m in the ground where the second's reach began).
   for (const p of PADS) {
     const c = dx * p.d[0] + dy * p.d[1] + dz * p.d[2]
     if (c < p.cosOuter) continue
     const dist = PLANET_R * Math.acos(Math.min(1, c))
     const w = 1 - smooth(p.r, p.r + 9, dist)
-    return h + (p.h - h) * w
+    h += (p.h - h) * w
   }
   return h
 }
@@ -332,7 +334,37 @@ function groundAtDir(dx: number, dy: number, dz: number, minFeature: number): nu
     h += w * height2D(u + OFFSET[f][0], v + OFFSET[f][1], minFeature)
     wsum += w
   }
-  return h / wsum
+  return h / wsum + massifs(dx, dy, dz)
+}
+
+// ── Massifs ──
+// The valley's walls, as in the Apollo 17 photographs of Taurus-Littrow: a few great rounded mountains,
+// 32–45 m high and 200–260 m across, their slopes ~25–30° at the steepest, softened summits, long gentle
+// shoulders, and broad spurs and gullies worn into them. On a moon this small the horizon is ~30 m
+// away from the rover, so only mountains this size, this close, rise above it. Placed (chart metres, as
+// the stations) clear of every station, the routes between them and the driving tests' sites.
+const MASSIFS = [
+  { x: 320, z: 40, r: 130, h: 42 },
+  { x: -300, z: -200, r: 130, h: 45 },
+  { x: 50, z: -235, r: 100, h: 32 },
+  { x: -60, z: 300, r: 130, h: 42 },
+].map((m, i) => {
+  const d = chartDir(m.x, m.z)
+  return { d, r: m.r, h: m.h, seed: 61 + i * 7, cosR: Math.cos(m.r / PLANET_R) }
+})
+
+function massifs(dx: number, dy: number, dz: number): number {
+  let h = 0
+  for (const m of MASSIFS) {
+    const c = dx * m.d[0] + dy * m.d[1] + dz * m.d[2]
+    if (c <= m.cosR) continue
+    const t = 1 - (PLANET_R * Math.acos(Math.min(1, c))) / m.r // 0 at the foot, 1 at the summit
+    const dome = 0.5 - 0.5 * Math.cos(Math.PI * t) // (steepest mid-slope: π/2 · h/r ≈ 27°)
+    // Spurs and gullies: broad noise across the slopes, strongest mid-slope (none at the foot or summit).
+    const n = fbm(dx * 5 + m.seed, dz * 5 - m.seed, 3, m.seed) * 2 // (−1…1)
+    h += m.h * dome * (1 + 0.15 * n * Math.sin(Math.PI * t))
+  }
+  return h
 }
 
 /** Surface character along a unit direction (from the face it lies in). */

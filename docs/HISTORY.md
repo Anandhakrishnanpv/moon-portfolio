@@ -222,9 +222,25 @@ heartbeat; production build, GTX 1650.
   timed out. Gravel now within 20 m (was 26) at about three quarters of the density: fresh 40–50 ms,
   per move ~2 ms, ~1,000–1,150 stones around the rover. The test's limit is now 20 s.
 
+## 2026-11-12 (later): phase 3 — massifs; a step in the ground fixed
+
+- Massifs (`terrain/heightfield.ts` MASSIFS): four great rounded mountains, 32–45 m high and 200–260 m
+  across (raised-cosine profile, broad spurs and gullies), like the valley walls in the Apollo 17
+  photographs. On a moon this small the horizon is ~30 m from the rover, so only mountains this size and
+  this close rise above it. Placed clear of every station, the routes between them and the driving
+  tests' sites. Slopes: median 18°, 95th percentile 26° (crater walls elsewhere reach ~37°). One is
+  ~110 m from the autodrive loop. Views: `scripts/qa/massifs.js`.
+- Fixed a step of up to ~1.2 m in the ground near the start: where two levelled pads overlap (a station
+  and its lander), only the first was applied. All overlapping pads now blend in turn.
+- Physics test: a third spot on a massif slope; rays tilted in the patch's own frame and compared where
+  they hit (Rapier's heightfield can miss rays exactly along its axis); samples kept inside the patch at
+  any height. 50/50 tests.
+
 ## Open
 
-- Audit phases 2–6 (AUDIT-2026-11-12.md): loading, environment detail, assets, frame pacing, regression.
+- Audit phases 2–6 (AUDIT-2026-11-12.md): loading (in its own session), station detail, assets, frame
+  pacing (also: a few rocks float slightly on far massif slopes, where the terrain is drawn coarser),
+  regression.
 - FPS: the turbo-drive stutter above, on a quiet machine; then integrated-graphics frame pacing (docs/AUDIT.md).
 - The benchmark script `scripts/qa/stutter.js` should steer clear of the lander.
 - Merge the useful parts of the recovered 2026-11-04/05 work onto the committed code.
