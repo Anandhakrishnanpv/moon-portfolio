@@ -207,14 +207,24 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
         wa.copy(wc).addScaledVector(wFwd, 0.17)
         wb.copy(wc).addScaledVector(wFwd, -0.17)
         const over = Math.min(altitude(wc), altitude(wa), altitude(wb)) / cos
-        const gap = THREE.MathUtils.clamp(over - VEHICLE.wheelRadius, -0.12, 0.3) // m, + = floating
+        // Only close a gap the arm could reach. Further off the ground (airborne, or a wheel lifted over a
+        // rock) the wheel hangs where its spring puts it: chasing the ground there pulled every wheel 30 cm
+        // past its suspension's droop, off the end of its arm.
+        const raw = over - VEHICLE.wheelRadius // m, + = floating
+        const reach = 1 - THREE.MathUtils.smoothstep(raw, 0.2, 0.4)
+        const gap = THREE.MathUtils.clamp(raw, -0.12, 0.2) * reach
         ws.settle[i] += (gap - ws.settle[i]) * ease
         travel -= ws.settle[i] / ROVER_SCALE
       }
       w.pivot.position.y = w.base.y + travel
       // The arm swings about its chassis end so its outer end stays with the wheel.
       const arm = rig.arms[i]
-      if (arm) arm.pivot.quaternion.setFromAxisAngle(arm.axis, -Math.asin(THREE.MathUtils.clamp(travel / arm.lever, -0.9, 0.9)))
+      if (arm) {
+        // The wheel never travels further than its arm can swing: it stays on the arm's end.
+        travel = THREE.MathUtils.clamp(travel, -0.85 * arm.lever, 0.85 * arm.lever)
+        w.pivot.position.y = w.base.y + travel
+        arm.pivot.quaternion.setFromAxisAngle(arm.axis, -Math.asin(travel / arm.lever))
+      }
       w.pivot.rotation.y = lerp(i * 3 + 2)
       w.pivot.rotation.z = -lerp(i * 3 + 1)
     }
