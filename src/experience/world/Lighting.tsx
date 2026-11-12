@@ -128,7 +128,7 @@ void main() {
         shadow-camera-near={300}
         shadow-camera-far={520}
         shadow-bias={-0.00025}
-        shadow-normalBias={0.03}
+        shadow-normalBias={0.06}
       />
       {/* Earthshine, from where Earth stands: sunlight reflected by Earth (albedo ~0.3) from a disc 1.8°
           across, times the share of it that is lit. About 1/18,000 of the sunlight: it changes nothing on

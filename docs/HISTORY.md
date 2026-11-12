@@ -134,6 +134,31 @@ Redesigned after the owner's reference image (a holographic portfolio showcase).
   across the top and a radar with the stations in the corner. Phones get the same panel flat on screen.
 - QA: `scripts/qa/showcase.js` photographs it powering up, settled, on another section and closing.
 
+## 2026-11-12 (later): a realistic surface and a deep sky
+
+After the owner's Apollo 17 reference photograph (gritty grey regolith, small craters, rubble, hard
+light, black sky) and a request for a nebula sky. Before/after shots: `scripts/qa/world.js`.
+- Sky (`sky/deepSky.ts`): the Milky Way (star clouds, dust lanes, a warm core) and three nebulae of our
+  own — a blue reflection nebula with dark globules, a crimson cloud with a teal heart, a ring of
+  filaments near the zenith — plus a faint veil of gas and a distant galaxy, rendered once at start-up
+  into a cube map by a heavy GPU shader and then drawn as one texture read per sky pixel. Replaces the
+  old per-pixel Milky Way (cheaper, far richer, now on integrated graphics too). The real galactic plane
+  runs along and below the horizon here, so the nebulae are set up the sky, clear of the Sun and Earth.
+- Ground (`terrain/terrainMaterial.ts`): small craters at three scales (crisp young ones with bright
+  ejecta, worn old ones), grit at centimetres, neutral grey; shadow fill lowered (14%, nearly neutral)
+  for Apollo-like contrast.
+- Fixed a long-standing artifact: fingerprint-like contour rings on the ground at a few metres. The
+  broad bump octaves read an 8-bit noise texture, and the hardware's coarse texel blending terraced
+  them; those two octaves are now computed in full precision.
+- Rocks (`terrain/Rocks.tsx`): broken blocks with worn, rounded fracture faces (random cutting planes,
+  soft minimum) in place of faceted icosahedra, smooth normals, vesicles and grain in true metres;
+  brighter than the soil, as real rocks are. A new gravel tier (3–15 cm, within 26 m: visual only, no
+  shadows, not on integrated graphics).
+- Light (`world/look.ts`): near-white sunlight, a fainter fill, an almost black horizon haze. Shadow
+  normal bias 0.03 → 0.06.
+- Cost: measured A/B against the previous commit at 2560×1440 ×1.5 on the GTX 1650 (busy machine, four
+  rounds): ≈35 vs ≈34 FPS, no measurable difference. 49/49 tests.
+
 ## Open
 
 - FPS: the turbo-drive stutter above, on a quiet machine; then integrated-graphics frame pacing (docs/AUDIT.md).

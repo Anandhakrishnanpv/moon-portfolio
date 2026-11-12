@@ -14,8 +14,9 @@ import { GPU } from '../../app/gpu'
  *    the opposition surge (it brightens sharply with the Sun right behind you).
  *  - Baked sun visibility per vertex (crater rims and the massifs casting shadows; chunk.ts).
  *  - Albedo of real regolith: mature mare soil ~0.07–0.11, fresh ejecta up to ~0.2, faint warm grey.
- *  - Procedural detail at decimetre to centimetre scales — albedo mottling and bump relief — faded out by
- *    the pixel's footprint so nothing shimmers in the distance.
+ *  - Procedural detail at decimetre to centimetre scales — albedo mottling, grit, small craters at three
+ *    scales (crisp young ones with bright ejecta, softened old ones), pebbles and bump relief — faded out
+ *    by the pixel's footprint so nothing shimmers in the distance.
  */
 export function createTerrainMaterial(): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 })
@@ -53,8 +54,8 @@ vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
 	reflectedLight.directDiffuse += directLight.color * vShade.x * ls * surge * BRDF_Lambert( material.diffuseColor );
 	// Ground in a baked shadow (a crater floor, under a rim) still sees sunlit regolith around it: one
 	// bounce off ~0.1-albedo ground, ~10% of the direct light, so shadows are near-black but not holes.
-	// (Lifted for the game's look: 22%, cool-tinted, so crater floors read instead of going black.)
-	reflectedLight.indirectDiffuse += directLight.color * vec3( 0.8, 0.9, 1.15 ) * ( 1.0 - vShade.x ) * 0.22 * material.diffuseColor;`,
+	// (Lifted a little for the screen: 14%, faintly cool, so crater floors read as deep shadow, not holes.)
+	reflectedLight.indirectDiffuse += directLight.color * vec3( 0.9, 0.95, 1.05 ) * ( 1.0 - vShade.x ) * 0.14 * material.diffuseColor;`,
     )
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -72,24 +73,57 @@ uniform float uStationGlow[8];
 // octaves faded by the pixel footprint fw (m per pixel).
 float regolithBump(vec3 p, float fw) {
   float h = 0.0;
-  h += (tnoise3(p * 0.35) - 0.5) * 0.12 * (1.0 - smoothstep(0.6, 2.4, fw));
-  h += (tnoise3(p * 1.7) - 0.5) * 0.05 * (1.0 - smoothstep(0.12, 0.5, fw));
+  // (The two broad octaves in full-precision arithmetic, not the noise texture: the hardware blends
+  // between texels in 1/256 steps, which terraced these long, tall undulations into contour rings.)
+  h += (vnoise3(p * 0.35) - 0.5) * 0.07 * (1.0 - smoothstep(0.6, 2.4, fw));
+  h += (vnoise3(p * 1.7) - 0.5) * 0.05 * (1.0 - smoothstep(0.12, 0.5, fw));
 #ifndef LITE
-  h += (tnoise3(p * 7.0) - 0.5) * 0.016 * (1.0 - smoothstep(0.03, 0.12, fw));
-  h += (tnoise3(p * 19.0) - 0.5) * 0.005 * (1.0 - smoothstep(0.01, 0.04, fw));
+  h += (tnoise3(p * 7.0) - 0.5) * 0.014 * (1.0 - smoothstep(0.02, 0.06, fw));
+  h += (tnoise3(p * 45.0) - 0.5) * 0.0025 * (1.0 - smoothstep(0.0015, 0.004, fw)); // grit
+  h += (tnoise3(p * 19.0) - 0.5) * 0.005 * (1.0 - smoothstep(0.006, 0.018, fw));
   // Pebbles (gravel too small for the rock instances): sparse, fully jittered bumps in a 3D lattice
   // turned off the world axes, so no grid shows. Only near the camera, where they're more than a pixel.
-  float pf = 1.0 - smoothstep(0.02, 0.06, fw);
+  float pf = 1.0 - smoothstep(0.008, 0.025, fw);
   if (pf > 0.0) {
     vec3 q = mat3(0.891, -0.454, 0.0, 0.454, 0.891, 0.0, 0.0, 0.0, 1.0) * p * 2.8;
     vec3 c = floor(q);
     vec3 o = vec3(hash13(c + 1.7), hash13(c + 9.1), hash13(c + 4.4)) * 0.7 + 0.15;
     float rad = 0.1 + 0.16 * hash13(c + 5.3);
-    float peb = step(0.66, hash13(c + 3.1)) * smoothstep(rad, 0.0, length(fract(q) - o));
+    float peb = step(0.5, hash13(c + 3.1)) * smoothstep(rad, 0.0, length(fract(q) - o));
     h += peb * rad * 0.12 * pf;
   }
 #endif
   return h;
+}
+// Small craters, the ground's most common feature at every scale (as in the Apollo photographs): one per
+// cell of a 3D lattice (turned off the axes, so no grid shows), in about a third of the cells, radius 12–30% of
+// the cell, a parabolic bowl ~0.16 deep for its diameter with a raised rim. Younger ones are crisp and
+// ringed with brighter ejecta; older ones are softened and shallow. Returns height (m) and freshness.
+vec2 craterCell(vec3 p, float cell, float seed) {
+  vec3 q = mat3(0.857, -0.31, 0.41, 0.42, 0.88, -0.22, -0.29, 0.36, 0.887) * p / cell;
+  vec3 c = floor(q), f = fract(q);
+  float h0 = hash13(c + seed);
+  if (h0 > 0.34) return vec2(0.0);
+  float r = 0.12 + 0.18 * hash13(c + seed + 7.1) * hash13(c + seed + 3.3);
+  vec3 o = vec3(hash13(c + seed + 1.3), hash13(c + seed + 2.9), hash13(c + seed + 4.7)) * (1.0 - 3.4 * r) + 1.7 * r;
+  float x = length(f - o) / r;
+  if (x > 1.7) return vec2(0.0);
+  float R = r * cell;
+  float age = h0 / 0.34; // 0 fresh … 1 old
+  // (old ones worn to soft dishes: the bowl's sides eased in, its floor filled)
+  float xx = mix(x * x, smoothstep(0.0, 1.0, x), age * 0.8);
+  float bowl = x < 1.0 ? (xx - 1.0) * R * mix(0.32, 0.18, hash13(c + seed + 5.9)) : 0.0;
+  float rim = R * 0.08 * exp(-pow((x - 1.0) / mix(0.22, 0.45, age), 2.0)) * (1.0 - smoothstep(1.4, 1.7, x));
+  float fresh = smoothstep(0.35, 0.0, age) * (1.0 - smoothstep(0.7, 1.6, x));
+  return vec2((bowl + rim) * mix(1.0, 0.22, age), fresh);
+}
+vec2 craterField(vec3 p, float fw) {
+  vec2 c = craterCell(p, 9.0, 11.0) * (1.0 - smoothstep(0.25, 1.0, fw));
+  c += craterCell(p, 3.0, 37.0) * (1.0 - smoothstep(0.08, 0.35, fw));
+#ifndef LITE
+  c += craterCell(p, 1.0, 73.0) * (1.0 - smoothstep(0.03, 0.12, fw));
+#endif
+  return c;
 }
 // Wheel tracks (vfx/tracks.ts): r = how deep the wheel pressed, g/b = rolling direction, a = how far in
 // from the track's edge (1 in the middle, 0 at the edges and off the track). The map lies on the ground's
@@ -123,22 +157,27 @@ float trackBump(vec4 tr, vec2 p, float fw) {
 float fw = length(fwidth(vWorld)) * 0.7;
 vec2 tp = trackCoords(vWorld);
 vec4 trk = trackAt(tp);
+vec2 crat = craterField(vWorld, fw);
+// (the surface's detail height, used for the bump below)
+float hbTerrain = regolithBump(vWorld, fw) + crat.x + trackBump(trk, tp, fw);
 {
   vec3 p = vWorld;
   float m = tnoise3(p * 0.03) * 0.5 + tnoise3(p * 0.12) * 0.3 + tnoise3(p * 0.5) * 0.2;
+  // Grit: the regolith's grains and clasts at centimetres, faded before they'd shimmer.
   float speck = (tnoise3(p * 9.0) - 0.5) * (1.0 - smoothstep(0.02, 0.1, fw));
-  float a = 0.085 * (0.78 + 0.45 * m) + speck * 0.012;
+  float grit = (tnoise3(p * 31.0) - 0.5) * (1.0 - smoothstep(0.005, 0.015, fw)) + (tnoise3(p * 83.0) - 0.5) * 0.7 * (1.0 - smoothstep(0.002, 0.006, fw));
+  float a = 0.085 * (0.8 + 0.42 * m) + speck * 0.014 + grit * 0.02;
   a = mix(a, 0.2, vShade.y * 0.85); // immature, bright ejecta around young craters
+  a = mix(a, 0.15, clamp(crat.y, 0.0, 1.0) * 0.55); // and round the fresh small ones
   a *= 1.0 - 0.1 * clamp(trk.r, 0.0, 1.0) * smoothstep(0.0, 0.3, trk.a); // compacted regolith: a little darker
-  diffuseColor.rgb = vec3(1.0, 0.985, 0.955) * a;
+  diffuseColor.rgb = vec3(1.0, 0.99, 0.975) * a;
 }`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
 {
-  float hb = regolithBump(vWorld, fw) + trackBump(trk, tp, fw);
-  normal = perturbNormalH(-vViewPosition, normal, vec2(dFdx(hb), dFdy(hb)), faceDirection);
+  normal = perturbNormalH(-vViewPosition, normal, vec2(dFdx(hbTerrain), dFdy(hbTerrain)), faceDirection);
 }`,
       )
       .replace('#include <lights_physical_pars_fragment>', lunar)
@@ -158,6 +197,6 @@ for (int i = 0; i < 8; i++) {
 gl_FragColor = revealGround(gl_FragColor, vWorld, fw);`,
       )
   }
-  mat.customProgramCacheKey = () => 'lunar-regolith-v15' + (GPU.dedicated ? '' : '-lite')
+  mat.customProgramCacheKey = () => 'lunar-regolith-v17' + (GPU.dedicated ? '' : '-lite')
   return mat
 }

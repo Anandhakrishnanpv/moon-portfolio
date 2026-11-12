@@ -1,15 +1,16 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { timed } from '../../utils/perfMarks'
 import * as THREE from 'three'
-import { TIERS, VARIANTS, scatter } from './rockScatter'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { GRAVEL, TIERS, VARIANTS, scatter } from './rockScatter'
 import { GPU } from '../../app/gpu'
 import { PLANET_R } from './heightfield'
 
 const COBBLE_LITE = 22 // m
 const WHITE = new THREE.Color(1, 1, 1)
 
-const CAPACITY = [2600, 700] // instances per shape variant: cobbles, boulders (well above the densest fields)
-import { NOISE_GLSL } from '../../shaders/common'
+const CAPACITY = [2600, 700, 2400] // instances per shape variant: cobbles, boulders, gravel (above the densest fields)
+import { NOISE_GLSL, PERTURB_GLSL } from '../../shaders/common'
 import { noiseUniforms, TNOISE_GLSL } from '../../shaders/noiseTextures'
 import { REVEAL_GLSL, revealUniforms } from '../reveal/reveal'
 
@@ -18,20 +19,48 @@ import { REVEAL_GLSL, revealUniforms } from '../reveal/reveal'
  * variant, regenerated when the center moves to another 32 m cell.
  */
 
-/** An irregular rock: a subdivided icosahedron pushed about by noise, faceted like broken basalt. */
+/**
+ * A rock as in the Apollo photographs: a broken block of basalt or breccia, its fracture faces worn round
+ * at the edges by a few billion years of micrometeorites, lumpy, sitting a little buried. Built from a
+ * subdivided icosahedron: low-frequency lumps, then cut by a handful of random planes (the fractures,
+ * blended with a soft minimum so the edges are rounded, not sharp), a flattened base; smooth normals
+ * (the pits and grain are in the shader).
+ */
 function rockGeometry(seed: number, detail: number): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(0.5, detail)
+  let st = seed * 9301 + 49297
+  const rnd = () => ((st = (st * 233280 + 49297) % 233280) / 233280)
+  const planes = Array.from({ length: 5 + Math.floor(rnd() * 3) }, () => {
+    const n = new THREE.Vector3(rnd() * 2 - 1, rnd() * 1.6 - 0.4, rnd() * 2 - 1).normalize()
+    return { n, d: 0.24 + rnd() * 0.13 }
+  })
+  const stretch = new THREE.Vector3(1 + rnd() * 0.35, 0.65 + rnd() * 0.25, 0.85 + rnd() * 0.3)
+  const g0 = new THREE.IcosahedronGeometry(0.5, detail)
+  g0.deleteAttribute('normal')
+  g0.deleteAttribute('uv')
+  const g = mergeVertices(g0)
+  g0.dispose()
   const p = g.attributes.position
   const v = new THREE.Vector3()
   const s = seed * 17.3
+  const smin = (a: number, b: number, k: number) => {
+    const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (b - a)) / k))
+    return b * (1 - h) + a * h - k * h * (1 - h)
+  }
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).normalize()
-    const n = Math.sin(v.x * 3.1 + s) * Math.sin(v.y * 2.7 - s) * Math.sin(v.z * 3.7 + s * 0.5)
-    const facets = Math.floor((v.x * 2.3 + v.y * 1.7 + v.z * 2.9 + s) * 1.5) / 1.5 - (v.x * 2.3 + v.y * 1.7 + v.z * 2.9 + s)
-    v.multiplyScalar(0.5 * (1 + 0.28 * n + 0.08 * facets))
+    const lump = Math.sin(v.x * 2.1 + s) * Math.sin(v.y * 2.5 - s) * Math.sin(v.z * 1.9 + s * 0.5)
+    const fine = Math.sin(v.x * 7.3 - s) * Math.sin(v.y * 6.1 + s * 0.3) * Math.sin(v.z * 8.2 + s)
+    let r = 0.5 * (1 + 0.2 * lump + 0.035 * fine)
+    // Fractures: the ray from the centre stops at each plane it meets (soft minimum: worn edges).
+    for (const pl of planes) {
+      const c = v.dot(pl.n)
+      if (c > 0.05) r = smin(r, pl.d / c, 0.035)
+    }
+    v.multiplyScalar(r).multiply(stretch)
+    if (v.y < -0.18) v.y = -0.18 + (v.y + 0.18) * 0.25 // the buried base, flattened
     p.setXYZ(i, v.x, v.y, v.z)
   }
-  g.computeVertexNormals() // the icosahedron is non-indexed: per-face normals, hard-edged facets
+  g.computeVertexNormals()
   return g
 }
 
@@ -41,24 +70,38 @@ function rockMaterial(): THREE.MeshStandardMaterial {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, revealUniforms, noiseUniforms)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRockP;\nvarying vec3 vRockN;\nvarying vec3 vRockW;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRockP;\nvarying vec3 vRockN;\nvarying vec3 vRockW;\nvarying float vRockS;')
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvRockP = position;\nvRockN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);\nvRockW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;',
+        '#include <begin_vertex>\nvRockP = position;\nvRockN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);\nvRockW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\nvRockS = length(instanceMatrix[0].xyz);',
       )
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vRockP;\nvarying vec3 vRockN;\nvarying vec3 vRockW;\n${NOISE_GLSL}\n${TNOISE_GLSL}\n${REVEAL_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vRockP;\nvarying vec3 vRockN;\nvarying vec3 vRockW;\nvarying float vRockS;\n${NOISE_GLSL}\n${TNOISE_GLSL}\n${PERTURB_GLSL}\n${REVEAL_GLSL}`)
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor = revealGround(gl_FragColor, vRockW, length(fwidth(vRockW)) * 0.7);')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
 float grain = tnoise3(vRockP * 23.0) * 0.6 + tnoise3(vRockP * 61.0) * 0.4;
 float dusty = smoothstep(0.25, 0.85, dot(vRockN, normalize(vRockW + vec3(0.0, ${PLANET_R.toFixed(3)}, 0.0)))); // (local up)
-diffuseColor.rgb *= 0.145 * (0.8 + 0.45 * grain);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.095, 0.093, 0.09), dusty * 0.7);`,
+diffuseColor.rgb *= 0.17 * (0.8 + 0.45 * grain);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.108, 0.105), dusty * 0.6);`,
+      )
+      // Surface relief, in true metres (the shape is stored at unit size, vRockS its scale): a few vesicles
+      // (gas pits in the basalt) and grain, each faded out before it's finer than a couple of pixels.
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+{
+  vec3 q = vRockP * vRockS; // metres, the rock's own frame
+  float fwR = length(fwidth(vRockW));
+  float pits = -smoothstep(0.66, 0.8, tnoise3(q * 14.0)) * 0.003 * (1.0 - smoothstep(0.01, 0.03, fwR));
+  float grain = (tnoise3(q * 40.0) - 0.5) * 0.003 * (1.0 - smoothstep(0.004, 0.012, fwR)) + (tnoise3(q * 5.0) - 0.5) * 0.02 * (1.0 - smoothstep(0.04, 0.12, fwR));
+  float hr = pits + grain;
+  normal = perturbNormalH(-vViewPosition, normal, vec2(dFdx(hr), dFdy(hr)), faceDirection);
+}`,
       )
   }
-  m.customProgramCacheKey = () => 'lunar-rock-v4'
+  m.customProgramCacheKey = () => 'lunar-rock-v7'
   return m
 }
 
@@ -73,9 +116,11 @@ export function Rocks({ center, keepClear = [] }: { center: [number, number, num
       timed('scatter', () => {
         const all = scatter({ x: cx, y: cy, z: cz }, keepClear)
         if (GPU.dedicated) return all
-        // Integrated graphics: small cobbles drawn only out to 22 m (past that they're about a pixel).
-        // (Only the drawing: the physics, in its worker, keeps its own full list.)
-        return all.map((list, i) => (i < VARIANTS ? list.filter((r) => Math.hypot(r.x - cx, r.y - cy, r.z - cz) < COBBLE_LITE) : list))
+        // Integrated graphics: small cobbles drawn only out to 22 m (past that they're about a pixel), and
+        // no gravel. (Only the drawing: the physics, in its worker, keeps its own full list.)
+        return all.map((list, i) =>
+          i < VARIANTS ? list.filter((r) => Math.hypot(r.x - cx, r.y - cy, r.z - cz) < COBBLE_LITE) : Math.floor(i / VARIANTS) === GRAVEL ? [] : list,
+        )
       }),
     // (keepClear is read by value: clearKey stands for it)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,7 +171,7 @@ export function Rocks({ center, keepClear = [] }: { center: [number, number, num
             if (el && !el.instanceColor) el.setColorAt(0, WHITE)
           }}
           args={[g, mat, CAPACITY[Math.floor(i / VARIANTS)]]}
-          castShadow
+          castShadow={Math.floor(i / VARIANTS) !== GRAVEL}
           receiveShadow
         />
       ))}

@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react'
-import { useFrame, useLoader } from '@react-three/fiber'
+import { useFrame, useLoader, useThree } from '@react-three/fiber'
+import { bakeDeepSky, DEEP_SKY_SCALE } from './deepSky'
 import * as THREE from 'three'
 import { EARTH_ANGULAR_DIAMETER, EARTH_DIR, EPOCH_JD, SKY, SKY_DISTANCE, SUN_ANGULAR_DIAMETER, SUN_DIR, skyDir } from '../world/constants'
 import { NOISE_GLSL } from '../../shaders/common'
@@ -35,9 +36,8 @@ export function Sky() {
   })
   return (
     <group ref={group}>
-      {/* (not on integrated graphics: a full-screen pass, and barely visible at daylight exposure) */}
+      {/* The black sky, its horizon haze, and the deep sky (Milky Way, nebulae: baked once, deepSky.ts). */}
       <SkyDome />
-      {!flag('nomilky') && GPU.dedicated && <MilkyWay />}
       {!flag('nostars') && <StarsAndPlanets />}
       {!flag('nostars') && <Constellations />}
       {!flag('nosun') && <Sun />}
@@ -136,52 +136,6 @@ void main() {
   return <points geometry={geo} material={mat} frustumCulled={false} renderOrder={902} />
 }
 
-/** The Milky Way: a faint band along the galactic plane, brightest toward the galactic centre. */
-function MilkyWay() {
-  const mat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        defines: GPU.dedicated ? {} : { LITE: '' }, // (integrated graphics: one noise lookup, no dust lanes)
-        uniforms: { uPole: { value: local(GALACTIC_POLE) }, uCentre: { value: local(GALACTIC_CENTRE) }, uRevealSky: revealUniforms.uRevealSky },
-        side: THREE.BackSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        vertexShader: `#include <common>
-#include <logdepthbuf_pars_vertex>
-varying vec3 vD;
-void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-#include <logdepthbuf_vertex>
-}`,
-        fragmentShader: `#include <logdepthbuf_pars_fragment>
-uniform vec3 uPole, uCentre; uniform float uRevealSky; varying vec3 vD;
-${NOISE_GLSL}
-void main() {
-#include <logdepthbuf_fragment>
-  vec3 d = normalize(vD);
-  float b = asin(clamp(dot(d, uPole), -1.0, 1.0)); // galactic latitude
-  float band = exp(-pow(b / 0.16, 2.0));
-  float core = 1.0 + 2.0 * exp(-pow(acos(clamp(dot(d, uCentre), -1.0, 1.0)) / 0.6, 2.0));
-#ifdef LITE
-  float clumps = 0.45 + 0.55 * vnoise3(d * 9.0), lanes = 1.0;
-#else
-  float clumps = 0.45 + 0.55 * (vnoise3(d * 9.0) * 0.6 + vnoise3(d * 23.0) * 0.4);
-  float lanes = 1.0 - 0.6 * smoothstep(0.55, 0.8, vnoise3(d * 14.0 + 3.0)) * exp(-pow(b / 0.05, 2.0)); // dust lanes
-#endif
-  vec3 glow = vec3(0.9, 0.88, 0.95) * 0.012 * band * core * clumps * lanes;
-  // So faint it would show 8-bit steps: dither by a fraction of one step.
-  glow += (hash12(gl_FragCoord.xy) - 0.5) * 0.0015 * step(0.0005, glow.g);
-  gl_FragColor = vec4(max(glow, 0.0) * uRevealSky, 1.0);
-}`,
-      }),
-    [],
-  )
-  return (
-    <mesh material={mat} renderOrder={901} frustumCulled={false}>
-      <sphereGeometry args={[SKY_DISTANCE * 1.45, 48, 24]} />
-    </mesh>
-  )
-}
-
 function Sun() {
   const r = SKY_DISTANCE * Math.tan(SUN_ANGULAR_DIAMETER / 2)
   const p = SUN_DIR.clone().multiplyScalar(SKY_DISTANCE)
@@ -223,13 +177,42 @@ function Sun() {
  * of the distance haze, so the far ground melts into it; deep blue-black overhead, where the stars are; a
  * warm halo around the low Sun. Cheap: a few operations per pixel.
  */
+const deepCache = new WeakMap<THREE.WebGLRenderer, THREE.WebGLCubeRenderTarget>()
+
 function SkyDome() {
+  const gl = useThree((s) => s.gl)
+  // (Baked once per renderer and kept: it lives as long as the page. Not disposed on unmount — React's
+  // development double-mount would dispose it straight after the bake.)
+  const deep = useMemo(() => {
+    if (flag('nomilky')) return null
+    const cached = deepCache.get(gl)
+    if (cached) return cached
+    // The nebulae's places: up the sky, round from Earth (elevation, azimuth from Earth's, degrees).
+    const earthAz = Math.atan2(EARTH_DIR.x, -EARTH_DIR.z)
+    const at = (el: number, daz: number) => skyDir((el * Math.PI) / 180, earthAz + (daz * Math.PI) / 180)
+    const rt = bakeDeepSky(
+      gl,
+      { pole: local(GALACTIC_POLE), centre: local(GALACTIC_CENTRE), nebulae: [at(34, 75), at(52, -70), at(74, 170)], galaxy: at(26, -135) },
+      GPU.dedicated ? 1024 : 512,
+    )
+    deepCache.set(gl, rt)
+    return rt
+  }, [gl])
   const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
-        uniforms: { uSun: { value: SUN_DIR.clone() }, uHaze: { value: LOOK.haze.clone() }, uReveal: revealUniforms.uRevealSky },
+        defines: deep ? { DEEP: '' } : {},
+        uniforms: {
+          uSun: { value: SUN_DIR.clone() },
+          uHaze: { value: LOOK.haze.clone() },
+          uReveal: revealUniforms.uRevealSky,
+          uDeep: { value: deep?.texture ?? null },
+          uDeepScale: { value: DEEP_SKY_SCALE },
+        },
         vertexShader: `varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: `uniform vec3 uSun; uniform vec3 uHaze; uniform float uReveal; varying vec3 vD;
+uniform samplerCube uDeep; uniform float uDeepScale;
+${NOISE_GLSL}
 void main() {
   vec3 d = normalize(vD);
   float e = d.y;
@@ -238,12 +221,19 @@ void main() {
   float s = max(dot(d, uSun), 0.0);
   float low = 1.0 - smoothstep(0.0, 0.5, e);
   c += vec3(0.045, 0.03, 0.016) * pow(s, 12.0) * low + vec3(0.16, 0.12, 0.07) * pow(s, 90.0);
+#ifdef DEEP
+  // The deep sky (one read of the baked cube), washed out towards the horizon haze and near the Sun's glare.
+  vec3 ds = textureCube(uDeep, d).rgb;
+  float clear = smoothstep(-0.02, 0.3, e) * (1.0 - 0.85 * pow(s, 6.0));
+  c += ds * ds * uDeepScale * clear * uReveal;
+  c += (hash12(gl_FragCoord.xy) - 0.5) * 0.0025 * step(0.0005, c.g); // (dither: no 8-bit steps)
+#endif
   gl_FragColor = vec4(c * mix(0.15, 1.0, uReveal), 1.0);
 }`,
         side: THREE.BackSide,
         depthWrite: false,
       }),
-    [],
+    [deep],
   )
   return (
     <mesh material={mat} renderOrder={900} frustumCulled={false}>
