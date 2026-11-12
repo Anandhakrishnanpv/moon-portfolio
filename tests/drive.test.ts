@@ -145,6 +145,34 @@ describe('rover handling', () => {
     expect(log.some((r) => r.t > landed && r.t < landed + 1 && r.contacts >= 5 && r.up > 0.8)).toBe(true)
   })
 
+  // Rocker-bogie (rover/rockerBogie.ts): crawling over rocky ground, the linkage keeps all six wheels on
+  // it. (Measured 2026-11-12: 97% and 98% of the time; the independent springs it replaced: 90% and 88%.)
+  it('keeps all six wheels on rocky ground at a crawl (rocker-bogie)', async () => {
+    for (const [x, z, heading] of [
+      [60, 30, 0],
+      [-130, -60, 1],
+    ] as [number, number, number][]) {
+      let steps = 0,
+        all = 0
+      await simulate(
+        () => ({ ...idle, throttle: 0.5 }),
+        25,
+        [x, z],
+        1,
+        true,
+        (t, vc) => {
+          if (t < 3) return
+          let c = 0
+          for (let i = 0; i < 6; i++) if (vc.wheelIsInContact(i)) c++
+          steps++
+          if (c === 6) all++
+        },
+        heading,
+      )
+      expect(all / steps).toBeGreaterThan(0.95)
+    }
+  })
+
   it('is stopped by a boulder in its path', async () => {
     // The biggest boulder near the landing point; start 9 m west of it and drive east into it. (Near the
     // top of the moon, chart and world x, z agree to well under a metre.)

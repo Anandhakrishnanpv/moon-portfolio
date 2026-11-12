@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { Rover, ROVER_SCALE, type RoverRig } from './Rover'
 import { CHASSIS_COLLIDERS } from './chassis'
 import { createVehicle, drive, staticSag, VEHICLE, type DriveState, type WheelDef } from './vehicle'
+import { createRockerBogie } from './rockerBogie'
 import { GroundTracker } from '../physics/groundPatch'
 import { MOON_GRAVITY } from '../world/constants'
 import { altitude, chartPoint, frameAt, headingAt, newFrame } from '../world/planet'
@@ -102,7 +103,8 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
         steer: !wh.steers ? 0 : wh.base.x > 0 ? 1 : -1,
       }))
       const vc = createVehicle(world as unknown as RAPIER.World, b as unknown as RAPIER.RigidBody, wheels, MOON_GRAVITY)
-      s = sim.current = { vc, wheels, state: { steer: 0, flipped: 0 }, body: b, rig }
+      const rb = createRockerBogie(world as unknown as RAPIER.World, wheels, MOON_GRAVITY)
+      s = sim.current = { vc, wheels, state: { steer: 0, flipped: 0, rb }, body: b, rig }
     }
     const p = b.translation()
     const lv = b.linvel()

@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat'
+import { createRockerBogie } from '../../src/experience/rover/rockerBogie'
 import * as THREE from 'three'
 import { GroundTracker } from '../../src/experience/physics/groundPatch'
 import { createVehicle, drive, type DriveInput, type WheelDef } from '../../src/experience/rover/vehicle'
@@ -6,6 +7,9 @@ import { CHASSIS_COLLIDERS } from '../../src/experience/rover/chassis'
 import { MOON_GRAVITY } from '../../src/experience/world/constants'
 import { ROVER_LENGTH_M } from '../../src/experience/rover/roverParts'
 import { altitude, chartPoint, frameAt, frameQuaternion } from '../../src/experience/world/planet'
+
+/** The rocker-bogie linkage on (the game's setup); `SIM_RB=0` drives the old independent springs for comparison. */
+export const ROCKER_BOGIE = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.SIM_RB !== '0'
 
 /** A headless drive on the little moon: the same ground, chassis and vehicle code as the app, at 60 Hz. */
 const S = ROVER_LENGTH_M / 0.98
@@ -63,7 +67,7 @@ export async function simulate(
       body,
     )
   const vc = createVehicle(world, body, SIM_WHEELS, MOON_GRAVITY)
-  const state = { steer: 0, flipped: 0 }
+  const state = { steer: 0, flipped: 0, rb: ROCKER_BOGIE ? createRockerBogie(world, SIM_WHEELS, MOON_GRAVITY) : undefined }
   const log: SimRow[] = []
   const p = new THREE.Vector3(),
     cu = new THREE.Vector3(),

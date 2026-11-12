@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
+import type { RockerBogie } from './rockerBogie'
 import { heightAtDir, PLANET_R } from '../terrain/heightfield'
 
 /**
@@ -108,6 +109,8 @@ export interface DriveInput {
 export interface DriveState {
   steer: number // current corner-wheel angle (rad)
   flipped: number // seconds spent on its side or roof
+  /** The rocker-bogie linkage (rockerBogie.ts): sets each wheel's reach from the ground under it. */
+  rb?: RockerBogie
 }
 
 /** Applies the driver's input to the wheels for one physics step, then steps the vehicle. */
@@ -184,6 +187,7 @@ export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
     vc.setWheelEngineForce(i, force)
     vc.setWheelBrake(i, brake)
   }
+  state.rb?.step(vc, dt)
   groundForces(vc, wheels, dt)
   vc.updateVehicle(dt)
   recover(vc.chassis(), state, dt)
