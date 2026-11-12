@@ -9,6 +9,9 @@
  *   RT accelerate · LT reverse/brake (both analogue) · left stick steer · right stick look around
  *   RB turbo · X brake · A interact · B back · Y autodrive · View/Share cinematic camera
  *
+ * Touch (phones, tablets: components/TouchControls.tsx): an on-screen stick (analogue drive and steer),
+ * held Brake and Turbo buttons, Auto and Open buttons, and dragging elsewhere on the screen to look around.
+ *
  * Held actions are polled (`controls.held`); E and Esc are one-shot presses, delivered to listeners so
  * the interaction system (Phase 9) can claim them. Keys are released when the window loses focus, so a
  * key held while switching tabs never sticks.
@@ -40,6 +43,8 @@ const locked = () => locks.size > 0
 /** The gamepad's state, polled once a frame (`pollGamepad`). */
 const pad = { connected: false, throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0, buttons: [] as boolean[] }
 const PAD_PRESS: Record<number, PressAction> = { 0: 'interact', 1: 'exit', 3: 'autodrive', 8: 'cinematic' }
+/** Touch's state, set by the on-screen controls. */
+const touch = { throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0 }
 const dead = (v: number, d = 0.15) => (Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d))
 const press = (a: PressAction) => {
   for (const fn of listeners) fn(a)
@@ -72,17 +77,53 @@ export function pollGamepad() {
 export const controls = {
   held: held as Readonly<Record<HeldAction, boolean>>,
   /** −1…1: forward minus reverse. */
-  throttle: () => (locked() ? 0 : clamp1((held.forward ? 1 : 0) - (held.back ? 1 : 0) + pad.throttle)),
+  throttle: () => (locked() ? 0 : clamp1((held.forward ? 1 : 0) - (held.back ? 1 : 0) + pad.throttle + touch.throttle)),
   /** −1…1: left minus right (positive turns left, counter-clockwise seen from above). */
-  steer: () => (locked() ? 0 : clamp1((held.left ? 1 : 0) - (held.right ? 1 : 0) + pad.steer)),
-  turbo: () => !locked() && (held.turbo || pad.turbo),
-  brake: () => !locked() && (held.brake || pad.brake),
+  steer: () => (locked() ? 0 : clamp1((held.left ? 1 : 0) - (held.right ? 1 : 0) + pad.steer + touch.steer)),
+  turbo: () => !locked() && (held.turbo || pad.turbo || touch.turbo),
+  brake: () => !locked() && (held.brake || pad.brake || touch.brake),
   /** The right stick (−1…1 each): looking around. */
   look: () => ({ x: pad.lookX, y: pad.lookY }),
   gamepad: () => pad.connected,
   /** Any driving key held (W/A/S/D, arrows, Space): the driver taking over. */
   locked: () => locked(),
-  driving: () => held.forward || held.back || held.left || held.right || held.brake || Math.abs(pad.throttle) > 0.2 || Math.abs(pad.steer) > 0.3 || pad.brake,
+  driving: () =>
+    held.forward ||
+    held.back ||
+    held.left ||
+    held.right ||
+    held.brake ||
+    Math.abs(pad.throttle) > 0.2 ||
+    Math.abs(pad.steer) > 0.3 ||
+    pad.brake ||
+    Math.abs(touch.throttle) > 0.2 ||
+    Math.abs(touch.steer) > 0.3 ||
+    touch.brake,
+  /** Touch input (components/TouchControls.tsx): the stick, the held buttons, look drags and presses. */
+  touch: {
+    stick(throttle: number, steer: number) {
+      touch.throttle = clamp1(throttle)
+      touch.steer = clamp1(steer)
+    },
+    hold(what: 'turbo' | 'brake', on: boolean) {
+      touch[what] = on
+    },
+    /** A look drag (screen pixels), taken by the camera once a frame. */
+    look(dx: number, dy: number) {
+      touch.lookX += dx
+      touch.lookY += dy
+    },
+    takeLook() {
+      const d = { dx: touch.lookX, dy: touch.lookY }
+      touch.lookX = touch.lookY = 0
+      return d
+    },
+    press,
+    release() {
+      touch.throttle = touch.steer = 0
+      touch.turbo = touch.brake = false
+    },
+  },
   /** While any lock is held (the opening, an open panel), the rover isn't driven. */
   setLock(reason: string, on: boolean) {
     if (on) locks.add(reason)
@@ -100,7 +141,9 @@ function clamp1(v: number) {
 
 function typing(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null
-  return !!t && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')
+  if (t && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return true
+  // Reading the portfolio as text (index.html #portfolio, over the world): keys scroll and follow links.
+  return !!document.querySelector('#portfolio:target, #portfolio :target, body.no-webgl')
 }
 
 if (typeof window !== 'undefined') {
@@ -120,5 +163,7 @@ if (typeof window !== 'undefined') {
   })
   window.addEventListener('blur', () => {
     for (const k of Object.keys(held) as HeldAction[]) held[k] = false
+    touch.throttle = touch.steer = 0
+    touch.turbo = touch.brake = false
   })
 }

@@ -45,8 +45,9 @@ export function WaypointHud() {
       <span className="waypoint__label">Next</span>
       <b>{STATIONS[next].title}</b>
       <span className="waypoint__dist" ref={dist} />
-      <kbd>Q</kbd>
+      <kbd className="waypoint__key">Q</kbd>
       <span className="waypoint__hint">drive there</span>
+      <span className="waypoint__hint waypoint__hint--touch">Auto drives there</span>
     </p>
   )
 }

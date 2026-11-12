@@ -19,6 +19,9 @@ import { GPU } from './gpu'
 import { attachMouse } from '../systems/input/mouse'
 import { useReveal } from '../stores/reveal'
 import { useInteraction } from '../systems/interaction/interaction'
+import { FallbackPage, WorldBoundary } from './fallback'
+import { useFallback, watchContext } from './fallbackState'
+import { TouchControls } from '../components/TouchControls'
 
 /**
  * The pixel budget: the drawing buffer never exceeds ~2560×1440 on a dedicated GPU or ~1920×1080 on
@@ -48,9 +51,13 @@ export function App() {
   const debug = useSettings((s) => s.debug)
   const quality = useSettings((s) => s.quality)
   const worldLoad = useReveal((s) => s.worldLoad)
+  const fallback = useFallback((s) => s.reason)
+  // No 3D world here: the portfolio as a page (it's already in index.html), and a notice.
+  if (fallback) return <FallbackPage reason={fallback} />
   return (
     <>
       {worldLoad && (
+        <WorldBoundary>
         <Canvas
           key={quality}
           onCreated={({ gl, scene }) => {
@@ -59,6 +66,7 @@ export function App() {
             dashTarget.scene = scene
             // Clicking the game captures the mouse (look, aim, fire) once the world is handed over.
             attachMouse(gl.domElement, () => useReveal.getState().stage === 'done' && !useInteraction.getState().open)
+            watchContext(gl.domElement)
           }}
           // Real-time shadows on dedicated GPUs; integrated graphics use the terrain's baked shadows and a
           // contact shadow under the rover (the shadow pass and sampling were a large share of their frame).
@@ -78,7 +86,9 @@ export function App() {
           <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : 0.9} sharpen={GPU.dedicated} />
           {debug && !flag('noperf') && <Perf position="top-left" minimal={false} showGraph />}
         </Canvas>
+        </WorldBoundary>
       )}
+      <TouchControls />
       <Letterbox />
       <DevDashboard />
       <Hud />

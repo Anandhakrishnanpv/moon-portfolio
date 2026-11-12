@@ -6,7 +6,7 @@
   "description": "MOON_POTO: an open-world lunar exploration portfolio (React, Three.js, React Three Fiber, Rapier).",
   "scripts": {
     "dev": "vite --port 5210 --strictPort",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/prerender.mjs",
     "preview": "vite preview --port 5211",
     "lint": "eslint .",
     "format": "prettier --write .",

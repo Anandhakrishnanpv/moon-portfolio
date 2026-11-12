@@ -169,8 +169,29 @@ Measured with the renderer's own GPU timer (`scripts/qa/perf.js`, resolution hel
 - Where the rest goes (features off one at a time): MSAA ≈0.8–1 ms, shadows ≈0.3 ms, rocks ≈0.1 ms.
 - Headless Chrome here won't switch to the integrated GPU, so those numbers are for the GTX 1650 only.
 
+## 2026-11-12 (later): phase 1 of the audit — every visitor reaches the portfolio
+
+Audit: [AUDIT-2026-11-12.md](AUDIT-2026-11-12.md), findings C1–C3. Checked with `scripts/qa/phase1.js`.
+- C3, the portfolio as a document (`content/PortfolioDocument.tsx`): the same résumé content as the
+  stations, with real headings, written into `index.html` at build time (`scripts/prerender.mjs`, part
+  of `npm run build`). With the 3D world running it's visually hidden but read by screen readers and
+  search engines; a skip link ("Skip to the portfolio as text") shows it over the world, "Back" returns.
+  Meta description, Open Graph and Twitter tags, and JSON-LD for a Person (name, title, LinkedIn,
+  GitHub) added.
+- C2, the fallback (`app/fallback.tsx`, `app/fallbackState.ts`): without WebGL 2, after a failure
+  starting the 3D scene (error boundary), or after the GPU drops the context for more than 5 s, the
+  portfolio is shown as the page with a short notice. Without JavaScript it's the page too. `?x=nowebgl`
+  tests it.
+- C1, touch (`components/TouchControls.tsx`, `styles/touch.css`): on phones and tablets a thumb stick
+  appears where the left thumb lands (analogue drive and steer), dragging elsewhere looks around, and
+  buttons for Brake and Turbo (held), Auto, and Open when a station is in reach. They feed the same
+  `controls` as the keyboard and gamepad. The HUD moves clear of them and drops the keyboard hints.
+  `?x=touch` shows them on a desktop. Verified at phone size: the stick drove the rover 11 m, Auto
+  toggles autodrive. (Synthetic touches in headless Chrome; not yet tried on a real phone.)
+
 ## Open
 
+- Audit phases 2–6 (AUDIT-2026-11-12.md): loading, environment detail, assets, frame pacing, regression.
 - FPS: the turbo-drive stutter above, on a quiet machine; then integrated-graphics frame pacing (docs/AUDIT.md).
 - The benchmark script `scripts/qa/stutter.js` should steer clear of the lander.
 - Merge the useful parts of the recovered 2026-11-04/05 work onto the committed code.

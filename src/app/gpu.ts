@@ -6,7 +6,7 @@
  * medium preset at up to 1.5×. Dynamic resolution then holds 60 FPS either way.
  */
 function detect() {
-  if (typeof document === 'undefined') return { renderer: '', dedicated: false }
+  if (typeof document === 'undefined') return { renderer: '', dedicated: false, webgl2: false }
   try {
     const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' })
     const ext = gl?.getExtension('WEBGL_debug_renderer_info')
@@ -14,9 +14,9 @@ function detect() {
     gl?.getExtension('WEBGL_lose_context')?.loseContext()
     const dedicated =
       /nvidia|geforce|quadro|rtx|gtx|radeon (rx|pro)|amd radeon(?! graphics)|arc a\d/i.test(renderer) && !/intel.*(uhd|iris|hd graphics)/i.test(renderer)
-    return { renderer, dedicated }
+    return { renderer, dedicated, webgl2: !!gl }
   } catch {
-    return { renderer: '', dedicated: false }
+    return { renderer: '', dedicated: false, webgl2: false }
   }
 }
 

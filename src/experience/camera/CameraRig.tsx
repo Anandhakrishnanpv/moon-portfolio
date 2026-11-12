@@ -186,7 +186,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       s.idle = 99
     }
 
-    // Looking around: the captured mouse, or the gamepad's right stick.
+    // Looking around: the captured mouse, a finger on the screen, or the gamepad's right stick.
     const aiming = mouse.locked && mouse.aim
     let looked = false
     if (mouse.locked) {
@@ -197,6 +197,13 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
         s.pitch = THREE.MathUtils.clamp(s.pitch + m.dy * sens, -0.15, 1.35)
         looked = true
       }
+    }
+    // A finger dragged across the screen (touch): like the mouse, a little gentler.
+    const tl = input.touch.takeLook()
+    if (tl.dx || tl.dy) {
+      s.yaw -= tl.dx * 0.005
+      s.pitch = THREE.MathUtils.clamp(s.pitch + tl.dy * 0.004, -0.15, 1.35)
+      looked = true
     }
     const pad = input.look()
     if (pad.x || pad.y) {

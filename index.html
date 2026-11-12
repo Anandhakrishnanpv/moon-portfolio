@@ -2,16 +2,41 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- (with JavaScript, the text portfolio hides behind its skip link: the 3D world is the page) -->
+    <script>document.documentElement.classList.add('js')</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
-    <title>MOON_POTO — Lunar exploration</title>
+    <title>Anandhakrishnan P V — Software Developer · MOON_POTO</title>
+    <meta
+      name="description"
+      content="Portfolio of Anandhakrishnan P V, software developer (Python, Java, web, cloud, machine learning): projects, experience, education and certifications, explored by lunar rover in an interactive 3D moon."
+    />
+    <meta property="og:type" content="profile" />
+    <meta property="og:title" content="Anandhakrishnan P V — Software Developer" />
+    <meta property="og:description" content="An interactive 3D portfolio: drive a lunar rover to each section. Projects, experience, education, certifications and contact." />
+    <meta property="og:image" content="/start/start-bg-clean.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Anandhakrishnan P V",
+        "jobTitle": "Software Developer",
+        "sameAs": ["https://linkedin.com/in/anandhakrishnan-pv", "https://github.com/Anandhakrishnanpv"]
+      }
+    </script>
     <link rel="preload" as="image" href="/start/start-bg-clean.webp" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet" />
   </head>
   <body>
+    <a class="skip" href="#portfolio">Skip to the portfolio as text</a>
+    <noscript><p class="noscript">The interactive moon needs JavaScript; the portfolio below works without it.</p></noscript>
     <div id="root"></div>
+    <!-- The portfolio as a document (src/content/PortfolioDocument.tsx, written in at build time by
+         scripts/prerender.mjs): for search engines, screen readers, and browsers without WebGL 2. -->
+    <main id="portfolio" class="pf" tabindex="-1"><!--portfolio--></main>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
