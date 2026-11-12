@@ -17,6 +17,7 @@ import { WaypointGuide } from './vfx/WaypointGuide'
 import { WheelTracks } from './vfx/WheelTracks'
 import { RevealDirector } from './reveal/RevealDirector'
 import { Stations } from './stations/Stations'
+import { StationHologram } from './stations/StationHologram'
 import { InteractionSystem } from '../systems/interaction/InteractionSystem'
 import { flag } from '../stores/profileFlags'
 
@@ -41,6 +42,7 @@ export function Experience() {
             {!flag('nostations') && <Stations />}
           </Physics>
         )}
+        {!flag('nostations') && <StationHologram />}
         {!flag('norover') && !flag('nodust') && <WheelDust />}
         {!flag('norover') && !flag('notracks') && <WheelTracks pose={pose} />}
       </Suspense>

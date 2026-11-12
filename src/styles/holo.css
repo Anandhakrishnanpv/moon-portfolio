@@ -1,14 +1,17 @@
-/* ── Station hologram (components/StationUI.tsx) ──────────────────────────────────────────────────────────────
-   A panel projected over the station while the camera frames it (camera/CameraRig.tsx): letterbox bars, a
-   beam rising from the pad, a glass panel that builds up line by line, and a section menu beside it. One
-   accent (cool cyan), thin lines, restrained glow. */
-.holo {
-  --holo: 110 205 255; /* the hologram's light (rgb) */
-  position: fixed;
-  inset: 0;
-  z-index: 8;
-  pointer-events: none;
+/* ── Station hologram (components/StationUI.tsx, experience/stations/StationHologram.tsx) ─────────────────────
+   The panel is projected into the world: its DOM sits in the 3D scene (drei Html, 880 × 400 CSS px across
+   4.2 m), lit cyan, with a chamfered glowing frame, scan lines, and the menu beside it in perspective. On
+   screen: a header bar across the top and a radar. Timing follows the projector: the beam reaches the panel
+   at ~0.7 s, the panel opens out of it (a line, then the panel), then its contents resolve.
+   --flk is the emitter's output (set every frame by the hologram); .is-glitch a brief signal drop-out. */
+
+:root {
+  --holo: 92 205 255; /* the hologram's light (rgb) */
+  --holo-ink: #e6f7ff;
+  --holo-font: 'Exo 2', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
 }
+
+/* While a hologram is up, the driving HUD gives way to the showcase's own. */
 body.is-holo .hud,
 body.is-holo .compass,
 body.is-holo .prompt,
@@ -21,421 +24,891 @@ body.is-holo .playhint {
   transition: opacity 0.4s ease;
 }
 
-/* Letterbox bars: the shot becomes a cinematic one. */
-.holo__bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 7vh;
-  background: #000;
-  animation: holo-bar-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-.holo__bar--top {
-  top: 0;
-  transform-origin: top;
-}
-.holo__bar--bottom {
-  bottom: 0;
-  transform-origin: bottom;
-}
-
-/* The projector's beam, from the pad up into the panel. */
-.holo__beam {
-  position: absolute;
-  left: 50%;
-  bottom: 31vh; /* the pad: the camera frames the station with its centre 2.4 m above it */
-  width: min(620px, 56vw);
-  height: 24vh;
-  translate: -50% 0;
-  background: linear-gradient(to top, rgb(var(--holo) / 0.5), rgb(var(--holo) / 0.16) 60%, rgb(var(--holo) / 0.04));
-  clip-path: polygon(46% 100%, 54% 100%, 100% 0, 0 0);
-  mix-blend-mode: screen;
-  opacity: 0.55;
-  animation:
-    holo-beam-in 0.6s ease-out both,
-    holo-beam-flicker 4.2s steps(1) 0.6s infinite;
-}
-
-.holo__stage {
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  translate: -50% -50%;
-  display: grid;
-  grid-template-columns: minmax(0, 600px) 210px;
-  gap: 18px;
-  align-items: start;
-  width: min(828px, calc(100vw - 32px));
-  perspective: 1600px;
-}
-
-.holo__panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  max-height: min(64vh, 640px);
-  pointer-events: auto;
-  color: #e6f4ff;
-  background:
-    linear-gradient(180deg, rgb(24 64 116 / 0.5), rgb(5 14 30 / 0.78)), /* (solid enough to read over sunlit ground) */
-    radial-gradient(120% 80% at 50% 0%, rgb(var(--holo) / 0.12), transparent 60%);
-  border: 1px solid rgb(var(--holo) / 0.5);
-  box-shadow:
-    0 0 32px rgb(40 140 255 / 0.22),
-    inset 0 0 48px rgb(var(--holo) / 0.08);
-  backdrop-filter: blur(5px);
-  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
-  transform: rotateY(5deg) rotateX(2deg);
-  transform-origin: 50% 100%;
-  animation: holo-build 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-/* Scan lines drifting through the light, and one bright line sweeping down as it builds. */
-.holo__panel::before,
-.holo__panel::after {
-  content: '';
-  position: absolute;
+/* ── On screen ── */
+.holo {
+  position: fixed;
   inset: 0;
+  z-index: 8;
   pointer-events: none;
-}
-.holo__panel::before {
-  background: repeating-linear-gradient(0deg, rgb(var(--holo) / 0.05) 0 1px, transparent 1px 4px);
-  animation: holo-scan 6s linear infinite;
-}
-.holo__panel::after {
-  height: 2px;
-  inset: 0 0 auto;
-  background: rgb(var(--holo) / 0.9);
-  box-shadow: 0 0 14px 2px rgb(var(--holo) / 0.6);
-  animation: holo-sweep 0.9s ease-out 0.1s both;
+  color: rgb(var(--holo));
+  font-family: var(--holo-font);
 }
 
-.holo__corner {
+.htop {
   position: absolute;
+  top: 10px;
+  left: 50%;
+  width: min(1180px, 94vw);
+  height: 64px;
+  translate: -50% 0;
+  animation: holo-drop 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards;
+}
+.htop__line {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 40px;
+  fill: none;
+  stroke: rgb(var(--holo) / 0.85);
+  stroke-width: 1.4;
+  filter: drop-shadow(0 0 4px rgb(var(--holo) / 0.8));
+}
+.htop__line path {
+  vector-effect: non-scaling-stroke;
+}
+.htop__line .htop__faint {
+  stroke: rgb(var(--holo) / 0.4);
+}
+.htop p {
+  position: absolute;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 15px/1 var(--holo-font);
+  letter-spacing: 0.02em;
+  color: rgb(var(--holo));
+  text-shadow: 0 0 10px rgb(var(--holo) / 0.6);
+  white-space: nowrap;
+}
+.htop__left {
+  left: 3%;
+  top: 14px;
+}
+.htop__left svg {
   width: 18px;
   height: 18px;
-  border: 0 solid rgb(var(--holo));
-  pointer-events: none;
 }
-.holo__corner--tl {
-  top: 6px;
-  left: 6px;
-  border-width: 2px 0 0 2px;
+.htop .htop__mid {
+  left: 50%;
+  top: 9px;
+  translate: -50% 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--holo-ink);
 }
-.holo__corner--tr {
-  top: 6px;
-  right: 6px;
-  border-width: 2px 2px 0 0;
+.htop__right {
+  right: 3%;
+  top: 14px;
 }
-.holo__corner--bl {
-  bottom: 6px;
-  left: 6px;
-  border-width: 0 0 2px 2px;
+.htop__right i {
+  font-style: normal;
+  opacity: 0.6;
 }
-.holo__corner--br {
-  bottom: 6px;
-  right: 6px;
-  border-width: 0 2px 2px 0;
-}
-
-.holo__head {
-  padding: 20px 26px 14px;
-  border-bottom: 1px solid rgb(var(--holo) / 0.22);
-}
-.holo__meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 10px;
-  font: 500 0.66rem/1 ui-monospace, monospace;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: rgb(var(--holo) / 0.8);
-}
-.holo__titlebar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.holo__titlebar h2 {
-  margin: 0;
-  font: 600 1.45rem/1.15 ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
-  letter-spacing: 0.02em;
-  color: #f2faff;
-  text-shadow: 0 0 18px rgb(var(--holo) / 0.45);
-}
-.holo__close {
-  flex: none;
-  padding: 7px 10px;
-  border: 1px solid rgb(var(--holo) / 0.45);
-  border-radius: 3px;
-  background: rgb(var(--holo) / 0.08);
-  color: #e6f4ff;
-  font: 500 0.72rem/1 ui-monospace, monospace;
-  cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s;
-}
-.holo__close:hover,
-.holo__close:focus-visible {
-  background: rgb(var(--holo) / 0.2);
-  border-color: rgb(var(--holo));
-  outline: none;
-}
-.holo__close kbd {
-  margin-left: 6px;
-  padding: 1px 5px;
-  border: 1px solid rgb(var(--holo) / 0.4);
-  border-radius: 3px;
-  font: inherit;
+.htop__slash {
+  margin-left: 8px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: -0.08em;
 }
 
-.holo__body {
-  overflow-y: auto;
-  padding: 18px 26px 26px;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(var(--holo) / 0.4) transparent;
+.hradar {
+  position: absolute;
+  left: 28px;
+  bottom: 26px;
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--holo) / 0.08), rgb(var(--holo) / 0.02) 70%, transparent 72%);
+  animation: holo-pop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s backwards;
 }
-.holo .panel__body h3 {
-  color: rgb(var(--holo));
+.hradar__rings {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: rgb(var(--holo) / 0.9);
+  stroke-width: 0.9;
+  filter: drop-shadow(0 0 3px rgb(var(--holo) / 0.7));
 }
-.holo .cv-items > li,
-.holo .cv-entry {
-  border-top-color: rgb(var(--holo) / 0.18);
+.hradar__rings .hradar__faint {
+  stroke: rgb(var(--holo) / 0.3);
+  stroke-width: 0.6;
 }
-/* The body's lines come up one after another as the panel builds. */
-.holo__body > * {
-  animation: holo-line 0.5s ease-out both;
+.hradar__sweep {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgb(var(--holo) / 0.42), rgb(var(--holo) / 0) 70deg, transparent);
+  animation: holo-spin 3.2s linear infinite;
 }
-.holo__body > :nth-child(1) {
-  animation-delay: 0.25s;
+.hradar__blip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: rgb(var(--holo));
+  box-shadow: 0 0 6px rgb(var(--holo));
 }
-.holo__body > :nth-child(2) {
-  animation-delay: 0.32s;
+.hradar__blip.is-far {
+  opacity: 0.45;
 }
-.holo__body > :nth-child(3) {
-  animation-delay: 0.39s;
+.hradar__blip.is-next {
+  background: #ffd27a;
+  box-shadow: 0 0 8px #ffd27a;
 }
-.holo__body > :nth-child(4) {
-  animation-delay: 0.46s;
-}
-.holo__body > :nth-child(n + 5) {
-  animation-delay: 0.53s;
-}
-
-/* Section menu. */
-.holo__nav {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  pointer-events: auto;
-  transform: rotateY(-6deg);
-  transform-origin: 0 50%;
-}
-.holo__navitem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid rgb(var(--holo) / 0.3);
-  background: rgb(6 18 38 / 0.55);
-  color: #d8ecff;
-  font: 500 0.8rem/1.2 ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
-  text-align: left;
-  cursor: pointer;
-  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-  animation: holo-line 0.45s ease-out both;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
-}
-.holo__navitem:nth-child(2) { animation-delay: 0.05s; }
-.holo__navitem:nth-child(3) { animation-delay: 0.1s; }
-.holo__navitem:nth-child(4) { animation-delay: 0.15s; }
-.holo__navitem:nth-child(5) { animation-delay: 0.2s; }
-.holo__navitem:nth-child(6) { animation-delay: 0.25s; }
-.holo__navitem:nth-child(7) { animation-delay: 0.3s; }
-.holo__navitem:nth-child(8) { animation-delay: 0.35s; }
-.holo__navitem:hover:not(:disabled),
-.holo__navitem:focus-visible {
-  background: rgb(var(--holo) / 0.14);
-  border-color: rgb(var(--holo) / 0.7);
-  outline: none;
-}
-.holo__navitem.is-current {
-  background: rgb(var(--holo) / 0.2);
-  border-color: rgb(var(--holo));
-  color: #fff;
-  box-shadow: inset 3px 0 0 rgb(var(--holo));
-}
-.holo__navitem:disabled {
-  cursor: default;
-  color: rgb(216 236 255 / 0.35);
-  border-style: dashed;
-  background: rgb(6 18 38 / 0.3);
-}
-.holo__navnum {
-  font: 600 0.68rem/1 ui-monospace, monospace;
-  letter-spacing: 0.08em;
-  color: rgb(var(--holo) / 0.85);
+.hradar__me {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  translate: -50% -50%;
+  fill: var(--holo-ink);
+  filter: drop-shadow(0 0 4px rgb(var(--holo)));
 }
 
 .holo__hint {
   position: absolute;
-  left: 50%;
-  bottom: calc(3.5vh - 0.5em);
-  translate: -50% 0;
+  right: 24px;
+  bottom: 22px;
   margin: 0;
-  white-space: nowrap;
-  font: 500 0.7rem/1 ui-monospace, monospace;
-  letter-spacing: 0.1em;
-  color: rgb(200 225 255 / 0.65);
-  animation: holo-line 0.5s ease-out 0.5s both;
+  font: 500 0.72rem/1 ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  color: rgb(var(--holo) / 0.75);
+  animation: holo-fade 0.5s ease 1.4s backwards;
 }
 .holo__hint kbd {
-  margin: 0 2px;
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 3px;
   padding: 1px 5px;
-  border: 1px solid rgb(200 225 255 / 0.35);
+  border: 1px solid rgb(var(--holo) / 0.4);
   border-radius: 3px;
+  text-align: center;
   font: inherit;
+  color: var(--holo-ink);
 }
 
-/* Closing: the hologram flickers and collapses back into the pad. */
-.holo.is-leaving .holo__panel,
-.holo.is-leaving .holo__nav {
-  animation: holo-out 0.36s ease-in both;
-}
-.holo.is-leaving .holo__beam,
+.holo.is-leaving .htop,
+.holo.is-leaving .hradar,
 .holo.is-leaving .holo__hint {
-  animation: holo-fade-out 0.3s ease-in both;
-}
-.holo.is-leaving .holo__bar {
-  animation: holo-bar-out 0.36s ease-in both;
+  animation: holo-fade-out 0.35s ease forwards;
 }
 
-@keyframes holo-bar-in {
-  from {
-    transform: scaleY(0);
+/* ── In the world ── */
+.holo3d {
+  font-family: var(--holo-font);
+}
+.holo3d__slot,
+.holo3d__cta {
+  opacity: var(--flk, 1);
+}
+.holo3d__slot {
+  width: 1146px;
+  height: 400px;
+}
+
+.hwrap {
+  position: relative;
+  display: flex;
+  gap: 36px;
+  width: 1146px;
+  height: 400px;
+  color: var(--holo-ink);
+  transform-origin: 440px 50%;
+  animation: holo-open 0.62s cubic-bezier(0.25, 0.8, 0.25, 1) 0.7s backwards;
+}
+.hwrap.is-leaving {
+  animation: holo-close 0.38s cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
+}
+.is-glitch .hwrap,
+.is-glitch .hcta {
+  translate: 7px 0;
+  filter: drop-shadow(-4px 0 rgb(255 60 130 / 0.55)) drop-shadow(4px 0 rgb(0 230 255 / 0.55));
+}
+
+/* The panel. */
+.hcard {
+  position: relative;
+  flex: none;
+  width: 880px;
+  height: 400px;
+  color: rgb(var(--holo));
+}
+.hcard__frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  color: rgb(var(--holo));
+  filter: drop-shadow(0 0 10px rgb(var(--holo) / 0.55));
+}
+.hcard__frame path {
+  vector-effect: non-scaling-stroke;
+}
+.hcard__edge {
+  stroke: rgb(var(--holo));
+  stroke-width: 2;
+}
+.hcard__trace {
+  stroke: rgb(var(--holo) / 0.35);
+  stroke-width: 1;
+}
+.hcard__mark {
+  stroke: #c9f2ff;
+  stroke-width: 4;
+  stroke-linecap: square;
+}
+.hcard__tab {
+  stroke: rgb(var(--holo));
+  stroke-width: 5;
+}
+.hcard__ticks {
+  fill: rgb(var(--holo) / 0.85);
+}
+/* Scan lines and a slow bright band sweeping down the panel. */
+.hcard__scan {
+  position: absolute;
+  inset: 8px;
+  clip-path: polygon(3% 0, 100% 0, 100% 82%, 96% 100%, 0 100%, 0 7%);
+  background:
+    linear-gradient(to bottom, transparent, rgb(var(--holo) / 0.14) 50%, transparent) 0 -120px / 100% 120px no-repeat,
+    repeating-linear-gradient(to bottom, rgb(var(--holo) / 0.07) 0 1px, transparent 1px 4px);
+  animation: holo-band 5.5s linear 1.4s infinite;
+  pointer-events: none;
+}
+
+.hcard__close {
+  position: absolute;
+  top: 26px;
+  right: 34px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgb(var(--holo) / 0.45);
+  border-radius: 4px;
+  background: rgb(var(--holo) / 0.06);
+  color: rgb(var(--holo));
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.hcard__close svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.hcard__close:hover,
+.hcard__close:focus-visible {
+  background: rgb(var(--holo) / 0.2);
+  border-color: rgb(var(--holo));
+  outline: none;
+}
+
+.hcard__content {
+  position: absolute;
+  inset: 22px 30px 26px 34px;
+  display: flex;
+  flex-direction: column;
+}
+.hcard__kicker {
+  margin: 0 0 6px;
+  font: 600 12px/1.2 ui-monospace, monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgb(var(--holo) / 0.8);
+}
+.hcard__head {
+  padding-right: 56px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgb(var(--holo) / 0.25);
+}
+.hcard__head h2 {
+  margin: 0;
+  font: 600 32px/1.1 var(--holo-font);
+  color: var(--holo-ink);
+  text-shadow: 0 0 14px rgb(var(--holo) / 0.75);
+}
+.hcard__body.panel__body {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 12px 8px 0;
+  overflow-y: auto;
+  font: 400 15px/1.55 var(--holo-font);
+  color: #d6eefa;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--holo) / 0.6) transparent;
+  overscroll-behavior: contain;
+}
+.hcard .panel__body h3 {
+  color: rgb(var(--holo));
+  letter-spacing: 0.16em;
+}
+.hcard .panel__body strong,
+.hcard .cv-entry .cv-row h3 {
+  color: var(--holo-ink);
+}
+.hcard .cv-date,
+.hcard .cv-meta,
+.hcard .cv-list li::marker,
+.hcard .cv-skills dt,
+.hcard .cv-contact dt {
+  color: rgb(var(--holo) / 0.78);
+}
+.hcard .cv-items > li,
+.hcard .cv-entry {
+  border-top-color: rgb(var(--holo) / 0.18);
+}
+.hcard .panel__body a {
+  color: #8fe4ff;
+}
+
+/* The profile (the first station): the portrait and the name. */
+.hprofile {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  height: 100%;
+}
+.hportrait {
+  position: relative;
+  flex: none;
+  width: 270px;
+  height: 300px;
+  color: rgb(var(--holo));
+}
+.hportrait__art {
+  position: absolute;
+  inset: 8px 0 0;
+  width: 100%;
+  height: calc(100% - 8px);
+  overflow: visible;
+  filter: drop-shadow(0 0 6px rgb(var(--holo) / 0.9)) drop-shadow(0 0 18px rgb(var(--holo) / 0.4));
+  animation: holo-breathe 6s ease-in-out infinite;
+}
+.hportrait__art .hp-suit,
+.hportrait__art .hp-shell,
+.hportrait__art .hp-line,
+.hportrait__art .hp-ring,
+.hportrait__art .hp-visor {
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hportrait__art .hp-line,
+.hportrait__art .hp-ring {
+  fill: none;
+}
+.hportrait__art .hp-faint {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.4;
+  stroke-width: 1;
+}
+.hportrait__art .hp-earth {
+  fill: currentColor;
+  fill-opacity: 0.5;
+  stroke: #d8f6ff;
+  stroke-width: 1;
+}
+.hportrait__art .hp-glint {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.hportrait__ring {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 250px;
+  height: 250px;
+  margin: -125px 0 0 -125px;
+  border-radius: 50%;
+  border: 1px dashed rgb(var(--holo) / 0.45);
+  animation: holo-spin 28s linear infinite;
+}
+.hportrait__ring--b {
+  width: 270px;
+  height: 270px;
+  margin: -135px 0 0 -135px;
+  border: 2px solid transparent;
+  border-top-color: rgb(var(--holo) / 0.8);
+  border-bottom-color: rgb(var(--holo) / 0.5);
+  animation-duration: 14s;
+  animation-direction: reverse;
+}
+.hprofile__text {
+  min-width: 0;
+  padding-top: 20px;
+}
+.hprofile__name {
+  margin: 0;
+  font: 600 44px/1.05 var(--holo-font);
+  white-space: nowrap;
+  color: #f2fbff;
+  text-shadow:
+    0 0 6px rgb(var(--holo) / 0.9),
+    0 0 22px rgb(var(--holo) / 0.55);
+}
+.hprofile__role {
+  margin: 14px 0 0;
+  font: 500 28px/1.2 var(--holo-font);
+  color: #a9e8ff;
+  text-shadow: 0 0 10px rgb(var(--holo) / 0.5);
+}
+.hprofile__rule {
+  display: block;
+  width: 100%;
+  height: 1px;
+  margin: 22px 0 18px;
+  background: linear-gradient(to right, rgb(var(--holo) / 0.8), rgb(var(--holo) / 0.15));
+  box-shadow: 0 0 6px rgb(var(--holo) / 0.6);
+}
+.hprofile__tag {
+  margin: 0;
+  font: 500 24px/1.2 var(--holo-font);
+  color: #c4efff;
+  letter-spacing: 0.02em;
+}
+.hprofile__tag i {
+  margin: 0 12px;
+  font-style: normal;
+  color: rgb(var(--holo));
+}
+
+/* Contents resolving out of the light, line by line (at once when switching sections). */
+.hcard__content > *,
+.hprofile > *,
+.hprofile__text > * {
+  animation: holo-resolve 0.55s steps(9, end) backwards;
+  animation-delay: calc(1.2s + var(--i, 0) * 0.09s);
+}
+.hcard__content > :nth-child(2),
+.hprofile__text > :nth-child(2) {
+  --i: 1;
+}
+.hprofile__text > :nth-child(3) {
+  --i: 2;
+}
+.hprofile__text > :nth-child(4) {
+  --i: 3;
+}
+.hprofile__text > :nth-child(5) {
+  --i: 4;
+}
+.hprofile > .hportrait {
+  animation-name: holo-portrait;
+  animation-timing-function: ease-out;
+  animation-duration: 0.9s;
+}
+.hcard__content.is-switch > *,
+.hcard__content.is-switch .hprofile > *,
+.hcard__content.is-switch .hprofile__text > * {
+  animation-delay: calc(var(--i, 0) * 0.06s);
+}
+
+/* The menu: chamfered plates, turned towards the viewer. */
+.hnav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  width: 230px;
+  transform: perspective(1400px) rotateY(-14deg);
+  transform-origin: left center;
+}
+.hnav__item {
+  --cut: 12px;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 43px;
+  padding: 0 18px;
+  border: 0;
+  background: rgb(var(--holo) / 0.75);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  font: 600 17px/1 var(--holo-font);
+  color: var(--holo-ink);
+  text-align: left;
+  cursor: pointer;
+  animation: holo-navin 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(1.05s + var(--n, 0) * 0.06s);
+  transition: filter 0.2s;
+}
+.hnav__item::before {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  z-index: -1;
+  clip-path: inherit;
+  background: linear-gradient(100deg, rgb(14 60 120 / 0.92), rgb(8 30 70 / 0.88) 60%, rgb(20 90 170 / 0.85));
+}
+.hnav__item:nth-child(2) { --n: 1; }
+.hnav__item:nth-child(3) { --n: 2; }
+.hnav__item:nth-child(4) { --n: 3; }
+.hnav__item:nth-child(5) { --n: 4; }
+.hnav__item:nth-child(6) { --n: 5; }
+.hnav__item:nth-child(7) { --n: 6; }
+.hnav__item:nth-child(8) { --n: 7; }
+.hnav__icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: rgb(var(--holo));
+  filter: drop-shadow(0 0 4px rgb(var(--holo) / 0.8));
+}
+.hnav__item:hover:not(:disabled),
+.hnav__item:focus-visible {
+  outline: none;
+  filter: brightness(1.35);
+}
+.hnav__item.is-current {
+  background: #bdf0ff;
+}
+.hnav__item.is-current::before {
+  background: linear-gradient(100deg, rgb(40 140 230 / 0.95), rgb(16 70 150 / 0.92));
+}
+.hnav__item:disabled {
+  cursor: default;
+  background: rgb(var(--holo) / 0.3);
+  color: rgb(var(--holo) / 0.5);
+}
+.hnav__item:disabled .hnav__icon {
+  color: rgb(var(--holo) / 0.5);
+  filter: none;
+}
+
+/* The button under the projector. */
+.hcta {
+  --cut: 14px;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 290px;
+  padding: 14px 34px 6px;
+  border: 0;
+  background: rgb(var(--holo) / 0.85);
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%);
+  font: 600 22px/1.1 var(--holo-font);
+  color: #f2fbff;
+  text-shadow: 0 0 10px rgb(var(--holo) / 0.8);
+  cursor: pointer;
+  animation: holo-ctain 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 1.45s backwards;
+  transition: filter 0.2s;
+}
+.hcta::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  clip-path: inherit;
+  background: linear-gradient(to bottom, rgb(10 40 90 / 0.92), rgb(16 70 140 / 0.9));
+}
+.hcta svg {
+  width: 26px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: holo-nudge 1.8s ease-in-out infinite;
+}
+.hcta:hover,
+.hcta:focus-visible {
+  outline: none;
+  filter: brightness(1.3);
+}
+.hcta.is-leaving {
+  animation: holo-fade-out 0.25s ease forwards;
+}
+
+/* ── Narrow screens: the panel flat over the scene ── */
+.holo__flat {
+  position: absolute;
+  inset: 64px 12px 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+.hwrap--flat {
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  transform-origin: 50% 50%;
+}
+.hwrap--flat .hcard {
+  flex: 1;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+.hwrap--flat .hcard__content {
+  inset: 16px 18px 18px 20px;
+}
+.hwrap--flat .hprofile {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+}
+.hwrap--flat .hportrait {
+  width: 110px;
+  height: 120px;
+}
+.hwrap--flat .hportrait__ring {
+  display: none;
+}
+.hwrap--flat .hprofile__name {
+  font-size: 28px;
+}
+.hwrap--flat .hprofile__role {
+  margin-top: 6px;
+  font-size: 18px;
+}
+.hwrap--flat .hprofile__rule {
+  margin: 12px 0 10px;
+}
+.hwrap--flat .hprofile__tag {
+  font-size: 16px;
+}
+.hwrap--flat .hcard__head h2 {
+  font-size: 24px;
+}
+.hwrap--flat .hcard__close {
+  top: 14px;
+  right: 16px;
+}
+.hwrap--flat .hnav {
+  flex-direction: row;
+  justify-content: flex-start;
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  transform: none;
+}
+.hwrap--flat .hnav__item {
+  flex: none;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.hwrap--flat .hnav__icon {
+  width: 18px;
+  height: 18px;
+}
+.holo__flat .hcta {
+  min-width: 0;
+  padding: 10px 26px 4px;
+  font-size: 17px;
+}
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .htop {
+    height: 50px;
+  }
+  .htop__left,
+  .htop__right {
+    display: none !important;
+  }
+  .hradar {
+    left: 16px;
+    bottom: 16px;
+    width: 110px;
+    height: 110px;
+  }
+  .holo__hint {
+    display: none;
   }
 }
-@keyframes holo-bar-out {
-  to {
-    transform: scaleY(0);
-  }
-}
-@keyframes holo-beam-in {
-  from {
-    opacity: 0;
-    clip-path: polygon(49.5% 100%, 50.5% 100%, 50.5% 100%, 49.5% 100%);
-  }
-}
-@keyframes holo-beam-flicker {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  3% {
-    opacity: 0.35;
-  }
-  5% {
-    opacity: 0.6;
-  }
-}
-@keyframes holo-build {
+
+/* ── Motion ── */
+@keyframes holo-open {
   0% {
+    transform: scale(0.004, 0.004);
     opacity: 0;
-    transform: rotateY(5deg) rotateX(2deg) scaleY(0.02) scaleX(0.6);
+    filter: brightness(4);
+  }
+  10% {
+    opacity: 1;
+  }
+  42% {
+    transform: scale(1, 0.006);
     filter: brightness(3);
   }
-  35% {
+  100% {
+    transform: scale(1, 1);
     opacity: 1;
-    transform: rotateY(5deg) rotateX(2deg) scaleY(0.02) scaleX(1);
+    filter: brightness(1);
+  }
+}
+@keyframes holo-close {
+  0% {
+    transform: scale(1, 1);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1, 0.006);
+    filter: brightness(3);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.004, 0.004);
+    filter: brightness(4);
+    opacity: 0;
+  }
+}
+@keyframes holo-resolve {
+  0% {
+    opacity: 0;
+    translate: -10px 0;
+    clip-path: inset(0 100% 0 0);
+    text-shadow:
+      -3px 0 rgb(255 60 130 / 0.75),
+      3px 0 rgb(0 230 255 / 0.75);
+  }
+  45% {
+    opacity: 0.6;
+    translate: 4px 0;
+  }
+  70% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes holo-portrait {
+  0% {
+    opacity: 0;
+    clip-path: inset(100% 0 0 0);
+    filter: brightness(3);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+    filter: brightness(1);
+  }
+}
+@keyframes holo-navin {
+  0% {
+    opacity: 0;
+    translate: 40px 0;
+    filter: brightness(3);
   }
   60% {
-    filter: brightness(1.6);
-  }
-  100% {
-    transform: rotateY(5deg) rotateX(2deg);
-    filter: none;
-  }
-}
-@keyframes holo-scan {
-  to {
-    background-position: 0 40px;
-  }
-}
-@keyframes holo-sweep {
-  from {
-    transform: translateY(0);
     opacity: 1;
   }
-  to {
-    transform: translateY(64vh);
-    opacity: 0;
+  100% {
+    opacity: 1;
+    translate: 0 0;
+    filter: brightness(1);
   }
 }
-@keyframes holo-line {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-    filter: blur(2px);
-  }
-}
-@keyframes holo-out {
+@keyframes holo-ctain {
   0% {
-    opacity: 1;
-  }
-  20% {
-    opacity: 0.3;
-  }
-  30% {
-    opacity: 0.9;
+    opacity: 0;
+    transform: scale(0.6, 0.05);
+    filter: brightness(3);
   }
   100% {
+    opacity: 1;
+    transform: none;
+    filter: brightness(1);
+  }
+}
+@keyframes holo-drop {
+  0% {
     opacity: 0;
-    transform: rotateY(5deg) scaleY(0.02);
-    filter: brightness(3);
+    translate: -50% -24px;
+  }
+  100% {
+    opacity: 1;
+    translate: -50% 0;
+  }
+}
+@keyframes holo-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes holo-fade {
+  0% {
+    opacity: 0;
   }
 }
 @keyframes holo-fade-out {
-  to {
+  100% {
     opacity: 0;
   }
 }
-
-/* Phones and narrow windows: the menu becomes a row under the panel; no beam. */
-@media (max-width: 760px) {
-  .holo__stage {
-    grid-template-columns: minmax(0, 1fr);
-    top: 50%;
+@keyframes holo-spin {
+  100% {
+    transform: rotate(360deg);
   }
-  .holo__panel {
-    max-height: 58vh;
-    transform: none;
+}
+@keyframes holo-band {
+  0% {
+    background-position:
+      0 -120px,
+      0 0;
   }
-  .holo__nav {
-    flex-direction: row;
-    overflow-x: auto;
-    transform: none;
-    scrollbar-width: none;
+  100% {
+    background-position:
+      0 520px,
+      0 0;
   }
-  .holo__nav::-webkit-scrollbar {
-    display: none;
+}
+@keyframes holo-breathe {
+  50% {
+    translate: 0 -3px;
   }
-  .holo__navitem {
-    flex: none;
-  }
-  .holo__beam {
-    display: none;
-  }
-  .holo__bar {
-    height: 4vh;
+}
+@keyframes holo-nudge {
+  50% {
+    translate: 0 3px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .holo *,
-  .holo *::before,
-  .holo *::after {
-    animation: none !important;
-    transition: none !important;
+  .htop,
+  .hradar,
+  .holo__hint,
+  .hwrap,
+  .hcard__content > *,
+  .hprofile > *,
+  .hprofile__text > *,
+  .hnav__item,
+  .hcta {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+  }
+  .hradar__sweep,
+  .hportrait__ring,
+  .hportrait__art,
+  .hcard__scan,
+  .hcta svg {
+    animation: none;
   }
 }

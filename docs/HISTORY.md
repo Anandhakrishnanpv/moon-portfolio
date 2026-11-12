@@ -109,6 +109,31 @@ known only from the files. It was committed as found on 2026-11-11 to `wip/recov
 - Rover detail: woven steel-wire tyres (as on the Apollo rover), sized in true metres per part (the
   model's parts are stored normalised); white marker lights at the front, blinking red at the back.
 
+## 2026-11-12 (later): the station hologram, projected into the world
+
+Redesigned after the owner's reference image (a holographic portfolio showcase).
+- The hologram is now a real object in the scene (`stations/StationHologram.tsx`, placed by
+  `stations/holoAnchor.ts`): a projector pad beside the station, a fan of light from its lens to the
+  panel with dust motes rising through it, a holographic Earth turning behind the panel with satellites
+  on two orbits, and the panel and its menu hanging in the light. The panel is the page's own DOM put in
+  the world with a CSS 3D transform (drei `Html`, 880 × 400 px over 4.2 m), so it keeps its place and
+  perspective as the camera drifts.
+- It behaves like light: drawn additively, it lights the scene (a cyan light on the ground, station and
+  rover, a glow pooled round the pad); it powers up from the lens outwards, the beam climbs to the panel,
+  the panel opens out of the beam (a line, then the panel) and its contents resolve; closing runs it back
+  into the lens. The emitter's output wanders and drops out briefly now and then, and the beam, light and
+  panel flicker together.
+- Placement: on the rover's side of the station, a few metres to one side, clear of the lander and the
+  guide's pad, with the rover out of the camera's line of sight and the lander kept from standing right
+  behind the panel. The camera frames it from the front, close enough for about one screen pixel per CSS
+  pixel at 1080p.
+- Panel design as in the reference: chamfered glowing frame, scan lines; at the first station a profile
+  card (a line-art astronaut portrait, the name, the role from the résumé); a side menu of chamfered
+  plates turned towards the viewer (sections not yet found stay locked); a button on the pad ("Explore My
+  Portfolio" / "Next Station") that closes the panel and autodrives to the next station; a header bar
+  across the top and a radar with the stations in the corner. Phones get the same panel flat on screen.
+- QA: `scripts/qa/showcase.js` photographs it powering up, settled, on another section and closing.
+
 ## Open
 
 - FPS: the turbo-drive stutter above, on a quiet machine; then integrated-graphics frame pacing (docs/AUDIT.md).

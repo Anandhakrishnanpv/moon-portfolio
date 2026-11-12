@@ -6,11 +6,12 @@ import { useAutodrive } from '../../systems/autodrive/autopilot'
 import { mouse } from '../../systems/input/mouse'
 import { controls as input, pollGamepad } from '../../systems/input/controls'
 import { Director, useCinematic } from './cinematic'
-import { frameAt, headingAt, headingDir, keepAbove, newFrame } from '../world/planet'
+import { headingAt, headingDir, keepAbove, newFrame } from '../world/planet'
 import { skyFrame } from '../world/skyFrame'
 import { useReveal } from '../../stores/reveal'
 import { STATIONS } from '../../content/stations'
-import { STATION_POS, stationLocal } from '../stations/stationPlace'
+import { stationLocal } from '../stations/stationPlace'
+import { ensureHologram } from '../stations/holoAnchor'
 import { useInteraction } from '../../systems/interaction/interaction'
 import type { RoverPose } from '../rover/RoverVehicle'
 
@@ -26,6 +27,7 @@ function keepOut(p: THREE.Vector3) {
   }
   return p
 }
+const HOLO_DIST = 4.6 // m: the camera from the hologram, framing it (16:9; further back on narrower screens)
 const MIN_DIST = 3.5,
   MAX_DIST = 400 // m (far enough out to see the whole little moon)
 
@@ -241,26 +243,24 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     v.aim.copy(v.focus).addScaledVector(headingDir(f, p.heading, v.b), lead * Math.min(1, dist / 12) * (p.speed < -0.2 ? -1 : 1))
     if (dist > 60) v.aim.copy(v.focus) // (far out: the moon itself is the subject)
 
-    // A station's panel open: a cinematic framing of the station, its hologram rising over the pad. The
-    // camera glides out to a raised three-quarter view from the rover's side of the station (the rover in
-    // the foreground) and drifts slowly round it while the panel is up; closing glides back to the orbit.
+    // A station's panel open: the camera glides round to face its hologram (stations/holoAnchor.ts: a
+    // projector beside the station, on the rover's side) from the front, a little above the pad, close
+    // enough that the panel reads at about a pixel per CSS pixel, and drifts slowly sideways while it is up
+    // (the hologram stays put in the world: the drift shows it in perspective). Closing glides back.
     const openIdx = STATIONS.findIndex((st) => st.id === useInteraction.getState().open)
     s.holo += ((openIdx >= 0 ? 1 : 0) - s.holo) * (1 - Math.exp(-dt * 1.8))
     s.holoT = openIdx >= 0 ? s.holoT + dt : 0
     if (s.holo > 0.001 && openIdx >= 0) {
-      const st = STATION_POS[openIdx],
-        sf = frameAt(st, v.sf)
-      const away = v.c.copy(p.position).sub(st)
-      away.addScaledVector(sf.up, -away.dot(sf.up))
-      if (away.lengthSq() < 0.01) headingDir(sf, p.heading + Math.PI, away)
-      away.normalize()
-      const side = v.d.crossVectors(sf.up, away)
-      const a = 0.42 + 0.1 * Math.sin(s.holoT * 0.12) // ≈24° off the rover's line, drifting ±6°
+      const A = ensureHologram(openIdx, p.position)
+      const aspect = (camera as THREE.PerspectiveCamera).aspect || 16 / 9
+      const back = HOLO_DIST * Math.max(1, (16 / 9 / aspect) * 0.85)
+      const drift = 0.45 * Math.sin(s.holoT * 0.22)
       const e = s.holo * s.holo * (3 - 2 * s.holo)
-      v.a.copy(st).addScaledVector(away, Math.cos(a) * 11).addScaledVector(side, Math.sin(a) * 11).addScaledVector(sf.up, 2.6)
+      v.a.copy(A.pos).addScaledVector(A.fwd, back).addScaledVector(A.up, 1.75).addScaledVector(A.right, drift)
+      keepOut(v.a)
       keepAbove(v.a, 1)
       v.want.lerp(v.a, e)
-      v.aim.lerp(v.b.copy(st).addScaledVector(sf.up, 2.4), e)
+      v.aim.lerp(v.b.copy(A.pos).addScaledVector(A.up, 1.95).addScaledVector(A.right, 0.55 + drift * 0.4), e)
     }
 
     if (handing) {
