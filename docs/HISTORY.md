@@ -93,6 +93,22 @@ known only from the files. It was committed as found on 2026-11-11 to `wip/recov
   so no single cause could be isolated. The project's `stutter.js` benchmark drives straight into the
   lander, which hides this. Needs measuring on a quiet machine (see `moon-performance-engineer`).
 
+## 2026-11-12: rocker-bogie, realistic tyres, terrain fix
+
+- `master` now carries all of the above; the main folder is on it.
+- Airborne wheels: the drawn wheels chased the ground 30 cm past the spring's droop, so in the air they
+  hung off the ends of their arms. Now they close gaps of at most 20 cm (fading out by 40 cm) and stay
+  within their arm's swing.
+- Rocker-bogie suspension (`rover/rockerBogie.ts`): rockers carry the front wheels and the bogies (middle
+  and rear wheels), joined by a differential. Each step the wheels measure the ground; an exact solve
+  splits it into the body's pose (on the springs) and the linkage angles, which set each wheel's reach.
+  Crawling five rocky routes, all six wheels down 88.7% of the time on average (independent springs:
+  85.2%); handling tests unchanged; a new test pins it.
+- Terrain bug fixed: the crater cache's hashed key let two cells share an entry, so the ground depended
+  on what had been sampled first (tests passed alone and failed together). Exact key now.
+- Rover detail: woven steel-wire tyres (as on the Apollo rover), sized in true metres per part (the
+  model's parts are stored normalised); white marker lights at the front, blinking red at the back.
+
 ## Open
 
 - FPS: the turbo-drive stutter above, on a quiet machine; then integrated-graphics frame pacing (docs/AUDIT.md).

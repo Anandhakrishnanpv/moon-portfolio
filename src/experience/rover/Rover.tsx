@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ANTENNA, CAMERA_HEAD, CONCENTRIC, FINISH, MIRRORED_HUB, HANDS, ROVER_LENGTH_M, SUSPENSION, WHEELS, type Finish } from './roverParts'
@@ -211,6 +212,7 @@ export function Rover({ onRig }: { onRig?: (rig: RoverRig) => void }) {
     <group name="rover" scale={ROVER_SCALE}>
       <primitive object={model} />
       <primitive object={caster} />
+      <RoverLights />
     </group>
   )
 }
@@ -359,3 +361,39 @@ useGLTF.preload(ROVER_URL)
 useGLTF.preload(ROVER_SHADOW_URL)
 
 const SHADOW_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
+
+/**
+ * Marker lights (model space; the group is scaled to metres): white at the front corners of the front
+ * cross-beam (part 86), red at the back of the rear frame (part 22), blinking. Small and unlit, so they read
+ * as lamps against the white body; visible from the start, so their shader compiles behind the loader.
+ */
+const LIGHTS = {
+  front: [
+    [0.374, 0.128, -0.064],
+    [0.374, 0.128, 0.064],
+  ],
+  rear: [
+    [-0.371, 0.15, -0.066],
+    [-0.371, 0.15, 0.066],
+  ],
+} as const
+function RoverLights() {
+  const geo = useMemo(() => new THREE.SphereGeometry(0.0055, 10, 8), [])
+  const white = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.6, 3), toneMapped: false }), [])
+  const red = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.15, 0.08), toneMapped: false }), [])
+  useFrame(({ clock }) => {
+    // Rear: a short blink every 1.4 s, as on a working vehicle.
+    const on = clock.elapsedTime % 1.4 < 0.18 ? 1 : 0.08
+    red.color.setRGB(3 * on, 0.15 * on, 0.08 * on)
+  })
+  return (
+    <group name="rover-lights">
+      {LIGHTS.front.map((p, i) => (
+        <mesh key={'f' + i} geometry={geo} material={white} position={p as unknown as [number, number, number]} />
+      ))}
+      {LIGHTS.rear.map((p, i) => (
+        <mesh key={'r' + i} geometry={geo} material={red} position={p as unknown as [number, number, number]} />
+      ))}
+    </group>
+  )
+}

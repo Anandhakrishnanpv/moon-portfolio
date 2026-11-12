@@ -57,6 +57,7 @@ export function createRoverMaterials(groundY: number, scale: number): Record<Fin
       envMapIntensity: 1,
     })
     const visor = finish === 'helmet'
+    const tyre = finish === 'tyre'
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uDust = { value: s.dust }
       shader.uniforms.uDustLevel = roverDust
@@ -67,14 +68,18 @@ export function createRoverMaterials(groundY: number, scale: number): Record<Fin
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
-          `#include <common>\nvarying vec3 vObj;\nvarying vec3 vObjN;${visor ? '\nattribute float aVisor;\nvarying float vVisor;' : ''}`,
+          `#include <common>\nvarying vec3 vObj;\nvarying vec3 vObjN;\nvarying vec3 vObjM;${visor ? '\nattribute float aVisor;\nvarying float vVisor;' : ''}`,
         )
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvObj = position;\nvObjN = normal;${visor ? '\nvVisor = aVisor;' : ''}`)
+        // (vObjM: the part's own coordinates in true metres — each part is stored normalised at its own scale)
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>\nvObj = position;\nvObjN = normal;\nvObjM = position * length(modelMatrix[0].xyz);${visor ? '\nvVisor = aVisor;' : ''}`,
+        )
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
           `#include <common>
-varying vec3 vObj; varying vec3 vObjN;${visor ? '\nvarying float vVisor;' : ''}
+varying vec3 vObj; varying vec3 vObjN; varying vec3 vObjM;${visor ? '\nvarying float vVisor;' : ''}
 uniform float uDust, uLow, uScale, uGround, uDustLevel;
 ${NOISE_GLSL}
 ${TNOISE_GLSL}
@@ -109,6 +114,26 @@ metalnessFactor = mix(metalnessFactor, 1.0, vVisor);
 roughnessFactor = mix(roughnessFactor, 0.05, vVisor);`
     : ''
 }
+${
+  tyre
+    ? `// The tyres: woven steel wire, as on the Apollo rover's wheels — two diagonal sets of bright wires over
+// dark gaps, in the tyre's own space (so the weave turns with the wheel), ~2.5 cm pitch. It fades to its
+// average where the pattern would be finer than the pixels (no shimmer at a distance).
+{
+  vec3 wq = vObjM * 40.0;
+  vec3 wn = pow(abs(nObj), vec3(4.0)); wn /= (wn.x + wn.y + wn.z);
+  vec2 uvs[3]; uvs[0] = wq.yz; uvs[1] = wq.xz; uvs[2] = wq.xy;
+  float wire = 0.0;
+  for (int k = 0; k < 3; k++) {
+    float a = abs(fract(uvs[k].x + uvs[k].y) - 0.5), b = abs(fract(uvs[k].x - uvs[k].y) - 0.5);
+    wire += smoothstep(0.3, 0.44, max(a, b)) * (k == 0 ? wn.x : k == 1 ? wn.y : wn.z);
+  }
+  float far = smoothstep(0.35, 0.8, length(fwidth(wq)));
+  wire = mix(wire, 0.5, far);
+  diffuseColor.rgb *= mix(0.42, 1.3, wire);
+  roughnessFactor = mix(0.78, 0.32, wire);}`
+    : ''
+}
 diffuseColor.rgb = mix(diffuseColor.rgb, dustCol, dust);
 metalnessFactor = mix(metalnessFactor, 0.0, dust);
 roughnessFactor = mix(roughnessFactor, 1.0, dust);`,
@@ -130,7 +155,7 @@ if (uRevealOn > 0.5) {
 }`,
         )
     }
-    m.customProgramCacheKey = () => `rover-${finish}-v6`
+    m.customProgramCacheKey = () => `rover-${finish}-v8`
     out[finish] = m
   }
   return out
