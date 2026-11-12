@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 import { useWorld } from '../stores/world'
 import { useReveal } from '../stores/reveal'
+import { flag } from '../stores/profileFlags'
 import { devStats } from '../app/devStats'
 
 /**
@@ -15,7 +16,8 @@ export function Loader() {
   const total = Math.round((progress / 100) * 40 + terrain * 60)
   const [done, setDone] = useState(false)
   const started = useReveal((s) => s.started)
-  const ready = !active && terrain > 0.98 && started // (the world loads behind the start page; hand over after PLAY)
+  const compiled = useReveal((s) => s.compiled) || flag('norover') // (no rover, no shader warm-up)
+  const ready = !active && terrain > 0.98 && started && compiled // (the world loads behind the start page; hand over after PLAY)
   const setStage = useReveal((s) => s.setStage)
   useEffect(() => {
     // Once: while driving, terrain streaming dips the progress below `ready` and back, which handed over

@@ -1,11 +1,11 @@
 import * as THREE from 'three'
-import { NOISE_GLSL } from '../../shaders/common'
+import { noiseUniforms, TNOISE_GLSL } from '../../shaders/noiseTextures'
 
 /**
  * The deep sky behind the stars, baked once into a cube map: the Milky Way and its dust, and a few
- * nebulae of our own. Rendered at start-up by a heavy procedural shader (domain-warped fractal noise,
- * dozens of octaves across the layers) on the GPU, then drawn every frame as a single texture read per
- * sky pixel (SkyDome in Sky.tsx) — far richer than the old per-pixel Milky Way, and cheaper.
+ * nebulae of our own. Rendered at start-up by a procedural shader (domain-warped fractal noise read
+ * from the noise texture; each layer computed only where it shows), one cube face a frame, then drawn
+ * every frame as a single texture read per sky pixel (SkyDome in Sky.tsx).
  *
  * In the sky's own frame (the frame the sky group is in: world/constants SKY), so the galactic plane is
  * where it really is — from here it runs along and below the horizon. The nebulae are invented (our own
@@ -24,12 +24,12 @@ export const DEEP_SKY_SCALE = 0.07
 const BAKE_FS = /* glsl */ `
 uniform vec3 uPole, uCentre, uN1, uN2, uN3, uG1;
 varying vec3 vD;
-${NOISE_GLSL}
+${TNOISE_GLSL}
 float fbm(vec3 p, int oct) {
   float a = 0.5, s = 0.0;
   for (int i = 0; i < 8; i++) {
     if (i >= oct) break;
-    s += a * vnoise3(p);
+    s += a * tnoise3(p);
     p = p * 2.03 + vec3(1.7, 9.2, 3.1);
     a *= 0.5;
   }
@@ -40,7 +40,7 @@ float ridged(vec3 p, int oct) {
   float a = 0.5, s = 0.0;
   for (int i = 0; i < 7; i++) {
     if (i >= oct) break;
-    s += a * pow(1.0 - abs(vnoise3(p) * 2.0 - 1.0), 3.0);
+    s += a * pow(1.0 - abs(tnoise3(p) * 2.0 - 1.0), 3.0);
     p = p * 2.1 + vec3(4.3, 1.1, 7.7);
     a *= 0.5;
   }
@@ -64,49 +64,58 @@ void main() {
   float bulge = exp(-pow(l / 0.9, 2.0));
 
   // ── The Milky Way: a band of unresolved stars, thicker and warmer towards the centre, clumped into star
-  // clouds, cut by dark lanes of dust (the rift runs along the plane, wandering).
-  vec3 w = d * 3.0 + vec3(fbm(d * 4.0, 4), fbm(d * 4.0 + 11.0, 4), fbm(d * 4.0 + 23.0, 4)) * 0.8;
+  // clouds, cut by dark lanes of dust (the rift runs along the plane, wandering). Only near the plane.
+  vec3 col = vec3(0.0);
   float width = 0.11 + 0.11 * bulge;
   float band = exp(-pow(b / width, 2.0));
-  float halo = exp(-pow(b / (width * 2.6), 2.0)) * 0.35;
-  float clouds = pow(fbm(w * 2.2, 7), 1.6) * 2.2;
-  float grain = fbm(d * 160.0, 3); // the unresolved star field's mottling
-  float star = (band * (0.45 + clouds) + halo) * (0.75 + 0.5 * grain) * (1.0 + 2.5 * core);
-  float laneN = fbm(w * 3.1 + 5.0, 6);
-  float lanePath = exp(-pow((b - 0.03 * sin(l * 3.0) - 0.04 * (laneN - 0.5)) / (0.035 + 0.03 * bulge), 2.0));
-  float dust = smoothstep(0.38, 0.7, laneN) * lanePath + smoothstep(0.55, 0.8, fbm(w * 5.0 + 2.0, 6)) * band * 0.6;
-  star *= 1.0 - 0.85 * clamp(dust, 0.0, 1.0);
-  vec3 warm = vec3(1.0, 0.82, 0.62), cool = vec3(0.72, 0.8, 1.0);
-  vec3 col = mix(cool, warm, clamp(core * 1.6 + bulge * 0.35, 0.0, 1.0)) * star * 0.55;
-  // Dust glows faintly brown where starlight catches it.
-  col += vec3(0.32, 0.2, 0.12) * dust * band * 0.08;
+  if (abs(b) < width * 6.0) {
+    vec3 w = d * 3.0 + vec3(fbm(d * 4.0, 4), fbm(d * 4.0 + 11.0, 4), fbm(d * 4.0 + 23.0, 4)) * 0.8;
+    float halo = exp(-pow(b / (width * 2.6), 2.0)) * 0.35;
+    float clouds = pow(fbm(w * 2.2, 7), 1.6) * 2.2;
+    float grain = fbm(d * 160.0, 3); // the unresolved star field's mottling
+    float star = (band * (0.45 + clouds) + halo) * (0.75 + 0.5 * grain) * (1.0 + 2.5 * core);
+    float laneN = fbm(w * 3.1 + 5.0, 6);
+    float lanePath = exp(-pow((b - 0.03 * sin(l * 3.0) - 0.04 * (laneN - 0.5)) / (0.035 + 0.03 * bulge), 2.0));
+    float dust = smoothstep(0.38, 0.7, laneN) * lanePath + smoothstep(0.55, 0.8, fbm(w * 5.0 + 2.0, 6)) * band * 0.6;
+    star *= 1.0 - 0.85 * clamp(dust, 0.0, 1.0);
+    vec3 warm = vec3(1.0, 0.82, 0.62), cool = vec3(0.72, 0.8, 1.0);
+    col = mix(cool, warm, clamp(core * 1.6 + bulge * 0.35, 0.0, 1.0)) * star * 0.55;
+    // Dust glows faintly brown where starlight catches it; a faint red glow of gas along the plane.
+    col += vec3(0.32, 0.2, 0.12) * dust * band * 0.08;
+    col += vec3(0.6, 0.2, 0.3) * band * smoothstep(0.45, 0.85, fbm(w * 1.4 + 31.0, 5)) * 0.25;
+  }
+  vec3 neb = vec3(0.0);
 
   // ── Nebula 1: a crimson hydrogen cloud in the plane, its heart teal (oxygen), torn by dark pillars.
   vec3 c1 = uN1;
+  if (dot(d, c1) > cos(0.6)) {
   vec3 q1 = d * 9.0 + vec3(fbm(d * 7.0 + 3.0, 5), fbm(d * 7.0 + 8.0, 5), fbm(d * 7.0 + 13.0, 5)) * 1.6;
   float n1 = blob(d, c1, 0.24) * smoothstep(0.25, 0.85, fbm(q1, 7));
   float h1 = blob(d, c1, 0.09) * smoothstep(0.35, 0.8, fbm(q1 * 1.7 + 4.0, 6));
   float p1 = smoothstep(0.55, 0.75, fbm(q1 * 2.4 + 9.0, 6)) * blob(d, c1, 0.18);
-  vec3 neb = (vec3(1.0, 0.22, 0.3) * n1 * 1.5 + vec3(0.25, 0.95, 0.85) * h1 * 1.1 + vec3(1.0, 0.55, 0.45) * pow(n1, 3.0) * 0.8) * (1.0 - 0.8 * p1);
+  neb += (vec3(1.0, 0.22, 0.3) * n1 * 1.5 + vec3(0.25, 0.95, 0.85) * h1 * 1.1 + vec3(1.0, 0.55, 0.45) * pow(n1, 3.0) * 0.8) * (1.0 - 0.8 * p1);
+  }
 
   // ── Nebula 2: a blue reflection nebula round a few hot stars, dark globules in front of it.
   vec3 c2 = uN2;
+  if (dot(d, c2) > cos(0.45)) {
   vec3 q2 = d * 12.0 + vec3(fbm(d * 9.0 + 1.0, 5), fbm(d * 9.0 + 6.0, 5), fbm(d * 9.0 + 17.0, 5)) * 1.3;
   float n2 = blob(d, c2, 0.17) * smoothstep(0.2, 0.9, fbm(q2, 7));
   float g2 = smoothstep(0.6, 0.72, fbm(q2 * 1.9 + 2.0, 5)) * blob(d, c2, 0.19);
   neb += vec3(0.35, 0.55, 1.0) * n2 * 1.4 * (1.0 - 0.9 * g2) + vec3(0.8, 0.9, 1.0) * pow(blob(d, c2, 0.025), 2.0) * 0.8;
+  }
 
   // ── Nebula 3: a faint shell of filaments, high off the plane: an old supernova's remnant.
   vec3 c3 = uN3;
   float a3 = acos(clamp(dot(d, c3), -1.0, 1.0));
+  if (a3 < 0.42) {
   vec3 q3 = d * 18.0 + vec3(fbm(d * 11.0, 4), fbm(d * 11.0 + 5.0, 4), fbm(d * 11.0 + 9.0, 4)) * 0.9;
   float shell = exp(-pow((a3 - 0.2) / 0.07, 2.0));
   float fil = ridged(q3, 6);
   neb += (vec3(0.95, 0.35, 0.55) * smoothstep(0.35, 0.75, fil) + vec3(0.3, 0.8, 0.9) * smoothstep(0.5, 0.85, ridged(q3 * 1.3 + 3.0, 5)) * 0.6) * shell * 0.9;
+  }
 
-  // ── A faint, wide glow of interstellar gas along the plane (a hint of red), and a couple of far
-  // galaxies: small tilted smudges.
-  neb += vec3(0.6, 0.2, 0.3) * band * smoothstep(0.45, 0.85, fbm(w * 1.4 + 31.0, 5)) * 0.25;
+  // ── A far galaxy: a small tilted smudge.
   vec3 g1 = uG1;
   float ga = acos(clamp(dot(d, g1), -1.0, 1.0));
   vec3 gx = normalize(cross(g1, uPole));
@@ -115,8 +124,8 @@ void main() {
 
   // ── A faint veil of gas and dust over the whole sky (galactic cirrus): colour drifting from violet to
   // rose to teal, so no patch of the sky is quite empty.
-  vec3 qv = d * 2.2 + vec3(fbm(d * 3.0 + 40.0, 4), fbm(d * 3.0 + 50.0, 4), fbm(d * 3.0 + 60.0, 4)) * 1.2;
-  float veil = smoothstep(0.42, 0.9, fbm(qv, 7));
+  vec3 qv = d * 2.2 + vec3(fbm(d * 3.0 + 40.0, 3), fbm(d * 3.0 + 50.0, 3), fbm(d * 3.0 + 60.0, 3)) * 1.2;
+  float veil = smoothstep(0.42, 0.9, fbm(qv, 6));
   vec3 vcol = mix(vec3(0.45, 0.3, 0.75), vec3(0.75, 0.3, 0.45), fbm(d * 1.5 + 70.0, 3));
   vcol = mix(vcol, vec3(0.25, 0.6, 0.7), smoothstep(0.55, 0.75, fbm(d * 2.0 + 80.0, 3)));
   neb += vcol * veil * 0.16;
@@ -134,11 +143,15 @@ export interface DeepSkyPlaces {
   galaxy: THREE.Vector3
 }
 
-/** Renders the deep sky into a cube map with the GPU (once). Directions in the sky frame. */
-export function bakeDeepSky(gl: THREE.WebGLRenderer, at: DeepSkyPlaces, size: number) {
+/**
+ * The deep sky's cube map, rendered by the GPU one face per call to `step()` (call once a frame until it
+ * returns true). The whole bake in one go was a single long GPU job: seconds on integrated graphics, and
+ * it froze the page for far longer when the GPU was shared. Directions in the sky frame.
+ */
+export function createDeepSky(gl: THREE.WebGLRenderer, at: DeepSkyPlaces, size: number) {
   const rt = new THREE.WebGLCubeRenderTarget(size, {
     type: THREE.UnsignedByteType,
-    generateMipmaps: true,
+    generateMipmaps: false, // (until the last face: then the whole cube's mipmaps, once)
     minFilter: THREE.LinearMipmapLinearFilter,
     magFilter: THREE.LinearFilter,
     colorSpace: THREE.NoColorSpace,
@@ -146,6 +159,7 @@ export function bakeDeepSky(gl: THREE.WebGLRenderer, at: DeepSkyPlaces, size: nu
   const scene = new THREE.Scene()
   const mat = new THREE.ShaderMaterial({
     uniforms: {
+      ...noiseUniforms,
       uPole: { value: at.pole.clone().normalize() },
       uCentre: { value: at.centre.clone().normalize() },
       uN1: { value: at.nebulae[0].clone().normalize() },
@@ -162,12 +176,32 @@ export function bakeDeepSky(gl: THREE.WebGLRenderer, at: DeepSkyPlaces, size: nu
   })
   const geo = new THREE.SphereGeometry(5, 64, 32)
   scene.add(new THREE.Mesh(geo, mat))
-  const cam = new THREE.CubeCamera(0.1, 10, rt)
-  const tm = gl.toneMapping
-  gl.toneMapping = THREE.NoToneMapping
-  cam.update(gl, scene)
-  gl.toneMapping = tm
-  geo.dispose()
-  mat.dispose()
-  return rt
+  const cube = new THREE.CubeCamera(0.1, 10, rt)
+  cube.coordinateSystem = gl.coordinateSystem
+  cube.updateCoordinateSystem()
+  cube.updateMatrixWorld(true)
+  const cams = cube.children as THREE.PerspectiveCamera[]
+  let face = 0
+  return {
+    rt,
+    done: false,
+    /** Renders the next face; true once all six are done (and the mipmaps made). */
+    step() {
+      if (face >= 6) return true
+      const prev = gl.getRenderTarget(),
+        prevFace = gl.getActiveCubeFace(),
+        prevMip = gl.getActiveMipmapLevel()
+      rt.texture.generateMipmaps = face === 5
+      gl.setRenderTarget(rt, face)
+      gl.clear()
+      gl.render(scene, cams[face])
+      gl.setRenderTarget(prev, prevFace, prevMip)
+      face++
+      if (face === 6) {
+        geo.dispose()
+        mat.dispose()
+      }
+      return face >= 6
+    },
+  }
 }

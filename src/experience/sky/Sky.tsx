@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
-import { bakeDeepSky, DEEP_SKY_SCALE } from './deepSky'
+import { createDeepSky, DEEP_SKY_SCALE } from './deepSky'
 import * as THREE from 'three'
 import { EARTH_ANGULAR_DIAMETER, EARTH_DIR, EPOCH_JD, SKY, SKY_DISTANCE, SUN_ANGULAR_DIAMETER, SUN_DIR, skyDir } from '../world/constants'
 import { NOISE_GLSL } from '../../shaders/common'
@@ -177,7 +177,7 @@ function Sun() {
  * of the distance haze, so the far ground melts into it; deep blue-black overhead, where the stars are; a
  * warm halo around the low Sun. Cheap: a few operations per pixel.
  */
-const deepCache = new WeakMap<THREE.WebGLRenderer, THREE.WebGLCubeRenderTarget>()
+const deepCache = new WeakMap<THREE.WebGLRenderer, ReturnType<typeof createDeepSky>>()
 
 function SkyDome() {
   const gl = useThree((s) => s.gl)
@@ -190,14 +190,18 @@ function SkyDome() {
     // The nebulae's places: up the sky, round from Earth (elevation, azimuth from Earth's, degrees).
     const earthAz = Math.atan2(EARTH_DIR.x, -EARTH_DIR.z)
     const at = (el: number, daz: number) => skyDir((el * Math.PI) / 180, earthAz + (daz * Math.PI) / 180)
-    const rt = bakeDeepSky(
+    const sky = createDeepSky(
       gl,
       { pole: local(GALACTIC_POLE), centre: local(GALACTIC_CENTRE), nebulae: [at(34, 75), at(52, -70), at(74, 170)], galaxy: at(26, -135) },
       GPU.dedicated ? 1024 : 512,
     )
-    deepCache.set(gl, rt)
-    return rt
+    deepCache.set(gl, sky)
+    return sky
   }, [gl])
+  // One face of the deep sky a frame until it's all baked (deepSky.ts).
+  useFrame(() => {
+    if (deep && !deep.done) deep.done = deep.step()
+  })
   const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -206,7 +210,7 @@ function SkyDome() {
           uSun: { value: SUN_DIR.clone() },
           uHaze: { value: LOOK.haze.clone() },
           uReveal: revealUniforms.uRevealSky,
-          uDeep: { value: deep?.texture ?? null },
+          uDeep: { value: deep?.rt.texture ?? null },
           uDeepScale: { value: DEEP_SKY_SCALE },
         },
         vertexShader: `varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,

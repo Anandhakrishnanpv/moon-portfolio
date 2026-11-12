@@ -12,15 +12,19 @@ interface Reveal {
   /** The 3D world mounts (and starts loading) once the start page's intro has played, so the intro stays smooth. */
   worldLoad: boolean
   loadWorld: () => void
+  /** Every shader the scene uses has compiled (RevealDirector, in parallel): the loader waits for it. */
+  compiled: boolean
+  setCompiled: () => void
 }
 
 /**
  * Automated runs go straight past the start page: `?x=skipstart`, WebDriver, and headless Chrome (the QA
- * scripts drive it over the DevTools protocol, where `navigator.webdriver` is false).
+ * scripts drive it over the DevTools protocol, where `navigator.webdriver` is false) — unless `?x=withstart`
+ * (loading measurements: scripts/qa/loading.js).
  */
 const SKIP_START =
   flag('skipstart') ||
-  (typeof navigator !== 'undefined' && (navigator.webdriver === true || /HeadlessChrome/.test(navigator.userAgent)))
+  (!flag('withstart') && typeof navigator !== 'undefined' && (navigator.webdriver === true || /HeadlessChrome/.test(navigator.userAgent)))
 
 export const useReveal = create<Reveal>((set) => ({
   stage: 'loading',
@@ -29,4 +33,6 @@ export const useReveal = create<Reveal>((set) => ({
   start: () => set({ started: true, worldLoad: true }),
   worldLoad: SKIP_START,
   loadWorld: () => set({ worldLoad: true }),
+  compiled: false,
+  setCompiled: () => set({ compiled: true }),
 }))

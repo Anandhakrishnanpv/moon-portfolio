@@ -62,6 +62,9 @@ export function App() {
           key={quality}
           onCreated={({ gl, scene }) => {
             if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene }) // (QA scripts: renderer stats, scene)
+            // Shader error checks only in development: in production they made the browser wait for each
+            // shader to finish compiling, one at a time (getProgramInfoLog: ~7 s of loading on Direct3D).
+            gl.debug.checkShaderErrors = import.meta.env.DEV
             dashTarget.gl = gl
             dashTarget.scene = scene
             // Clicking the game captures the mouse (look, aim, fire) once the world is handed over.

@@ -38,12 +38,15 @@ export function RevealDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
     if (p.ready) u.uRevealOrigin.value.copy(p.position)
     // Behind the loader, compile every shader the scene can use (whatever is in view or not), so none
     // compiles the first time it's seen — on Direct3D each took 0.1–0.8 s, a freeze mid-drive.
+    // (Not compileAsync: Chrome answers its readiness polls through the GPU process, which is busy compiling,
+    // so polling blocked the page for longer than compiling outright did — 17.7 s against ~7 s.)
     if (p.ready && !compiled.current && stage !== 'done') {
       compiled.current = true
       // (into the render pipeline's buffer: drawing off-screen uses different shader variants)
       gl.setRenderTarget(pipeline.rt)
       gl.compile(scene, camera)
       gl.setRenderTarget(null)
+      useReveal.getState().setCompiled()
     }
     if (stage === 'done') return
     let t = 0

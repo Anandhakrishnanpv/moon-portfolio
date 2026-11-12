@@ -189,6 +189,20 @@ Audit: [AUDIT-2026-11-12.md](AUDIT-2026-11-12.md), findings C1–C3. Checked wit
   `?x=touch` shows them on a desktop. Verified at phone size: the stick drove the rover 11 m, Auto
   toggles autodrive. (Synthetic touches in headless Chrome; not yet tried on a real phone.)
 
+## 2026-11-12 (later): phase 2 started — a freeze while loading fixed
+
+Measured with `scripts/qa/loading.js` (the start page included: `?x=withstart`) and a main-thread
+heartbeat; production build, GTX 1650.
+- The nebula sky's bake (`sky/deepSky.ts`) froze the page for up to ~2 minutes when the GPU was shared
+  (a single heavy GPU job, ~150 noise evaluations of 8 hashes each per pixel over 6 M pixels). Now: the
+  noise comes from the noise texture (one read instead of 8 hashes), each nebula and the Milky Way are
+  computed only where they are, and one cube face is rendered per frame. The freeze is gone.
+- Shader warm-up still stalls loading for ~7 s (Direct3D compiling ~40 programs). Shader error checks
+  are now off in production (as three recommends). `compileAsync` was tried and was worse here (17.7 s:
+  Chrome answers its readiness polls through the busy GPU process), so warm-up stays synchronous.
+- Still to do in phase 2: fewer shader programs (the rover's 11 finishes), code splitting, `r3f-perf` out
+  of production, self-hosted fonts, source maps.
+
 ## Open
 
 - Audit phases 2–6 (AUDIT-2026-11-12.md): loading, environment detail, assets, frame pacing, regression.

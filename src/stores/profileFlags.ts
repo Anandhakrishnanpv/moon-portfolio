@@ -27,5 +27,6 @@ export const flag = (
     | 'dpr1'
     | 'skipstart'
     | 'nowebgl' // (testing: act as if the browser has no WebGL 2)
-    | 'touch', // (testing: show the touch controls on a desktop)
+    | 'touch' // (testing: show the touch controls on a desktop)
+    | 'withstart', // (testing: show the start page even in headless Chrome)
 ) => set.has(name)
