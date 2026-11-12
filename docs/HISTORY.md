@@ -203,6 +203,21 @@ heartbeat; production build, GTX 1650.
 - Still to do in phase 2: fewer shader programs (the rover's 11 finishes), code splitting, `r3f-perf` out
   of production, self-hosted fonts, source maps.
 
+## 2026-11-12 (later): controller vibration
+
+`systems/input/haptics.ts`, from the same physics signals as the rover's sounds:
+- Continuous: a motor hum on the light motor (load, speed; turbo adds, and buzzes the right trigger on
+  controllers with trigger motors); the heavy motor follows the springs' work (rough ground feels
+  rough); ABS-style pulses on the left trigger while braking at speed; nothing in the air.
+- Pulses: landings (by airtime), hard spring hits, collisions (sudden loss of speed); interface moments
+  (a station in reach, a panel opening and closing, a waypoint reached, autodrive on/off).
+- Sent ~30 times a second as short overlapping effects ('trigger-rumble' where supported, else
+  'dual-rumble'); stopped when the tab is hidden. Phones (Android): short buzzes for the events. V
+  switches it off and on (remembered).
+- Verified with a simulated controller (`scripts/qa/haptics.js`): silent at rest; hum while driving;
+  right trigger under turbo; left-trigger ABS while braking; a 0.97 heavy-motor hit landing a 3 m drop;
+  a tick for autodrive; nothing sent once switched off. Not yet felt on a real controller.
+
 ## Open
 
 - Audit phases 2–6 (AUDIT-2026-11-12.md): loading, environment detail, assets, frame pacing, regression.

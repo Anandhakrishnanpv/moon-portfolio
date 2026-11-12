@@ -4,6 +4,7 @@
  *
  *   W / ↑ forward · S / ↓ reverse · A / ← steer left · D / → steer right
  *   Shift turbo · Space brake · E interact · Esc leave an interaction · Q autodrive · R cinematic camera
+ *   V controller vibration on/off (systems/input/haptics.ts)
  *
  * Gamepad (standard mapping: Xbox, PlayStation and most others in the browser):
  *   RT accelerate · LT reverse/brake (both analogue) · left stick steer · right stick look around
@@ -50,10 +51,15 @@ const press = (a: PressAction) => {
   for (const fn of listeners) fn(a)
 }
 
+let padRef: Gamepad | null = null
+/** The gamepad read this frame, if any (its vibration actuator: systems/input/haptics.ts). */
+export const activeGamepad = () => padRef
+
 /** Reads the first connected gamepad (call once a frame); its buttons fire the same presses as keys. */
 export function pollGamepad() {
   const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []
   const g = Array.from(pads).find((p) => p && p.connected)
+  padRef = g ?? null
   pad.connected = !!g
   if (!g) {
     pad.throttle = pad.steer = pad.lookX = pad.lookY = 0

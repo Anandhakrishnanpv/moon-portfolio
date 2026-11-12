@@ -23,6 +23,7 @@ import { useWaypoint } from '../../systems/interaction/waypoint'
 import { STATION_POS } from '../stations/stationPlace'
 import { roverDust } from './roverMaterials'
 import { updateRoverAudio } from '../../systems/audio/roverAudio'
+import { updateHaptics } from '../../systems/input/haptics'
 
 import type { RoverPose } from './pose'
 export type { RoverPose }
@@ -247,6 +248,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     pose.current.ready = true
     setSpeed(pose.current.speed, controls.turbo())
     updateRoverAudio(dt)
+    updateHaptics(dt, !controls.locked())
   })
 
   return (
