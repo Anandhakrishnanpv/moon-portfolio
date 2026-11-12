@@ -168,7 +168,10 @@ function macro(x: number, z: number): number {
 // Cell → craters, cached: height samples never allocate (a chunk takes tens of thousands of samples).
 const cellCache = new Map<number, Crater[]>()
 function craters(bi: number, b: Band, ci: number, cj: number): Crater[] {
-  const key = (bi * 73856093) ^ Math.imul(ci, 19349663) ^ Math.imul(cj, 83492791)
+  // An exact key (cell indices are far inside ±32768): a hashed one could give two cells the same key, and
+  // then whichever was asked for first answered for both — the ground depended on what had been sampled
+  // before (found 2026-11-12: a driving test passed alone and failed after others).
+  const key = (bi * 65536 + (ci + 32768)) * 65536 + (cj + 32768)
   let list = cellCache.get(key)
   if (!list) {
     if (cellCache.size > 60000) cellCache.clear()
