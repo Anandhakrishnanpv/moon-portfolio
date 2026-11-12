@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { timed } from '../../utils/perfMarks'
 import * as THREE from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { GRAVEL, TIERS, VARIANTS, scatter } from './rockScatter'
+import { GRAVEL, TIERS, VARIANTS, scatter, type Rock } from './rockScatter'
 import { GPU } from '../../app/gpu'
 import { PLANET_R } from './heightfield'
 
@@ -10,6 +10,12 @@ const COBBLE_LITE = 22 // m
 const WHITE = new THREE.Color(1, 1, 1)
 
 const CAPACITY = [2600, 700, 2400] // instances per shape variant: cobbles, boulders, gravel (above the densest fields)
+// Level of detail: past NEAR metres (from the scatter centre, which is the rover's 16 m cell) a rock is
+// drawn with a coarser mesh of the same shape (FAR_DETAIL subdivisions): at that distance it's a few
+// dozen pixels and the difference doesn't show, but the triangles (and their shadow-pass copies) do.
+const NEAR = [18, 45, 14] // m: cobbles, boulders, gravel
+const FAR_DETAIL = [1, 2, 0]
+const LODS = 2
 import { NOISE_GLSL, PERTURB_GLSL } from '../../shaders/common'
 import { noiseUniforms, TNOISE_GLSL } from '../../shaders/noiseTextures'
 import { REVEAL_GLSL, revealUniforms } from '../reveal/reveal'
@@ -105,8 +111,23 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.108, 0.105), dusty * 0.6);
   return m
 }
 
+/** Splits each shape variant's rocks into the near and far meshes' lists. */
+function split(lists: Rock[][], cx: number, cy: number, cz: number): Rock[][] {
+  return lists.flatMap((list, vi) => {
+    const near = NEAR[Math.floor(vi / VARIANTS)]
+    const a: Rock[] = [],
+      b: Rock[] = []
+    for (const r of list) (Math.hypot(r.x - cx, r.y - cy, r.z - cz) < near ? a : b).push(r)
+    return [a, b]
+  })
+}
+
 export function Rocks({ center, keepClear = [] }: { center: [number, number, number]; keepClear?: [number, number, number, number][] }) {
-  const geos = useMemo(() => TIERS.flatMap((t) => Array.from({ length: VARIANTS }, (_, i) => rockGeometry(i + 1, t.detail))), [])
+  // Meshes: for each tier and shape variant, a near and a far one (index (tier × VARIANTS + variant) × 2 + lod).
+  const geos = useMemo(
+    () => TIERS.flatMap((t, ti) => Array.from({ length: VARIANTS }, (_, i) => [rockGeometry(i + 1, t.detail), rockGeometry(i + 1, Math.min(t.detail, FAR_DETAIL[ti]))]).flat()),
+    [],
+  )
   const mat = useMemo(rockMaterial, [])
   // Regenerate only when the center moves to another 16 m cell (of world space).
   const [cx, cy, cz] = center.map((v) => Math.round(v / 16) * 16)
@@ -114,13 +135,14 @@ export function Rocks({ center, keepClear = [] }: { center: [number, number, num
   const rocks = useMemo(
     () =>
       timed('scatter', () => {
-        const all = scatter({ x: cx, y: cy, z: cz }, keepClear)
+        const all = split(scatter({ x: cx, y: cy, z: cz }, keepClear), cx, cy, cz)
         if (GPU.dedicated) return all
         // Integrated graphics: small cobbles drawn only out to 22 m (past that they're about a pixel), and
         // no gravel. (Only the drawing: the physics, in its worker, keeps its own full list.)
-        return all.map((list, i) =>
-          i < VARIANTS ? list.filter((r) => Math.hypot(r.x - cx, r.y - cy, r.z - cz) < COBBLE_LITE) : Math.floor(i / VARIANTS) === GRAVEL ? [] : list,
-        )
+        return all.map((list, i) => {
+          const tier = Math.floor(i / (VARIANTS * LODS))
+          return tier === 0 ? list.filter((r) => Math.hypot(r.x - cx, r.y - cy, r.z - cz) < COBBLE_LITE) : tier === GRAVEL ? [] : list
+        })
       }),
     // (keepClear is read by value: clearKey stands for it)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -170,8 +192,8 @@ export function Rocks({ center, keepClear = [] }: { center: [number, number, num
             // compiled on first use mid-drive (~0.45 s on Direct3D: a visible freeze).
             if (el && !el.instanceColor) el.setColorAt(0, WHITE)
           }}
-          args={[g, mat, CAPACITY[Math.floor(i / VARIANTS)]]}
-          castShadow={Math.floor(i / VARIANTS) !== GRAVEL}
+          args={[g, mat, CAPACITY[Math.floor(i / (VARIANTS * LODS))]]}
+          castShadow={Math.floor(i / (VARIANTS * LODS)) !== GRAVEL}
           receiveShadow
         />
       ))}

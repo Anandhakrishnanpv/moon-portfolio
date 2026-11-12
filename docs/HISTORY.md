@@ -159,6 +159,16 @@ light, black sky) and a request for a nebula sky. Before/after shots: `scripts/q
 - Cost: measured A/B against the previous commit at 2560×1440 ×1.5 on the GTX 1650 (busy machine, four
   rounds): ≈35 vs ≈34 FPS, no measurable difference. 49/49 tests.
 
+## 2026-11-12 (later): lighter on the GPU
+
+Measured with the renderer's own GPU timer (`scripts/qa/perf.js`, resolution held, GTX 1650, 1080p).
+- Ground shader: detail octaves, craterlets and grit are skipped once faded out by distance, instead of
+  computed and multiplied by zero (no visual change). Ground views ≈3.5–4.0 → ≈3.2–3.6 ms.
+- Rocks: a coarser mesh of the same shape past 18 m (cobbles), 45 m (boulders), 14 m (gravel):
+  ≈990k → ≈840k triangles per frame.
+- Where the rest goes (features off one at a time): MSAA ≈0.8–1 ms, shadows ≈0.3 ms, rocks ≈0.1 ms.
+- Headless Chrome here won't switch to the integrated GPU, so those numbers are for the GTX 1650 only.
+
 ## Open
 
 - FPS: the turbo-drive stutter above, on a quiet machine; then integrated-graphics frame pacing (docs/AUDIT.md).

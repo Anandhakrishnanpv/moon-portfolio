@@ -72,15 +72,22 @@ uniform float uStationGlow[8];
 // Detail height (m) of the regolith surface (3D noise on the world position: the ground is a sphere),
 // octaves faded by the pixel footprint fw (m per pixel).
 float regolithBump(vec3 p, float fw) {
-  float h = 0.0;
+  // Each octave only where it still shows: faded-out ones are skipped, not computed and multiplied by
+  // zero (the fade depends on the distance, so neighbouring pixels branch alike: real savings far off).
+  float h = 0.0, k;
   // (The two broad octaves in full-precision arithmetic, not the noise texture: the hardware blends
   // between texels in 1/256 steps, which terraced these long, tall undulations into contour rings.)
-  h += (vnoise3(p * 0.35) - 0.5) * 0.07 * (1.0 - smoothstep(0.6, 2.4, fw));
-  h += (vnoise3(p * 1.7) - 0.5) * 0.05 * (1.0 - smoothstep(0.12, 0.5, fw));
+  k = 1.0 - smoothstep(0.6, 2.4, fw);
+  if (k > 0.0) h += (vnoise3(p * 0.35) - 0.5) * 0.07 * k;
+  k = 1.0 - smoothstep(0.12, 0.5, fw);
+  if (k > 0.0) h += (vnoise3(p * 1.7) - 0.5) * 0.05 * k;
 #ifndef LITE
-  h += (tnoise3(p * 7.0) - 0.5) * 0.014 * (1.0 - smoothstep(0.02, 0.06, fw));
-  h += (tnoise3(p * 45.0) - 0.5) * 0.0025 * (1.0 - smoothstep(0.0015, 0.004, fw)); // grit
-  h += (tnoise3(p * 19.0) - 0.5) * 0.005 * (1.0 - smoothstep(0.006, 0.018, fw));
+  k = 1.0 - smoothstep(0.02, 0.06, fw);
+  if (k > 0.0) h += (tnoise3(p * 7.0) - 0.5) * 0.014 * k;
+  k = 1.0 - smoothstep(0.0015, 0.004, fw);
+  if (k > 0.0) h += (tnoise3(p * 45.0) - 0.5) * 0.0025 * k; // grit
+  k = 1.0 - smoothstep(0.006, 0.018, fw);
+  if (k > 0.0) h += (tnoise3(p * 19.0) - 0.5) * 0.005 * k;
   // Pebbles (gravel too small for the rock instances): sparse, fully jittered bumps in a 3D lattice
   // turned off the world axes, so no grid shows. Only near the camera, where they're more than a pixel.
   float pf = 1.0 - smoothstep(0.008, 0.025, fw);
@@ -118,10 +125,14 @@ vec2 craterCell(vec3 p, float cell, float seed) {
   return vec2((bowl + rim) * mix(1.0, 0.22, age), fresh);
 }
 vec2 craterField(vec3 p, float fw) {
-  vec2 c = craterCell(p, 9.0, 11.0) * (1.0 - smoothstep(0.25, 1.0, fw));
-  c += craterCell(p, 3.0, 37.0) * (1.0 - smoothstep(0.08, 0.35, fw));
+  vec2 c = vec2(0.0);
+  float k = 1.0 - smoothstep(0.25, 1.0, fw);
+  if (k > 0.0) c += craterCell(p, 9.0, 11.0) * k;
+  k = 1.0 - smoothstep(0.08, 0.35, fw);
+  if (k > 0.0) c += craterCell(p, 3.0, 37.0) * k;
 #ifndef LITE
-  c += craterCell(p, 1.0, 73.0) * (1.0 - smoothstep(0.03, 0.12, fw));
+  k = 1.0 - smoothstep(0.03, 0.12, fw);
+  if (k > 0.0) c += craterCell(p, 1.0, 73.0) * k;
 #endif
   return c;
 }
@@ -164,8 +175,12 @@ float hbTerrain = regolithBump(vWorld, fw) + crat.x + trackBump(trk, tp, fw);
   vec3 p = vWorld;
   float m = tnoise3(p * 0.03) * 0.5 + tnoise3(p * 0.12) * 0.3 + tnoise3(p * 0.5) * 0.2;
   // Grit: the regolith's grains and clasts at centimetres, faded before they'd shimmer.
-  float speck = (tnoise3(p * 9.0) - 0.5) * (1.0 - smoothstep(0.02, 0.1, fw));
-  float grit = (tnoise3(p * 31.0) - 0.5) * (1.0 - smoothstep(0.005, 0.015, fw)) + (tnoise3(p * 83.0) - 0.5) * 0.7 * (1.0 - smoothstep(0.002, 0.006, fw));
+  float speck = 0.0, grit = 0.0, k = 1.0 - smoothstep(0.02, 0.1, fw);
+  if (k > 0.0) speck = (tnoise3(p * 9.0) - 0.5) * k;
+  k = 1.0 - smoothstep(0.005, 0.015, fw);
+  if (k > 0.0) grit = (tnoise3(p * 31.0) - 0.5) * k;
+  k = 1.0 - smoothstep(0.002, 0.006, fw);
+  if (k > 0.0) grit += (tnoise3(p * 83.0) - 0.5) * 0.7 * k;
   float a = 0.085 * (0.8 + 0.42 * m) + speck * 0.014 + grit * 0.02;
   a = mix(a, 0.2, vShade.y * 0.85); // immature, bright ejecta around young craters
   a = mix(a, 0.15, clamp(crat.y, 0.0, 1.0) * 0.55); // and round the fresh small ones
@@ -197,6 +212,6 @@ for (int i = 0; i < 8; i++) {
 gl_FragColor = revealGround(gl_FragColor, vWorld, fw);`,
       )
   }
-  mat.customProgramCacheKey = () => 'lunar-regolith-v17' + (GPU.dedicated ? '' : '-lite')
+  mat.customProgramCacheKey = () => 'lunar-regolith-v18' + (GPU.dedicated ? '' : '-lite')
   return mat
 }
