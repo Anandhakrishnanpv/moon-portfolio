@@ -152,7 +152,7 @@ light, black sky) and a request for a nebula sky. Before/after shots: `scripts/q
   them; those two octaves are now computed in full precision.
 - Rocks (`terrain/Rocks.tsx`): broken blocks with worn, rounded fracture faces (random cutting planes,
   soft minimum) in place of faceted icosahedra, smooth normals, vesicles and grain in true metres;
-  brighter than the soil, as real rocks are. A new gravel tier (3–15 cm, within 26 m: visual only, no
+  brighter than the soil, as real rocks are. A new gravel tier (3–15 cm, within 20 m: visual only, no
   shadows, not on integrated graphics).
 - Light (`world/look.ts`): near-white sunlight, a fainter fill, an almost black horizon haze. Shadow
   normal bias 0.03 → 0.06.
@@ -217,6 +217,10 @@ heartbeat; production build, GTX 1650.
 - Verified with a simulated controller (`scripts/qa/haptics.js`): silent at rest; hum while driving;
   right trigger under turbo; left-trigger ABS while braking; a 0.97 heavy-motor hit landing a 3 m drop;
   a tick for autodrive; nothing sent once switched off. Not yet felt on a real controller.
+- Found while testing: the gravel tier made the rock scatter slow (fresh area 150–250 ms, and ~10 ms
+  each time the rover crossed into a new 16 m cell: a hitch every ~1.5 s at turbo), and a station test
+  timed out. Gravel now within 20 m (was 26) at about three quarters of the density: fresh 40–50 ms,
+  per move ~2 ms, ~1,000–1,150 stones around the rover. The test's limit is now 20 s.
 
 ## Open
 

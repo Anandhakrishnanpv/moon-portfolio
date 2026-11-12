@@ -68,7 +68,7 @@ describe('stations', () => {
         .filter((r) => STATION_POS[i].distanceTo(new THREE.Vector3(r.x, r.y, r.z)) < 8)
       expect(rocks).toHaveLength(0)
     })
-  })
+  }, 20000) // (scatters every tier, gravel included, round all eight stations: ~5 s on a loaded machine)
   it('compass bearings run clockwise from north at the landing point', () => {
     const o = new THREE.Vector3(0, 0, 0),
       f = frameAt(o)

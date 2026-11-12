@@ -23,7 +23,7 @@ export const TIERS = [
   { dmin: 0.7, dmax: 3.2, base: 0.0004, rocky: 0.03, radius: 160, seed: 202, detail: 4, cell: 32 },
   // gravel: the stones the Apollo photographs show everywhere underfoot, 3–15 cm, close round the viewer
   // only (drawn, never collided: smaller than the wheels notice; Rocks.tsx draws them without shadows)
-  { dmin: 0.03, dmax: 0.15, base: 0.9, rocky: 2.5, radius: 26, seed: 303, detail: 1, cell: 4 },
+  { dmin: 0.03, dmax: 0.15, base: 0.7, rocky: 2.0, radius: 20, seed: 303, detail: 1, cell: 4 },
 ]
 /** The gravel tier's index (visual only). */
 export const GRAVEL = 2
