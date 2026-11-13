@@ -236,9 +236,23 @@ heartbeat; production build, GTX 1650.
   they hit (Rapier's heightfield can miss rays exactly along its axis); samples kept inside the patch at
   any height. 50/50 tests.
 
+## 2026-11-13: phase 3 — the stations as real instrument packages
+
+`stations/stationModel.ts` (H4 in the audit): each station is now an ALSEP-style package —
+- the central station on a legged pallet in a gold-foil thermal blanket (crinkled-foil bump), a white
+  electronics box with radiator slats and a connector panel, its sunshield on four posts;
+- the mast with a parabolic dish and feed horn aimed at Earth;
+- a finned RTG power source on a tripod, a laser retroreflector tilted to Earth (a grid of cells), and
+  a seismometer under a foil skirt, joined by flat ribbon cables;
+- regolith settled on every upward face. Foil and dark parts keep some diffuse colour (fully metallic
+  surfaces reflect only black sky here).
+All eight stations share one merged geometry per material, drawn as instances: 5 draw calls for every
+station's model. Colliders added for the RTG, retroreflector and seismometer. The old solar panel is
+gone (ALSEP ran on its RTG). Views: `scripts/qa/stationlook.js`. 50/50 tests.
+
 ## Open
 
-- Audit phases 2–6 (AUDIT-2026-11-12.md): loading (in its own session), station detail, assets, frame
+- Audit phases 2, 4–6 (AUDIT-2026-11-12.md): loading (in its own session), assets, frame
   pacing (also: a few rocks float slightly on far massif slopes, where the terrain is drawn coarser),
   regression.
 - FPS: the turbo-drive stutter above, on a quiet machine; then integrated-graphics frame pacing (docs/AUDIT.md).

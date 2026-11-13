@@ -4,51 +4,60 @@ import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { STATIONS, type StationDef } from '../../content/stations'
-import { EARTH_DIR, SUN_DIR } from '../world/constants'
 import { groundPoint } from '../world/planet'
 import { STATION_POS, STATION_QUAT, STATION_FRAME, stationLocal } from './stationPlace'
 import { HoloAstronaut } from './HoloAstronaut'
 import { useWaypoint } from '../../systems/interaction/waypoint'
 import { useInteraction } from '../../systems/interaction/interaction'
 import { stationGlow } from './stationGlow'
+import { buildStationGeometry, createStationMaterials, STATION_FINISHES } from './stationModel'
 
 /**
- * The stations: small surface instrument packages in the manner of the Apollo surface experiments, one
- * per portfolio section. Each has a gold-foil base, a white electronics box, a solar panel turned square
- * to the Sun, a mast with a small dish aimed at Earth, and a beacon. A beam of light rises from it, seen
+ * The stations: lunar surface instrument packages in the manner of Apollo's ALSEP, one per portfolio
+ * section (the model: stationModel.ts — central station under its sunshield, antenna dish aimed at
+ * Earth, RTG, retroreflector, seismometer, cables), and a beacon on the mast. A beam of light rises from it, seen
  * from afar so it can be found, fading as the rover arrives, and a holographic astronaut guide
  * (HoloAstronaut.tsx) powers up beside it as the rover nears. Solid: the rover can't drive through it.
  * Each stands upright on the little moon in its own local frame (stationPlace.ts); the Sun and Earth are
  * where they stand over every place (the sky turns with the rover: world/skyFrame.ts).
  */
 export function Stations() {
-  const mats = useMemo(
-    () => ({
-      foil: new THREE.MeshStandardMaterial({ color: '#c5933a', metalness: 1, roughness: 0.38 }),
-      white: new THREE.MeshStandardMaterial({ color: '#e6e4de', metalness: 0, roughness: 0.5 }),
-      cells: new THREE.MeshStandardMaterial({ color: '#18213a', metalness: 0.5, roughness: 0.22 }),
-      steel: new THREE.MeshStandardMaterial({ color: '#c3c7cc', metalness: 1, roughness: 0.3 }),
-      beacon: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.85, 1).multiplyScalar(3), toneMapped: false }),
-    }),
-    [],
-  )
+  const beaconMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.85, 1).multiplyScalar(3), toneMapped: false }), [])
   return (
     <group name="stations">
+      <StationModels />
       {STATIONS.map((s, i) => (
-        <Station key={s.id} def={s} index={i} mats={mats} />
+        <Station key={s.id} def={s} index={i} beaconMat={beaconMat} />
       ))}
     </group>
   )
 }
 
-type Mats = Record<'foil' | 'white' | 'cells' | 'steel' | 'beacon', THREE.Material>
+/**
+ * Every station's instrument package (stationModel.ts): one merged geometry per material, drawn for all
+ * eight stations as instances at their places.
+ */
+function StationModels() {
+  const geos = useMemo(buildStationGeometry, [])
+  const mats = useMemo(createStationMaterials, [])
+  const set = (mesh: THREE.InstancedMesh | null) => {
+    if (!mesh) return
+    const m = new THREE.Matrix4(),
+      one = new THREE.Vector3(1, 1, 1)
+    STATIONS.forEach((_, i) => mesh.setMatrixAt(i, m.compose(STATION_POS[i], STATION_QUAT[i], one)))
+    mesh.instanceMatrix.needsUpdate = true
+    mesh.computeBoundingSphere()
+  }
+  return (
+    <>
+      {STATION_FINISHES.map((f) => (
+        <instancedMesh key={f} ref={set} args={[geos[f], mats[f], STATIONS.length]} castShadow receiveShadow />
+      ))}
+    </>
+  )
+}
 
-function Station({ def, index, mats }: { def: StationDef; index: number; mats: Mats }) {
-  // Facing: the panel square to the Sun, the dish at Earth (both fixed in the sky at the epoch).
-  const sunYaw = Math.atan2(-SUN_DIR.z, SUN_DIR.x)
-  const panelTilt = Math.asin(SUN_DIR.y) // from vertical: the Sun is 13° up, so nearly upright
-  const earthYaw = Math.atan2(-EARTH_DIR.z, EARTH_DIR.x)
-  const earthEl = Math.asin(EARTH_DIR.y)
+function Station({ def, index, beaconMat }: { def: StationDef; index: number; beaconMat: THREE.Material }) {
   const beacon = useRef<THREE.Mesh>(null)
   useFrame(({ clock }) => {
     // The beacon blinks once every 2 s, a short flash (as on a real instrument).
@@ -60,33 +69,12 @@ function Station({ def, index, mats }: { def: StationDef; index: number; mats: M
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[0.7, 0.5, 0.55]} position={[0, 0.5, 0]} />
         <CuboidCollider args={[0.08, 1.2, 0.08]} position={[-0.45, 1.2, 0.35]} />
+        {/* The RTG, the retroreflector and the seismometer (stationModel.ts). */}
+        <CuboidCollider args={[0.26, 0.33, 0.26]} position={[-1.25, 0.33, -0.55]} />
+        <CuboidCollider args={[0.26, 0.2, 0.2]} position={[0.3, 0.2, -1.25]} />
+        <CuboidCollider args={[0.3, 0.15, 0.3]} position={[1.1, 0.15, -1.05]} />
       </RigidBody>
-      {/* Base (gold foil thermal blanket) and electronics box. */}
-      <mesh material={mats.foil} position={[0, 0.12, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.3, 0.24, 1.0]} />
-      </mesh>
-      <mesh material={mats.white} position={[0.1, 0.48, -0.05]} castShadow receiveShadow>
-        <boxGeometry args={[0.72, 0.48, 0.6]} />
-      </mesh>
-      {/* Solar panel on a post, square to the Sun. */}
-      <group position={[0.35, 0.3, 0.42]} rotation={[0, sunYaw, 0]}>
-        <mesh material={mats.steel} position={[0, 0.35, 0]}>
-          <cylinderGeometry args={[0.02, 0.02, 0.7, 8]} />
-        </mesh>
-        <mesh material={mats.cells} position={[0.02, 0.75, 0]} rotation={[0, 0, panelTilt]} castShadow receiveShadow>
-          <boxGeometry args={[0.025, 0.7, 0.95]} />
-        </mesh>
-      </group>
-      {/* Mast, dish aimed at Earth, beacon. */}
-      <mesh material={mats.steel} position={[-0.45, 1.2, 0.35]} castShadow>
-        <cylinderGeometry args={[0.025, 0.03, 2.4, 10]} />
-      </mesh>
-      <group position={[-0.45, 2.25, 0.35]} rotation={[0, earthYaw, 0]}>
-        <mesh material={mats.white} rotation={[0, 0, earthEl - Math.PI / 2]} position={[0.08, 0, 0]} castShadow>
-          <cylinderGeometry args={[0.24, 0.02, 0.12, 24, 1, true]} />
-        </mesh>
-      </group>
-      <mesh ref={beacon} material={mats.beacon} position={[-0.45, 2.48, 0.35]}>
+      <mesh ref={beacon} material={beaconMat} position={[-0.45, 2.48, 0.35]}>
         <sphereGeometry args={[0.05, 12, 8]} />
       </mesh>
       <Beam id={def.id} index={index} />
