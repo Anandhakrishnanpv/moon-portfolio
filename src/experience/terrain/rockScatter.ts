@@ -144,10 +144,13 @@ function forCells(c: P3, fn: (face: number, ti: number, i: number, j: number) =>
   return true
 }
 
-export function scatter(c: P3, extraClear: [number, number, number, number][] = []): Rock[][] {
+/** The rocks round c, by mesh variant. `minD`: only tiers that can hold rocks this big (m) — the physics,
+ * the autopilot and the camera mast want only the big ones, and skip the gravel's thousands. */
+export function scatter(c: P3, extraClear: [number, number, number, number][] = [], minD = 0): Rock[][] {
   const keepClear = [...CLEARINGS, ...extraClear]
   const out: Rock[][] = Array.from({ length: TIERS.length * VARIANTS }, () => [])
   forCells(c, (face, ti, i, j) => {
+    if (TIERS[ti].dmax < minD) return
     const r = TIERS[ti].radius
     for (const rock of cellRocks(face, ti, i, j)) {
       if (Math.hypot(rock.x - c.x, rock.y - c.y, rock.z - c.z) > r) continue

@@ -195,6 +195,7 @@ body.is-holo .playhint {
 .holo3d__slot,
 .holo3d__cta {
   opacity: var(--flk, 1);
+  animation: holo-wander 2.3s ease-in-out infinite alternate; /* the emitter's slow wander */
 }
 .holo3d__slot {
   width: 1146px;
@@ -883,6 +884,17 @@ body.is-holo .playhint {
 @keyframes holo-breathe {
   50% {
     translate: 0 -3px;
+  }
+}
+@keyframes holo-wander {
+  0% {
+    filter: brightness(0.93);
+  }
+  60% {
+    filter: brightness(1);
+  }
+  100% {
+    filter: brightness(0.96);
   }
 }
 @keyframes holo-nudge {

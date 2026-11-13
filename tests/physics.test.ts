@@ -15,7 +15,7 @@ describe('physics ground', () => {
     ['on top', chartPoint(13, -21)],
     ['a third of the way round', chartPoint(450, -100)],
     // (on a massif's slope, ~20 m up: heightfield.ts MASSIFS)
-    ['on a massif slope', chartPoint(320, -25)],
+    ['on a massif slope', chartPoint(330, 265)],
   ] as const)
     it(`matches the drawn terrain ${name}: a ray toward the centre hits the ground within a few cm`, () => {
       const world = new RAPIER.World({ x: 0, y: 0, z: 0 })

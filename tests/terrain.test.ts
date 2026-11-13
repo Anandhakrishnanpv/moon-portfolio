@@ -152,3 +152,27 @@ describe('sky geometry', () => {
     expect(SUN_DIR.x).toBeGreaterThan(0.9)
   })
 })
+
+describe('massifs', async () => {
+  const { MASSIF_SITES } = await import('../src/experience/terrain/heightfield')
+  const { SUN_DIR } = await import('../src/experience/world/constants')
+  const { STATIONS } = await import('../src/content/stations')
+  // The Sun stands 13° up, almost due east: a massif's shadow runs ~300 m west. None may reach a station
+  // (a station in a mountain's shadow went dark: 2026-11-13).
+  it('cast no shadow on any station, and stand clear of them', () => {
+    const sl = Math.hypot(SUN_DIR.x, SUN_DIR.z),
+      ux = SUN_DIR.x / sl,
+      uz = SUN_DIR.z / sl
+    const tanE = Math.tan(Math.asin(SUN_DIR.y))
+    for (const m of MASSIF_SITES)
+      for (const st of STATIONS) {
+        const dx = m.x - st.x,
+          dz = m.z - st.z
+        const along = dx * ux + dz * uz,
+          across = Math.abs(dx * uz - dz * ux)
+        const shaded = along > 0 && along < m.h / tanE + m.r && across < m.r * 1.15
+        expect(shaded, `massif at ${m.x},${m.z} shades ${st.id}`).toBe(false)
+        expect(Math.hypot(dx, dz), `massif at ${m.x},${m.z} too near ${st.id}`).toBeGreaterThan(m.r + 25)
+      }
+  })
+})

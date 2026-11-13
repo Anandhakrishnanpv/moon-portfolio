@@ -342,13 +342,17 @@ function groundAtDir(dx: number, dy: number, dz: number, minFeature: number): nu
 // 32–45 m high and 200–260 m across, their slopes ~25–30° at the steepest, softened summits, long gentle
 // shoulders, and broad spurs and gullies worn into them. On a moon this small the horizon is ~30 m
 // away from the rover, so only mountains this size, this close, rise above it. Placed (chart metres, as
-// the stations) clear of every station, the routes between them and the driving tests' sites.
-const MASSIFS = [
-  { x: 320, z: 40, r: 130, h: 42 },
+// the stations) clear of every station, the routes between them and the driving tests' sites — and out
+// of the Sun's way: it stands 13° up, almost due east, so a 42 m massif's shadow runs ~300 m west, and
+// none may fall on a station.
+/** The massifs' sites: chart metres, foot radius r and height h (m). */
+export const MASSIF_SITES = [
+  { x: 330, z: 330, r: 130, h: 42 },
   { x: -300, z: -200, r: 130, h: 45 },
-  { x: 50, z: -235, r: 100, h: 32 },
+  { x: 90, z: -260, r: 100, h: 32 },
   { x: -60, z: 300, r: 130, h: 42 },
-].map((m, i) => {
+]
+const MASSIFS = MASSIF_SITES.map((m, i) => {
   const d = chartDir(m.x, m.z)
   return { d, r: m.r, h: m.h, seed: 61 + i * 7, cosR: Math.cos(m.r / PLANET_R) }
 })

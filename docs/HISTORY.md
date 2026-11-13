@@ -250,6 +250,26 @@ All eight stations share one merged geometry per material, drawn as instances: 5
 station's model. Colliders added for the RTG, retroreflector and seismometer. The old solar panel is
 gone (ALSEP ran on its RTG). Views: `scripts/qa/stationlook.js`. 50/50 tests.
 
+## 2026-11-13 (later): phase 5 — frame pacing
+
+- The stutter benchmark (`scripts/qa/stutter.js`) now really drives: it waits for the opening to hand
+  over (new `<body data-stage>`; a single Space press often didn't skip it, so the rover never moved),
+  turns away from the lander and weaves; it reads the heap every 30th frame (every frame cost ~10% of
+  the main thread). The physics step is now marked in the dev timeline (`markSince('step')`).
+- Measured (GTX 1650, 1080p, 15 s turbo, shared machine): GPU ~4–7 ms a frame; the physics step
+  0–3 ms, rendering 4–10 ms of CPU, a rock scatter 7–8 ms at a cell change. The remaining long frames
+  (8–42 over 50 ms in 15 s, run to run) are not game code: the page waits on the GPU or compositor,
+  which other sessions' browser tests were sharing. Shadows add some (A/B: with them 21–42 frames over
+  50 ms, without 8–14).
+- The autopilot's route planning, the physics patch and the camera mast's boulder search only want rocks
+  ≥ 0.35 m: `scatter(…, minD)` now skips the tiers that can't hold them (the gravel's thousands).
+- Far rocks sink a little deeper with distance (the terrain is drawn coarser there): no more dark dashes
+  floating on the massifs' slopes.
+- The hologram panel's slow brightness wander is a CSS animation; script only switches the brief
+  drop-outs (it set a style every frame).
+- Massifs moved out of the Sun's way (it's 13° up, almost due east: a 42 m massif's shadow runs ~300 m
+  west): none may shade a station, now a test. 51/51 tests.
+
 ## Open
 
 - Audit phases 2, 4–6 (AUDIT-2026-11-12.md): loading (in its own session), assets, frame

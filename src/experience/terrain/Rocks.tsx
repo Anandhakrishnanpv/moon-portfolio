@@ -167,6 +167,10 @@ export function Rocks({ center, keepClear = [] }: { center: [number, number, num
         q.setFromEuler(r.rot).premultiply(qUp.setFromUnitVectors(Y, r.up))
         s.set(r.d, r.d * r.flat, r.d * (0.75 + 0.25 * r.tone))
         p.set(r.x, r.y, r.z)
+        // Far off, the terrain is drawn coarser than the ground the rocks are set on (most on the massifs'
+        // slopes): sink them a little deeper with distance, so none floats as a dark dash on the hills.
+        const far = Math.min(1, Math.max(0, (Math.hypot(r.x - cx, r.y - cy, r.z - cz) - 40) / 100))
+        if (far > 0) p.addScaledVector(r.up, -far * Math.min(0.5, 0.18 * r.d + 0.1))
         mesh.setMatrixAt(i, m.compose(p, q, s))
         mesh.setColorAt(i, c.setScalar(0.85 + 0.3 * r.tone))
       })
@@ -178,7 +182,7 @@ export function Rocks({ center, keepClear = [] }: { center: [number, number, num
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
       mesh.computeBoundingSphere()
     })
-  }, [rocks])
+  }, [rocks, cx, cy, cz])
 
   // Fixed capacity per mesh, so moving on only rewrites instances (re-creating meshes stuttered).
   return (

@@ -180,6 +180,7 @@ export function StationHologram() {
   const openIdx = STATIONS.findIndex((s) => s.id === open)
   const [shown, setShown] = useState(-1)
   const time = useRef({ on: 0, off: -1, glitchAt: 4, glitchEnd: 0 })
+  const lastGlitch = useRef(0)
   const root = useRef<THREE.Group>(null)
   const light = useRef<THREE.PointLight>(null)
   const globe = useRef<THREE.Mesh>(null)
@@ -329,10 +330,15 @@ export function StationHologram() {
       l.intensity = LIGHT_POWER * Math.max(pad * 0.35, grow) * flk
     }
     // The panel on screen flickers with the emitter (StationUI.tsx reads these).
-    for (const el of [useHoloSlots.getState().main, useHoloSlots.getState().cta]) {
-      if (!el) continue
-      el.style.setProperty('--flk', flk.toFixed(3))
-      el.classList.toggle('is-glitch', glitch > 0)
+    // (Only the drop-outs reach the page: the slow wander of its brightness is a CSS animation, so the
+    // panel's styles aren't recomputed every frame.)
+    if (glitch !== lastGlitch.current) {
+      lastGlitch.current = glitch
+      for (const el of [useHoloSlots.getState().main, useHoloSlots.getState().cta]) {
+        if (!el) continue
+        el.style.setProperty('--flk', glitch ? flk.toFixed(3) : '1')
+        el.classList.toggle('is-glitch', glitch > 0)
+      }
     }
   })
 

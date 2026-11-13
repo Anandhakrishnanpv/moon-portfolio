@@ -36,3 +36,10 @@ export const useReveal = create<Reveal>((set) => ({
   compiled: false,
   setCompiled: () => set({ compiled: true }),
 }))
+
+// The opening's stage on the page (`<body data-stage>`): for styles and for automated checks, which
+// can't reach the store in a production build.
+if (typeof document !== 'undefined') {
+  document.body.dataset.stage = useReveal.getState().stage
+  useReveal.subscribe((s) => (document.body.dataset.stage = s.stage))
+}

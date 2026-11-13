@@ -82,7 +82,7 @@ export function patchData(p: P3, rocks = true): PatchData {
   const half = PATCH_SIZE / 2
   const list: number[] = []
   const v = new THREE.Vector3()
-  for (const r of rocks ? scatter(c, []).flat() : []) {
+  for (const r of rocks ? scatter(c, [], ROCK_MIN).flat() : []) {
     if (r.d < ROCK_MIN) continue
     v.set(r.x, r.y, r.z).sub(c)
     if (Math.abs(v.dot(f.east)) > half || Math.abs(v.dot(f.south)) > half) continue

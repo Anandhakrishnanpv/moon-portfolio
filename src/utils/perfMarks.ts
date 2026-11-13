@@ -14,3 +14,10 @@ export function timed<T>(name: string, fn: () => T): T {
   if (marks.length > 5000) marks.splice(0, 2500)
   return r
 }
+
+/** Records a span that started at `t0` (performance.now()) and ends now. */
+export function markSince(name: string, t0: number) {
+  if (!import.meta.env.DEV) return
+  marks.push({ t: t0, name, ms: performance.now() - t0 })
+  if (marks.length > 5000) marks.splice(0, 2500)
+}

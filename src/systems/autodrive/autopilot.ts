@@ -108,7 +108,7 @@ function rise(p: THREE.Vector3, f: Frame, at: THREE.Vector3) {
 /** The cheapest heading offset (rad) from `dir` at world point p — ground slope and boulders along 20 m
  * ahead — and whether boulders are close in front. */
 function plan(p: THREE.Vector3, f: Frame, dir: number) {
-  const rocks = scatter(p)
+  const rocks = scatter(p, [], 0.35)
     .flat()
     .filter((r) => r.d >= 0.35 && Math.hypot(r.x - p.x, r.y - p.y, r.z - p.z) < 24)
   let best = 0,

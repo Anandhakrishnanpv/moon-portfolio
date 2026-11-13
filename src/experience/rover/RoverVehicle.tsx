@@ -24,6 +24,7 @@ import { STATION_POS } from '../stations/stationPlace'
 import { roverDust } from './roverMaterials'
 import { updateRoverAudio } from '../../systems/audio/roverAudio'
 import { updateHaptics } from '../../systems/input/haptics'
+import { markSince } from '../../utils/perfMarks'
 
 import type { RoverPose } from './pose'
 export type { RoverPose }
@@ -91,7 +92,9 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     return () => void delete w.__rover
   }, [rig, pose, animator, wheelState])
 
+  const stepT0 = useRef(0)
   useBeforePhysicsStep((w) => {
+    if (import.meta.env.DEV) stepT0.current = performance.now() // (the step's span: perfMarks, QA)
     const b = body.current
     if (!rig || !b || !b.isValid() || !ground.current) return
     let s = sim.current
@@ -141,6 +144,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   // smoothly moving body: the wheel jitter.
   const [wc, wa, wb, wDown, wFwd] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const, [])
   useAfterPhysicsStep(() => {
+    if (import.meta.env.DEV) markSince('step', stepT0.current) // (the drive and Rapier's step)
     const s = sim.current
     if (!s) return
     const ws = wheelState

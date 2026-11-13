@@ -68,7 +68,7 @@ export class RigAnimator {
     const key = `${c.x},${c.y},${c.z}`
     if (key !== this.cell) {
       this.cell = key
-      this.boulders = scatter(c, [])
+      this.boulders = scatter(c, [], POI_MIN)
         .flat()
         .filter((r) => r.d >= POI_MIN && Math.hypot(r.x - c.x, r.y - c.y, r.z - c.z) < 60)
         .map((r) => ({ key: `${r.x.toFixed(2)},${r.y.toFixed(2)},${r.z.toFixed(2)}`, at: new THREE.Vector3(r.x, r.y, r.z) }))

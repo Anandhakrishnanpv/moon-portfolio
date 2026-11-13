@@ -6,8 +6,8 @@ await sleep(5000)
 const { chartPoint, frameAt } = await import('/src/experience/world/planet.ts')
 const R = window.__rover, C = window.__cam
 const views = [
-  ['experience-to-east', [178, 91], [320, 40]],
-  ['certifications-to-south', [256, -167], [50, -235]],
+  ['experience-to-northeast', [178, 91], [330, 330]],
+  ['certifications-to-southwest', [256, -167], [90, -260]],
   ['contact-to-southwest', [-250, 30], [-300, -200]],
   ['education-to-north', [-79, 131], [-60, 300]],
 ]
