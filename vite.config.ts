@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   server: { port: 5210, strictPort: true },
-  build: { target: 'es2022', sourcemap: true, chunkSizeWarningLimit: 2000 },
+  // (source maps 'hidden': written for debugging, not linked from the shipped files)
+  build: { target: 'es2022', sourcemap: 'hidden', chunkSizeWarningLimit: 3600 },
   worker: { format: 'es' },
 })

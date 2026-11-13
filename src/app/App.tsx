@@ -1,107 +1,39 @@
-import { Canvas } from '@react-three/fiber'
-import { Perf } from 'r3f-perf'
-import * as THREE from 'three'
-import { Experience } from '../experience/Experience'
-import { Loader } from '../components/Loader'
+import { lazy, Suspense } from 'react'
 import { StartScreen } from '../components/StartScreen'
-import { Hud } from '../components/Hud'
-import { Compass } from '../components/Compass'
-import { MuteButton } from '../components/MuteButton'
-import { Letterbox } from '../components/Letterbox'
-import { WaypointHud } from '../components/WaypointHud'
-import { DevDashboard } from '../components/DevDashboard'
-import { dashTarget } from './devStats'
-import { InteractionPrompt, StationPanel } from '../components/StationUI'
-import { PRESETS, useSettings } from '../stores/settings'
-import { flag } from '../stores/profileFlags'
-import { RenderPipeline } from './RenderPipeline'
-import { GPU } from './gpu'
-import { attachMouse } from '../systems/input/mouse'
-import { useReveal } from '../stores/reveal'
-import { useInteraction } from '../systems/interaction/interaction'
-import { FallbackPage, WorldBoundary } from './fallback'
-import { useFallback, watchContext } from './fallbackState'
-import { TouchControls } from '../components/TouchControls'
+import { FallbackPage } from './fallback'
+import { useFallback } from './fallbackState'
 
 /**
- * The pixel budget: the drawing buffer never exceeds ~2560×1440 on a dedicated GPU or ~1920×1080 on
- * integrated graphics (1440×810 there), whatever the screen (the browser scales it up). High-DPI laptops otherwise ask for
- * up to 4× the pixels, and several costs scale with the full buffer every frame.
+ * The application shell: the start page, and the game (Game.tsx: the 3D world and everything over it)
+ * as a separate chunk. The game's download starts as soon as the shell renders, so it arrives while the
+ * start page plays; the start page itself needs none of the 3D libraries and shows at once.
+ * Where the 3D world can't run, the portfolio page instead (fallback.tsx).
  */
-const PX_OVERRIDE = typeof location === 'undefined' ? 0 : Number(new URLSearchParams(location.search).get('px')) // (testing: ?px=2073600)
-const MAX_PIXELS = PX_OVERRIDE > 0 ? PX_OVERRIDE : GPU.dedicated ? 2560 * 1440 : 1440 * 810
-const MAX_DPR =
-  typeof window === 'undefined' ? 1 : Math.max(0.75, Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / Math.max(1, innerWidth * innerHeight))))
-/** MSAA only when the buffer is around 1080p or less: above that the pixel density already smooths edges. */
-const BUFFER_PIXELS = typeof window === 'undefined' ? 0 : innerWidth * innerHeight * MAX_DPR * MAX_DPR
-const MSAA_OK = BUFFER_PIXELS <= 1920 * 1200 * 1.1
+const Game = lazy(() => import('./Game'))
 
-/**
- * The application shell: one WebGL canvas, rendered by app/RenderPipeline.tsx (dynamic resolution,
- * sharpening, ACES tone mapping, sRGB output), and the HTML overlay above it. The canvas itself never
- * changes resolution after start: resizing it stalls the GPU.
- *
- * Depth: a plain 24-bit depth buffer with the near plane at 0.25 m. A logarithmic depth buffer would be
- * more precise but writes depth per fragment, which switches off the GPU's early depth test: 30% slower
- * on the reference GPU (docs/PERFORMANCE.md). Reversed-Z renders nothing on three r171 here. The near
- * plane gives a depth step of z²/(near·2²⁴): ~2 mm at 100 m, ~24 cm at 1 km. The far terrain never overlaps itself and
- * the sky is drawn first, so the coarser precision far away doesn't show.
- */
 export function App() {
-  const debug = useSettings((s) => s.debug)
-  const quality = useSettings((s) => s.quality)
-  const worldLoad = useReveal((s) => s.worldLoad)
   const fallback = useFallback((s) => s.reason)
   // No 3D world here: the portfolio as a page (it's already in index.html), and a notice.
   if (fallback) return <FallbackPage reason={fallback} />
   return (
     <>
-      {worldLoad && (
-        <WorldBoundary>
-        <Canvas
-          key={quality}
-          onCreated={({ gl, scene }) => {
-            if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene }) // (QA scripts: renderer stats, scene)
-            // Shader error checks only in development: in production they made the browser wait for each
-            // shader to finish compiling, one at a time (getProgramInfoLog: ~7 s of loading on Direct3D).
-            gl.debug.checkShaderErrors = import.meta.env.DEV
-            dashTarget.gl = gl
-            dashTarget.scene = scene
-            // Clicking the game captures the mouse (look, aim, fire) once the world is handed over.
-            attachMouse(gl.domElement, () => useReveal.getState().stage === 'done' && !useInteraction.getState().open)
-            watchContext(gl.domElement)
-          }}
-          // Real-time shadows on dedicated GPUs; integrated graphics use the terrain's baked shadows and a
-          // contact shadow under the rover (the shadow pass and sampling were a large share of their frame).
-          shadows={flag('noshadow') || !GPU.dedicated ? false : { type: THREE.PCFShadowMap }}
-          dpr={flag('dpr1') ? 1 : MAX_DPR}
-          gl={{
-            antialias: false, // (anti-aliasing happens in the render pipeline's own buffer)
-            logarithmicDepthBuffer: flag('logdepth'),
-            powerPreference: 'high-performance',
-            toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.2,
-          }}
-          camera={{ fov: 62, near: 0.25, far: 30000, position: [6, 2, 6] }}
-        >
-          <Experience />
-          {/* Renders every frame: stall-free dynamic resolution, sharpened upscale, quality fallback. */}
-          <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : 0.9} sharpen={GPU.dedicated} />
-          {debug && !flag('noperf') && <Perf position="top-left" minimal={false} showGraph />}
-        </Canvas>
-        </WorldBoundary>
-      )}
-      <TouchControls />
-      <Letterbox />
-      <DevDashboard />
-      <Hud />
-      <Compass />
-      <WaypointHud />
-      <MuteButton />
-      <InteractionPrompt />
-      <StationPanel />
-      <Loader />
+      {/* (until the game's chunk has arrived: the loader's look, so PLAY pressed early shows loading) */}
+      <Suspense fallback={<LoaderPlaceholder />}>
+        <Game />
+      </Suspense>
       <StartScreen />
     </>
+  )
+}
+
+function LoaderPlaceholder() {
+  return (
+    <div className="loader" aria-hidden="true">
+      <p className="loader__label">MOON_POTO</p>
+      <div className="loader__bar">
+        <i style={{ width: '4%' }} />
+      </div>
+      <p className="loader__stage">Loading the moon</p>
+    </div>
   )
 }

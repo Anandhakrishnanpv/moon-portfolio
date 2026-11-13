@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { timed } from '../../utils/perfMarks'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { holoLight } from '../stations/holoAnchor'
 import { EARTH_DIR, SKY, SUN_DIR } from './constants'
 import { LOOK } from './look'
 import { skyFrame, updateSkyFrame } from './skyFrame'
@@ -114,6 +115,8 @@ void main() {
   return (
     <>
       <primitive object={target} />
+      {/* The station hologram's light: dark until a panel opens (stations/holoAnchor.ts). */}
+      <primitive object={holoLight} />
       <directionalLight
         ref={sun}
         target={target}

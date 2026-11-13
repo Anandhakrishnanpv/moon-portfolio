@@ -97,6 +97,15 @@ export function clearHologram() {
 }
 
 /**
+ * The hologram's own light on the scene (cyan, at the panel's heart). It exists from the start, dark,
+ * and is added to the scene with the rest of the lighting (world/Lighting.tsx), not with the hologram:
+ * the hologram mounts later (it waits for a texture), and a light appearing after the shaders were
+ * warmed up changed every lit material's program — terrain, rocks and the rest all compiled twice, the
+ * second time mid-opening. StationHologram drives its position and intensity.
+ */
+export const holoLight = new THREE.PointLight(new THREE.Color(0.32, 0.8, 1.0), 0, 16, 2)
+
+/**
  * The projector's state, shared by the 3D hologram and the panel on screen (StationUI.tsx), written by
  * StationHologram every frame: `power` 0…1 (powering up, or down), `flicker` the emitter's output now
  * (~0.85…1, a slow wander with brief dips), `glitch` > 0 during a signal drop-out.

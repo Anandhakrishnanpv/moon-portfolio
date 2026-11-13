@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
 import { PortfolioDocument } from './content/PortfolioDocument'
+import './styles/fonts'
 import './styles/global.css'
 import './styles/portfolio.css'
 

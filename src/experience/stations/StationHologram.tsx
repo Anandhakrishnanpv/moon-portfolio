@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { STATIONS } from '../../content/stations'
 import { useInteraction } from '../../systems/interaction/interaction'
 import { view } from '../../systems/interaction/view'
-import { clearHologram, ensureHologram, holoAnchor, holoSignal, useHoloSlots } from './holoAnchor'
+import { clearHologram, ensureHologram, holoAnchor, holoLight, holoSignal, useHoloSlots } from './holoAnchor'
 
 /**
  * A station's hologram, projected into the world while its panel is open: a showcase in the manner of a
@@ -182,7 +182,6 @@ export function StationHologram() {
   const time = useRef({ on: 0, off: -1, glitchAt: 4, glitchEnd: 0 })
   const lastGlitch = useRef(0)
   const root = useRef<THREE.Group>(null)
-  const light = useRef<THREE.PointLight>(null)
   const globe = useRef<THREE.Mesh>(null)
   const orbits = useRef<THREE.Group>(null)
   const sats = useRef<THREE.Mesh[]>([])
@@ -265,7 +264,7 @@ export function StationHologram() {
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
     const tm = time.current
-    const l = light.current
+    const l = holoLight
     if (shown < 0) {
       holoSignal.power = 0
       if (l) l.intensity = 0
@@ -344,8 +343,6 @@ export function StationHologram() {
 
   return (
     <>
-      {/* The hologram's light on the scene (always present, dark when off: no shader rebuild on opening). */}
-      <pointLight ref={light} color={CYAN} intensity={0} distance={16} decay={2} />
       {shown >= 0 && (
         <group ref={root}>
           {/* The projector pad: a dark metal plinth, its top a lens and rings of light. */}

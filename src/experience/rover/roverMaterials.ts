@@ -56,7 +56,6 @@ export function createRoverMaterials(groundY: number, scale: number): Record<Fin
       metalness: s.metalness,
       envMapIntensity: 1,
     })
-    const visor = finish === 'helmet'
     const tyre = finish === 'tyre'
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uDust = { value: s.dust }
@@ -65,22 +64,24 @@ export function createRoverMaterials(groundY: number, scale: number): Record<Fin
       shader.uniforms.uLow = { value: s.low }
       shader.uniforms.uScale = { value: scale }
       shader.uniforms.uGround = { value: groundY }
+      shader.uniforms.uTyre = { value: tyre ? 1 : 0 }
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
-          `#include <common>\nvarying vec3 vObj;\nvarying vec3 vObjN;\nvarying vec3 vObjM;${visor ? '\nattribute float aVisor;\nvarying float vVisor;' : ''}`,
+          `#include <common>\nvarying vec3 vObj;\nvarying vec3 vObjN;\nvarying vec3 vObjM;\nattribute float aVisor;\nvarying float vVisor;`,
         )
         // (vObjM: the part's own coordinates in true metres — each part is stored normalised at its own scale)
         .replace(
           '#include <begin_vertex>',
-          `#include <begin_vertex>\nvObj = position;\nvObjN = normal;\nvObjM = position * length(modelMatrix[0].xyz);${visor ? '\nvVisor = aVisor;' : ''}`,
+          `#include <begin_vertex>\nvObj = position;\nvObjN = normal;\nvObjM = position * length(modelMatrix[0].xyz);\nvVisor = aVisor; // (0 on every part but the helmet: an absent attribute reads 0)`,
         )
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
           `#include <common>
-varying vec3 vObj; varying vec3 vObjN; varying vec3 vObjM;${visor ? '\nvarying float vVisor;' : ''}
-uniform float uDust, uLow, uScale, uGround, uDustLevel;
+varying vec3 vObj; varying vec3 vObjN; varying vec3 vObjM;
+varying float vVisor;
+uniform float uDust, uLow, uScale, uGround, uDustLevel, uTyre;
 ${NOISE_GLSL}
 ${TNOISE_GLSL}
 ${REVEAL_GLSL}
@@ -106,20 +107,15 @@ vec3 dustCol = vec3(0.30, 0.295, 0.285);`,
         .replace(
           '#include <metalnessmap_fragment>',
           `#include <metalnessmap_fragment>
-${
-  visor
-    ? `// The gold-coated sun visor: a thin gold film, mirror-smooth.
+// The gold-coated sun visor: a thin gold film, mirror-smooth (vVisor is 0 off the helmet's visor).
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.62, 0.24), vVisor);
 metalnessFactor = mix(metalnessFactor, 1.0, vVisor);
-roughnessFactor = mix(roughnessFactor, 0.05, vVisor);`
-    : ''
-}
-${
-  tyre
-    ? `// The tyres: woven steel wire, as on the Apollo rover's wheels — two diagonal sets of bright wires over
+roughnessFactor = mix(roughnessFactor, 0.05, vVisor);
+// The tyres: woven steel wire, as on the Apollo rover's wheels — two diagonal sets of bright wires over
 // dark gaps, in the tyre's own space (so the weave turns with the wheel), ~2.5 cm pitch. It fades to its
-// average where the pattern would be finer than the pixels (no shimmer at a distance).
-{
+// average where the pattern would be finer than the pixels (no shimmer at a distance). Only on the tyre
+// finish (uTyre: a per-material uniform, so every finish shares one program).
+if (uTyre > 0.5) {
   vec3 wq = vObjM * 40.0;
   vec3 wn = pow(abs(nObj), vec3(4.0)); wn /= (wn.x + wn.y + wn.z);
   vec2 uvs[3]; uvs[0] = wq.yz; uvs[1] = wq.xz; uvs[2] = wq.xy;
@@ -131,8 +127,7 @@ ${
   float far = smoothstep(0.35, 0.8, length(fwidth(wq)));
   wire = mix(wire, 0.5, far);
   diffuseColor.rgb *= mix(0.42, 1.3, wire);
-  roughnessFactor = mix(0.78, 0.32, wire);}`
-    : ''
+  roughnessFactor = mix(0.78, 0.32, wire);
 }
 diffuseColor.rgb = mix(diffuseColor.rgb, dustCol, dust);
 metalnessFactor = mix(metalnessFactor, 0.0, dust);
@@ -155,7 +150,9 @@ if (uRevealOn > 0.5) {
 }`,
         )
     }
-    m.customProgramCacheKey = () => `rover-${finish}-v8`
+    // One program for every finish (they differ only in uniforms): 11 programs were compiled before, one
+    // per finish, a large share of the loading stall on Direct3D.
+    m.customProgramCacheKey = () => 'rover-v9'
     out[finish] = m
   }
   return out

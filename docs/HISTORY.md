@@ -270,9 +270,42 @@ gone (ALSEP ran on its RTG). Views: `scripts/qa/stationlook.js`. 50/50 tests.
 - Massifs moved out of the Sun's way (it's 13° up, almost due east: a 42 m massif's shadow runs ~300 m
   west): none may shade a station, now a test. 51/51 tests.
 
+## 2026-11-13: phase 2 finished — faster loading
+
+Measured on the production build, the baseline (5548a10) and this version served side by side and run
+alternately (`scripts/qa/loading.js`, `scripts/qa/stalls.js`: start page included, GTX 1650, 1080p; the
+machine was busy with other work, so single runs vary a lot — ranges and medians below).
+- Shader programs 37 → 24 (counted in development):
+  - the rover's 11 finishes now share one program (`rover/roverMaterials.ts`: the tyre weave behind a
+    per-material uniform, the visor weight read from an attribute that is 0 off the visor; the look is
+    unchanged, compared in close-ups);
+  - the hologram's light was created after the shader warm-up (it mounts with the hologram, later), so
+    every lit material — terrain, rocks, the plain standard ones — compiled a second time, mid-opening.
+    The light now exists from the start, dark, with the rest of the lighting (`stations/holoAnchor.ts`
+    `holoLight`, added in `world/Lighting.tsx`).
+- Code split (`app/App.tsx` → `app/Game.tsx`): the start page and the shell are 81 kB of JavaScript
+  (gzipped); the game (3D world, HUD, panels, touch controls, loader) is its own chunk, downloaded while
+  the start page plays; `r3f-perf` is its own chunk, loaded only when debugging. Before: one 1.33 MB chunk
+  before anything showed.
+- Fonts self-hosted (`styles/fonts.ts`, @fontsource: latin subsets of the same weights as before, so the
+  type renders the same); the start page's title font is preloaded (written in by
+  `scripts/prerender.mjs`). No request to Google any more.
+- Source maps are still written, but no longer linked from the shipped files (`sourcemap: 'hidden'`).
+- Rapier's start-up warning comes from inside `@react-three/rapier` / Rapier's own wrapper, not from our
+  code: left as is.
+- Results (baseline → now): first contentful paint 0.83–2.7 s → 0.60–0.72 s; playable after pressing PLAY
+  9.1–25 s (median 9.5) → 6.5–11.5 s (median 7.2); playable from opening the page median 14.6 → 12.2 s.
+  Main-thread time waiting on shader compiles while loading (profiled) ≈7.0 → ≈4.9 s. The longest single
+  stall behind the start page was too noisy to compare (both 5–17 s on this busy machine).
+- Checked: 49/49 tests, typecheck, lint; `scripts/qa/phase1.js` (touch, no-WebGL page); the start page
+  identical in screenshots; the station hologram and its light.
+- Left: the remaining ≈5 s of compiling (Direct3D, 24 programs; Chrome caches compiled shaders, so return
+  visits should be faster — not measured); the hologram's 7 small shaders still compile on the first
+  opening of a station (as before).
+
 ## Open
 
-- Audit phases 2, 4–6 (AUDIT-2026-11-12.md): loading (in its own session), assets, frame
+- Audit phases 4–6 (AUDIT-2026-11-12.md): assets, frame
   pacing (also: a few rocks float slightly on far massif slopes, where the terrain is drawn coarser),
   regression.
 - FPS: the turbo-drive stutter above, on a quiet machine; then integrated-graphics frame pacing (docs/AUDIT.md).

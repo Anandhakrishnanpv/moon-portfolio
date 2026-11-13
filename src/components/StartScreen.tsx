@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { useProgress } from '@react-three/drei'
 import { useReveal } from '../stores/reveal'
 import { useWorld } from '../stores/world'
 import { useMusic } from '../systems/audio/music'
@@ -40,7 +39,8 @@ export function StartScreen() {
   const skippedAt = useRef(0)
   const buttonRef = useRef<HTMLButtonElement>(null)
 
-  const { progress, active } = useProgress()
+  const progress = useWorld((s) => s.assetProgress)
+  const active = useWorld((s) => s.assetsActive)
   const terrain = useWorld((s) => s.terrainProgress)
   const loaded = !active && terrain > 0.98
   const pct = Math.round((progress / 100) * 40 + terrain * 60)
