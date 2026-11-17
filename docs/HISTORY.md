@@ -303,6 +303,18 @@ machine was busy with other work, so single runs vary a lot — ranges and media
   visits should be faster — not measured); the hologram's 7 small shaders still compile on the first
   opening of a station (as before).
 
+## 2026-11-17: phases 4 and 6 — audit closed; final report
+
+- Phase 2's branch merged (fast-forward). Combined: 51/51 tests, typecheck, lint, build.
+- Phase 4: the rover draws 40 meshes (its 97 parts are merged at load), not 97; merging further would
+  rewrite its materials for ~27 of ~125 draw calls, so left. KTX2 for the lander not done: no encoder
+  here, and UASTC would add several MB of download (ETC1S would blur it); its ~67 MB of GPU memory
+  causes no frame-rate problem.
+- Phase 6: every QA script re-run on the merged code; final measurements and the report:
+  [REPORT-2026-11-17.md](REPORT-2026-11-17.md). Production: first paint 0.44–0.48 s, playable 5.4–5.5 s
+  after PLAY; turbo drive 86–89 FPS, 0–1 frames over 50 ms in 15 s; GPU 3.2–3.6 ms a frame on ground
+  views at 1080p.
+
 ## Open
 
 - Audit phases 4–6 (AUDIT-2026-11-12.md): assets, frame
