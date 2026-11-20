@@ -101,10 +101,7 @@
 /* The HUD on touch: keyboard hints and the key prompt give way to the touch controls; the speed sits at
    the bottom centre, clear of the stick and the buttons. */
 body.is-touch .hud__keys,
-body.is-touch .prompt,
-body.is-touch .waypoint__key,
-body.is-touch .waypoint__hint:not(.waypoint__hint--touch),
-body:not(.is-touch) .waypoint__hint--touch {
+body.is-touch .prompt {
   display: none;
 }
 body.is-touch .hud {

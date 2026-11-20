@@ -42,10 +42,12 @@ export function InteractionSystem({ pose }: { pose: React.RefObject<RoverPose> }
       const near = useInteraction.getState().nearby
       if (near) useWaypoint.getState().reach(near)
     }
-    // For the compass: the camera's heading and where the rover is.
+    // For the HUD: the camera's and the rover's headings, and where the rover is.
     camera.getWorldDirection(fwd.current)
     const f = p.frame
     view.heading = ((Math.atan2(fwd.current.dot(f.east), -fwd.current.dot(f.south)) * 180) / Math.PI + 360) % 360
+    // (the rover's heading is counter-clockwise from east, in radians; the HUD's are bearings)
+    view.roverHeading = (((90 - (p.heading * 180) / Math.PI) % 360) + 360) % 360
     view.pos.copy(p.position)
     view.frame.up.copy(f.up)
     view.frame.east.copy(f.east)

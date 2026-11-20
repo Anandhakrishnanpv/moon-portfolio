@@ -5,10 +5,9 @@ import * as THREE from 'three'
 import { Experience } from '../experience/Experience'
 import { Loader } from '../components/Loader'
 import { Hud } from '../components/Hud'
-import { Compass } from '../components/Compass'
+import { Minimap, Objective } from '../components/Minimap'
 import { MuteButton } from '../components/MuteButton'
 import { Letterbox } from '../components/Letterbox'
-import { WaypointHud } from '../components/WaypointHud'
 import { DevDashboard } from '../components/DevDashboard'
 import { dashTarget } from './devStats'
 import { InteractionPrompt, StationPanel } from '../components/StationUI'
@@ -102,8 +101,8 @@ export default function Game() {
       <Letterbox />
       <DevDashboard />
       <Hud />
-      <Compass />
-      <WaypointHud />
+      <Minimap />
+      <Objective />
       <MuteButton />
       <InteractionPrompt />
       <StationPanel />

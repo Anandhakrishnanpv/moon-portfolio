@@ -1,0 +1,200 @@
+import { useEffect, useRef } from 'react'
+import { STATIONS } from '../content/stations'
+import { STATION_POS } from '../experience/stations/stationPlace'
+import { useWaypoint } from '../systems/interaction/waypoint'
+import { useInteraction } from '../systems/interaction/interaction'
+import { formatDistance, view } from '../systems/interaction/view'
+import { arcDistance } from '../experience/world/planet'
+import { useReveal } from '../stores/reveal'
+import { HALF, minimap, step } from '../systems/hud/minimapBake'
+import '../styles/hud.css'
+
+/**
+ * The minimap (bottom left; top left on touch screens): a relief map of the ground round the rover
+ * (systems/hud/minimapBake.ts) turned so the camera's view is up, the rover an arrow at the centre pointing
+ * where it faces, every station a marker — found ones cyan, the rest dim, the next one gold, with a dashed
+ * route to it (pinned to the rim when it's further than the map reaches) — and N on the rim. Drawn on its
+ * own animation frame into a canvas; React only mounts it.
+ */
+const VIEW_M = 80 // m from the centre to the rim
+const CSS = 172 // px across
+
+export function Minimap() {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const stage = useReveal((s) => s.stage)
+  useEffect(() => {
+    const c = canvas.current
+    if (!c) return
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    c.width = c.height = Math.round(CSS * dpr)
+    const g = c.getContext('2d')!
+    let raf = 0
+    const t0 = performance.now()
+    const frame = () => {
+      raf = requestAnimationFrame(frame)
+      if (!view.ready) return
+      step(view.pos)
+      const size = c.width,
+        R = size / 2 - 3 * dpr,
+        k = R / VIEW_M // px per metre
+      const H = (view.heading * Math.PI) / 180
+      g.setTransform(1, 0, 0, 1, 0, 0)
+      g.clearRect(0, 0, size, size)
+      g.save()
+      g.translate(size / 2, size / 2)
+      g.beginPath()
+      g.arc(0, 0, R, 0, Math.PI * 2)
+      g.clip()
+      g.fillStyle = '#10141c'
+      g.fillRect(-R, -R, 2 * R, 2 * R)
+      // The map, turned so the camera looks up the screen.
+      g.save()
+      g.rotate(-H)
+      const m = minimap()
+      if (m) {
+        const dx = view.pos.clone().sub(m.centre).dot(m.frame.east),
+          dz = view.pos.clone().sub(m.centre).dot(m.frame.south)
+        g.globalAlpha = 0.92
+        g.drawImage(m.canvas, (-HALF - dx) * k, (-HALF - dz) * k, 2 * HALF * k, 2 * HALF * k)
+        g.globalAlpha = 1
+      }
+      // Stations, and the route to the next one.
+      const next = useWaypoint.getState().next
+      const found = useInteraction.getState().discovered
+      const local = (i: number) => {
+        const d = STATION_POS[i].clone().sub(view.pos)
+        return [d.dot(view.frame.east) * k, d.dot(view.frame.south) * k]
+      }
+      if (next >= 0) {
+        let [x, y] = local(next)
+        const r = Math.hypot(x, y)
+        if (r > R - 9 * dpr) {
+          x *= (R - 9 * dpr) / r
+          y *= (R - 9 * dpr) / r
+        }
+        g.setLineDash([5 * dpr, 4 * dpr])
+        g.lineDashOffset = (-(performance.now() - t0) / 60) * dpr
+        g.strokeStyle = 'rgba(255, 210, 122, 0.9)'
+        g.lineWidth = 2.2 * dpr
+        g.beginPath()
+        g.moveTo(0, 0)
+        g.lineTo(x, y)
+        g.stroke()
+        g.setLineDash([])
+      }
+      STATIONS.forEach((s, i) => {
+        if (i === next) return
+        const [x, y] = local(i)
+        if (Math.hypot(x, y) > R - 4 * dpr) return
+        g.fillStyle = found.includes(s.id) ? '#52d1ff' : 'rgba(233, 236, 242, 0.45)'
+        g.beginPath()
+        g.arc(x, y, 3.6 * dpr, 0, Math.PI * 2)
+        g.fill()
+      })
+      if (next >= 0) {
+        let [x, y] = local(next)
+        const r = Math.hypot(x, y)
+        if (r > R - 9 * dpr) {
+          x *= (R - 9 * dpr) / r
+          y *= (R - 9 * dpr) / r
+        }
+        const pulse = 0.5 + 0.5 * Math.sin((performance.now() - t0) / 260)
+        g.strokeStyle = `rgba(255, 210, 122, ${0.35 + 0.4 * pulse})`
+        g.lineWidth = 2 * dpr
+        g.beginPath()
+        g.arc(x, y, (8 + 3 * pulse) * dpr, 0, Math.PI * 2)
+        g.stroke()
+        g.fillStyle = '#ffd27a'
+        g.beginPath()
+        g.arc(x, y, 5 * dpr, 0, Math.PI * 2)
+        g.fill()
+      }
+      g.restore()
+      // The rover: an arrow at the centre, pointing where it faces (relative to the view).
+      g.save()
+      g.rotate(((view.roverHeading - view.heading) * Math.PI) / 180)
+      g.fillStyle = '#ffffff'
+      g.strokeStyle = 'rgba(0, 0, 0, 0.55)'
+      g.lineWidth = 1.5 * dpr
+      g.beginPath()
+      g.moveTo(0, -9 * dpr)
+      g.lineTo(6.5 * dpr, 7 * dpr)
+      g.lineTo(0, 3.5 * dpr)
+      g.lineTo(-6.5 * dpr, 7 * dpr)
+      g.closePath()
+      g.fill()
+      g.stroke()
+      g.restore()
+      g.restore()
+      // The rim, and north on it.
+      g.setTransform(1, 0, 0, 1, size / 2, size / 2)
+      g.strokeStyle = 'rgba(233, 236, 242, 0.55)'
+      g.lineWidth = 2 * dpr
+      g.beginPath()
+      g.arc(0, 0, R, 0, Math.PI * 2)
+      g.stroke()
+      const nx = Math.sin(-H) * R,
+        ny = -Math.cos(-H) * R
+      g.fillStyle = '#10141c'
+      g.beginPath()
+      g.arc(nx, ny, 8 * dpr, 0, Math.PI * 2)
+      g.fill()
+      g.fillStyle = '#ffffff'
+      g.font = `700 ${10 * dpr}px ui-sans-serif, system-ui, sans-serif`
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.fillText('N', nx, ny + 0.5 * dpr)
+    }
+    frame()
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  return <canvas ref={canvas} className={`minimap${stage === 'done' ? ' is-on' : ''}`} style={{ width: CSS, height: CSS }} aria-hidden="true" />
+}
+
+/**
+ * The objective (top left): what to do next — drive to the next station (its distance live), open it once
+ * in reach — or, with every station visited, free roam. Its text changes through React; the distance is
+ * written straight into the DOM each animation frame.
+ */
+export function Objective() {
+  const stage = useReveal((s) => s.stage)
+  const next = useWaypoint((s) => s.next)
+  const nearby = useInteraction((s) => s.nearby)
+  const dist = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (next < 0) return
+    let raf = 0
+    const frame = () => {
+      raf = requestAnimationFrame(frame)
+      if (view.ready && dist.current) dist.current.textContent = formatDistance(arcDistance(view.pos, STATION_POS[next]))
+    }
+    frame()
+    return () => cancelAnimationFrame(raf)
+  }, [next])
+  if (stage !== 'done') return null
+  const st = next >= 0 ? STATIONS[next] : null
+  const here = st && nearby === st.id
+  return (
+    <section className="objective" role="status" aria-live="polite">
+      <p className="objective__label">Objective</p>
+      {!st ? (
+        <p className="objective__text">Free roam: every station visited</p>
+      ) : here ? (
+        <p className="objective__text">
+          Open <b>{st.title}</b>
+          <span className="objective__how">
+            <kbd>E</kbd>
+            <span className="objective__touch">tap Open</span>
+          </span>
+        </p>
+      ) : (
+        <p className="objective__text">
+          Drive to <b>{st.title}</b> <span className="objective__dist" ref={dist} />
+          <span className="objective__how">
+            <kbd>Q</kbd> autodrive<span className="objective__touch">Auto drives there</span>
+          </span>
+        </p>
+      )}
+    </section>
+  )
+}

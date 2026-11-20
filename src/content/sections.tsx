@@ -10,7 +10,7 @@ export const SECTION_CONTENT: Record<string, ReactNode> = {
       <h3 className="cv-name">Anandhakrishnan P V</h3>
       <p className="cv-role">Software Developer</p>
       <p>
-        Follow the gold waypoint (<b>NEXT</b> under the compass) to each station. Press <kbd>Q</kbd> to drive there and <kbd>E</kbd> to open a
+        Follow the gold route on the minimap to each station. Press <kbd>Q</kbd> to drive there and <kbd>E</kbd> to open a
         station.
       </p>
     </>

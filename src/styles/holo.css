@@ -13,9 +13,7 @@
 
 /* While a hologram is up, the driving HUD gives way to the showcase's own. */
 body.is-holo .hud,
-body.is-holo .compass,
 body.is-holo .prompt,
-body.is-holo .waypoint,
 body.is-holo .orbit,
 body.is-holo .health,
 body.is-holo .crosshair,

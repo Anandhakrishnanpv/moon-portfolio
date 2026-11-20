@@ -344,6 +344,24 @@ line of sight out to 150 m), fading in and out over 0.3 s and toward the frame's
 it all off. GPU cost (renderer's timer, 1080p, resolution held, alternating runs): within ±0.15 ms of
 without, i.e. not measurable.
 
+## 2026-11-20: redesign, stage 3 — an open-world HUD
+
+The compass strip and the waypoint bar gave way to an open-world HUD (`components/Minimap.tsx`,
+`components/Hud.tsx`, `styles/hud.css`):
+- A round minimap, bottom left: a relief map of the ground round the rover (`systems/hud/minimapBake.ts`:
+  baked from the terrain's own heights, 168 px over ±140 m, slope-shaded from the north-west with a faint
+  contour every 2 m; a few rows a frame into a second canvas, re-baked when the rover is 55 m from the
+  shown map's centre), turned so the camera's view is up; the rover an arrow; stations as markers (found
+  cyan, the rest dim, the next gold with a pulse and a dashed route, pinned to the rim when further); N on
+  the rim.
+- The objective, top left: drive to the next station (its live distance, Q / Auto), open it once in reach,
+  or free roam once every station is visited.
+- A speedometer, bottom right: the speed in an arc gauge (gold at turbo), R in reverse, TURBO / AUTO
+  badges. The first-drive key hints moved to the bottom centre.
+- On touch screens the minimap moves to the top left (the stick has the lower left) with the objective
+  beside it, and the speedometer to the bottom centre. The HUD steps aside for the hologram and the
+  cinematic camera, as before.
+
 ## Open
 
 - Audit phases 4–6 (AUDIT-2026-11-12.md): assets, frame

@@ -1,0 +1,234 @@
+/* ── The open-world HUD (components/Minimap.tsx, components/Hud.tsx) ─────────────────────────────────────────
+   Minimap bottom left, objective top left, speedometer bottom right. Bold, clean type with a soft shadow
+   so it reads over bright regolith and black sky alike; one accent (gold) for the objective. */
+
+:root {
+  --hud-ink: #f4f6fa;
+  --hud-dim: rgb(244 246 250 / 0.62);
+  --hud-gold: #ffd27a;
+  --hud-font: 'Exo 2', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --hud-shadow: 0 1px 2px rgb(0 0 0 / 0.85), 0 0 12px rgb(0 0 0 / 0.45);
+}
+
+.minimap {
+  position: fixed;
+  left: max(22px, env(safe-area-inset-left));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  z-index: 5;
+  border-radius: 50%;
+  box-shadow:
+    0 6px 24px rgb(0 0 0 / 0.55),
+    0 0 0 1px rgb(0 0 0 / 0.4);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.minimap.is-on {
+  opacity: 1;
+}
+
+.objective {
+  position: fixed;
+  top: max(20px, env(safe-area-inset-top));
+  left: max(24px, env(safe-area-inset-left));
+  z-index: 5;
+  max-width: min(420px, 60vw);
+  pointer-events: none;
+  font-family: var(--hud-font);
+  color: var(--hud-ink);
+  text-shadow: var(--hud-shadow);
+  animation: hud-in 0.6s ease both;
+}
+.objective p {
+  margin: 0;
+}
+.objective__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 11px/1 var(--hud-font);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--hud-gold);
+}
+.objective__label::before {
+  content: '';
+  width: 18px;
+  height: 2px;
+  background: var(--hud-gold);
+  box-shadow: 0 0 6px rgb(255 210 122 / 0.7);
+}
+.objective__text {
+  margin-top: 7px !important;
+  font: 600 20px/1.25 var(--hud-font);
+}
+.objective__text b {
+  font-weight: 700;
+  color: var(--hud-gold);
+}
+.objective__dist {
+  margin-left: 6px;
+  font: 600 15px/1 var(--hud-font);
+  color: var(--hud-dim);
+}
+.objective__how {
+  display: block;
+  margin-top: 6px;
+  font: 500 12px/1.3 var(--hud-font);
+  color: var(--hud-dim);
+}
+.objective__how kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  margin-right: 5px;
+  padding: 1px 6px;
+  border: 1px solid rgb(244 246 250 / 0.45);
+  border-radius: 4px;
+  text-align: center;
+  font: 700 11px/1.5 var(--hud-font);
+  color: var(--hud-ink);
+  background: rgb(0 0 0 / 0.35);
+}
+.objective__touch {
+  display: none;
+}
+
+/* The speedometer. */
+.hud.speedo {
+  left: auto;
+  right: max(84px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  width: 112px;
+  height: 104px;
+  display: grid;
+  place-items: center;
+  font-family: var(--hud-font);
+  letter-spacing: 0;
+  color: var(--hud-ink);
+  text-shadow: var(--hud-shadow);
+}
+.speedo__gauge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(135deg);
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.speedo__track {
+  stroke: rgb(255 255 255 / 0.18);
+}
+.speedo__fill {
+  stroke: var(--hud-ink);
+  filter: drop-shadow(0 0 4px rgb(255 255 255 / 0.35));
+  transition: stroke-dasharray 0.15s linear;
+}
+.speedo.is-turbo .speedo__fill {
+  stroke: var(--hud-gold);
+  filter: drop-shadow(0 0 6px rgb(255 210 122 / 0.6));
+}
+.speedo__value {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  line-height: 1;
+}
+.speedo__value b {
+  font: 700 32px/1 var(--hud-font);
+  font-variant-numeric: tabular-nums;
+}
+.speedo__value span {
+  margin-top: 3px;
+  font: 600 11px/1 var(--hud-font);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--hud-dim);
+}
+.speedo__badges {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 6px;
+  margin: 0;
+}
+.speedo__badge {
+  padding: 3px 7px;
+  border-radius: 3px;
+  background: var(--hud-gold);
+  color: #1a1206;
+  font: 800 10px/1 var(--hud-font);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-shadow: none;
+}
+.speedo__badge.is-auto {
+  background: #52d1ff;
+  color: #04121c;
+}
+
+/* The controls, until the rover has first been driven: bottom centre. */
+.hud.hud__keys {
+  left: 50%;
+  bottom: max(26px, env(safe-area-inset-bottom));
+  translate: -50% 0;
+  white-space: nowrap;
+}
+
+/* While a hologram is up or the cinematic camera runs, the HUD steps aside. */
+body.is-holo .minimap,
+body.is-holo .objective,
+body.is-cinematic .minimap,
+body.is-cinematic .objective {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+/* Touch screens: the stick takes the lower left, so the minimap moves up; the objective sits beside it. */
+body.is-touch .minimap {
+  top: max(14px, env(safe-area-inset-top));
+  bottom: auto;
+  left: max(14px, env(safe-area-inset-left));
+  width: 118px !important;
+  height: 118px !important;
+}
+body.is-touch .objective {
+  left: max(146px, calc(env(safe-area-inset-left) + 132px));
+  top: max(18px, env(safe-area-inset-top));
+}
+body.is-touch .objective__text {
+  font-size: 16px;
+}
+body.is-touch .objective__how kbd,
+body.is-touch .objective__how kbd + * {
+  display: none;
+}
+body.is-touch .objective__touch {
+  display: inline;
+}
+body.is-touch .hud.speedo {
+  right: auto;
+}
+@media (max-width: 760px) {
+  .objective {
+    max-width: calc(100vw - 170px);
+  }
+}
+
+@keyframes hud-in {
+  from {
+    opacity: 0;
+    translate: -12px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .objective {
+    animation: none;
+  }
+}

@@ -18,26 +18,6 @@ canvas { display: block; }
 .hud__keys.is-hidden { opacity: 0; }
 .hud kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px; margin-right: 3px; border: 1px solid var(--line); border-radius: 3px; text-align: center; font: inherit; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .hud__keys { transition: none; } }
-.compass { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); height: 44px; z-index: 5; pointer-events: none; font: 600 0.66rem/1 ui-monospace, monospace; color: var(--dim); background: linear-gradient(90deg, transparent, rgb(6 10 18 / 0.55) 14%, rgb(6 10 18 / 0.55) 86%, transparent); border-radius: 4px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent); mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent); }
-.compass::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 0; height: 0; border: 5px solid transparent; border-bottom-color: #ffd27a; transform: translateX(-50%); }
-.compass__tick { position: absolute; bottom: 0; width: 1px; height: 5px; background: rgb(255 255 255 / 0.28); transform: translateX(-50%); }
-.compass__tick.is-cardinal { height: 9px; background: rgb(255 255 255 / 0.6); display: flex; justify-content: center; align-items: flex-end; font-size: 0.72rem; font-weight: 700; color: var(--ink); line-height: 1; padding-bottom: 13px; text-shadow: 0 1px 2px #000; }
-.compass__mark { position: absolute; top: 4px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; color: #8fdcff; white-space: nowrap; text-shadow: 0 1px 2px #000; }
-.compass__mark b { width: 8px; height: 8px; background: #52d1ff; transform: rotate(45deg); box-shadow: 0 0 6px rgb(82 209 255 / 0.8); }
-.compass__mark.is-found b { background: #7cf0a8; box-shadow: 0 0 6px rgb(124 240 168 / 0.7); }
-.compass__mark span { color: var(--ink); letter-spacing: 0.06em; }
-.compass__mark i { font-style: normal; color: #b9d4e2; }
-.compass__mark em { font-style: normal; color: var(--dim); }
-.compass__mark em:empty { display: none; }
-.compass__mark.is-compact span, .compass__mark.is-compact i { display: none; }
-.compass__mark.is-compact { opacity: 0.75; }
-.compass__mark.is-edge { flex-direction: row; gap: 4px; top: 12px; }
-.compass__mark.is-edge span { display: none; }
-.compass__mark.is-edge b { width: 0; height: 0; background: none; box-shadow: none; transform: none; border: 5px solid transparent; }
-.compass__mark.is-left { transform: none; }
-.compass__mark.is-left b { border-right: 7px solid #52d1ff; border-left: 0; }
-.compass__mark.is-right { transform: translateX(-100%); flex-direction: row-reverse; }
-.compass__mark.is-right b { border-left: 7px solid #52d1ff; border-right: 0; }
 .prompt { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); margin: 0; z-index: 5; pointer-events: none; font: 500 0.85rem/1 ui-monospace, monospace; letter-spacing: 0.06em; color: var(--ink); }
 .prompt kbd, .panel kbd { display: inline-block; min-width: 1.6em; padding: 2px 6px; margin-right: 6px; border: 1px solid var(--ink); border-radius: 3px; text-align: center; font: inherit; }
 .panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100vw); z-index: 8; background: #050608; border-left: 1px solid var(--line); display: flex; flex-direction: column; animation: panel-in 0.24s ease-out; }
@@ -84,8 +64,8 @@ canvas { display: block; }
 .letterbox i:first-child { top: 0; transform-origin: top; }
 .letterbox i:last-child { bottom: 0; transform-origin: bottom; }
 .letterbox.is-on i { transform: scaleY(1); }
-.hud, .compass { transition: opacity 0.5s ease; }
-body.is-cinematic .hud, body.is-cinematic .compass, body.is-cinematic .prompt { opacity: 0; }
+.hud { transition: opacity 0.5s ease; }
+body.is-cinematic .hud, body.is-cinematic .prompt { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .letterbox i { transition: none; } }
 .dash { position: fixed; top: 64px; right: 16px; z-index: 9; width: 340px; max-width: calc(100vw - 32px); padding: 12px 14px; background: rgb(5 8 14 / 0.88); border: 1px solid var(--line); border-radius: 6px; font: 500 0.7rem/1.35 ui-monospace, monospace; color: var(--ink); pointer-events: none; }
 .dash__head { font-weight: 700; letter-spacing: 0.06em; margin-bottom: 8px; color: #8fdcff; }
@@ -95,22 +75,6 @@ body.is-cinematic .hud, body.is-cinematic .compass, body.is-cinematic .prompt { 
 .dash td { text-align: right; padding: 2px 0; word-break: break-word; }
 .dash canvas { display: block; width: 100%; height: 70px; margin-top: 8px; }
 
-.compass__name-next { display: none; }
-.compass__mark.is-next .compass__name-next { display: inline; }
-.compass__mark.is-next b { background: #ffd27a; box-shadow: 0 0 8px rgb(255 210 122 / 0.9); }
-.compass__mark.is-next.is-edge b { background: none; box-shadow: none; }
-.compass__mark.is-next.is-left b { border-right-color: #ffd27a; }
-.compass__mark.is-next.is-right b { border-left-color: #ffd27a; }
-.compass__mark.is-next, .compass__mark.is-next i { color: #ffd27a; }
-.waypoint { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 5; margin: 0; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 4px; background: rgb(6 10 18 / 0.55); font: 600 0.72rem/1 ui-monospace, monospace; letter-spacing: 0.05em; color: var(--ink); text-shadow: 0 1px 2px #000; white-space: nowrap; transition: opacity 0.5s ease; }
-.waypoint b { color: #ffd27a; font-weight: 700; }
-.waypoint__label { color: var(--dim); text-transform: uppercase; }
-.waypoint__dist { color: var(--ink); min-width: 3.5em; }
-.waypoint__hint { color: var(--dim); font-weight: 500; }
-.waypoint kbd { border: 1px solid var(--line); border-radius: 3px; padding: 1px 5px; font: inherit; color: var(--ink); }
-.waypoint__arrow { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 12px solid #ffd27a; filter: drop-shadow(0 0 4px rgb(255 210 122 / 0.8)); }
-.waypoint.is-done { color: #7cf0a8; }
-body.is-cinematic .waypoint { opacity: 0; }
 /* Station panel content (content/sections.tsx). */
 .panel__body > :first-child { margin-top: 0; }
 .panel__body p, .panel__body li, .panel__body dd { font-weight: 400; }

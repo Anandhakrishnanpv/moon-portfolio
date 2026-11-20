@@ -1,24 +1,42 @@
 import { useDrive } from '../stores/drive'
 import { useAutodrive } from '../systems/autodrive/autopilot'
+import '../styles/hud.css'
 
-/** Driving readout: speed (and turbo), and the controls until the rover has first been driven. */
+/**
+ * The speedometer (bottom right; bottom centre on touch screens): the speed, an arc filling with it (to
+ * 45 km/h: turbo tops out near 40), R in reverse, and TURBO / AUTO badges. Below the middle of the screen,
+ * the controls, until the rover has first been driven.
+ */
+const MAX_KMH = 45
+const ARC = 2 * Math.PI * 34 * 0.75 // the gauge's arc: three quarters of a 34 px circle
+
 export function Hud() {
   const { speed, turbo, driven } = useDrive()
   const auto = useAutodrive((s) => s.on)
   const kmh = Math.abs(speed) * 3.6
+  const fill = Math.min(1, kmh / MAX_KMH)
   return (
-    <div className="hud" aria-live="off">
-      <p className="hud__speed">
-        <b>{kmh.toFixed(kmh < 10 ? 1 : 0)}</b> km/h{speed < -0.2 ? ' R' : ''}
-        {turbo && <span className="hud__turbo">Turbo</span>}
-        {auto && <span className="hud__turbo">Auto</span>}
-      </p>
-      <p className={`hud__keys${driven ? ' is-hidden' : ''}`}>
+    <>
+      <div className={`hud speedo${turbo ? ' is-turbo' : ''}`} aria-live="off">
+        <svg className="speedo__gauge" viewBox="0 0 80 80" aria-hidden="true">
+          <circle className="speedo__track" cx="40" cy="40" r="34" strokeDasharray={`${ARC} 999`} />
+          <circle className="speedo__fill" cx="40" cy="40" r="34" strokeDasharray={`${ARC * fill} 999`} />
+        </svg>
+        <p className="speedo__value">
+          <b>{kmh.toFixed(kmh < 10 ? 1 : 0)}</b>
+          <span>km/h{speed < -0.2 ? ' · R' : ''}</span>
+        </p>
+        <p className="speedo__badges">
+          {turbo && <span className="speedo__badge">Turbo</span>}
+          {auto && <span className="speedo__badge is-auto">Auto</span>}
+        </p>
+      </div>
+      <p className={`hud hud__keys${driven ? ' is-hidden' : ''}`}>
         <kbd>W</kbd>
         <kbd>A</kbd>
         <kbd>S</kbd>
         <kbd>D</kbd> drive · <kbd>Shift</kbd> turbo · <kbd>Space</kbd> brake · <kbd>Q</kbd> autodrive · <kbd>R</kbd> cinematic · click to look around
       </p>
-    </div>
+    </>
   )
 }
