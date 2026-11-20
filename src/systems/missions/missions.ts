@@ -28,11 +28,21 @@ export const useMissions = create<{ queue: Banner[]; push: (b: Omit<Banner, 'key
 
 /** The card for mission i beginning. */
 export function startBanner(i: number): Omit<Banner, 'key'> {
-  return { kind: 'start', number: `Mission ${i + 1} / ${MISSION_COUNT}`, title: missionTitle(i), sub: i === 0 ? 'Open the station by the lander' : 'Drive to the station' }
+  return {
+    kind: 'start',
+    number: `Mission ${i + 1} / ${MISSION_COUNT}`,
+    title: missionTitle(i),
+    sub: i === 0 ? 'Open the station by the lander' : 'Drive to the station',
+  }
 }
 /** The card for mission i passed. */
 export function passedBanner(i: number): Omit<Banner, 'key'> {
-  return { kind: 'passed', number: `Mission ${i + 1} / ${MISSION_COUNT}`, title: 'Mission passed', sub: `${missionTitle(i)} — open the station to read the section` }
+  return {
+    kind: 'passed',
+    number: `Mission ${i + 1} / ${MISSION_COUNT}`,
+    title: 'Mission passed',
+    sub: `${missionTitle(i)} — open the station to read the section`,
+  }
 }
 export function completeBanner(): Omit<Banner, 'key'> {
   return { kind: 'complete', number: `${MISSION_COUNT} / ${MISSION_COUNT}`, title: 'All missions passed', sub: 'The whole portfolio is yours to roam' }

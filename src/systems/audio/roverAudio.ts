@@ -91,7 +91,10 @@ function build(): Graph | null {
   rumbleFilter.Q.value = 0.7
   const rumbleGain = ctx.createGain()
   rumbleGain.gain.value = 0
-  loop(ctx, noiseBuffer(ctx, 3, true)).connect(rumbleFilter).connect(rumbleGain).connect(master)
+  loop(ctx, noiseBuffer(ctx, 3, true))
+    .connect(rumbleFilter)
+    .connect(rumbleGain)
+    .connect(master)
 
   // Brakes: a squeal (a sine with vibrato) and a scrape (high-passed noise).
   const sq = ctx.createGain()

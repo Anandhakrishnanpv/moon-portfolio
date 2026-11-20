@@ -157,7 +157,15 @@ void main() {
 }`
 
 function additive(fs: string, uniforms: Record<string, THREE.IUniform>, vs = BASIC_VS, side: THREE.Side = THREE.DoubleSide) {
-  return new THREE.ShaderMaterial({ uniforms, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side })
+  return new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: vs,
+    fragmentShader: fs,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side,
+  })
 }
 
 /** Points round a unit ellipse (an orbit, drawn as a line). */
@@ -201,12 +209,33 @@ export function StationHologram() {
       core: additive(BEAM_FS, { uT: t, uGrow: { value: 0 }, uFlk: flk, uGain: { value: 1.6 }, uColor: color }),
       motes: additive(
         MOTE_FS,
-        { uT: t, uOn: { value: 0 }, uFlk: flk, uColor: color, uPx: { value: 800 }, uH: { value: BEAM_TOP - BEAM_BOTTOM }, uR0: { value: 0.18 }, uR1: { value: 2.0 } },
+        {
+          uT: t,
+          uOn: { value: 0 },
+          uFlk: flk,
+          uColor: color,
+          uPx: { value: 800 },
+          uH: { value: BEAM_TOP - BEAM_BOTTOM },
+          uR0: { value: 0.18 },
+          uR1: { value: 2.0 },
+        },
         MOTE_VS,
       ),
-      globe: additive(GLOBE_FS, { uT: t, uOn: { value: 0 }, uFlk: flk, uColor: color, uMap: { value: earth }, uR: { value: GLOBE.r } }, GLOBE_VS, THREE.FrontSide),
+      globe: additive(
+        GLOBE_FS,
+        { uT: t, uOn: { value: 0 }, uFlk: flk, uColor: color, uMap: { value: earth }, uR: { value: GLOBE.r } },
+        GLOBE_VS,
+        THREE.FrontSide,
+      ),
       orbit: new THREE.LineBasicMaterial({ color: CYAN, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
-      sat: new THREE.MeshBasicMaterial({ color: CYAN.clone().multiplyScalar(2.5), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+      sat: new THREE.MeshBasicMaterial({
+        color: CYAN.clone().multiplyScalar(2.5),
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
       base: new THREE.MeshStandardMaterial({ color: '#1b2230', metalness: 0.85, roughness: 0.34 }),
       trim: new THREE.MeshStandardMaterial({ color: '#3a4558', metalness: 0.9, roughness: 0.25 }),
     }
@@ -310,7 +339,8 @@ export function StationHologram() {
     mats.beam.uniforms.uGrow.value = grow
     mats.core.uniforms.uGrow.value = grow
     mats.motes.uniforms.uOn.value = grow
-    mats.motes.uniforms.uPx.value = (size.height * Math.min(2, window.devicePixelRatio || 1)) / (2 * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360))
+    mats.motes.uniforms.uPx.value =
+      (size.height * Math.min(2, window.devicePixelRatio || 1)) / (2 * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360))
     mats.globe.uniforms.uOn.value = glob
     mats.orbit.opacity = glob * 0.55 * flk
     mats.sat.opacity = glob * flk

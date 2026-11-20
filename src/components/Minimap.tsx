@@ -2,12 +2,15 @@ import { useEffect, useRef } from 'react'
 import { STATIONS } from '../content/stations'
 import { STATION_POS } from '../experience/stations/stationPlace'
 import { useWaypoint } from '../systems/interaction/waypoint'
+import { currentTarget, useCustomWaypoint } from '../systems/route/target'
+import * as THREE from 'three'
 import { useInteraction } from '../systems/interaction/interaction'
 import { formatDistance, view } from '../systems/interaction/view'
 import { arcDistance } from '../experience/world/planet'
 import { useReveal } from '../stores/reveal'
 import { HALF, minimap, step } from '../systems/hud/minimapBake'
 import { guide, routeRemaining } from '../systems/route/guide'
+import { useMap } from '../systems/map/pauseMap'
 import { Key } from './Key'
 import '../styles/hud.css'
 
@@ -66,14 +69,16 @@ export function Minimap() {
         g.globalAlpha = 1
       }
       // Stations, and the route to the next one.
-      const next = useWaypoint.getState().next
       const found = useInteraction.getState().discovered
-      const local = (i: number) => {
-        const d = tmp.copy(STATION_POS[i]).sub(view.pos)
+      const localP = (p: THREE.Vector3) => {
+        const d = tmp.copy(p).sub(view.pos)
         return [d.dot(view.frame.east) * k, d.dot(view.frame.south) * k]
       }
-      if (next >= 0) {
-        const route = guide.goal === next ? guide.route : null
+      const local = (i: number) => localP(STATION_POS[i])
+      const tgt = currentTarget()
+      const accent = tgt && tgt.station < 0 ? '#ff5fd2' : '#ffd27a'
+      if (tgt) {
+        const route = guide.goal === tgt.key ? guide.route : null
         if (route) {
           // The planned route, as a GPS line: from the rover's spot on it onward, to the map's rim.
           g.lineJoin = g.lineCap = 'round'
@@ -89,12 +94,12 @@ export function Minimap() {
           g.strokeStyle = 'rgba(10, 12, 18, 0.65)'
           g.lineWidth = 5.5 * dpr
           g.stroke()
-          g.strokeStyle = '#ffd27a'
+          g.strokeStyle = accent
           g.lineWidth = 3 * dpr
           g.stroke()
         } else {
           // (still planning: the straight way, dashed)
-          let [x, y] = local(next)
+          let [x, y] = localP(tgt.pos)
           const r = Math.hypot(x, y)
           if (r > R - 9 * dpr) {
             x *= (R - 9 * dpr) / r
@@ -112,7 +117,7 @@ export function Minimap() {
         }
       }
       STATIONS.forEach((s, i) => {
-        if (i === next) return
+        if (i === tgt?.station) return
         const [x, y] = local(i)
         if (Math.hypot(x, y) > R - 4 * dpr) return
         g.fillStyle = found.includes(s.id) ? '#52d1ff' : 'rgba(233, 236, 242, 0.45)'
@@ -120,20 +125,22 @@ export function Minimap() {
         g.arc(x, y, 3.6 * dpr, 0, Math.PI * 2)
         g.fill()
       })
-      if (next >= 0) {
-        let [x, y] = local(next)
+      if (tgt) {
+        let [x, y] = localP(tgt.pos)
         const r = Math.hypot(x, y)
         if (r > R - 9 * dpr) {
           x *= (R - 9 * dpr) / r
           y *= (R - 9 * dpr) / r
         }
         const pulse = 0.5 + 0.5 * Math.sin((performance.now() - t0) / 260)
-        g.strokeStyle = `rgba(255, 210, 122, ${0.35 + 0.4 * pulse})`
+        g.strokeStyle = accent
+        g.globalAlpha = 0.35 + 0.4 * pulse
         g.lineWidth = 2 * dpr
         g.beginPath()
         g.arc(x, y, (8 + 3 * pulse) * dpr, 0, Math.PI * 2)
         g.stroke()
-        g.fillStyle = '#ffd27a'
+        g.globalAlpha = 1
+        g.fillStyle = accent
         g.beginPath()
         g.arc(x, y, 5 * dpr, 0, Math.PI * 2)
         g.fill()
@@ -177,7 +184,16 @@ export function Minimap() {
     frame()
     return () => cancelAnimationFrame(raf)
   }, [])
-  return <canvas ref={canvas} className={`minimap${stage === 'done' ? ' is-on' : ''}`} style={{ width: CSS, height: CSS }} aria-hidden="true" />
+  // (tapping or clicking it opens the pause map: the way in on touch screens)
+  return (
+    <canvas
+      ref={canvas}
+      className={`minimap${stage === 'done' ? ' is-on' : ''}`}
+      style={{ width: CSS, height: CSS }}
+      aria-hidden="true"
+      onClick={() => stage === 'done' && useMap.getState().set(true)}
+    />
+  )
 }
 
 /**
@@ -189,19 +205,21 @@ export function Objective() {
   const stage = useReveal((s) => s.stage)
   const next = useWaypoint((s) => s.next)
   const nearby = useInteraction((s) => s.nearby)
+  const custom = useCustomWaypoint((s) => s.point)
   const dist = useRef<HTMLSpanElement>(null)
   useEffect(() => {
-    if (next < 0) return
+    if (next < 0 && !custom) return
     let raf = 0
     const frame = () => {
       raf = requestAnimationFrame(frame)
-      if (!view.ready || !dist.current) return
-      const t = formatDistance(guide.goal === next && guide.route ? routeRemaining() : arcDistance(view.pos, STATION_POS[next]))
+      const tg = currentTarget()
+      if (!view.ready || !dist.current || !tg) return
+      const t = formatDistance(guide.goal === tg.key && guide.route ? routeRemaining() : arcDistance(view.pos, tg.pos))
       if (dist.current.textContent !== t) dist.current.textContent = t
     }
     frame()
     return () => cancelAnimationFrame(raf)
-  }, [next])
+  }, [next, custom])
   if (stage !== 'done') return null
   const st = next >= 0 ? STATIONS[next] : null
   // (Reaching a station's ring moves the waypoint on at once: "Open" follows the station actually in reach.)
@@ -211,7 +229,14 @@ export function Objective() {
       <p className="objective__label">
         Objective <span className="objective__progress">{next < 0 ? 'All missions passed' : `Mission ${next + 1} / ${STATIONS.length}`}</span>
       </p>
-      {here ? (
+      {custom && !here ? (
+        <p className="objective__text">
+          Drive to <b className="objective__custom">your waypoint</b> <span className="objective__dist" ref={dist} />
+          <span className="objective__how">
+            <Key action="autodrive" /> autodrive<span className="objective__touch">Auto drives there</span>
+          </span>
+        </p>
+      ) : here ? (
         <p className="objective__text">
           Open <b>{here.title}</b>
           <span className="objective__how">

@@ -1,13 +1,12 @@
 import { useEffect, useRef } from 'react'
-import { STATIONS } from '../content/stations'
-import { STATION_POS } from '../experience/stations/stationPlace'
 import { arcDistance } from '../experience/world/planet'
 import { formatDistance, view } from '../systems/interaction/view'
 import { guide, marker, routeRemaining } from '../systems/route/guide'
 import '../styles/marker.css'
 
 /**
- * The destination marker, as in a racing game's navigation: a gold pin floating over the next station with
+ * The destination marker, as in a racing game's navigation: a gold pin floating over the target (the next
+ * station, or the player's own map waypoint, magenta) with
  * its name and the distance left along the route. Off screen (or behind), it rides the screen's edge with
  * an arrow pointing the way. Only while there's a station left to visit; it gives way to the station
  * itself within 12 m. Positioned on its own animation frame from where the scene put it (systems/route/guide.ts).
@@ -49,12 +48,13 @@ export function WaypointMarker() {
       if (!inside) e.style.setProperty('--arrow', `${angle.toFixed(0)}deg`)
       if (!e.classList.contains('is-on')) e.classList.add('is-on')
       if (e.classList.contains('is-edge') === inside) e.classList.toggle('is-edge', !inside)
-      if (shown !== marker.station && name.current) {
-        shown = marker.station
-        name.current.textContent = STATIONS[marker.station].title
+      if (shown !== marker.key && name.current) {
+        shown = marker.key
+        name.current.textContent = marker.title
+        e.classList.toggle('is-custom', marker.key < 0)
       }
       if (dist.current) {
-        const m = guide.goal === marker.station && guide.route ? routeRemaining() : arcDistance(view.pos, STATION_POS[marker.station])
+        const m = guide.goal === marker.key && guide.route ? routeRemaining() : arcDistance(view.pos, marker.pos)
         const t = formatDistance(m)
         if (dist.current.textContent !== t) dist.current.textContent = t
       }

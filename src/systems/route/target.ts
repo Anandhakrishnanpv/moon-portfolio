@@ -1,0 +1,44 @@
+import * as THREE from 'three'
+import { create } from 'zustand'
+import { STATIONS } from '../../content/stations'
+import { STATION_POS } from '../../experience/stations/stationPlace'
+import { useWaypoint } from '../interaction/waypoint'
+
+/**
+ * Where the guide leads: a waypoint the player set on the pause map (components/PauseMap.tsx), or else
+ * the next station to visit (systems/interaction/waypoint.ts), or nowhere once every station is visited
+ * and no waypoint is set. The route guide, destination marker, minimap, objective and autodrive all
+ * follow this one target.
+ */
+export interface Target {
+  /** Changes whenever the target does: a station's index, or a negative number per map waypoint. */
+  key: number
+  pos: THREE.Vector3
+  title: string
+  /** A station to visit (not the player's own waypoint). */
+  station: number
+}
+
+let serial = -10
+export const useCustomWaypoint = create<{ point: THREE.Vector3 | null; key: number; set: (p: THREE.Vector3 | null) => void }>((set) => ({
+  point: null,
+  key: -10,
+  set: (p) => set({ point: p ? p.clone() : null, key: --serial }),
+}))
+
+const stationTargets = STATIONS.map((s, i): Target => ({ key: i, pos: STATION_POS[i], title: s.title, station: i }))
+const custom: Target = { key: -10, pos: new THREE.Vector3(), title: 'Waypoint', station: -1 }
+
+export function currentTarget(): Target | null {
+  const c = useCustomWaypoint.getState()
+  if (c.point) {
+    custom.key = c.key
+    custom.pos.copy(c.point)
+    return custom
+  }
+  const next = useWaypoint.getState().next
+  return next >= 0 ? stationTargets[next] : null
+}
+
+/** Reaching the map waypoint clears it (the guide goes back to the stations). */
+export const WAYPOINT_REACHED = 8 // m

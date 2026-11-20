@@ -20,8 +20,9 @@ import { readWheels, roverInput, wheelContacts } from './telemetry'
 import { PHYSICS_STEP } from '../physics/step'
 import { Autopilot, useAutodrive } from '../../systems/autodrive/autopilot'
 import { useOnFoot } from '../../systems/player/onFoot'
-import { useWaypoint } from '../../systems/interaction/waypoint'
-import { STATION_POS } from '../stations/stationPlace'
+import { currentTarget } from '../../systems/route/target'
+import { guide } from '../../systems/route/guide'
+import { STEP } from '../../systems/route/route'
 import { roverDust } from './roverMaterials'
 import { updateRoverAudio } from '../../systems/audio/roverAudio'
 import { updateHaptics } from '../../systems/input/haptics'
@@ -49,7 +50,9 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   const spawn = useMemo(() => {
     const p = chartPoint(start[0], start[1], 0.35)
     const f = frameAt(p)
-    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.east, f.up, f.south)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading))
+    const q = new THREE.Quaternion()
+      .setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.east, f.up, f.south))
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading))
     return { p, q }
     // (start is read by value)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -120,16 +123,28 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     const q = b.rotation()
     pv.set(p.x, p.y, p.z)
     pf.set(1, 0, 0).applyQuaternion(pq.set(q.x, q.y, q.z, q.w))
-    // Autodrive goes to the waypoint that was next when it was switched on (or round the moon once all
-    // are reached), stops there and hands back — it doesn't carry on to the one after.
+    // Autodrive goes to the target when it was switched on (the next station, or the map waypoint:
+    // systems/route/target.ts; round the moon when there's neither), following the planned route
+    // (systems/route/guide.ts) where there is one, stops there and hands back.
     if (!auto.on) goal.current = -2
-    else if (goal.current === -2) goal.current = useWaypoint.getState().next
+    else if (goal.current === -2) {
+      const t = currentTarget()
+      goal.current = t ? t.key : -1
+      if (t) goalPos.copy(t.pos)
+    }
+    let aim: THREE.Vector3 | undefined
+    const route = goal.current !== -1 && guide.goal === goal.current ? guide.route : null
+    if (route && auto.on) {
+      // Pure pursuit along the route: a point further ahead the faster it goes.
+      const ahead = Math.round((9 + 1.6 * Math.abs(s.vc.currentVehicleSpeed())) / STEP)
+      aim = route.points[Math.min(route.points.length - 1, guide.at + ahead)]
+    }
     // Out on foot (systems/player/onFoot.ts): the rover stands parked, brake on; the controls walk.
     const away = useOnFoot.getState().onFoot
     const input = away
       ? { throttle: 0, steer: 0, turbo: false, brake: true }
       : auto.on && !controls.locked()
-        ? pilot.drive(pv, headingAt(frameAt(pv, pfr), pf), s.vc.currentVehicleSpeed(), w.timestep, goal.current >= 0 ? STATION_POS[goal.current] : undefined)
+        ? pilot.drive(pv, headingAt(frameAt(pv, pfr), pf), s.vc.currentVehicleSpeed(), w.timestep, goal.current !== -1 ? goalPos : undefined, aim)
         : { throttle: controls.throttle(), steer: controls.steer(), turbo: controls.turbo(), brake: controls.brake() }
     if (auto.on && pilot.arrived) {
       pilot.arrived = false
@@ -146,7 +161,10 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   // chassis is drawn interpolated between steps (<Physics interpolate>); the wheels must be too, or at any
   // frame rate other than exactly 60 they advance in uneven jumps (0, 1 or 2 steps a frame) against a
   // smoothly moving body: the wheel jitter.
-  const [wc, wa, wb, wDown, wFwd] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const, [])
+  const [wc, wa, wb, wDown, wFwd] = useMemo(
+    () => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const,
+    [],
+  )
   useAfterPhysicsStep(() => {
     if (import.meta.env.DEV) markSince('step', stepT0.current) // (the drive and Rapier's step)
     const s = sim.current
@@ -167,7 +185,8 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   })
 
   const pilot = useMemo(() => new Autopilot(), [])
-  const goal = useRef(-2) // autodrive's station (−1: round the moon; −2: off)
+  const goal = useRef(-2) // autodrive's target key (target.ts; −1: round the moon; −2: off)
+  const goalPos = useMemo(() => new THREE.Vector3(), [])
   const [pv, pf, pq, pfr] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), newFrame()] as const, [])
   useEffect(
     () =>

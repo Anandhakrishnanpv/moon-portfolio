@@ -174,7 +174,8 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
     c.t += rawDt
     c.frames.push({ t: c.t, miss: ms > MISS_MS })
     while (c.frames.length && c.t - c.frames[0].t > 2) c.frames.shift()
-    if (flag('fixres')) pipeline.scale = 1 // (profiling: resolution held at 100%)
+    if (flag('fixres'))
+      pipeline.scale = 1 // (profiling: resolution held at 100%)
     else if (c.t > 4) {
       // (not in the first seconds: loading, the first chunks)
       const missFrac = c.frames.filter((f) => f.miss).length / Math.max(1, c.frames.length)

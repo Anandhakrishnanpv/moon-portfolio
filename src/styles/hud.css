@@ -249,3 +249,10 @@ body.is-touch .hud.speedo {
     animation: none;
   }
 }
+.objective__custom {
+  color: #ff8fe0;
+}
+.minimap.is-on {
+  cursor: pointer;
+  pointer-events: auto;
+}

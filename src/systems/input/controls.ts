@@ -6,12 +6,13 @@ import { noteInput } from './device'
  *
  *   W / ↑ forward · S / ↓ reverse · A / ← steer left · D / → steer right
  *   Shift turbo · Space brake · E interact · Esc leave an interaction · Q autodrive · R cinematic camera
- *   F get out of the rover and walk, or back in (systems/player/onFoot.ts)
+ *   F get out of the rover and walk, or back in (systems/player/onFoot.ts) · Tab pause map
  *   V controller vibration on/off (systems/input/haptics.ts)
  *
  * Gamepad (standard mapping: Xbox, PlayStation and most others in the browser):
  *   RT accelerate · LT reverse/brake (both analogue) · left stick steer · right stick look around
  *   RB turbo · X brake · A interact · B back · Y autodrive · View/Share cinematic camera · D-pad up get out / in
+ *   Menu pause map
  *
  * Touch (phones, tablets: components/TouchControls.tsx): an on-screen stick (analogue drive and steer),
  * held Brake and Turbo buttons, Auto and Open buttons, and dragging elsewhere on the screen to look around.
@@ -22,7 +23,7 @@ import { noteInput } from './device'
  */
 
 export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'turbo' | 'brake'
-export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle'
+export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map'
 
 const HELD: Record<string, HeldAction> = {
   KeyW: 'forward',
@@ -37,7 +38,7 @@ const HELD: Record<string, HeldAction> = {
   ShiftRight: 'turbo',
   Space: 'brake',
 }
-const PRESS: Record<string, PressAction> = { KeyE: 'interact', Escape: 'exit', KeyQ: 'autodrive', KeyR: 'cinematic', KeyF: 'vehicle' }
+const PRESS: Record<string, PressAction> = { KeyE: 'interact', Escape: 'exit', KeyQ: 'autodrive', KeyR: 'cinematic', KeyF: 'vehicle', Tab: 'map' }
 
 const held: Record<HeldAction, boolean> = { forward: false, back: false, left: false, right: false, turbo: false, brake: false }
 const listeners = new Set<(a: PressAction) => void>()
@@ -46,7 +47,7 @@ const locked = () => locks.size > 0
 
 /** The gamepad's state, polled once a frame (`pollGamepad`). */
 const pad = { connected: false, throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0, buttons: [] as boolean[], nav: [] as boolean[] }
-const PAD_PRESS: Record<number, PressAction> = { 0: 'interact', 1: 'exit', 3: 'autodrive', 8: 'cinematic', 12: 'vehicle' }
+const PAD_PRESS: Record<number, PressAction> = { 0: 'interact', 1: 'exit', 3: 'autodrive', 8: 'cinematic', 12: 'vehicle', 9: 'map' }
 /** Touch's state, set by the on-screen controls. */
 const touch = { throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0 }
 const dead = (v: number, d = 0.15) => (Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d))
@@ -175,6 +176,7 @@ if (typeof window !== 'undefined') {
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault() // no page scrolling
     }
     const p = PRESS[e.code]
+    if (p === 'map') e.preventDefault() // (Tab: not the browser's focus move)
     if (p && !e.repeat) press(p)
   })
   window.addEventListener('keyup', (e) => {

@@ -1,0 +1,420 @@
+import { useEffect, useRef, useState } from 'react'
+import { useThree } from '@react-three/fiber'
+import { STATIONS } from '../content/stations'
+import { STATION_POS } from '../experience/stations/stationPlace'
+import { chartPoint } from '../experience/world/planet'
+import { controls } from '../systems/input/controls'
+import { noteInput } from '../systems/input/device'
+import { useInteraction } from '../systems/interaction/interaction'
+import { view } from '../systems/interaction/view'
+import { bakeMap, MAP_RADIUS, mapPicture, toChart, useMap } from '../systems/map/pauseMap'
+import { guide, planRouteNow } from '../systems/route/guide'
+import { currentTarget, useCustomWaypoint } from '../systems/route/target'
+import { useReveal } from '../stores/reveal'
+import { Key } from './Key'
+import '../styles/pausemap.css'
+
+/**
+ * The pause map (Tab, or Menu on a controller), as in an open-world game: the game pauses (no frames drawn
+ * behind it) and the whole little moon is laid out — every station with its name (visited ones cyan, the
+ * next one gold), the rover, the planned route — and a waypoint can be set anywhere: click (or move the
+ * cursor with the left stick and press A); the route guide, marker, minimap and autodrive then lead there
+ * (systems/route/target.ts). Click it again, right-click or X to clear it. Drag or the right stick to pan,
+ * the wheel or the triggers to zoom. Esc, Tab, B or Menu to go back.
+ *
+ * The picture is baked once in a worker soon after the game starts (systems/map/pauseMap.ts).
+ */
+const MIN_SCALE = 0.6 // px per metre (the whole moon)
+const MAX_SCALE = 6
+
+export function PauseMap() {
+  const open = useMap((s) => s.open)
+  const stage = useReveal((s) => s.stage)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [, setBaked] = useState(0)
+
+  // Bake the picture a little after the world is handed over (in a worker: no cost to the game).
+  useEffect(() => {
+    if (stage !== 'done') return
+    const t = setTimeout(() => bakeMap(() => setBaked((n) => n + 1)), 1500)
+    return () => clearTimeout(t)
+  }, [stage])
+
+  // Open and close.
+  useEffect(
+    () =>
+      controls.onPress((a) => {
+        const m = useMap.getState()
+        if (a === 'map') {
+          if (!m.open && (useReveal.getState().stage !== 'done' || useInteraction.getState().open)) return
+          m.set(!m.open)
+        } else if (a === 'exit' && m.open) m.set(false)
+      }),
+    [],
+  )
+  useEffect(() => {
+    controls.setLock('map', open)
+    document.body.classList.toggle('is-map', open)
+    if (open) {
+      if (document.pointerLockElement) document.exitPointerLock()
+      bakeMap(() => setBaked((n) => n + 1))
+    }
+  }, [open])
+
+  // The map itself: drawn on its own animation frame while open.
+  useEffect(() => {
+    if (!open) return
+    const c = canvas.current!
+    const g = c.getContext('2d')!
+    const dpr = Math.min(2, devicePixelRatio || 1)
+    const me = view.ready ? toChart(view.pos) : [0, 0]
+    const st = {
+      cx: me[0],
+      cz: me[1],
+      scale: 2.2,
+      mx: -1,
+      my: -1,
+      drag: null as null | { x: number; y: number; cx: number; cz: number; moved: boolean },
+      padCursor: false,
+    }
+    const pad = { buttons: [] as boolean[] }
+    const resize = () => {
+      c.width = Math.round(innerWidth * dpr)
+      c.height = Math.round(innerHeight * dpr)
+    }
+    resize()
+    addEventListener('resize', resize)
+    const toScreen = (x: number, z: number) => [(x - st.cx) * st.scale + innerWidth / 2, (z - st.cz) * st.scale + innerHeight / 2]
+    const toMap = (sx: number, sy: number) => [(sx - innerWidth / 2) / st.scale + st.cx, (sy - innerHeight / 2) / st.scale + st.cz]
+    const clampView = () => {
+      st.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, st.scale))
+      const lim = MAP_RADIUS
+      st.cx = Math.max(-lim, Math.min(lim, st.cx))
+      st.cz = Math.max(-lim, Math.min(lim, st.cz))
+    }
+    const setWaypointAt = (sx: number, sy: number) => {
+      const [x, z] = toMap(sx, sy)
+      if (Math.hypot(x, z) > MAP_RADIUS - 2) return
+      const w = useCustomWaypoint.getState()
+      // Clicking the waypoint again clears it.
+      if (w.point) {
+        const [wx, wz] = toChart(w.point)
+        const [px, py] = toScreen(wx, wz)
+        if (Math.hypot(px - sx, py - sy) < 16) return w.set(null)
+      }
+      w.set(chartPoint(x, z))
+      const t = currentTarget()
+      if (t && view.ready) planRouteNow(view.pos, t)
+    }
+
+    const onDown = (e: PointerEvent) => {
+      st.padCursor = false
+      if (e.button === 2) return useCustomWaypoint.getState().set(null)
+      st.drag = { x: e.clientX, y: e.clientY, cx: st.cx, cz: st.cz, moved: false }
+      c.setPointerCapture(e.pointerId)
+    }
+    const onMove = (e: PointerEvent) => {
+      st.mx = e.clientX
+      st.my = e.clientY
+      st.padCursor = false
+      const d = st.drag
+      if (!d) return
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) d.moved = true
+      st.cx = d.cx - (e.clientX - d.x) / st.scale
+      st.cz = d.cz - (e.clientY - d.y) / st.scale
+      clampView()
+    }
+    const onUp = (e: PointerEvent) => {
+      const d = st.drag
+      st.drag = null
+      if (d && !d.moved) setWaypointAt(e.clientX, e.clientY)
+    }
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      // Zoom about the pointer: the point under it stays put.
+      const [x, z] = toMap(e.clientX, e.clientY)
+      st.scale *= Math.exp(-e.deltaY * 0.0015)
+      clampView()
+      st.cx = x - (e.clientX - innerWidth / 2) / st.scale
+      st.cz = z - (e.clientY - innerHeight / 2) / st.scale
+      clampView()
+    }
+    const noMenu = (e: Event) => e.preventDefault()
+    c.addEventListener('pointerdown', onDown)
+    c.addEventListener('pointermove', onMove)
+    c.addEventListener('pointerup', onUp)
+    c.addEventListener('wheel', onWheel, { passive: false })
+    c.addEventListener('contextmenu', noMenu)
+
+    let raf = 0,
+      last = performance.now()
+    const t0 = last
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame)
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
+      // The controller (the game's own polling is paused with it).
+      const gp = Array.from(navigator.getGamepads?.() ?? []).find((p) => p && p.connected)
+      if (gp) {
+        const ax = (i: number) => (Math.abs(gp.axes[i] ?? 0) > 0.15 ? (gp.axes[i] ?? 0) : 0)
+        const btn = (i: number) => (gp.buttons[i]?.value ?? 0) > 0.5
+        const edge = (i: number) => {
+          const down = btn(i),
+            was = pad.buttons[i]
+          pad.buttons[i] = down
+          return down && !was
+        }
+        if (ax(0) || ax(1)) {
+          if (!st.padCursor) {
+            st.mx = innerWidth / 2
+            st.my = innerHeight / 2
+          }
+          st.padCursor = true
+          noteInput('gamepad')
+          st.mx = Math.max(20, Math.min(innerWidth - 20, st.mx + ax(0) * 520 * dt))
+          st.my = Math.max(20, Math.min(innerHeight - 20, st.my + ax(1) * 520 * dt))
+        }
+        // Near the screen's edge the cursor pushes the map along; the right stick pans it too.
+        const push = (v: number, lo: number, hi: number) => (v < lo ? (v - lo) / lo : v > hi ? (v - hi) / lo : 0)
+        if (st.padCursor) {
+          st.cx += ((push(st.mx, 80, innerWidth - 80) * 300 * dt) / st.scale) * 2
+          st.cz += ((push(st.my, 80, innerHeight - 80) * 300 * dt) / st.scale) * 2
+        }
+        st.cx += (ax(2) * 600 * dt) / st.scale
+        st.cz += (ax(3) * 600 * dt) / st.scale
+        const zoom = (gp.buttons[7]?.value ?? 0) - (gp.buttons[6]?.value ?? 0)
+        if (Math.abs(zoom) > 0.05) st.scale *= Math.exp(zoom * 2.2 * dt)
+        clampView()
+        if (edge(0)) setWaypointAt(st.padCursor ? st.mx : innerWidth / 2, st.padCursor ? st.my : innerHeight / 2)
+        if (edge(2)) useCustomWaypoint.getState().set(null)
+        const back = edge(1),
+          menu = edge(9)
+        if (back || menu) useMap.getState().set(false)
+      }
+      draw(now - t0)
+    }
+
+    const draw = (t: number) => {
+      const W = innerWidth,
+        H = innerHeight
+      g.setTransform(dpr, 0, 0, dpr, 0, 0)
+      g.fillStyle = '#0a0c12'
+      g.fillRect(0, 0, W, H)
+      const pic = mapPicture()
+      if (pic) {
+        const [x0, y0] = toScreen(-MAP_RADIUS, -MAP_RADIUS)
+        g.imageSmoothingQuality = 'high'
+        g.drawImage(pic, x0, y0, 2 * MAP_RADIUS * st.scale, 2 * MAP_RADIUS * st.scale)
+      }
+      // A faint grid every 50 m.
+      g.strokeStyle = 'rgba(233, 236, 242, 0.05)'
+      g.lineWidth = 1
+      const step = 50
+      const [ax0, az0] = toMap(0, 0),
+        [ax1, az1] = toMap(W, H)
+      g.beginPath()
+      for (let x = Math.ceil(ax0 / step) * step; x < ax1; x += step) {
+        const [sx] = toScreen(x, 0)
+        g.moveTo(sx, 0)
+        g.lineTo(sx, H)
+      }
+      for (let z = Math.ceil(az0 / step) * step; z < az1; z += step) {
+        const [, sy] = toScreen(0, z)
+        g.moveTo(0, sy)
+        g.lineTo(W, sy)
+      }
+      g.stroke()
+
+      const tgt = currentTarget()
+      const accent = tgt && tgt.station < 0 ? '#ff5fd2' : '#ffd27a'
+      // The planned route.
+      const r = tgt && guide.goal === tgt.key ? guide.route : null
+      if (r) {
+        g.lineJoin = g.lineCap = 'round'
+        g.beginPath()
+        for (let i = guide.at; i < r.points.length; i += 2) {
+          const [x, z] = toChart(r.points[i])
+          const [sx, sy] = toScreen(x, z)
+          if (i === guide.at) g.moveTo(sx, sy)
+          else g.lineTo(sx, sy)
+        }
+        const [ex, ez] = toChart(r.points[r.points.length - 1])
+        const [esx, esy] = toScreen(ex, ez)
+        g.lineTo(esx, esy)
+        g.strokeStyle = 'rgba(10, 12, 18, 0.7)'
+        g.lineWidth = 7
+        g.stroke()
+        g.strokeStyle = accent
+        g.lineWidth = 4
+        g.stroke()
+      }
+      // Stations.
+      const found = useInteraction.getState().discovered
+      g.textAlign = 'left'
+      g.textBaseline = 'middle'
+      STATIONS.forEach((s, i) => {
+        const [x, z] = toChart(STATION_POS[i])
+        const [sx, sy] = toScreen(x, z)
+        const next = tgt?.station === i
+        const visited = found.includes(s.id)
+        const col = next ? '#ffd27a' : visited ? '#52d1ff' : '#e9ecf2'
+        if (next) {
+          const pulse = 0.5 + 0.5 * Math.sin(t / 260)
+          g.strokeStyle = col
+          g.globalAlpha = 0.3 + 0.4 * pulse
+          g.lineWidth = 2
+          g.beginPath()
+          g.arc(sx, sy, 13 + 4 * pulse, 0, Math.PI * 2)
+          g.stroke()
+          g.globalAlpha = 1
+        }
+        g.fillStyle = 'rgba(10, 12, 18, 0.75)'
+        g.beginPath()
+        g.arc(sx, sy, 9, 0, Math.PI * 2)
+        g.fill()
+        g.fillStyle = col
+        g.beginPath()
+        g.arc(sx, sy, 6, 0, Math.PI * 2)
+        g.fill()
+        g.font = `700 ${next ? 13 : 12}px ui-sans-serif, system-ui, 'Segoe UI', sans-serif`
+        g.lineWidth = 3
+        g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
+        const label = s.id === 'start' ? 'Lander' : s.title
+        g.strokeText(label, sx + 14, sy)
+        g.fillStyle = col
+        g.fillText(label, sx + 14, sy)
+      })
+      // The map waypoint.
+      const w = useCustomWaypoint.getState().point
+      if (w) {
+        const [x, z] = toChart(w)
+        const [sx, sy] = toScreen(x, z)
+        g.save()
+        g.translate(sx, sy)
+        g.fillStyle = '#ff5fd2'
+        g.strokeStyle = 'rgba(10, 12, 18, 0.8)'
+        g.lineWidth = 2
+        g.beginPath()
+        g.moveTo(0, 0)
+        g.bezierCurveTo(-9, -12, -9, -24, 0, -24)
+        g.bezierCurveTo(9, -24, 9, -12, 0, 0)
+        g.fill()
+        g.stroke()
+        g.fillStyle = '#fff'
+        g.beginPath()
+        g.arc(0, -16, 3.2, 0, Math.PI * 2)
+        g.fill()
+        g.restore()
+      }
+      // The player.
+      if (view.ready) {
+        const [x, z] = toChart(view.pos)
+        const [sx, sy] = toScreen(x, z)
+        g.save()
+        g.translate(sx, sy)
+        g.rotate((view.roverHeading * Math.PI) / 180)
+        g.fillStyle = '#ffffff'
+        g.strokeStyle = 'rgba(0, 0, 0, 0.6)'
+        g.lineWidth = 2
+        g.beginPath()
+        g.moveTo(0, -12)
+        g.lineTo(9, 9)
+        g.lineTo(0, 4.5)
+        g.lineTo(-9, 9)
+        g.closePath()
+        g.fill()
+        g.stroke()
+        g.restore()
+      }
+      // The cursor.
+      if (st.mx >= 0) {
+        g.strokeStyle = 'rgba(255, 255, 255, 0.85)'
+        g.lineWidth = 1.5
+        g.beginPath()
+        g.arc(st.mx, st.my, 10, 0, Math.PI * 2)
+        g.moveTo(st.mx - 16, st.my)
+        g.lineTo(st.mx - 6, st.my)
+        g.moveTo(st.mx + 6, st.my)
+        g.lineTo(st.mx + 16, st.my)
+        g.moveTo(st.mx, st.my - 16)
+        g.lineTo(st.mx, st.my - 6)
+        g.moveTo(st.mx, st.my + 6)
+        g.lineTo(st.mx, st.my + 16)
+        g.stroke()
+      }
+    }
+    raf = requestAnimationFrame(frame)
+    return () => {
+      cancelAnimationFrame(raf)
+      removeEventListener('resize', resize)
+      c.removeEventListener('pointerdown', onDown)
+      c.removeEventListener('pointermove', onMove)
+      c.removeEventListener('pointerup', onUp)
+      c.removeEventListener('wheel', onWheel)
+      c.removeEventListener('contextmenu', noMenu)
+    }
+  }, [open])
+
+  if (!open) return null
+  const custom = useCustomWaypoint.getState().point
+  return (
+    <div className="pmap" role="dialog" aria-label="Map">
+      <canvas ref={canvas} className="pmap__canvas" />
+      <header className="pmap__head">
+        <p className="pmap__title">Map</p>
+        <p className="pmap__sub">The little moon · 1.2 km round</p>
+      </header>
+      <ul className="pmap__legend" aria-hidden="true">
+        <li>
+          <i className="pmap__dot pmap__dot--next" /> Next station
+        </li>
+        <li>
+          <i className="pmap__dot pmap__dot--seen" /> Visited
+        </li>
+        <li>
+          <i className="pmap__dot" /> Not yet visited
+        </li>
+        <li>
+          <i className="pmap__dot pmap__dot--wp" /> Your waypoint
+        </li>
+      </ul>
+      <footer className="pmap__keys">
+        <span>
+          <span className="pmap__pad">
+            <Key action="interact" />
+          </span>
+          <span className="pmap__mouse">Click</span> {custom ? 'Move waypoint' : 'Set waypoint'}
+        </span>
+        <span>
+          <span className="pmap__pad">
+            <Key action="brake" />
+          </span>
+          <span className="pmap__mouse">Right-click</span> Clear
+        </span>
+        <span>
+          <span className="pmap__pad">
+            <Key action="look" /> <Key action="throttle" />
+          </span>
+          <span className="pmap__mouse">Drag · Wheel</span> Pan · Zoom
+        </span>
+        <span>
+          <Key action="exit" /> Back
+        </span>
+      </footer>
+      {!mapPicture() && <p className="pmap__loading">Drawing the map…</p>}
+    </div>
+  )
+}
+
+/**
+ * In the scene: when the game resumes from the pause map, the clock starts again from now — not with the
+ * whole pause as one frame's time step.
+ */
+export function PauseClock() {
+  const clock = useThree((s) => s.clock)
+  const open = useMap((s) => s.open)
+  useEffect(() => {
+    if (!open) clock.getDelta()
+  }, [open, clock])
+  return null
+}

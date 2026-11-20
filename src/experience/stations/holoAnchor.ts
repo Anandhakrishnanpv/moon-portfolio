@@ -29,7 +29,19 @@ const OUT = 0.8 // m towards the viewer
 
 const VIEW_DIST = 4.6 // m: roughly where the camera will stand in front of it (camera/CameraRig.tsx)
 
-const v = { h: new THREE.Vector3(), s: new THREE.Vector3(), away: new THREE.Vector3(), side: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Vector3(), d: new THREE.Vector3(), c: new THREE.Vector3(), e: new THREE.Vector3(), f: new THREE.Vector3(), g: new THREE.Vector3() }
+const v = {
+  h: new THREE.Vector3(),
+  s: new THREE.Vector3(),
+  away: new THREE.Vector3(),
+  side: new THREE.Vector3(),
+  p: new THREE.Vector3(),
+  q: new THREE.Vector3(),
+  d: new THREE.Vector3(),
+  c: new THREE.Vector3(),
+  e: new THREE.Vector3(),
+  f: new THREE.Vector3(),
+  g: new THREE.Vector3(),
+}
 
 /** Places the hologram of station `idx` for a rover at `rover` (world), once per opening. */
 export function ensureHologram(idx: number, rover: THREE.Vector3) {
@@ -52,7 +64,10 @@ export function ensureHologram(idx: number, rover: THREE.Vector3) {
     const dir = v.d.copy(away).applyAxisAngle(f.up, turn)
     const side = v.side.crossVectors(f.up, dir) // the viewer's right
     for (const s of [1, -1]) {
-      v.p.copy(st).addScaledVector(side, s * SIDE).addScaledVector(dir, OUT)
+      v.p
+        .copy(st)
+        .addScaledVector(side, s * SIDE)
+        .addScaledVector(dir, OUT)
       const room = Math.min(...obstacles.map((o) => v.p.distanceTo(o.c) - o.r - 1.6))
       let score = (room >= 0.5 ? 0 : -100 + room) - Math.abs(turn) * 2 - (s < 0 ? 0.5 : 0)
       const cam = v.c.copy(v.p).addScaledVector(dir, VIEW_DIST).addScaledVector(f.up, 1.75)

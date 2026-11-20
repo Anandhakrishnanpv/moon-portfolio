@@ -1,12 +1,11 @@
 import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useWaypoint } from '../../systems/interaction/waypoint'
+import { currentTarget, useCustomWaypoint, WAYPOINT_REACHED } from '../../systems/route/target'
 import { useReveal } from '../../stores/reveal'
 import { useOnFoot } from '../../systems/player/onFoot'
 import { guide, marker, updateGuide } from '../../systems/route/guide'
 import { STEP } from '../../systems/route/route'
-import { STATION_POS } from '../stations/stationPlace'
 import { CENTRE, groundPoint } from '../world/planet'
 import { useCinematic } from '../camera/cinematic'
 import type { RoverPose } from '../rover/RoverVehicle'
@@ -114,31 +113,32 @@ void main() {
 
   useFrame(({ clock, camera }, dt) => {
     const p = player.current
-    const next = useWaypoint.getState().next
-    if (p.ready) updateGuide(p.position, next, Math.min(dt, 0.1))
-    // The destination marker's place on screen (components/WaypointMarker.tsx): above the station.
-    const on = p.ready && next >= 0 && useReveal.getState().stage === 'done' && !useCinematic.getState().on
-    marker.visible = on && p.position.distanceTo(STATION_POS[next]) > 12
-    if (marker.visible) {
-      v.q.copy(STATION_POS[next]).sub(CENTRE).normalize()
-      v.t.copy(STATION_POS[next]).addScaledVector(v.q, 6.5)
+    const t = currentTarget()
+    // The map waypoint, reached: cleared (the guide goes back to the stations).
+    if (t && t.station < 0 && p.ready && p.position.distanceTo(t.pos) < WAYPOINT_REACHED) {
+      useCustomWaypoint.getState().set(null)
+      return
+    }
+    if (p.ready) updateGuide(p.position, t, Math.min(dt, 0.1))
+    // The destination marker's place on screen (components/WaypointMarker.tsx): above the target.
+    const on = p.ready && !!t && useReveal.getState().stage === 'done' && !useCinematic.getState().on
+    marker.visible = on && p.position.distanceTo(t!.pos) > 12
+    if (marker.visible && t) {
+      v.q.copy(t.pos).sub(CENTRE).normalize()
+      v.t.copy(t.pos).addScaledVector(v.q, t.station >= 0 ? 6.5 : 2.5)
       v.up.copy(v.t).applyMatrix4(camera.matrixWorldInverse)
       marker.behind = v.up.z > 0
       v.t.project(camera)
       marker.x = marker.behind ? -v.t.x : v.t.x
       marker.y = marker.behind ? -v.t.y : v.t.y
-      marker.station = next
+      marker.key = t.key
+      marker.title = t.title
+      marker.pos.copy(t.pos)
     }
     mat.uniforms.uTime.value = clock.elapsedTime
     const r = guide.route
     const show =
-      p.ready &&
-      r &&
-      next >= 0 &&
-      guide.goal === next &&
-      useReveal.getState().stage === 'done' &&
-      !useCinematic.getState().on &&
-      p.position.distanceTo(STATION_POS[next]) > 7
+      p.ready && r && t && guide.goal === t.key && useReveal.getState().stage === 'done' && !useCinematic.getState().on && p.position.distanceTo(t.pos) > 7
     if (!show) {
       mesh.visible = false
       return

@@ -122,7 +122,9 @@ export function Rover({ onRig }: { onRig?: (rig: RoverRig) => void }) {
     }
     // Tyres modelled off their rims: moved onto them (roverParts.ts), with their shadow copies.
     for (const { tyre, rim } of CONCENTRIC) {
-      const delta = boxOf([rim]).getCenter(new THREE.Vector3()).sub(boxOf([tyre]).getCenter(new THREE.Vector3()))
+      const delta = boxOf([rim])
+        .getCenter(new THREE.Vector3())
+        .sub(boxOf([tyre]).getCenter(new THREE.Vector3()))
       delta.z = 0 // (across the wheel they line up already)
       for (const m of [parts.get(tyre), casterParts.get(tyre)]) {
         if (!m) continue

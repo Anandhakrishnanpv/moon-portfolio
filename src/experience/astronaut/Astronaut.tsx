@@ -32,15 +32,36 @@ const RUN = 3.1 // m/s
 const ACCEL = 3.5 // m/s²
 const TURN = 9 // rad/s at most
 
-const LANDERS = STATIONS.flatMap((s, i) => (s.landmark ? [{ c: stationLocal(i, s.landmark.offset[0], 0, s.landmark.offset[1]), r: s.landmark.height * 0.55 }] : []))
+const LANDERS = STATIONS.flatMap((s, i) =>
+  s.landmark ? [{ c: stationLocal(i, s.landmark.offset[0], 0, s.landmark.offset[1]), r: s.landmark.height * 0.55 }] : [],
+)
 
 export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; rover: React.RefObject<RoverPose> }) {
   const onFoot = useOnFoot((s) => s.onFoot)
   const root = useRef<THREE.Group>(null)
   const body = useRef<THREE.Group>(null)
-  const limbs = useRef<Record<'armL' | 'armR' | 'legL' | 'legR' | 'shinL' | 'shinR', THREE.Group | null>>({ armL: null, armR: null, legL: null, legR: null, shinL: null, shinR: null })
+  const limbs = useRef<Record<'armL' | 'armR' | 'legL' | 'legR' | 'shinL' | 'shinR', THREE.Group | null>>({
+    armL: null,
+    armR: null,
+    legL: null,
+    legR: null,
+    shinL: null,
+    shinR: null,
+  })
   const st = useRef({ phase: 0, rocks: [] as Rock[], rocksAt: new THREE.Vector3(1e9, 0, 0), lean: 0, foot: 0 })
-  const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), fwd: new THREE.Vector3(), right: new THREE.Vector3(), move: new THREE.Vector3(), q: new THREE.Quaternion(), qy: new THREE.Quaternion(), Y: new THREE.Vector3(0, 1, 0) }), [])
+  const v = useMemo(
+    () => ({
+      a: new THREE.Vector3(),
+      b: new THREE.Vector3(),
+      fwd: new THREE.Vector3(),
+      right: new THREE.Vector3(),
+      move: new THREE.Vector3(),
+      q: new THREE.Quaternion(),
+      qy: new THREE.Quaternion(),
+      Y: new THREE.Vector3(0, 1, 0),
+    }),
+    [],
+  )
 
   // Getting out and back in.
   useEffect(

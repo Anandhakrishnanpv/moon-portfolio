@@ -5,7 +5,7 @@ for (let i = 0; i < 600; i++) {
   if (document.querySelector('.loader.is-done')) break
   await sleep(100)
 }
-const progs = () => window.__cam.gl().info.programs.length
+const progs = () => window.__gl.info.programs.length
 const log = []
 let last = performance.now(),
   run = true,
@@ -35,7 +35,7 @@ key('keyup', 'KeyQ')
 await sleep(25000)
 run = false
 out.end = progs()
-const names = window.__cam.gl().info.programs.map((p) => p.name || p.cacheKey?.slice(0, 40))
+const names = window.__gl.info.programs.map((p) => p.name || p.cacheKey?.slice(0, 40))
 out.log = log
 out.names = names
 return out

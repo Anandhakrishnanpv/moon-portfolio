@@ -95,7 +95,8 @@ function envelope(p: Pulse, t: number) {
 export const hapticEvents = {
   landing: (k: number) => pulse({ dur: 0.26 + 0.24 * k, strong: 0.32 + 0.38 * k, weak: 0.08 + 0.14 * k, attack: 0.025 }, Math.round(20 + 30 * k)),
   springHit: (k: number) => pulse({ dur: 0.13 + 0.07 * k, strong: 0.14 + 0.24 * k, weak: 0.04, attack: 0.018 }, k > 0.5 ? 14 : 0),
-  collision: (k: number) => pulse({ dur: 0.3 + 0.15 * k, strong: 0.38 + 0.32 * k, weak: 0.16 + 0.18 * k, lt: 0.12 * k, rt: 0.12 * k, attack: 0.015 }, Math.round(25 + 30 * k)),
+  collision: (k: number) =>
+    pulse({ dur: 0.3 + 0.15 * k, strong: 0.38 + 0.32 * k, weak: 0.16 + 0.18 * k, lt: 0.12 * k, rt: 0.12 * k, attack: 0.015 }, Math.round(25 + 30 * k)),
   footstep: (k: number) => pulse({ dur: 0.1 + 0.04 * k, strong: 0.07 + 0.09 * k, weak: 0.015, attack: 0.02 }),
   inReach: () => pulse({ dur: 0.26, weak: 0.14, strong: 0.05, taps: 2 }, 12),
   panelOpen: () => pulse({ dur: 0.36, weak: 0.12, strong: 0.07, attack: 0.14 }, 18),
@@ -246,7 +247,10 @@ function send(t: number) {
   const triggers = Array.isArray(act.effects) && act.effects.includes('trigger-rumble')
   const params = { startDelay: 0, duration: EFFECT_MS, strongMagnitude: c(strong), weakMagnitude: c(weak) }
   try {
-    if (triggers) void act.playEffect('trigger-rumble' as GamepadHapticEffectType, { ...params, leftTrigger: c(lt), rightTrigger: c(rt) } as GamepadEffectParameters).catch(() => {})
+    if (triggers)
+      void act
+        .playEffect('trigger-rumble' as GamepadHapticEffectType, { ...params, leftTrigger: c(lt), rightTrigger: c(rt) } as GamepadEffectParameters)
+        .catch(() => {})
     else void act.playEffect('dual-rumble', params).catch(() => {})
   } catch {
     // (the controller went away mid-call)

@@ -23,8 +23,7 @@ interface Reveal {
  * (loading measurements: scripts/qa/loading.js).
  */
 const SKIP_START =
-  flag('skipstart') ||
-  (!flag('withstart') && typeof navigator !== 'undefined' && (navigator.webdriver === true || /HeadlessChrome/.test(navigator.userAgent)))
+  flag('skipstart') || (!flag('withstart') && typeof navigator !== 'undefined' && (navigator.webdriver === true || /HeadlessChrome/.test(navigator.userAgent)))
 
 export const useReveal = create<Reveal>((set) => ({
   stage: 'loading',

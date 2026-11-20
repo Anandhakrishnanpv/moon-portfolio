@@ -14,6 +14,7 @@ import { newPose } from './rover/pose'
 import { CameraRig } from './camera/CameraRig'
 import { WheelDust } from './vfx/WheelDust'
 import { WaypointGuide } from './vfx/WaypointGuide'
+import { PauseClock } from '../components/PauseMap'
 import { WheelTracks } from './vfx/WheelTracks'
 import { RevealDirector } from './reveal/RevealDirector'
 import { Stations } from './stations/Stations'
@@ -69,6 +70,7 @@ export function Experience() {
       </Suspense>
       {!flag('norover') && <Astronaut pose={foot} rover={pose} />}
       <WaypointGuide player={player} rover={pose} />
+      <PauseClock />
       <CameraRig pose={player} />
       <RevealDirector pose={pose} />
       <InteractionSystem pose={player} />

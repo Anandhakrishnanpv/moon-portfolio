@@ -63,7 +63,10 @@ export function altitude(p: THREE.Vector3, minFeature = 0.45) {
 export function keepAbove(p: THREE.Vector3, clearance: number, minFeature = 1) {
   const r = p.distanceTo(CENTRE)
   const floor = PLANET_R + groundHeight(p, minFeature) + clearance
-  if (r < floor) p.sub(CENTRE).multiplyScalar(floor / r).add(CENTRE)
+  if (r < floor)
+    p.sub(CENTRE)
+      .multiplyScalar(floor / r)
+      .add(CENTRE)
   return p
 }
 

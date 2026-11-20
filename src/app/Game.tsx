@@ -19,6 +19,8 @@ import { RenderPipeline } from './RenderPipeline'
 import { GPU } from './gpu'
 import { attachMouse } from '../systems/input/mouse'
 import { useReveal } from '../stores/reveal'
+import { useMap } from '../systems/map/pauseMap'
+import { PauseMap } from '../components/PauseMap'
 import { useInteraction } from '../systems/interaction/interaction'
 import { WorldBoundary } from './fallback'
 import { watchContext } from './fallbackState'
@@ -57,6 +59,7 @@ export default function Game() {
   const debug = useSettings((s) => s.debug)
   const quality = useSettings((s) => s.quality)
   const worldLoad = useReveal((s) => s.worldLoad)
+  const mapOpen = useMap((s) => s.open)
   return (
     <>
       <AssetProgress />
@@ -64,6 +67,8 @@ export default function Game() {
         <WorldBoundary>
           <Canvas
             key={quality}
+            // (paused behind the pause map: no frames drawn, the GPU idle)
+            frameloop={mapOpen ? 'never' : 'always'}
             onCreated={({ gl, scene }) => {
               if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene }) // (QA scripts: renderer stats, scene)
               // Shader error checks only in development: in production they made the browser wait for each
@@ -72,7 +77,7 @@ export default function Game() {
               dashTarget.gl = gl
               dashTarget.scene = scene
               // Clicking the game captures the mouse (look, aim, fire) once the world is handed over.
-              attachMouse(gl.domElement, () => useReveal.getState().stage === 'done' && !useInteraction.getState().open)
+              attachMouse(gl.domElement, () => useReveal.getState().stage === 'done' && !useInteraction.getState().open && !useMap.getState().open)
               watchContext(gl.domElement)
             }}
             // Real-time shadows on dedicated GPUs; integrated graphics use the terrain's baked shadows and a
@@ -106,6 +111,7 @@ export default function Game() {
       <Minimap />
       <Objective />
       <WaypointMarker />
+      <PauseMap />
       <MissionDirector />
       <MissionBanner />
       <MuteButton />

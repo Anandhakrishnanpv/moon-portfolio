@@ -115,7 +115,10 @@ export function buildStationGeometry(): Record<StationFinish, THREE.BufferGeomet
     let prev = from.clone()
     for (let i = 1; i <= n; i++) {
       const t = i / n
-      const p = from.clone().lerp(to, t).addScaledVector(side, Math.sin(t * Math.PI) * bend + Math.sin(t * 9) * 0.02)
+      const p = from
+        .clone()
+        .lerp(to, t)
+        .addScaledVector(side, Math.sin(t * Math.PI) * bend + Math.sin(t * 9) * 0.02)
       p.y = 0.006
       const d = p.clone().sub(prev)
       const g = new THREE.BoxGeometry(d.length() + 0.004, 0.004, 0.045)

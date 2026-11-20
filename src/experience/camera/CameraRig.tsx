@@ -58,7 +58,7 @@ const FOOT_DIST = 4.2,
  *  - R: the cinematic camera (cinematic.ts).
  */
 export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
-  const { camera, gl, scene } = useThree()
+  const { camera, gl } = useThree()
   const state = useRef({
     placed: false,
     yaw: 0,
@@ -126,9 +126,6 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
         camera.lookAt(state.current.target)
       },
       release: () => void (state.current.frozen = false),
-      // (the renderer's counters: programs compiled, draw calls — for the shader-compile checks)
-      gl: () => gl,
-      scene: () => scene,
       fov: (f: number) => {
         const c = camera as THREE.PerspectiveCamera
         c.fov = f
@@ -136,7 +133,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       },
     }
     return () => void delete w.__cam
-  }, [camera, gl, scene])
+  }, [camera])
 
   useFrame((_, rawDt) => {
     pollGamepad()

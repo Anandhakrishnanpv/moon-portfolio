@@ -291,7 +291,10 @@ function groundForces(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
     const li = vc.wheelSuspensionLength(i) ?? 0,
       lk = vc.wheelSuspensionLength(k) ?? 0
     const f = VEHICLE.antiRoll * (lk - li) * dt // > 0: the left is more compressed
-    for (const [w, sgn] of [[wi, 1], [wheels[k], -1]] as const) {
+    for (const [w, sgn] of [
+      [wi, 1],
+      [wheels[k], -1],
+    ] as const) {
       // The wheel's mount, in world space (rotate the chassis-space offset).
       const lx = w.x,
         ly = w.y,

@@ -12,7 +12,11 @@
   box-sizing: border-box;
   height: 1.55em;
   min-width: 1.55em;
-  font: 800 0.72em/1 ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  font:
+    800 0.72em/1 ui-sans-serif,
+    system-ui,
+    'Segoe UI',
+    sans-serif;
   letter-spacing: 0;
   color: #fff;
   text-shadow: none;

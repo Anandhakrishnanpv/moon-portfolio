@@ -136,7 +136,12 @@ void main() {
       {/* Earthshine, from where Earth stands: sunlight reflected by Earth (albedo ~0.3) from a disc 1.8°
           across, times the share of it that is lit. About 1/18,000 of the sunlight: it changes nothing on
           sunlit ground, only in the deepest shadows. */}
-      <directionalLight ref={earthLight} color={new THREE.Color(0.55, 0.68, 1)} intensity={SUN_INTENSITY * EARTHSHINE} position={EARTH_DIR.clone().multiplyScalar(100)} />
+      <directionalLight
+        ref={earthLight}
+        color={new THREE.Color(0.55, 0.68, 1)}
+        intensity={SUN_INTENSITY * EARTHSHINE}
+        position={EARTH_DIR.clone().multiplyScalar(100)}
+      />
       {/* The fill: cool from the sky, warm bounce from below. */}
       <hemisphereLight ref={hemi} args={[LOOK.fillSky, LOOK.fillGround, LOOK.fill]} />
     </>

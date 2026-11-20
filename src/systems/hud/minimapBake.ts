@@ -61,8 +61,7 @@ export function step(pos: THREE.Vector3) {
   const px = (2 * HALF) / SIZE
   // Heights for the next rows (one extra row and column, for the shading's slopes).
   const end = Math.min(SIZE + 1, bake.row + ROWS_PER_STEP)
-  for (let j = bake.row; j < end; j++)
-    for (let i = 0; i <= SIZE; i++) bake.heights[j * (SIZE + 1) + i] = height(m, -HALF + i * px, -HALF + j * px)
+  for (let j = bake.row; j < end; j++) for (let i = 0; i <= SIZE; i++) bake.heights[j * (SIZE + 1) + i] = height(m, -HALF + i * px, -HALF + j * px)
   // Shade the rows whose neighbours below are now known.
   const d = bake.img.data
   for (let j = Math.max(0, bake.row - 1); j < Math.min(SIZE, end - 1); j++)
@@ -74,7 +73,7 @@ export function step(pos: THREE.Vector3) {
       const nx = -hx / px,
         nz = -hz / px
       const shade = (nx * -0.6 + nz * -0.6 + 0.55) / Math.sqrt(nx * nx + nz * nz + 1)
-      const contour = Math.abs(((h % 2) + 2) % 2 - 1) > 0.93 ? 1 : 0
+      const contour = Math.abs((((h % 2) + 2) % 2) - 1) > 0.93 ? 1 : 0
       const base = 0.2 + 0.035 * Math.max(-6, Math.min(10, h))
       const l = Math.max(0, Math.min(1, base + shade * 0.32 + contour * 0.07))
       const o = (j * SIZE + i) * 4

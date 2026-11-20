@@ -34,7 +34,7 @@ import { REVEAL_GLSL, revealUniforms } from '../reveal/reveal'
  */
 function rockGeometry(seed: number, detail: number): THREE.BufferGeometry {
   let st = seed * 9301 + 49297
-  const rnd = () => ((st = (st * 233280 + 49297) % 233280) / 233280)
+  const rnd = () => (st = (st * 233280 + 49297) % 233280) / 233280
   const planes = Array.from({ length: 5 + Math.floor(rnd() * 3) }, () => {
     const n = new THREE.Vector3(rnd() * 2 - 1, rnd() * 1.6 - 0.4, rnd() * 2 - 1).normalize()
     return { n, d: 0.24 + rnd() * 0.13 }
@@ -82,8 +82,14 @@ function rockMaterial(): THREE.MeshStandardMaterial {
         '#include <begin_vertex>\nvRockP = position;\nvRockN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);\nvRockW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\nvRockS = length(instanceMatrix[0].xyz);',
       )
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vRockP;\nvarying vec3 vRockN;\nvarying vec3 vRockW;\nvarying float vRockS;\n${NOISE_GLSL}\n${TNOISE_GLSL}\n${PERTURB_GLSL}\n${REVEAL_GLSL}`)
-      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor = revealGround(gl_FragColor, vRockW, length(fwidth(vRockW)) * 0.7);')
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vRockP;\nvarying vec3 vRockN;\nvarying vec3 vRockW;\nvarying float vRockS;\n${NOISE_GLSL}\n${TNOISE_GLSL}\n${PERTURB_GLSL}\n${REVEAL_GLSL}`,
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        '#include <dithering_fragment>\ngl_FragColor = revealGround(gl_FragColor, vRockW, length(fwidth(vRockW)) * 0.7);',
+      )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -125,7 +131,10 @@ function split(lists: Rock[][], cx: number, cy: number, cz: number): Rock[][] {
 export function Rocks({ center, keepClear = [] }: { center: [number, number, number]; keepClear?: [number, number, number, number][] }) {
   // Meshes: for each tier and shape variant, a near and a far one (index (tier × VARIANTS + variant) × 2 + lod).
   const geos = useMemo(
-    () => TIERS.flatMap((t, ti) => Array.from({ length: VARIANTS }, (_, i) => [rockGeometry(i + 1, t.detail), rockGeometry(i + 1, Math.min(t.detail, FAR_DETAIL[ti]))]).flat()),
+    () =>
+      TIERS.flatMap((t, ti) =>
+        Array.from({ length: VARIANTS }, (_, i) => [rockGeometry(i + 1, t.detail), rockGeometry(i + 1, Math.min(t.detail, FAR_DETAIL[ti]))]).flat(),
+      ),
     [],
   )
   const mat = useMemo(rockMaterial, [])

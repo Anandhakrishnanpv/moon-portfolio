@@ -141,7 +141,9 @@ export function HoloAstronaut({ index }: { index: number }) {
     }
   })
 
-  const part = (g: THREE.BufferGeometry, p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => <mesh geometry={g} material={mat} position={p} rotation={r} renderOrder={5} />
+  const part = (g: THREE.BufferGeometry, p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => (
+    <mesh geometry={g} material={mat} position={p} rotation={r} renderOrder={5} />
+  )
   return (
     <group ref={root} position={[1.4, 0, 0.6]} visible={false}>
       {/* Projector pad and the light rising from it. */}

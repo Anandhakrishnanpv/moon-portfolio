@@ -7,7 +7,6 @@ import { stationUniforms } from '../stations/stationGlow'
 import { GPU } from '../../app/gpu'
 import { PLANET_R } from './heightfield'
 
-
 /**
  * Lunar regolith. three's physically based material, with:
  *  - The Moon's own light scattering instead of Lambert: Lommel–Seeliger, I ∝ 2μ₀ / (μ₀ + μ), so the

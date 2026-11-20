@@ -13,6 +13,8 @@ export const stationGlow = {
   holo: STATIONS.map(() => 0),
 }
 export const stationUniforms = {
-  uStationPos: { value: Array.from({ length: 8 }, (_, i) => new THREE.Vector4(STATION_POS[i]?.x ?? 0, STATION_POS[i]?.y ?? -1e5, STATION_POS[i]?.z ?? 0, INTERACT_RADIUS)) },
+  uStationPos: {
+    value: Array.from({ length: 8 }, (_, i) => new THREE.Vector4(STATION_POS[i]?.x ?? 0, STATION_POS[i]?.y ?? -1e5, STATION_POS[i]?.z ?? 0, INTERACT_RADIUS)),
+  },
   uStationGlow: { value: Array.from({ length: 8 }, () => 0) },
 }

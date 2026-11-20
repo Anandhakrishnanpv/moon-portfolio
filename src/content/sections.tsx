@@ -10,8 +10,7 @@ export const SECTION_CONTENT: Record<string, ReactNode> = {
       <h3 className="cv-name">Anandhakrishnan P V</h3>
       <p className="cv-role">Software Developer</p>
       <p>
-        Follow the gold route on the minimap to each station. Press <kbd>Q</kbd> to drive there and <kbd>E</kbd> to open a
-        station.
+        Follow the gold route on the minimap to each station. Press <kbd>Q</kbd> to drive there and <kbd>E</kbd> to open a station.
       </p>
     </>
   ),
@@ -20,9 +19,9 @@ export const SECTION_CONTENT: Record<string, ReactNode> = {
     <>
       <h3>Career objective</h3>
       <p>
-        Software Developer with hands-on experience in Python, Java, web application development, and database management. Skilled in building
-        scalable applications, implementing object-oriented design principles, and collaborating in team-based projects. Seeking to contribute to
-        a dynamic development team by delivering efficient, maintainable, and user-focused software solutions.
+        Software Developer with hands-on experience in Python, Java, web application development, and database management. Skilled in building scalable
+        applications, implementing object-oriented design principles, and collaborating in team-based projects. Seeking to contribute to a dynamic development
+        team by delivering efficient, maintainable, and user-focused software solutions.
       </p>
       <h3>Interpersonal skills</h3>
       <ul className="cv-list">
@@ -74,8 +73,7 @@ export const SECTION_CONTENT: Record<string, ReactNode> = {
         <p className="cv-meta">Machine Learning Project</p>
         <ul className="cv-list">
           <li>
-            Machine learning–based intrusion detection system using the CIC-IDS 2018 dataset, with an end-to-end pipeline in Python, Pandas, and
-            Scikit-learn
+            Machine learning–based intrusion detection system using the CIC-IDS 2018 dataset, with an end-to-end pipeline in Python, Pandas, and Scikit-learn
           </li>
           <li>Optimized an SVM classifier with GridSearchCV to achieve 92% detection accuracy</li>
           <li>Improved minority attack detection by 25% using SMOTE</li>
@@ -92,8 +90,8 @@ export const SECTION_CONTENT: Record<string, ReactNode> = {
         <ul className="cv-list">
           <li>Web-based POS application to automate canteen operations, including order management, billing, and daily revenue tracking</li>
           <li>
-            Real-time order processing, invoicing, and a product management dashboard using HTML, CSS, JavaScript, PHP, and Bootstrap, improving
-            transaction efficiency and operational workflow
+            Real-time order processing, invoicing, and a product management dashboard using HTML, CSS, JavaScript, PHP, and Bootstrap, improving transaction
+            efficiency and operational workflow
           </li>
           <li>User-friendly interface that enabled staff to manage daily activities with minimal training and reduced manual effort</li>
         </ul>
@@ -114,9 +112,7 @@ export const SECTION_CONTENT: Record<string, ReactNode> = {
       </ul>
       <h3>Achievements</h3>
       <ul className="cv-list">
-        <li>
-          Tech team member – Designed and developed the official website for Savishkara, a flagship tech event at Amrita Vishwa Vidyapeetham
-        </li>
+        <li>Tech team member – Designed and developed the official website for Savishkara, a flagship tech event at Amrita Vishwa Vidyapeetham</li>
       </ul>
       <h3>Workshops attended</h3>
       <ul className="cv-items">

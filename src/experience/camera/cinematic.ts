@@ -35,7 +35,10 @@ const SHOTS: Shot[] = [
     name: 'track-side',
     fov: 40,
     place: (k, u, p, a) => {
-      p.copy(k.focus).addScaledVector(k.r, 6.8).addScaledVector(k.f, -2 + 4 * u).addScaledVector(k.up, 0.1)
+      p.copy(k.focus)
+        .addScaledVector(k.r, 6.8)
+        .addScaledVector(k.f, -2 + 4 * u)
+        .addScaledVector(k.up, 0.1)
       a.copy(k.focus).addScaledVector(k.f, 1.2)
     },
   },
@@ -43,7 +46,10 @@ const SHOTS: Shot[] = [
     name: 'hero-front',
     fov: 34,
     place: (k, u, p, a) => {
-      p.copy(k.focus).addScaledVector(k.f, 12 - 3.5 * u).addScaledVector(k.r, -2.2).addScaledVector(k.up, -0.45)
+      p.copy(k.focus)
+        .addScaledVector(k.f, 12 - 3.5 * u)
+        .addScaledVector(k.r, -2.2)
+        .addScaledVector(k.up, -0.45)
       a.copy(k.focus).addScaledVector(k.up, 0.15)
     },
   },
@@ -53,7 +59,10 @@ const SHOTS: Shot[] = [
     smooth: 30,
     place: (k, u, p, a) => {
       p.copy(k.focus).addScaledVector(k.f, 2.3).addScaledVector(k.r, -1.5).addScaledVector(k.up, -0.65)
-      a.copy(k.focus).addScaledVector(k.f, -4 - u).addScaledVector(k.r, -0.7).addScaledVector(k.up, -0.45)
+      a.copy(k.focus)
+        .addScaledVector(k.f, -4 - u)
+        .addScaledVector(k.r, -0.7)
+        .addScaledVector(k.up, -0.45)
     },
   },
   {
@@ -73,7 +82,10 @@ const SHOTS: Shot[] = [
     fov: 50,
     place: (k, u, p, a) => {
       const e = u * u * (3 - 2 * u)
-      p.copy(k.focus).addScaledVector(k.f, -(5 + 5 * e)).addScaledVector(k.r, 1.5).addScaledVector(k.up, 0.6 + 16 * e)
+      p.copy(k.focus)
+        .addScaledVector(k.f, -(5 + 5 * e))
+        .addScaledVector(k.r, 1.5)
+        .addScaledVector(k.up, 0.6 + 16 * e)
       a.copy(k.focus).addScaledVector(k.f, 2 + 4 * e)
     },
   },
@@ -98,7 +110,10 @@ const SHOTS: Shot[] = [
     name: 'telephoto',
     fov: 13,
     place: (k, u, p, a) => {
-      p.copy(k.focus).addScaledVector(k.f, -32 + 4 * u).addScaledVector(k.r, 16).addScaledVector(k.up, 3.5)
+      p.copy(k.focus)
+        .addScaledVector(k.f, -32 + 4 * u)
+        .addScaledVector(k.r, 16)
+        .addScaledVector(k.up, 3.5)
       a.copy(k.focus)
     },
   },
@@ -107,7 +122,10 @@ const SHOTS: Shot[] = [
     fov: 36,
     place: (k, u, p, a) => {
       // Behind the rover as seen from Earth's direction, low: the rover against Earth in the sky.
-      p.copy(k.focus).addScaledVector(k.earthFlat, -(8.5 - 1.5 * u)).addScaledVector(tmp.crossVectors(k.earthFlat, k.up), 1.4).addScaledVector(k.up, -0.55)
+      p.copy(k.focus)
+        .addScaledVector(k.earthFlat, -(8.5 - 1.5 * u))
+        .addScaledVector(tmp.crossVectors(k.earthFlat, k.up), 1.4)
+        .addScaledVector(k.up, -0.55)
       a.copy(k.focus).addScaledVector(k.earth, 10)
     },
   },
@@ -115,7 +133,10 @@ const SHOTS: Shot[] = [
     name: 'drone',
     fov: 48,
     place: (k, u, p, a) => {
-      p.copy(k.focus).addScaledVector(k.up, 20 - 4 * u).addScaledVector(k.f, -2.5).addScaledVector(k.r, 1)
+      p.copy(k.focus)
+        .addScaledVector(k.up, 20 - 4 * u)
+        .addScaledVector(k.f, -2.5)
+        .addScaledVector(k.r, 1)
       a.copy(k.focus).addScaledVector(k.f, 2.5)
     },
   },

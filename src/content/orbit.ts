@@ -30,5 +30,11 @@ export function ringPoint(t: number) {
   const c = Math.cos(t),
     s = Math.sin(t)
   const dir = UP0.clone().multiplyScalar(c).addScaledVector(H0, s)
-  return { p: dir.clone().multiplyScalar(PLANET_R).add(new THREE.Vector3(0, -PLANET_R, 0)), along: UP0.clone().multiplyScalar(-s).addScaledVector(H0, c) }
+  return {
+    p: dir
+      .clone()
+      .multiplyScalar(PLANET_R)
+      .add(new THREE.Vector3(0, -PLANET_R, 0)),
+    along: UP0.clone().multiplyScalar(-s).addScaledVector(H0, c),
+  }
 }

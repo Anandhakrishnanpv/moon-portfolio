@@ -35,9 +35,10 @@ export class Autopilot {
 
   /**
    * `p`: the rover (world); `heading`: rad in its local frame, as the rover's pose; `goal`: where to go
-   * (a waypoint, world), or none to drive round the moon.
+   * (a waypoint, world), or none to drive round the moon; `aim`: a point along the planned route to steer
+   * for on the way (systems/route/guide.ts).
    */
-  drive(p: THREE.Vector3, heading: number, speed: number, dt: number, goal?: THREE.Vector3): DriveInput {
+  drive(p: THREE.Vector3, heading: number, speed: number, dt: number, goal?: THREE.Vector3, aim?: THREE.Vector3): DriveInput {
     let target: THREE.Vector3
     let dist = Infinity
     if (goal) {
@@ -48,7 +49,8 @@ export class Autopilot {
         return { throttle: 0, steer: 0, turbo: false, brake: true }
       }
       this.arrived = false
-      target = goal
+      // (steering for a point along the planned route when there is one; the goal itself in the end)
+      target = aim && dist > 12 ? aim : goal
     } else {
       // (after repeated stalls, aim further along the route: round the obstacle, not up it again)
       const ahead = 10 + 2.2 * Math.abs(speed) + this.skip

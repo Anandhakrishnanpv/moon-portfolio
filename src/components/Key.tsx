@@ -7,7 +7,7 @@ import '../styles/keys.css'
  * B red, X blue, Y yellow), bumpers and triggers as rounded tabs, the sticks as rings, the D-pad as a cross
  * with the direction lit, View as its two-squares icon. The mapping matches systems/input/controls.ts.
  */
-export type Action = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'turbo' | 'brake' | 'drive' | 'throttle' | 'look' | 'sections'
+export type Action = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'turbo' | 'brake' | 'drive' | 'throttle' | 'look' | 'sections' | 'map'
 
 const KEYBOARD: Record<Action, string[]> = {
   interact: ['E'],
@@ -21,6 +21,7 @@ const KEYBOARD: Record<Action, string[]> = {
   throttle: ['W'],
   look: ['Mouse'],
   sections: ['↑', '↓'],
+  map: ['Tab'],
 }
 
 type Glyph =
@@ -29,6 +30,7 @@ type Glyph =
   | { kind: 'stick'; label: 'LS' | 'RS' }
   | { kind: 'dpad'; dir: 'up' | 'down' | 'updown' }
   | { kind: 'view' }
+  | { kind: 'menu' }
 
 const PAD: Record<Action, Glyph[]> = {
   interact: [{ kind: 'face', label: 'A' }],
@@ -45,12 +47,21 @@ const PAD: Record<Action, Glyph[]> = {
   ],
   look: [{ kind: 'stick', label: 'RS' }],
   sections: [{ kind: 'dpad', dir: 'updown' }],
+  map: [{ kind: 'menu' }],
 }
 
 function PadGlyph({ g }: { g: Glyph }) {
   if (g.kind === 'face') return <span className={`key key--face key--${g.label.toLowerCase()}`}>{g.label}</span>
   if (g.kind === 'tab') return <span className="key key--tab">{g.label}</span>
   if (g.kind === 'stick') return <span className="key key--stick">{g.label}</span>
+  if (g.kind === 'menu')
+    return (
+      <span className="key key--face key--view" aria-label="Menu">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M3.5 4.5h9M3.5 8h9M3.5 11.5h9" />
+        </svg>
+      </span>
+    )
   if (g.kind === 'view')
     return (
       <span className="key key--face key--view" aria-label="View">

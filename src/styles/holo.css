@@ -163,7 +163,9 @@ body.is-holo .playhint {
   right: 24px;
   bottom: 22px;
   margin: 0;
-  font: 500 0.72rem/1 ui-monospace, monospace;
+  font:
+    500 0.72rem/1 ui-monospace,
+    monospace;
   letter-spacing: 0.08em;
   color: rgb(var(--holo) / 0.75);
   animation: holo-fade 0.5s ease 1.4s backwards;
@@ -312,7 +314,9 @@ body.is-holo .playhint {
 }
 .hcard__kicker {
   margin: 0 0 6px;
-  font: 600 12px/1.2 ui-monospace, monospace;
+  font:
+    600 12px/1.2 ui-monospace,
+    monospace;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: rgb(var(--holo) / 0.8);
@@ -548,13 +552,27 @@ body.is-holo .playhint {
   clip-path: inherit;
   background: linear-gradient(100deg, rgb(14 60 120 / 0.92), rgb(8 30 70 / 0.88) 60%, rgb(20 90 170 / 0.85));
 }
-.hnav__item:nth-child(2) { --n: 1; }
-.hnav__item:nth-child(3) { --n: 2; }
-.hnav__item:nth-child(4) { --n: 3; }
-.hnav__item:nth-child(5) { --n: 4; }
-.hnav__item:nth-child(6) { --n: 5; }
-.hnav__item:nth-child(7) { --n: 6; }
-.hnav__item:nth-child(8) { --n: 7; }
+.hnav__item:nth-child(2) {
+  --n: 1;
+}
+.hnav__item:nth-child(3) {
+  --n: 2;
+}
+.hnav__item:nth-child(4) {
+  --n: 3;
+}
+.hnav__item:nth-child(5) {
+  --n: 4;
+}
+.hnav__item:nth-child(6) {
+  --n: 5;
+}
+.hnav__item:nth-child(7) {
+  --n: 6;
+}
+.hnav__item:nth-child(8) {
+  --n: 7;
+}
 .hnav__icon {
   flex: none;
   width: 22px;

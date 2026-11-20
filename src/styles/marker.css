@@ -79,3 +79,17 @@
     transition: none;
   }
 }
+
+/* The player's own waypoint (set on the pause map): magenta, as map waypoints are. */
+.wpmark.is-custom .wpmark__pin {
+  background: #ff5fd2;
+  box-shadow:
+    0 0 0 2px rgb(10 12 18 / 0.55),
+    0 0 14px rgb(255 95 210 / 0.55);
+}
+.wpmark.is-custom .wpmark__name {
+  color: #ff8fe0;
+}
+.wpmark.is-custom.is-edge .wpmark__arrow {
+  border-bottom-color: #ff5fd2;
+}

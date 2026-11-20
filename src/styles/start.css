@@ -29,7 +29,7 @@
   .start__art {
     -webkit-mask-image: linear-gradient(transparent, #000 18%);
     mask-image: linear-gradient(transparent, #000 18%);
-  }  /* (a thumb-sized PLAY on phones: 1.6× wider and taller, same centre) */
+  } /* (a thumb-sized PLAY on phones: 1.6× wider and taller, same centre) */
   .start .start__play {
     left: 39.96%;
     top: 44.14%;

@@ -269,13 +269,21 @@ function Constellations() {
     }
     for (const f of FIGURES) {
       const dirs = f.stars.map(([, ra, dec]) => local(radec(ra, dec)).normalize())
-      add(dirs, f.stars.map((st) => st[3]), blue)
+      add(
+        dirs,
+        f.stars.map((st) => st[3]),
+        blue,
+      )
     }
     // The P, beside Earth.
     const earthAz = Math.atan2(EARTH_DIR.x, -EARTH_DIR.z)
     const deg = Math.PI / 180
     const pDirs = P_FIGURE.points.map(([el, daz]) => skyDir(el * deg, earthAz + (P_FIGURE.azimuthFromEarth + daz / Math.cos(el * deg)) * deg))
-    add(pDirs, pDirs.map(() => 0.6), gold)
+    add(
+      pDirs,
+      pDirs.map(() => 0.6),
+      gold,
+    )
 
     const pg = new THREE.BufferGeometry()
     pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
@@ -300,9 +308,7 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
     pointMat.uniforms.uFade.value = k
     pointMat.uniforms.uPx.value = gl.getPixelRatio()
   })
-  return (
-<points geometry={points} material={pointMat} renderOrder={902} frustumCulled={false} />
-  )
+  return <points geometry={points} material={pointMat} renderOrder={902} frustumCulled={false} />
 }
 
 let glare: THREE.Texture | null = null
