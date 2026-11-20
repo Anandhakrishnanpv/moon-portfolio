@@ -333,6 +333,17 @@ HUD, missions at the stations, and an astronaut on foot.
 - Fixed: bright patches on the moon's night side, seen from orbit — the terrain's shadow fill (light
   bounced from nearby sunlit ground) was added on the night side too. Now only on the day side.
 
+## 2026-11-20: redesign, stage 2 — a cinematic camera
+
+In the render pipeline's final pass (`app/RenderPipeline.tsx`; no extra pass): a film grade on the
+tone-mapped picture — cool shadows and warm highlights (the low Sun's colour), a gentle S-curve, a little
+more saturation — a soft vignette, fine grain in the mid-tones, and the Sun's lens flare: a horizontal
+streak through it and four soft ghosts along the line through the frame's centre, only while the Sun is
+on screen and not behind the ground (checked on the CPU, ten times a second: height samples along the
+line of sight out to 150 m), fading in and out over 0.3 s and toward the frame's edge. `?x=nograde` turns
+it all off. GPU cost (renderer's timer, 1080p, resolution held, alternating runs): within ±0.15 ms of
+without, i.e. not measurable.
+
 ## Open
 
 - Audit phases 4–6 (AUDIT-2026-11-12.md): assets, frame

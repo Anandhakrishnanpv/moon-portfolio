@@ -6,6 +6,8 @@ import { pipeline } from './pipelineState'
 import { gpuBegin, gpuEnd, gpuFrameMs, gpuPoll } from '../utils/gpuTimer'
 import { devStats, recordFrame } from './devStats'
 import { flag } from '../stores/profileFlags'
+import { skyFrame } from '../experience/world/skyFrame'
+import { altitude } from '../experience/world/planet'
 
 /**
  * The frame, rendered the way game engines keep a steady 60 FPS on any GPU:
@@ -26,6 +28,11 @@ import { flag } from '../stores/profileFlags'
  * 5. Where the GPU's own time is measured (timer queries), the controller aims straight at the resolution
  *    the GPU can afford (its time grows with the pixel count), instead of 5% steps. A frame missed while
  *    the GPU was mostly idle is the CPU's: fewer pixels wouldn't help, so the resolution isn't lowered.
+ * 6. The camera's character, in the same final pass (no extra pass): a film grade — a gentle S-curve,
+ *    cool shadows and warm highlights, a touch more colour — a soft vignette, fine grain, and the Sun's lens
+ *    flare (a streak and a few ghosts along the line through the centre), only while the Sun is on screen
+ *    and not behind the ground (checked on the CPU, a few height samples along the line of sight).
+ *    `?x=nograde` turns all of it off.
  */
 
 // Never below 70% (at 50% the picture went visibly soft); past that, quality gives way instead.
@@ -41,7 +48,44 @@ uniform vec2 uScale; // the used part of the buffer
 uniform vec2 uTexel; // one buffer pixel, in uv
 uniform float uSharp; // 0…1
 uniform float uExposure;
+uniform float uGrade; // 0 off, 1 on
+uniform float uTime, uAspect;
+uniform vec2 uSun; // the Sun on screen (0…1)
+uniform float uFlare; // the flare's strength now (0: the Sun off screen or hidden)
 varying vec2 vUv;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// A soft disc (a flare ghost) of radius r at c, in aspect-corrected screen space.
+float ghost(vec2 p, vec2 c, float r) { float d = length((p - c) * vec2(uAspect, 1.0)); return 1.0 - smoothstep(r * 0.55, r, d); }
+// The film grade, on the display-referred picture (0…1, sRGB).
+vec3 grade(vec3 c, vec2 p) {
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  // Split toning: shadows a little cool, highlights a little warm (the low Sun's colour).
+  vec3 tone = mix(vec3(0.965, 0.995, 1.05), vec3(1.035, 1.0, 0.955), smoothstep(0.15, 0.75, l));
+  c *= tone;
+  // A gentle S-curve (deeper blacks, rounder highlights) and a touch more saturation.
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
+  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.06);
+  // Vignette: the frame's edges a little darker, as through a lens.
+  vec2 q = (p - 0.5) * vec2(uAspect, 1.0);
+  c *= 1.0 - 0.28 * smoothstep(0.35, 1.15, length(q));
+  // Fine grain, strongest in the mid-tones (not in pure black or white).
+  c += (hash(p * 1013.0 + fract(uTime * 7.13)) - 0.5) * 0.022 * (1.0 - abs(l * 2.0 - 1.0));
+  return clamp(c, 0.0, 1.0);
+}
+// The Sun's lens flare, added in light (before tone mapping): a horizontal streak through the Sun and
+// ghosts along the line from it through the centre of the frame.
+vec3 flare(vec2 p) {
+  if (uFlare <= 0.001) return vec3(0.0);
+  vec2 d = p - uSun;
+  float streak = exp(-abs(d.y) * 220.0) * exp(-abs(d.x * uAspect) * 2.6) * 0.9;
+  vec2 axis = vec2(0.5) - uSun;
+  vec3 g = vec3(0.0);
+  g += vec3(1.0, 0.75, 0.45) * ghost(p, uSun + axis * 0.55, 0.035) * 0.22;
+  g += vec3(0.55, 0.8, 1.0) * ghost(p, uSun + axis * 1.25, 0.06) * 0.12;
+  g += vec3(0.9, 0.55, 1.0) * ghost(p, uSun + axis * 1.6, 0.025) * 0.18;
+  g += vec3(0.6, 1.0, 0.75) * ghost(p, uSun + axis * 2.0, 0.09) * 0.07;
+  return (vec3(1.0, 0.9, 0.78) * streak + g * 0.6) * uFlare;
+}
 vec3 RRTAndODTFit(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
 vec3 aces(vec3 c) { // three.js's ACESFilmicToneMapping
   const mat3 IN = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
@@ -65,7 +109,10 @@ void main() {
     vec3 wgt = amp * (-1.0 / mix(8.0, 5.0, uSharp));
     c = max((c + (n + s + e + w) * wgt) / (1.0 + 4.0 * wgt), 0.0);
   }
-  gl_FragColor = vec4(srgb(aces(c)), 1.0);
+  if (uGrade > 0.5) c += flare(vUv);
+  vec3 o = srgb(aces(c));
+  if (uGrade > 0.5) o = grade(o, vUv);
+  gl_FragColor = vec4(o, 1.0);
 }`
 
 export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msaa: number; initialScale?: number; sharpen?: boolean }) {
@@ -78,6 +125,11 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
         uTexel: { value: new THREE.Vector2() },
         uSharp: { value: 0 },
         uExposure: { value: 1.2 },
+        uGrade: { value: flag('nograde') ? 0 : 1 },
+        uTime: { value: 0 },
+        uAspect: { value: 1 },
+        uSun: { value: new THREE.Vector2(-1, -1) },
+        uFlare: { value: 0 },
       },
       vertexShader: BLIT_VS,
       fragmentShader: BLIT_FS,
@@ -192,6 +244,12 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
     // Sharpen in proportion to how far below native we are; at (near) native, none (one texture read).
     // (Off on integrated graphics: its five reads of the full-size buffer cost ~2.5 ms there.)
     u.uSharp.value = !sharpen || pipeline.scale >= 0.95 ? 0 : THREE.MathUtils.clamp(0.3 + (1 - pipeline.scale) * 1.4, 0, 1)
+    // The camera's character (6): the time for the grain, and the Sun's flare.
+    u.uTime.value += rawDt
+    u.uAspect.value = W / H
+    const fl = flareAt(camera, rawDt)
+    u.uSun.value.copy(fl.at)
+    u.uFlare.value = fl.strength
     const tb = gpuBegin(ctx, 'blit')
     gl.render(blit.scene, blit.cam)
     gpuEnd(tb)
@@ -217,4 +275,34 @@ function fallback(scene: THREE.Scene) {
     l.shadow.map?.dispose()
     l.shadow.map = null
   })
+}
+
+/**
+ * Where the Sun is on screen and how strong its flare is: full while it's in view and in the clear, fading
+ * in and out (0.3 s) as it comes into view or goes behind the ground. Hidden behind the ground is checked
+ * along the line of sight toward it: a few points out to 150 m, each compared with the ground under it.
+ */
+const fl = { at: new THREE.Vector2(-1, -1), strength: 0, shown: 0, check: 0, clear: true }
+const fv = { p: new THREE.Vector3(), q: new THREE.Vector3(), f: new THREE.Vector3() }
+function flareAt(camera: THREE.Camera, dt: number) {
+  fv.p.copy(camera.position).addScaledVector(skyFrame.sun, 1000).project(camera)
+  const inView = camera.getWorldDirection(fv.f).dot(skyFrame.sun) > 0 && Math.abs(fv.p.x) < 1.15 && Math.abs(fv.p.y) < 1.15
+  fl.at.set(fv.p.x * 0.5 + 0.5, fv.p.y * 0.5 + 0.5)
+  if (inView && (fl.check -= dt) <= 0) {
+    fl.check = 0.1
+    fl.clear = true
+    for (let d = 3; d <= 150; d *= 1.35) {
+      fv.q.copy(camera.position).addScaledVector(skyFrame.sun, d)
+      if (altitude(fv.q, 2) < 0) {
+        fl.clear = false
+        break
+      }
+    }
+  }
+  const want = inView && fl.clear ? 1 : 0
+  fl.shown += (want - fl.shown) * (1 - Math.exp(-dt / 0.3))
+  // Weaker as the Sun nears the frame's edge (a real flare fades as the source leaves the lens's centre).
+  const edge = 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(fv.p.x), Math.abs(fv.p.y)), 0.75, 1.15)
+  fl.strength = fl.shown * edge
+  return fl
 }
