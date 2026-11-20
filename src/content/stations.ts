@@ -22,13 +22,14 @@ export const STATIONS: StationDef[] = [
   // The landing point: the lunar lander the rover drove off, and the first stop. The rover starts here.
   { id: 'start', title: 'Building our portfolio', x: 7, z: -6, landmark: { url: '/models/lander/lander.glb', height: 7, offset: [7, -5], yaw: 0.6 } },
   // Then the waypoints, in this order (systems/interaction/waypoint.ts).
-  { id: 'about', title: 'About', x: -20, z: -14 },
-  { id: 'skills', title: 'Skills', x: 80, z: -35 },
-  { id: 'projects', title: 'Projects', x: -130, z: -103 },
-  { id: 'experience', title: 'Experience', x: 178, z: 91 },
-  { id: 'education', title: 'Education', x: -79, z: 131 },
-  { id: 'certifications', title: 'Certifications', x: 256, z: -167 },
-  { id: 'contact', title: 'Contact', x: -250, z: 30 },
+  // (×0.8 with the moon on 2026-11-20, then checked for flat ground: tests/interaction.test.ts)
+  { id: 'about', title: 'About', x: -16, z: -11 },
+  { id: 'skills', title: 'Skills', x: 64, z: -28 },
+  { id: 'projects', title: 'Projects', x: -104, z: -82 },
+  { id: 'experience', title: 'Experience', x: 142, z: 73 },
+  { id: 'education', title: 'Education', x: -63, z: 105 },
+  { id: 'certifications', title: 'Certifications', x: 205, z: -134 },
+  { id: 'contact', title: 'Contact', x: -200, z: 24 },
 ]
 
 /** Within this distance (m) of a station's centre, the rover can interact with it. */

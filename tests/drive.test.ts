@@ -10,9 +10,9 @@ const idle = { throttle: 0, steer: 0, turbo: false, brake: false }
 
 describe('rover handling', () => {
   it('settles upright on its wheels on the far side of the moon too (gravity toward the centre)', async () => {
-    const log = await simulate(() => idle, 6, [650, 100], 1) // (chart spots are halved with the moon: 1.5 km round)
+    const log = await simulate(() => idle, 6, [520, 80], 1) // (chart spots scale with the moon: 1.2 km round)
     const end = log[log.length - 1]
-    expect(end.y).toBeLessThan(-400) // (the far side: "below" the moon's centre, y = −R ≈ −239, in world terms)
+    expect(end.y).toBeLessThan(-320) // (the far side: "below" the moon's centre, y = −R ≈ −191, in world terms)
     expect(end.up).toBeGreaterThan(0.95)
     expect(end.contacts).toBeGreaterThanOrEqual(5)
     expect(Math.abs(end.clear)).toBeLessThan(1)
@@ -43,8 +43,8 @@ describe('rover handling', () => {
   it('takes a full-lock turn at turbo speed without spinning out or rolling', async () => {
     for (const at of [
       [0, 0],
-      [150, -100],
-      [-250, 350],
+      [120, -80],
+      [-200, 280],
     ] as [number, number][]) {
       const log = await simulate((t) => ({ ...idle, throttle: 1, turbo: true, steer: t > 8 ? 1 : 0 }), 20, at, 0.5, false)
       const turning = log.filter((r) => r.t > 8)
@@ -54,7 +54,7 @@ describe('rover handling', () => {
   })
 
   it('keeps physics ground under it on a long drive (the patch follows)', async () => {
-    const log = await simulate(() => ({ ...idle, throttle: 1, turbo: true, steer: 0.3 }), 40, [120, 60], 1, false)
+    const log = await simulate(() => ({ ...idle, throttle: 1, turbo: true, steer: 0.3 }), 40, [96, 48], 1, false)
     expect(Math.min(...log.map((r) => r.clear))).toBeGreaterThan(-0.5)
     const end = log[log.length - 1]
     expect(Math.hypot(end.x - log[0].x, end.y - log[0].y, end.z - log[0].z)).toBeGreaterThan(30)
@@ -64,10 +64,12 @@ describe('rover handling', () => {
   // let go the moment the wheels did), so it was airborne half the time and its brakes had nothing to
   // push on. With the softer, longer-drooping springs, terrain following and downforce it stays planted.
   it('keeps its wheels on rough ground at turbo, and brakes from turbo to a stop within ~3 s', async () => {
+    // (Re-picked on the 1.2 km moon, 2026-11-20, from twelve spots: four or more wheels down a median 98%
+    // of the time at turbo, 50–100%; the low ones start on crater rims. These three: 99%, 99%, 91%.)
     const runs: [number, number, number][] = [
       [0, 0, 0],
       [60, 30, 0],
-      [150, -100, 2],
+      [90, 150, 2],
     ]
     for (const [x, z, heading] of runs) {
       // Turbo over the ground with its rocks for 12 s, then brake.
@@ -116,16 +118,16 @@ describe('rover handling', () => {
   })
 
   it('still floats off a big crest at speed and lands on its wheels', async () => {
-    // A steep drop near [140, 220] heading east: a real jump (5.5 m drop, ~5 s in the air: the small moon's
-    // ground curves away beneath it). Found by scanning the 1.5 km moon's profiles for crests and simulating
-    // the best; it was [-500, 700] on the 3 km moon.
+    // A steep drop near [-80, 220] heading north: a real jump (~4 m drop, ~2 s in the air: the small moon's
+    // ground curves away beneath it). Found by scanning the 1.2 km moon's profiles for crests and simulating
+    // the best; it was [140, 220] heading east on the 1.5 km moon, [-500, 700] on the 3 km one.
     let run = 0,
       longest = 0,
       landed = -1
     const log = await simulate(
       () => ({ ...idle, throttle: 1, turbo: true }),
       20,
-      [140, 220],
+      [-80, 220],
       0.5,
       true,
       (t, vc) => {
@@ -138,6 +140,7 @@ describe('rover handling', () => {
         }
         longest = Math.max(longest, run)
       },
+      Math.PI / 2,
     )
     expect(longest).toBeGreaterThan(1.5)
     expect(Math.min(...log.map((r) => r.up))).toBeGreaterThan(0.5)
@@ -150,8 +153,10 @@ describe('rover handling', () => {
   // independent springs it replaced: 77–94%, 85.2%. On these two: 95.5% and 93.6%, springs 94.4% and 83.2%.)
   it('keeps all six wheels on rocky ground at a crawl (rocker-bogie)', async () => {
     for (const [x, z, heading] of [
-      [60, 30, 0],
-      [-130, -60, 1],
+      // (1.2 km moon, 2026-11-20: all six down a median 95% over twelve spots, 79–100%; these two 93.7%
+      // and 98.6%.)
+      [48, 24, 0],
+      [-60, 60, 1],
     ] as [number, number, number][]) {
       let steps = 0,
         all = 0
@@ -175,13 +180,22 @@ describe('rover handling', () => {
   })
 
   it('is stopped by a boulder in its path', async () => {
-    // The biggest boulder near the landing point; start 9 m west of it and drive east into it. (Near the
-    // top of the moon, chart and world x, z agree to well under a metre.)
+    // The biggest boulder near the landing point; start 9 m west of it and drive east into it. Its chart
+    // position is found by correcting a guess a few times (on the 1.2 km moon chart and world x, z drift
+    // apart by over a metre this far out: the rover only grazed it).
     const b = scatter({ x: 0, y: 0, z: 0 }, [])
       .flat()
       .filter((r) => r.d > 1.6)
       .sort((p, q) => Math.hypot(p.x, p.z) - Math.hypot(q.x, q.z))[0]
-    const log = await simulate(() => ({ ...idle, throttle: 1 }), 12, [b.x - 9, b.z], 1)
+    const { chartPoint } = await import('../src/experience/world/planet')
+    let cx = b.x,
+      cz = b.z
+    for (let k = 0; k < 8; k++) {
+      const p = chartPoint(cx, cz)
+      cx += b.x - p.x
+      cz += b.z - p.z
+    }
+    const log = await simulate(() => ({ ...idle, throttle: 1 }), 12, [cx - 9, cz], 1)
     const end = log[log.length - 1]
     expect(end.x).toBeGreaterThan(b.x - 6) // it did drive up to it
     expect(end.x).toBeLessThan(b.x) // and never got past it
@@ -200,7 +214,7 @@ describe('autodrive', () => {
     const pos = new THREE.Vector3()
     const log = await simulate(
       () => pilot.drive(pos, heading, speed, 1 / 60),
-      240,
+      150,
       [0, 0],
       1,
       true,
@@ -216,8 +230,9 @@ describe('autodrive', () => {
       0.35,
     )
     const end = log[log.length - 1]
-    // In 4 minutes it gets well round the moon (a lap is 1.5 km; it covers ~1.1 km), round boulders and
-    // craters, staying near its route and upright. (On the 1.5 km moon a crater wall ~880 m round makes it
+    // In 2.5 minutes it gets well round the moon (a lap is 1.2 km; it covers ~0.8 km — 4 minutes would
+    // take it past the start again, where the lap angle wraps), round boulders and craters, staying near
+    // its route and upright. (On the 1.5 km moon a crater wall ~880 m round makes it
     // back off and detour up to ~35 m before rejoining, so the limit is 40 m; it was 25 on the 3 km moon.)
     expect(ringAngle(end) * ORBIT_RADIUS).toBeGreaterThan(500)
     expect(Math.max(...log.slice(5).map((r) => roadDistance(r)))).toBeLessThan(40)

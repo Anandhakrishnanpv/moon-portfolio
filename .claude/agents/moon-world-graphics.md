@@ -7,7 +7,7 @@ You build and polish the world of **moon_poto** (`C:\Users\kanan\Downloads\moon_
 `docs/SKY.md`, `docs/TERRAIN.md`, `docs/VFX.md` first.
 
 ## The world (know it cold)
-- A sphere 1.5 km around (halved from 3 km on 2026-11-11): `PLANET_R` ≈ 238.7 m, centre (0, −R, 0); the landing point (world origin) is on top.
+- A sphere 1.2 km around (1.5 km until 2026-11-20): `PLANET_R` ≈ 191 m, centre (0, −R, 0); the landing point (world origin) is on top.
   `src/experience/world/planet.ts`: `frameAt` (up/east/south; pole axis world −z), `frameQuaternion`,
   `groundPoint`, `altitude`, `keepAbove`, `arcDistance`, `bearingTo`, `headingAt`/`headingDir`, `chartPoint`
   (stations laid out in chart metres east/south of the landing point along the ground).

@@ -5,6 +5,7 @@ import { trackUniforms } from '../vfx/tracks'
 import { REVEAL_GLSL, revealUniforms } from '../reveal/reveal'
 import { stationUniforms } from '../stations/stationGlow'
 import { GPU } from '../../app/gpu'
+import { PLANET_R } from './heightfield'
 
 
 /**
@@ -55,7 +56,11 @@ vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
 	// Ground in a baked shadow (a crater floor, under a rim) still sees sunlit regolith around it: one
 	// bounce off ~0.1-albedo ground, ~10% of the direct light, so shadows are near-black but not holes.
 	// (Lifted a little for the screen: 14%, faintly cool, so crater floors read as deep shadow, not holes.)
-	reflectedLight.indirectDiffuse += directLight.color * vec3( 0.9, 0.95, 1.05 ) * ( 1.0 - vShade.x ) * 0.14 * material.diffuseColor;`,
+	// Only on the moon's day side: past the terminator there's no sunlit ground around to bounce from
+	// (without this, the night side showed bright patches wherever its baked shadow said "shadowed").
+	vec3 upV = normalize( ( viewMatrix * vec4( vWorld - vec3( 0.0, ${(-PLANET_R).toFixed(3)}, 0.0 ), 0.0 ) ).xyz );
+	float daySide = smoothstep( -0.05, 0.12, dot( upV, directLight.direction ) );
+	reflectedLight.indirectDiffuse += directLight.color * vec3( 0.9, 0.95, 1.05 ) * ( 1.0 - vShade.x ) * 0.14 * daySide * material.diffuseColor;`,
     )
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -212,6 +217,6 @@ for (int i = 0; i < 8; i++) {
 gl_FragColor = revealGround(gl_FragColor, vWorld, fw);`,
       )
   }
-  mat.customProgramCacheKey = () => 'lunar-regolith-v18' + (GPU.dedicated ? '' : '-lite')
+  mat.customProgramCacheKey = () => 'lunar-regolith-v19' + (GPU.dedicated ? '' : '-lite')
   return mat
 }

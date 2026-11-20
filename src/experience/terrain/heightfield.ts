@@ -4,7 +4,7 @@
  * worker (meshes, baked sun shadows), the rock scatter, and the rover physics — so what you see is what
  * you drive on.
  *
- * The moon is a sphere 1.5 km round (PLANET_R ≈ 239 m), centred straight below the landing point. Its
+ * The moon is a sphere 1.2 km round (PLANET_R ≈ 191 m), centred straight below the landing point. Its
  * surface is laid out on the six faces of a cube (equal-angle face coordinates in metres: `faceCoords`),
  * each face carrying a 2D field of craters (`height2D`); near a face's edge the neighbouring faces'
  * fields are blended in (`heightAtDir`), so there is no seam. The landing point is the middle of the top
@@ -26,8 +26,8 @@
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
 
 export const MOON_RADIUS = 1737.4e3
-/** The little moon: 1.5 km round (halved from 3 km on 2026-11-11). Its centre is (0, −PLANET_R, 0): the landing point is on top. */
-export const PLANET_CIRCUMFERENCE = 1500 // m
+/** The little moon: 1.2 km round (3 km until 2026-11-11, then 1.5 km until 2026-11-20). Its centre is (0, −PLANET_R, 0): the landing point is on top. */
+export const PLANET_CIRCUMFERENCE = 1200 // m (1.5 km until 2026-11-20: made a fifth smaller at the owner's request)
 export const PLANET_R = PLANET_CIRCUMFERENCE / (2 * Math.PI)
 
 // ── Deterministic hashing and value noise ──
@@ -69,8 +69,8 @@ const smooth = (a: number, b: number, x: number) => {
 // ── Craters ──
 // Size bands (m). Each band lives on its own hashed grid of cells ~3× the band's largest crater.
 const BANDS = [
-  [50, 120], // the moon's great craters (a few; a third of a face across)
-  [40, 50], // (the two largest bands halved with the moon; the rest keep their sizes and seeds)
+  [40, 96], // the moon's great craters (a few; a third of a face across)
+  [32, 40], // (the two largest bands scale with the moon; the rest keep their sizes and seeds)
   [15, 40],
   [6, 15],
   [2.2, 6],
@@ -89,7 +89,7 @@ const BAND: Band[] = BANDS.map(([dmin, dmax], i) => {
   const cell = dmax * 3
   // Expected craters per cell from the cumulative distribution, thinned for the largest bands (a valley
   // floor isn't saturated at hundreds of metres).
-  const perM2 = K_SFD * (1 / (dmin * dmin) - 1 / (dmax * dmax)) * (dmin >= 50 ? 0.5 : 1)
+  const perM2 = K_SFD * (1 / (dmin * dmin) - 1 / (dmax * dmax)) * (dmin >= 40 ? 0.5 : 1)
   return { dmin, dmax, cell, expect: perM2 * cell * cell, seed: 7919 * (i + 1) }
 })
 
@@ -339,7 +339,7 @@ function groundAtDir(dx: number, dy: number, dz: number, minFeature: number): nu
 
 // ── Massifs ──
 // The valley's walls, as in the Apollo 17 photographs of Taurus-Littrow: a few great rounded mountains,
-// 32–45 m high and 200–260 m across, their slopes ~25–30° at the steepest, softened summits, long gentle
+// 26–36 m high and 160–210 m across, their slopes ~25–30° at the steepest, softened summits, long gentle
 // shoulders, and broad spurs and gullies worn into them. On a moon this small the horizon is ~30 m
 // away from the rover, so only mountains this size, this close, rise above it. Placed (chart metres, as
 // the stations) clear of every station, the routes between them and the driving tests' sites — and out
@@ -347,10 +347,11 @@ function groundAtDir(dx: number, dy: number, dz: number, minFeature: number): nu
 // none may fall on a station.
 /** The massifs' sites: chart metres, foot radius r and height h (m). */
 export const MASSIF_SITES = [
-  { x: 330, z: 330, r: 130, h: 42 },
-  { x: -300, z: -200, r: 130, h: 45 },
-  { x: 90, z: -260, r: 100, h: 32 },
-  { x: -60, z: 300, r: 130, h: 42 },
+  // (scaled with the moon, ×0.8 on 2026-11-20: the same places in angle, the same slopes)
+  { x: 264, z: 264, r: 104, h: 34 },
+  { x: -240, z: -160, r: 104, h: 36 },
+  { x: 72, z: -208, r: 80, h: 26 },
+  { x: -48, z: 240, r: 104, h: 34 },
 ]
 const MASSIFS = MASSIF_SITES.map((m, i) => {
   const d = chartDir(m.x, m.z)

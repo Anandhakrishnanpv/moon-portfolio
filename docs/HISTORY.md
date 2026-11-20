@@ -315,6 +315,24 @@ machine was busy with other work, so single runs vary a lot — ranges and media
   after PLAY; turbo drive 86–89 FPS, 0–1 frames over 50 ms in 15 s; GPU 3.2–3.6 ms a frame on ground
   views at 1080p.
 
+## 2026-11-20: redesign, stage 1 — a smaller moon, 1.2 km round
+
+The owner asked for a complete redesign in the spirit of a big cinematic open-world game (an original
+design, not a copy of any game): first the moon, a little smaller; then a cinematic look, an open-world
+HUD, missions at the stations, and an astronaut on foot.
+- The moon is 1.2 km round (radius ≈ 191 m; it was 1.5 km). Everything laid out on it was scaled by 0.8
+  together — station spots, the massifs (positions, feet and heights), the largest crater bands, the
+  camera's furthest zoom (320 m) — so their angles, slopes, shadows and sight lines are as before; only the
+  small craters under each spot (sized in metres) changed. Every station still stands on level ground clear
+  of rocks and out of the massifs' shadows (tests).
+- Driving tests re-checked on the new ground: spots scaled; a new jump site ([-80, 220] heading north,
+  ~2 s in the air); the boulder test now finds the boulder's chart position exactly (chart and world drift
+  apart sooner on a smaller sphere); autodrive runs 2.5 minutes (4 minutes is now more than a lap, and the
+  lap angle wraps). Handling over twelve spots: four or more wheels down a median 98% of the time at turbo
+  (50–100%: the low ones start on crater rims), all six down a median 95% at a crawl (79–100%). 51/51 tests.
+- Fixed: bright patches on the moon's night side, seen from orbit — the terrain's shadow fill (light
+  bounced from nearby sunlit ground) was added on the night side too. Now only on the day side.
+
 ## Open
 
 - Audit phases 4–6 (AUDIT-2026-11-12.md): assets, frame

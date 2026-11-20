@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { heightAtDir, PLANET_R } from '../terrain/heightfield'
 
 /**
- * The little moon's geometry, shared by everything that lives on it: a sphere PLANET_R (≈ 239 m) round
+ * The little moon's geometry, shared by everything that lives on it: a sphere PLANET_R (≈ 191 m) round
  * its centre CENTRE, straight below the landing point (the world origin, on top).
  *
  * Every point has a local frame: `up` away from the centre, `east` and `south` along the ground. East is

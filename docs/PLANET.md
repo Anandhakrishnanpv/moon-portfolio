@@ -1,12 +1,12 @@
 # The little moon (2026-11-03)
 
-The world is a small sphere 1.5 km round (radius ≈ 238.7 m; halved from 3 km on 2026-11-11): drive straight in
+The world is a small sphere 1.2 km round (radius ≈ 191 m; 3 km until 2026-11-11, 1.5 km until 2026-11-20): drive straight in
 any direction and you come back to where you started (a lap is about 4 minutes at 25 km/h). Before the
 little moon, it was a flat 16 × 16 km map.
 
 ## Geometry (`world/planet.ts`, `terrain/heightfield.ts`)
 
-- The centre is (0, −PLANET_R, 0) ≈ (0, −238.7, 0): the landing point, the world origin, is on top.
+- The centre is (0, −PLANET_R, 0) ≈ (0, −191, 0): the landing point, the world origin, is on top.
 - Every point has a local frame: `up` (away from the centre), `east` (round the pole axis, world −z is
   north) and `south`. At the landing point it is the world's own (x east, y up, z south), so everything
   near there works as on flat ground. The frame is undefined at the two poles, as on any globe; the

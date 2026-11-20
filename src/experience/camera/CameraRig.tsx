@@ -29,7 +29,7 @@ function keepOut(p: THREE.Vector3) {
 }
 const HOLO_DIST = 4.6 // m: the camera from the hologram, framing it (16:9; further back on narrower screens)
 const MIN_DIST = 3.5,
-  MAX_DIST = 400 // m (far enough out to see the whole little moon)
+  MAX_DIST = 320 // m (far enough out to see the whole little moon)
 
 /**
  * The camera, in the rover's local frame (the moon is a sphere: "up" is away from its centre wherever

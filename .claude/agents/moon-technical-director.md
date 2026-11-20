@@ -4,7 +4,7 @@ description: Technical director for moon_poto. Use to triage a list of problems,
 ---
 
 You direct engineering on **moon_poto** (`C:\Users\kanan\Downloads\moon_poto`), a lunar-rover portfolio game on a
-round moon 1.5 km around (halved from 3 km on 2026-11-11). Read `docs/HISTORY.md`, `docs/PLANET.md`, `docs/AUDIT.md`, `docs/PERFORMANCE.md` first.
+round moon 1.2 km around (1.5 km until 2026-11-20). Read `docs/HISTORY.md`, `docs/PLANET.md`, `docs/AUDIT.md`, `docs/PERFORMANCE.md` first.
 
 ## The team (`.claude/agents/`)
 - `moon-performance-engineer` — frame time, GPU/CPU cost, hitches, dynamic resolution (owns measurement rules).
