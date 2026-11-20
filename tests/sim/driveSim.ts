@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { createRockerBogie } from '../../src/experience/rover/rockerBogie'
 import * as THREE from 'three'
 import { GroundTracker } from '../../src/experience/physics/groundPatch'
-import { createVehicle, drive, type DriveInput, type WheelDef } from '../../src/experience/rover/vehicle'
+import { createVehicle, drive, steering, type DriveInput, type WheelDef } from '../../src/experience/rover/vehicle'
 import { CHASSIS_COLLIDERS } from '../../src/experience/rover/chassis'
 import { MOON_GRAVITY } from '../../src/experience/world/constants'
 import { ROVER_LENGTH_M } from '../../src/experience/rover/roverParts'
@@ -10,6 +10,11 @@ import { altitude, chartPoint, frameAt, frameQuaternion } from '../../src/experi
 
 /** The rocker-bogie linkage on (the game's setup); `SIM_RB=0` drives the old independent springs for comparison. */
 export const ROCKER_BOGIE = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.SIM_RB !== '0'
+// (Experiments: SIM_MID=fixed|front|ackermann sets how the middle wheels steer: vehicle.ts steering.middle.)
+const SIM_MID = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.SIM_MID
+if (SIM_MID === 'fixed' || SIM_MID === 'front' || SIM_MID === 'ackermann' || SIM_MID === 'speed') steering.middle = SIM_MID
+const SIM_LOCK = Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.SIM_LOCK)
+if (SIM_LOCK > 0) steering.lockScale = SIM_LOCK
 
 /** A headless drive on the little moon: the same ground, chassis and vehicle code as the app, at 60 Hz. */
 const S = ROVER_LENGTH_M / 0.98

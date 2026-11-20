@@ -53,6 +53,31 @@ describe('rover handling', () => {
     }
   })
 
+  // Middle wheels (vehicle.ts steering.middle 'speed', 2026-11-20): fixed up to ~6 m/s (tightest there),
+  // steering in by the turn's geometry at turbo, with more lock. Measured at [0, 0], turbo, full lock:
+  // fixed middle wheels turned a 30 m circle, sliding 5.7° and scrubbing down to 1.3 m/s; now an 18 m
+  // circle, 4.2°, never below ~9 m/s. (Steering them exactly as the front ones was worse: 11°, near stall.)
+  it('holds a tight turn at turbo without scrubbing off its speed (middle wheels steer in)', async () => {
+    const pts: { x: number; y: number; z: number }[] = []
+    let vmin = 99
+    await simulate(
+      (t) => ({ ...idle, throttle: 1, turbo: true, steer: t > 4 ? 1 : 0 }),
+      16,
+      [0, 0],
+      0.5,
+      true,
+      (t, vc) => {
+        if (t < 6) return
+        pts.push({ ...vc.chassis().translation() })
+        vmin = Math.min(vmin, Math.abs(vc.currentVehicleSpeed()))
+      },
+    )
+    let d = 0
+    for (let i = 0; i < pts.length; i += 3) for (let j = i + 1; j < pts.length; j += 3) d = Math.max(d, Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y, pts[i].z - pts[j].z))
+    expect(d / 2).toBeLessThan(25)
+    expect(vmin).toBeGreaterThan(6)
+  })
+
   it('keeps physics ground under it on a long drive (the patch follows)', async () => {
     const log = await simulate(() => ({ ...idle, throttle: 1, turbo: true, steer: 0.3 }), 40, [96, 48], 1, false)
     expect(Math.min(...log.map((r) => r.clear))).toBeGreaterThan(-0.5)

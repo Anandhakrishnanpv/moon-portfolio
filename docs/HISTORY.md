@@ -412,6 +412,22 @@ rover unmoved, F too far away does nothing, back in, and driving again. 51/51 te
   sticks, D-pad, View) — the hint bar, the objective, the "Open" prompt, the hologram's hints; a key or a
   click switches back. The D-pad's up and down also step through an open station's sections.
 
+## 2026-11-20: the middle wheels steer at speed
+
+The owner asked for the middle wheels to steer like the front ones. Measured first in the driving simulator
+(`tests/sim/driveSim.ts`, `SIM_MID=fixed|front|ackermann|speed`), at [0, 0] and [60, 30]:
+- Steering them exactly like the front was worse: at walking pace they fought the turn (speed held 0.62 of
+  1.2 m/s); at turbo the rover slid 11° and nearly stalled (0.1 m/s).
+- Steering them by the turn's geometry (Ackermann: each wheel's angle in proportion to its distance from the
+  turning line, which moves from the middle axle at walking pace — where the rear corners counter-steer —
+  to the rear axle at speed) was much steadier at turbo but turned wider at 3–6 m/s (11 m and 18 m circles
+  against 5 m and 13 m fixed).
+- So, by speed (`vehicle.ts` `steering.middle = 'speed'`): fixed up to ~6 m/s (unchanged: the tightest
+  turns), blending into geometric steering by ~8.5 m/s, with the grip-limited lock allowed to grow with it
+  (×2.2). Turbo, full lock: an 18 m circle instead of 30 m, sliding 4.2° instead of 5.7°, never below ~9 m/s
+  instead of scrubbing down to 1.3 m/s; everything below 6 m/s identical. In the game at 9.9 m/s the middle
+  wheels turn 5.2° to the front's 11.1° (drawn from the physics' own angles). A new test pins it; 52/52.
+
 ## Open
 
 - Audit phases 4–6 (AUDIT-2026-11-12.md): assets, frame

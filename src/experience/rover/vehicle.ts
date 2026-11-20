@@ -18,7 +18,9 @@ import { heightAtDir, PLANET_R } from '../terrain/heightfield'
  *  - Anti-roll bars link each axle's left and right springs: flat through turns, still free over rocks.
  *  - Long-travel suspension (13 cm droop, 27 cm bump) with soft compression that soaks up bumps at speed
  *    and firmer rebound so it doesn't pogo.
- *  - Quick, speed-sensitive four-wheel steering; drive force fades in near top speed.
+ *  - Quick, speed-sensitive steering: front and rear corners (the rear counter-steering at walking pace),
+ *    and the middle wheels joining in by the turn's geometry at turbo speeds (steering.middle); drive
+ *    force fades in near top speed.
  *  - The moon is a little sphere: gravity pulls toward its centre (applied here each step; the physics
  *    world itself has none), and "level" means square to the local vertical.
  */
@@ -113,6 +115,9 @@ export interface DriveState {
   rb?: RockerBogie
 }
 
+/** How the middle wheels steer (see drive()). */
+export const steering = { middle: 'speed' as 'fixed' | 'front' | 'ackermann' | 'speed', lockScale: 1 }
+
 /** Applies the driver's input to the wheels for one physics step, then steps the vehicle. */
 export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelDef[], input: DriveInput, state: DriveState, dt: number) {
   const v = vc.currentVehicleSpeed()
@@ -123,7 +128,11 @@ export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
   // keeping v²/R under the lateral grip gives δ ≤ atan(L·a / ((1 + r)·v²)). Past that it would slide.
   const rear = 1 - Math.max(0, Math.min(1, (Math.abs(v) - 1.5) / 2))
   const grip = Math.atan((VEHICLE.wheelbase * VEHICLE.lateralGrip) / ((1 + rear) * Math.max(v * v, 1e-3)))
-  const lock = Math.min(VEHICLE.maxSteer, Math.max(0.06, grip))
+  // ('speed' mode: the middle wheels join in at turbo speeds — see below — and with less scrub the rover
+  // holds a tighter line there, so the grip-limited lock is allowed to grow with them.)
+  const midBlend = steering.middle === 'speed' ? Math.max(0, Math.min(1, (Math.abs(v) - 6) / 2.5)) : steering.middle === 'fixed' ? 0 : 1
+  const lockScale = steering.middle === 'speed' ? 1 + 1.2 * midBlend : steering.lockScale
+  const lock = Math.min(VEHICLE.maxSteer, Math.max(0.06, grip * lockScale))
   // Counter-steer into a slide, as a driver would: steer toward where the rover is actually going when
   // its velocity swings off its heading (a landing from a hop, a turn taken too fast).
   const body = vc.chassis()
@@ -182,8 +191,28 @@ export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
     brake = VEHICLE.hold
     force = 0
   }
+  // The middle wheels (steering.middle): fixed, as on the Mars rovers; or steered like the front ones; or
+  // at the angle the turn's geometry asks of them (Ackermann: the turning centre lies on the line through
+  // xc, between the axles as the rear share r goes from 1 to 0; each wheel's angle is proportional to its
+  // distance ahead of that line).
+  let xf = 0,
+    xr = 0,
+    nf = 0,
+    nr = 0
+  for (const w of wheels)
+    if (w.steer > 0) {
+      xf += w.x
+      nf++
+    } else if (w.steer < 0) {
+      xr += w.x
+      nr++
+    }
+  xf /= Math.max(1, nf)
+  xr /= Math.max(1, nr)
+  const xc = (xr + rear * xf) / (1 + rear)
   for (const [i, w] of wheels.entries()) {
-    vc.setWheelSteering(i, (w.steer < 0 ? -rear : w.steer) * state.steer)
+    const mid = steering.middle === 'front' ? 1 : ((w.x - xc) / (xf - xc)) * midBlend
+    vc.setWheelSteering(i, (w.steer < 0 ? -rear : w.steer > 0 ? 1 : mid) * state.steer)
     vc.setWheelEngineForce(i, force)
     vc.setWheelBrake(i, brake)
   }
