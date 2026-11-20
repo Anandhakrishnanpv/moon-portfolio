@@ -175,11 +175,11 @@ export function Objective() {
   const st = next >= 0 ? STATIONS[next] : null
   // (Reaching a station's ring moves the waypoint on at once: "Open" follows the station actually in reach.)
   const here = STATIONS.find((s) => s.id === nearby)
-  const done = next < 0 ? STATIONS.length : next
   return (
     <section className="objective" role="status" aria-live="polite">
       <p className="objective__label">
-        Objective <span className="objective__progress">{done} / {STATIONS.length}</span>
+        Objective{' '}
+        <span className="objective__progress">{next < 0 ? 'All missions passed' : `Mission ${next + 1} / ${STATIONS.length}`}</span>
       </p>
       {here ? (
         <p className="objective__text">
