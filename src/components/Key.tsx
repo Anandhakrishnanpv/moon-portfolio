@@ -23,7 +23,12 @@ const KEYBOARD: Record<Action, string[]> = {
   sections: ['↑', '↓'],
 }
 
-type Glyph = { kind: 'face'; label: 'A' | 'B' | 'X' | 'Y' } | { kind: 'tab'; label: string } | { kind: 'stick'; label: 'LS' | 'RS' } | { kind: 'dpad'; dir: 'up' | 'down' | 'updown' } | { kind: 'view' }
+type Glyph =
+  | { kind: 'face'; label: 'A' | 'B' | 'X' | 'Y' }
+  | { kind: 'tab'; label: string }
+  | { kind: 'stick'; label: 'LS' | 'RS' }
+  | { kind: 'dpad'; dir: 'up' | 'down' | 'updown' }
+  | { kind: 'view' }
 
 const PAD: Record<Action, Glyph[]> = {
   interact: [{ kind: 'face', label: 'A' }],

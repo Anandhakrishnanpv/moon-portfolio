@@ -20,11 +20,16 @@ const FOCUS_HEIGHT = 1.15 // m above the rover's origin: the middle of the rover
 const CHASE_AFTER = 1.5 // s without looking around before the camera swings back behind a moving rover
 const HANDOVER = 2.6 // s: from the opening shot to the driving view, once the hologram has finished
 // Solid things the camera keeps out of: the lunar lander (a sphere round its middle).
-const LANDMARKS = STATIONS.flatMap((s, i) => (s.landmark ? [{ c: stationLocal(i, s.landmark.offset[0], s.landmark.height * 0.45, s.landmark.offset[1]), r: s.landmark.height * 0.75 }] : []))
+const LANDMARKS = STATIONS.flatMap((s, i) =>
+  s.landmark ? [{ c: stationLocal(i, s.landmark.offset[0], s.landmark.height * 0.45, s.landmark.offset[1]), r: s.landmark.height * 0.75 }] : [],
+)
 function keepOut(p: THREE.Vector3) {
   for (const { c, r } of LANDMARKS) {
     const d = p.distanceTo(c)
-    if (d < r) p.sub(c).multiplyScalar(r / Math.max(d, 1e-3)).add(c)
+    if (d < r)
+      p.sub(c)
+        .multiplyScalar(r / Math.max(d, 1e-3))
+        .add(c)
   }
   return p
 }
@@ -53,7 +58,7 @@ const FOOT_DIST = 4.2,
  *  - R: the cinematic camera (cinematic.ts).
  */
 export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
-  const { camera, gl } = useThree()
+  const { camera, gl, scene } = useThree()
   const state = useRef({
     placed: false,
     yaw: 0,
@@ -71,7 +76,17 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     holoT: 0, // s the framing has been held (its slow drift)
   })
   const v = useMemo(
-    () => ({ focus: new THREE.Vector3(), dir: new THREE.Vector3(), want: new THREE.Vector3(), aim: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), sf: newFrame() }),
+    () => ({
+      focus: new THREE.Vector3(),
+      dir: new THREE.Vector3(),
+      want: new THREE.Vector3(),
+      aim: new THREE.Vector3(),
+      a: new THREE.Vector3(),
+      b: new THREE.Vector3(),
+      c: new THREE.Vector3(),
+      d: new THREE.Vector3(),
+      sf: newFrame(),
+    }),
     [],
   )
   const director = useMemo(() => new Director(), [])
@@ -111,6 +126,9 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
         camera.lookAt(state.current.target)
       },
       release: () => void (state.current.frozen = false),
+      // (the renderer's counters: programs compiled, draw calls — for the shader-compile checks)
+      gl: () => gl,
+      scene: () => scene,
       fov: (f: number) => {
         const c = camera as THREE.PerspectiveCamera
         c.fov = f
@@ -118,7 +136,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       },
     }
     return () => void delete w.__cam
-  }, [camera])
+  }, [camera, gl, scene])
 
   useFrame((_, rawDt) => {
     pollGamepad()
@@ -173,7 +191,13 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
         r = r1 * (0.5 + 0.5 * k),
         h = s.shot.pos.y + 1.8 * (1 - k)
       toWorld(v.a.set(Math.cos(a) * r, h, Math.sin(a) * r), camera.position)
-      toWorld(v.b.copy(s.shot.target).multiplyScalar(k).add(v.dir.set(0, 0.2 * (1 - k), 0)), v.aim)
+      toWorld(
+        v.b
+          .copy(s.shot.target)
+          .multiplyScalar(k)
+          .add(v.dir.set(0, 0.2 * (1 - k), 0)),
+        v.aim,
+      )
       look(v.aim)
       return
     }
@@ -286,7 +310,13 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       keepOut(v.a)
       keepAbove(v.a, 1)
       v.want.lerp(v.a, e)
-      v.aim.lerp(v.b.copy(A.pos).addScaledVector(A.up, 1.95).addScaledVector(A.right, 0.55 + drift * 0.4), e)
+      v.aim.lerp(
+        v.b
+          .copy(A.pos)
+          .addScaledVector(A.up, 1.95)
+          .addScaledVector(A.right, 0.55 + drift * 0.4),
+        e,
+      )
     }
 
     if (handing) {

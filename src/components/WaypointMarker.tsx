@@ -26,7 +26,7 @@ export function WaypointMarker() {
       const e = el.current
       if (!e) return
       if (!marker.visible || !view.ready) {
-        e.classList.remove('is-on')
+        if (e.classList.contains('is-on')) e.classList.remove('is-on')
         return
       }
       const W = innerWidth,
@@ -44,17 +44,19 @@ export function WaypointMarker() {
         y = H / 2 + dy * s
         angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90
       }
-      e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
-      e.style.setProperty('--arrow', `${angle.toFixed(1)}deg`)
-      e.classList.add('is-on')
-      e.classList.toggle('is-edge', !inside)
+      const tr = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+      if (e.style.transform !== tr) e.style.transform = tr
+      if (!inside) e.style.setProperty('--arrow', `${angle.toFixed(0)}deg`)
+      if (!e.classList.contains('is-on')) e.classList.add('is-on')
+      if (e.classList.contains('is-edge') === inside) e.classList.toggle('is-edge', !inside)
       if (shown !== marker.station && name.current) {
         shown = marker.station
         name.current.textContent = STATIONS[marker.station].title
       }
       if (dist.current) {
         const m = guide.goal === marker.station && guide.route ? routeRemaining() : arcDistance(view.pos, STATION_POS[marker.station])
-        dist.current.textContent = formatDistance(m)
+        const t = formatDistance(m)
+        if (dist.current.textContent !== t) dist.current.textContent = t
       }
     }
     frame()

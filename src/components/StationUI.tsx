@@ -122,7 +122,9 @@ export function StationPanel() {
       }
       if (e.key !== 'Tab') return
       const roots = [overlay.current, flat ? null : main, flat ? null : ctaSlot].filter(Boolean) as HTMLElement[]
-      const f = roots.flatMap((r) => [...r.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input, textarea, select, [tabindex]:not([tabindex="-1"])')])
+      const f = roots.flatMap((r) => [
+        ...r.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input, textarea, select, [tabindex]:not([tabindex="-1"])'),
+      ])
       if (!f.length) return
       const at = f.indexOf(document.activeElement as HTMLElement)
       let to = -1
@@ -180,9 +182,7 @@ export function StationPanel() {
           ) : (
             <>
               <header className="hcard__head">
-                <p className="hcard__kicker">
-                  Station {number} · Moon base
-                </p>
+                <p className="hcard__kicker">Station {number} · Moon base</p>
                 <h2 id="holo-title">{shown.title}</h2>
               </header>
               <div className="hcard__body panel__body">{SECTION_CONTENT[shown.id]}</div>

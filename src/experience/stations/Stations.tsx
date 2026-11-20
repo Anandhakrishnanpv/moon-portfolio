@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
@@ -171,6 +171,15 @@ function Landmark({ def, index }: { def: StationDef; index: number }) {
     model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)
     return { model, scale, half, ground }
   }, [scene, lm, index])
+  // The landmark never moves: its matrices are worked out once and the scene's per-frame matrix pass
+  // skips its ~30 nodes (eight landmarks: most of the scene's objects).
+  useEffect(() => {
+    model.updateWorldMatrix(true, true)
+    model.traverse((o) => {
+      o.matrixAutoUpdate = false
+      o.matrixWorldAutoUpdate = false
+    })
+  }, [model])
   return (
     <group position={[lm.offset[0], ground, lm.offset[1]]} rotation={[0, lm.yaw, 0]}>
       <group scale={scale}>

@@ -19,6 +19,9 @@ const A_BRAKE = 2.6 // m/s²: the braking it assumes
 const V_MAX = 10 // m/s: turbo's top speed
 const V_ARRIVE = 3 // m/s at the station
 
+/** Each route's ribbon edges (world xyz, left then right, per route point), filled in as they come into view. */
+const edgeCache = new WeakMap<object, Float32Array>()
+
 const BLUE = new THREE.Color('#3fa9ff'),
   YELLOW = new THREE.Color('#ffc53d'),
   RED = new THREE.Color('#ff3b30')
@@ -178,14 +181,24 @@ void main() {
 
     for (let k = 0; k < count; k++) {
       const i = i0 + k
-      const g = r.points[i]
-      v.up.copy(g).sub(CENTRE).normalize()
-      v.t.copy(r.points[Math.min(r.points.length - 1, i + 1)]).sub(r.points[Math.max(0, i - 1)])
-      v.side.crossVectors(v.t, v.up).normalize()
+      // The ribbon's two edges on the ground at this point: the same for the route's whole life, so worked
+      // out once (fine ground heights are the costly part) and kept with the route.
+      let edges = edgeCache.get(r)
+      if (!edges) edgeCache.set(r, (edges = new Float32Array(r.points.length * 6).fill(NaN)))
+      if (edges[6 * i] !== edges[6 * i]) {
+        const g = r.points[i]
+        v.up.copy(g).sub(CENTRE).normalize()
+        v.t.copy(r.points[Math.min(r.points.length - 1, i + 1)]).sub(r.points[Math.max(0, i - 1)])
+        v.side.crossVectors(v.t, v.up).normalize()
+        for (let e = 0; e < 2; e++) {
+          v.q.copy(g).addScaledVector(v.side, e ? HALF_W : -HALF_W)
+          groundPoint(v.q, v.q, 0.15).addScaledVector(v.up, LIFT)
+          v.q.toArray(edges, 6 * i + 3 * e)
+        }
+      }
       for (let e = 0; e < 2; e++) {
-        v.q.copy(g).addScaledVector(v.side, e ? HALF_W : -HALF_W)
-        groundPoint(v.q, v.q, 0.15).addScaledVector(v.up, LIFT)
-        pos.setXYZ(2 * k + e, v.q.x, v.q.y, v.q.z)
+        const o = 6 * i + 3 * e
+        pos.setXYZ(2 * k + e, edges[o], edges[o + 1], edges[o + 2])
         sAttr.setX(2 * k + e, r.cum[i] - s0)
       }
       // Blue → yellow → red as the speed over the advice grows.

@@ -32,10 +32,15 @@ export function Minimap() {
     const g = c.getContext('2d')!
     let raf = 0
     const t0 = performance.now()
-    const frame = () => {
+    let lastDraw = 0
+    const tmp = view.pos.clone()
+    const frame = (now = performance.now()) => {
       raf = requestAnimationFrame(frame)
       if (!view.ready) return
       step(view.pos)
+      // (redrawn at ~30 Hz: a small map turning slowly needs no more, and it's canvas work every time)
+      if (now - lastDraw < 30) return
+      lastDraw = now
       const size = c.width,
         R = size / 2 - 3 * dpr,
         k = R / VIEW_M // px per metre
@@ -54,8 +59,8 @@ export function Minimap() {
       g.rotate(-H)
       const m = minimap()
       if (m) {
-        const dx = view.pos.clone().sub(m.centre).dot(m.frame.east),
-          dz = view.pos.clone().sub(m.centre).dot(m.frame.south)
+        const dx = tmp.copy(view.pos).sub(m.centre).dot(m.frame.east),
+          dz = tmp.dot(m.frame.south)
         g.globalAlpha = 0.92
         g.drawImage(m.canvas, (-HALF - dx) * k, (-HALF - dz) * k, 2 * HALF * k, 2 * HALF * k)
         g.globalAlpha = 1
@@ -64,7 +69,7 @@ export function Minimap() {
       const next = useWaypoint.getState().next
       const found = useInteraction.getState().discovered
       const local = (i: number) => {
-        const d = STATION_POS[i].clone().sub(view.pos)
+        const d = tmp.copy(STATION_POS[i]).sub(view.pos)
         return [d.dot(view.frame.east) * k, d.dot(view.frame.south) * k]
       }
       if (next >= 0) {
@@ -75,7 +80,7 @@ export function Minimap() {
           g.beginPath()
           g.moveTo(0, 0)
           for (let i = guide.at; i < route.points.length; i += 2) {
-            const d = route.points[i].clone().sub(view.pos)
+            const d = tmp.copy(route.points[i]).sub(view.pos)
             const x = d.dot(view.frame.east) * k,
               y = d.dot(view.frame.south) * k
             g.lineTo(x, y)
@@ -190,8 +195,9 @@ export function Objective() {
     let raf = 0
     const frame = () => {
       raf = requestAnimationFrame(frame)
-      if (view.ready && dist.current)
-        dist.current.textContent = formatDistance(guide.goal === next && guide.route ? routeRemaining() : arcDistance(view.pos, STATION_POS[next]))
+      if (!view.ready || !dist.current) return
+      const t = formatDistance(guide.goal === next && guide.route ? routeRemaining() : arcDistance(view.pos, STATION_POS[next]))
+      if (dist.current.textContent !== t) dist.current.textContent = t
     }
     frame()
     return () => cancelAnimationFrame(raf)
