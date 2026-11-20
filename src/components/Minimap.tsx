@@ -173,20 +173,24 @@ export function Objective() {
   }, [next])
   if (stage !== 'done') return null
   const st = next >= 0 ? STATIONS[next] : null
-  const here = st && nearby === st.id
+  // (Reaching a station's ring moves the waypoint on at once: "Open" follows the station actually in reach.)
+  const here = STATIONS.find((s) => s.id === nearby)
+  const done = next < 0 ? STATIONS.length : next
   return (
     <section className="objective" role="status" aria-live="polite">
-      <p className="objective__label">Objective</p>
-      {!st ? (
-        <p className="objective__text">Free roam: every station visited</p>
-      ) : here ? (
+      <p className="objective__label">
+        Objective <span className="objective__progress">{done} / {STATIONS.length}</span>
+      </p>
+      {here ? (
         <p className="objective__text">
-          Open <b>{st.title}</b>
+          Open <b>{here.title}</b>
           <span className="objective__how">
             <kbd>E</kbd>
             <span className="objective__touch">tap Open</span>
           </span>
         </p>
+      ) : !st ? (
+        <p className="objective__text">Free roam: every station visited</p>
       ) : (
         <p className="objective__text">
           Drive to <b>{st.title}</b> <span className="objective__dist" ref={dist} />

@@ -362,6 +362,19 @@ The compass strip and the waypoint bar gave way to an open-world HUD (`component
   beside it, and the speedometer to the bottom centre. The HUD steps aside for the hologram and the
   cinematic camera, as before.
 
+## 2026-11-20: redesign, stage 4 — missions
+
+Each station is a mission, in the waypoint order (`systems/missions/missions.ts`,
+`components/MissionBanner.tsx`, `styles/missions.css`): a cinematic title card in the upper middle of the
+screen when one begins ("Mission 3 / 8", the station's name, the task) and "Mission passed" in gold when its
+station is reached, then the next one's card; "All missions passed" at the end. Queued so they never overlap;
+they wait while a hologram or the cinematic camera has the screen, and only start their animation when
+shown. Each comes with a short synthesised sting (`systems/audio/sting.ts`: a low swell for a start, a
+rising chord for a pass; silent when muted); the controller already pulses on reaching a station. The
+objective shows progress (n / 8) and "Open …" for whichever station is actually in reach (reaching a
+station moves the waypoint on at once, so it never showed before). Checked in a headless run: mission 1's
+card, autodrive to the station, "Mission passed", mission 2's card.
+
 ## Open
 
 - Audit phases 4–6 (AUDIT-2026-11-12.md): assets, frame

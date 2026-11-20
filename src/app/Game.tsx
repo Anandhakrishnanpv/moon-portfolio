@@ -6,6 +6,7 @@ import { Experience } from '../experience/Experience'
 import { Loader } from '../components/Loader'
 import { Hud } from '../components/Hud'
 import { Minimap, Objective } from '../components/Minimap'
+import { MissionBanner, MissionDirector } from '../components/MissionBanner'
 import { MuteButton } from '../components/MuteButton'
 import { Letterbox } from '../components/Letterbox'
 import { DevDashboard } from '../components/DevDashboard'
@@ -103,6 +104,8 @@ export default function Game() {
       <Hud />
       <Minimap />
       <Objective />
+      <MissionDirector />
+      <MissionBanner />
       <MuteButton />
       <InteractionPrompt />
       <StationPanel />

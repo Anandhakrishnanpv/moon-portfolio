@@ -1,0 +1,39 @@
+import { create } from 'zustand'
+import { STATIONS } from '../../content/stations'
+
+/**
+ * Missions: each station is one, in the waypoint order (systems/interaction/waypoint.ts) — mission n is
+ * "reach station n". The waypoint store already remembers which have been reached; this adds the
+ * presentation: a title card when a mission begins and a "mission passed" card when its station is
+ * reached (components/MissionBanner.tsx), queued so they never overlap.
+ */
+export interface Banner {
+  key: number
+  kind: 'start' | 'passed' | 'complete'
+  /** "Mission 3 / 8" */
+  number: string
+  title: string
+  sub: string
+}
+
+export const MISSION_COUNT = STATIONS.length
+export const missionTitle = (i: number) => (STATIONS[i].id === 'start' ? 'Portfolio' : STATIONS[i].title)
+
+let key = 0
+export const useMissions = create<{ queue: Banner[]; push: (b: Omit<Banner, 'key'>) => void; shift: () => void }>((set) => ({
+  queue: [],
+  push: (b) => set((s) => ({ queue: [...s.queue, { ...b, key: ++key }] })),
+  shift: () => set((s) => ({ queue: s.queue.slice(1) })),
+}))
+
+/** The card for mission i beginning. */
+export function startBanner(i: number): Omit<Banner, 'key'> {
+  return { kind: 'start', number: `Mission ${i + 1} / ${MISSION_COUNT}`, title: missionTitle(i), sub: i === 0 ? 'Open the station by the lander' : 'Drive to the station' }
+}
+/** The card for mission i passed. */
+export function passedBanner(i: number): Omit<Banner, 'key'> {
+  return { kind: 'passed', number: `Mission ${i + 1} / ${MISSION_COUNT}`, title: 'Mission passed', sub: `${missionTitle(i)} — press E to open the section` }
+}
+export function completeBanner(): Omit<Banner, 'key'> {
+  return { kind: 'complete', number: `${MISSION_COUNT} / ${MISSION_COUNT}`, title: 'All missions passed', sub: 'The whole portfolio is yours to roam' }
+}

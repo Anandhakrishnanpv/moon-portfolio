@@ -58,6 +58,11 @@
   background: var(--hud-gold);
   box-shadow: 0 0 6px rgb(255 210 122 / 0.7);
 }
+.objective__progress {
+  margin-left: 4px;
+  color: var(--hud-dim);
+  letter-spacing: 0.12em;
+}
 .objective__text {
   margin-top: 7px !important;
   font: 600 20px/1.25 var(--hud-font);
@@ -202,7 +207,12 @@ body.is-touch .objective {
   left: max(146px, calc(env(safe-area-inset-left) + 132px));
   top: max(18px, env(safe-area-inset-top));
 }
-body.is-touch .objective__text {
+body.is-touch .objective__progress {
+  margin-left: 4px;
+  color: var(--hud-dim);
+  letter-spacing: 0.12em;
+}
+.objective__text {
   font-size: 16px;
 }
 body.is-touch .objective__how kbd,
