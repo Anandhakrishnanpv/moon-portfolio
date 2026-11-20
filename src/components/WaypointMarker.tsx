@@ -1,0 +1,74 @@
+import { useEffect, useRef } from 'react'
+import { STATIONS } from '../content/stations'
+import { STATION_POS } from '../experience/stations/stationPlace'
+import { arcDistance } from '../experience/world/planet'
+import { formatDistance, view } from '../systems/interaction/view'
+import { guide, marker, routeRemaining } from '../systems/route/guide'
+import '../styles/marker.css'
+
+/**
+ * The destination marker, as in a racing game's navigation: a gold pin floating over the next station with
+ * its name and the distance left along the route. Off screen (or behind), it rides the screen's edge with
+ * an arrow pointing the way. Only while there's a station left to visit; it gives way to the station
+ * itself within 12 m. Positioned on its own animation frame from where the scene put it (systems/route/guide.ts).
+ */
+const EDGE = 56 // px kept clear of the screen's edge
+
+export function WaypointMarker() {
+  const el = useRef<HTMLDivElement>(null)
+  const name = useRef<HTMLSpanElement>(null)
+  const dist = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    let raf = 0
+    let shown = -2
+    const frame = () => {
+      raf = requestAnimationFrame(frame)
+      const e = el.current
+      if (!e) return
+      if (!marker.visible || !view.ready) {
+        e.classList.remove('is-on')
+        return
+      }
+      const W = innerWidth,
+        H = innerHeight
+      let x = ((marker.x + 1) / 2) * W,
+        y = ((1 - marker.y) / 2) * H
+      const inside = !marker.behind && x > EDGE && x < W - EDGE && y > EDGE && y < H - EDGE
+      let angle = 0
+      if (!inside) {
+        // Push it out along the line from the centre to the screen's edge.
+        const dx = x - W / 2,
+          dy = y - H / 2
+        const s = Math.min((W / 2 - EDGE) / Math.max(Math.abs(dx), 1e-3), (H / 2 - EDGE) / Math.max(Math.abs(dy), 1e-3))
+        x = W / 2 + dx * s
+        y = H / 2 + dy * s
+        angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90
+      }
+      e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+      e.style.setProperty('--arrow', `${angle.toFixed(1)}deg`)
+      e.classList.add('is-on')
+      e.classList.toggle('is-edge', !inside)
+      if (shown !== marker.station && name.current) {
+        shown = marker.station
+        name.current.textContent = STATIONS[marker.station].title
+      }
+      if (dist.current) {
+        const m = guide.goal === marker.station && guide.route ? routeRemaining() : arcDistance(view.pos, STATION_POS[marker.station])
+        dist.current.textContent = formatDistance(m)
+      }
+    }
+    frame()
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  return (
+    <div className="wpmark" ref={el} aria-hidden="true">
+      <span className="wpmark__pin">
+        <span className="wpmark__arrow" />
+      </span>
+      <span className="wpmark__label">
+        <span className="wpmark__name" ref={name} />
+        <span className="wpmark__dist" ref={dist} />
+      </span>
+    </div>
+  )
+}

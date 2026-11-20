@@ -6,6 +6,7 @@ import { Experience } from '../experience/Experience'
 import { Loader } from '../components/Loader'
 import { Hud } from '../components/Hud'
 import { Minimap, Objective } from '../components/Minimap'
+import { WaypointMarker } from '../components/WaypointMarker'
 import { MissionBanner, MissionDirector } from '../components/MissionBanner'
 import { MuteButton } from '../components/MuteButton'
 import { Letterbox } from '../components/Letterbox'
@@ -61,41 +62,41 @@ export default function Game() {
       <AssetProgress />
       {worldLoad && (
         <WorldBoundary>
-        <Canvas
-          key={quality}
-          onCreated={({ gl, scene }) => {
-            if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene }) // (QA scripts: renderer stats, scene)
-            // Shader error checks only in development: in production they made the browser wait for each
-            // shader to finish compiling, one at a time (getProgramInfoLog: ~7 s of loading on Direct3D).
-            gl.debug.checkShaderErrors = import.meta.env.DEV
-            dashTarget.gl = gl
-            dashTarget.scene = scene
-            // Clicking the game captures the mouse (look, aim, fire) once the world is handed over.
-            attachMouse(gl.domElement, () => useReveal.getState().stage === 'done' && !useInteraction.getState().open)
-            watchContext(gl.domElement)
-          }}
-          // Real-time shadows on dedicated GPUs; integrated graphics use the terrain's baked shadows and a
-          // contact shadow under the rover (the shadow pass and sampling were a large share of their frame).
-          shadows={flag('noshadow') || !GPU.dedicated ? false : { type: THREE.PCFShadowMap }}
-          dpr={flag('dpr1') ? 1 : MAX_DPR}
-          gl={{
-            antialias: false, // (anti-aliasing happens in the render pipeline's own buffer)
-            logarithmicDepthBuffer: flag('logdepth'),
-            powerPreference: 'high-performance',
-            toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.2,
-          }}
-          camera={{ fov: 62, near: 0.25, far: 30000, position: [6, 2, 6] }}
-        >
-          <Experience />
-          {/* Renders every frame: stall-free dynamic resolution, sharpened upscale, quality fallback. */}
-          <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : 0.9} sharpen={GPU.dedicated} />
-          {debug && !flag('noperf') && (
-            <Suspense fallback={null}>
-              <Perf position="top-left" minimal={false} showGraph />
-            </Suspense>
-          )}
-        </Canvas>
+          <Canvas
+            key={quality}
+            onCreated={({ gl, scene }) => {
+              if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene }) // (QA scripts: renderer stats, scene)
+              // Shader error checks only in development: in production they made the browser wait for each
+              // shader to finish compiling, one at a time (getProgramInfoLog: ~7 s of loading on Direct3D).
+              gl.debug.checkShaderErrors = import.meta.env.DEV
+              dashTarget.gl = gl
+              dashTarget.scene = scene
+              // Clicking the game captures the mouse (look, aim, fire) once the world is handed over.
+              attachMouse(gl.domElement, () => useReveal.getState().stage === 'done' && !useInteraction.getState().open)
+              watchContext(gl.domElement)
+            }}
+            // Real-time shadows on dedicated GPUs; integrated graphics use the terrain's baked shadows and a
+            // contact shadow under the rover (the shadow pass and sampling were a large share of their frame).
+            shadows={flag('noshadow') || !GPU.dedicated ? false : { type: THREE.PCFShadowMap }}
+            dpr={flag('dpr1') ? 1 : MAX_DPR}
+            gl={{
+              antialias: false, // (anti-aliasing happens in the render pipeline's own buffer)
+              logarithmicDepthBuffer: flag('logdepth'),
+              powerPreference: 'high-performance',
+              toneMapping: THREE.ACESFilmicToneMapping,
+              toneMappingExposure: 1.2,
+            }}
+            camera={{ fov: 62, near: 0.25, far: 30000, position: [6, 2, 6] }}
+          >
+            <Experience />
+            {/* Renders every frame: stall-free dynamic resolution, sharpened upscale, quality fallback. */}
+            <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : 0.9} sharpen={GPU.dedicated} />
+            {debug && !flag('noperf') && (
+              <Suspense fallback={null}>
+                <Perf position="top-left" minimal={false} showGraph />
+              </Suspense>
+            )}
+          </Canvas>
         </WorldBoundary>
       )}
       <TouchControls />
@@ -104,6 +105,7 @@ export default function Game() {
       <Hud />
       <Minimap />
       <Objective />
+      <WaypointMarker />
       <MissionDirector />
       <MissionBanner />
       <MuteButton />

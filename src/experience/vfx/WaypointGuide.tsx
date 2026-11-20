@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { useWaypoint } from '../../systems/interaction/waypoint'
 import { useReveal } from '../../stores/reveal'
 import { useOnFoot } from '../../systems/player/onFoot'
-import { guide, updateGuide } from '../../systems/route/guide'
+import { guide, marker, updateGuide } from '../../systems/route/guide'
 import { STEP } from '../../systems/route/route'
 import { STATION_POS } from '../stations/stationPlace'
 import { CENTRE, groundPoint } from '../world/planet'
@@ -109,10 +109,23 @@ void main() {
     [],
   )
 
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, camera }, dt) => {
     const p = player.current
     const next = useWaypoint.getState().next
     if (p.ready) updateGuide(p.position, next, Math.min(dt, 0.1))
+    // The destination marker's place on screen (components/WaypointMarker.tsx): above the station.
+    const on = p.ready && next >= 0 && useReveal.getState().stage === 'done' && !useCinematic.getState().on
+    marker.visible = on && p.position.distanceTo(STATION_POS[next]) > 12
+    if (marker.visible) {
+      v.q.copy(STATION_POS[next]).sub(CENTRE).normalize()
+      v.t.copy(STATION_POS[next]).addScaledVector(v.q, 6.5)
+      v.up.copy(v.t).applyMatrix4(camera.matrixWorldInverse)
+      marker.behind = v.up.z > 0
+      v.t.project(camera)
+      marker.x = marker.behind ? -v.t.x : v.t.x
+      marker.y = marker.behind ? -v.t.y : v.t.y
+      marker.station = next
+    }
     mat.uniforms.uTime.value = clock.elapsedTime
     const r = guide.route
     const show =

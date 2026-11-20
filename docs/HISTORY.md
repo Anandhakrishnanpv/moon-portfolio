@@ -442,6 +442,10 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   rover's speed; blue on foot. It follows the player on foot too.
 - The minimap draws the route as a GPS line (dashed and straight only while planning); the objective's
   distance is the distance along the route.
+- Destination marker (`components/WaypointMarker.tsx`): a gold pin over the next station with its name and
+  the distance along the route; off screen it rides the screen's edge with an arrow. The whole guide is
+  automatic: it moves on to the next station as each is reached, and once every station is visited the
+  marker, ground line and minimap route are gone (free roam). QA `scripts/qa/marker.js`.
 - Tests: `tests/route.test.ts` (every leg ends at its station, no stretch steeper than 0.45, round the
   massif); QA `scripts/qa/route.js`.
 

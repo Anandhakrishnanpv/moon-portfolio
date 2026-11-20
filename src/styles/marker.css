@@ -1,0 +1,81 @@
+/* Destination marker (components/WaypointMarker.tsx): a gold diamond pin with the station's name and the
+   distance under it; on the screen's edge, an arrow points the way. */
+.wpmark {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: -14px 0 0 0;
+  translate: -50% 0;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  will-change: transform;
+}
+.wpmark.is-on {
+  opacity: 1;
+}
+.wpmark__pin {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  rotate: 45deg;
+  border-radius: 3px 3px 3px 3px;
+  background: #ffd27a;
+  box-shadow:
+    0 0 0 2px rgb(10 12 18 / 0.55),
+    0 0 14px rgb(255 190 80 / 0.55);
+}
+.wpmark__arrow {
+  display: none;
+}
+.wpmark.is-edge .wpmark__arrow {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  /* (undo the pin's 45°: the arrow turns by the screen angle) */
+  transform: translate(-50%, -50%) rotate(calc(var(--arrow) - 45deg)) translateY(-22px);
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 10px solid #ffd27a;
+  filter: drop-shadow(0 0 2px rgb(10 12 18 / 0.7));
+}
+.wpmark__label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font:
+    700 12px/1.2 ui-sans-serif,
+    system-ui,
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);
+  white-space: nowrap;
+}
+.wpmark__name {
+  text-transform: uppercase;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: #ffd27a;
+}
+.wpmark__dist {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.wpmark.is-edge .wpmark__label {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wpmark {
+    transition: none;
+  }
+}
