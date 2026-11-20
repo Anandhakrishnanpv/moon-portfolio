@@ -7,6 +7,7 @@ import { formatDistance, view } from '../systems/interaction/view'
 import { arcDistance } from '../experience/world/planet'
 import { useReveal } from '../stores/reveal'
 import { HALF, minimap, step } from '../systems/hud/minimapBake'
+import { Key } from './Key'
 import '../styles/hud.css'
 
 /**
@@ -185,7 +186,7 @@ export function Objective() {
         <p className="objective__text">
           Open <b>{here.title}</b>
           <span className="objective__how">
-            <kbd>E</kbd>
+            <Key action="interact" />
             <span className="objective__touch">tap Open</span>
           </span>
         </p>
@@ -195,7 +196,7 @@ export function Objective() {
         <p className="objective__text">
           Drive to <b>{st.title}</b> <span className="objective__dist" ref={dist} />
           <span className="objective__how">
-            <kbd>Q</kbd> autodrive<span className="objective__touch">Auto drives there</span>
+            <Key action="autodrive" /> autodrive<span className="objective__touch">Auto drives there</span>
           </span>
         </p>
       )}

@@ -88,8 +88,10 @@ void main() {
   float len = max(px, dl * 0.5 + px * 0.5);
   vec2 off = (dir * position.x * len * 2.0 + side * position.y * px) / vec2(uAspect, 1.0);
   gl_Position = vec4(c0.xy + off * c0.w, c0.z, c0.w);
-  // Fades in as it leaves the wheel, thins as the sheet spreads, gone as it lands.
-  vAlpha = smoothstep(0.0, 0.06, age) * (1.0 - smoothstep(land, land + 0.25, age)) / (1.0 + 1.2 * t);
+  // Fades in as it leaves the wheel, thins as the sheet spreads, gone as it lands — and fades out close
+  // to the lens (as game cameras do with particles): with the camera low behind the rover, the dust it
+  // throws back passed right by the lens as big soft smudges across the sky.
+  vAlpha = smoothstep(0.0, 0.06, age) * (1.0 - smoothstep(land, land + 0.25, age)) / (1.0 + 1.2 * t) * smoothstep(1.5, 4.5, c0.w);
   #include <logdepthbuf_vertex>
 }`,
       fragmentShader: /* glsl */ `

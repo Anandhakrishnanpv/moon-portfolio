@@ -1,3 +1,5 @@
+import { noteInput } from './device'
+
 /**
  * Keyboard and gamepad controls: one map from inputs to actions, read every frame by the systems that
  * need them.
@@ -43,7 +45,7 @@ const locks = new Set<string>() // reasons the rover isn't driven: the opening, 
 const locked = () => locks.size > 0
 
 /** The gamepad's state, polled once a frame (`pollGamepad`). */
-const pad = { connected: false, throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0, buttons: [] as boolean[] }
+const pad = { connected: false, throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0, buttons: [] as boolean[], nav: [] as boolean[] }
 const PAD_PRESS: Record<number, PressAction> = { 0: 'interact', 1: 'exit', 3: 'autodrive', 8: 'cinematic', 12: 'vehicle' }
 /** Touch's state, set by the on-screen controls. */
 const touch = { throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0 }
@@ -79,6 +81,17 @@ export function pollGamepad() {
     if (down && !pad.buttons[+i]) press(a)
     pad.buttons[+i] = down
   }
+  // The D-pad's up and down also step through an open station's sections (as ↑/↓ do: StationUI.tsx).
+  for (const [i, key] of [
+    [12, 'ArrowUp'],
+    [13, 'ArrowDown'],
+  ] as const) {
+    const down = b(i) > 0.5
+    if (down && !pad.nav[i]) dispatchEvent(new KeyboardEvent('keydown', { key }))
+    pad.nav[i] = down
+  }
+  // A controller in use: the prompts show its buttons (systems/input/device.ts).
+  if (g.buttons.some((x) => x.value > 0.5) || g.axes.some((x) => Math.abs(x) > 0.4)) noteInput('gamepad')
 }
 
 export const controls = {

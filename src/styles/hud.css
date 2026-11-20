@@ -82,6 +82,9 @@
   font: 500 12px/1.3 var(--hud-font);
   color: var(--hud-dim);
 }
+.objective__how .keys {
+  margin-right: 5px;
+}
 .objective__how kbd {
   display: inline-block;
   min-width: 1.7em;
@@ -220,8 +223,7 @@ body.is-touch .objective__progress {
 .objective__text {
   font-size: 16px;
 }
-body.is-touch .objective__how kbd,
-body.is-touch .objective__how kbd + * {
+body.is-touch .objective__how .keys {
   display: none;
 }
 body.is-touch .objective__touch {

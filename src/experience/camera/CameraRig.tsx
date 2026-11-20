@@ -13,6 +13,7 @@ import { STATIONS } from '../../content/stations'
 import { stationLocal } from '../stations/stationPlace'
 import { ensureHologram } from '../stations/holoAnchor'
 import { useInteraction } from '../../systems/interaction/interaction'
+import { useOnFoot } from '../../systems/player/onFoot'
 import type { RoverPose } from '../rover/RoverVehicle'
 
 const FOCUS_HEIGHT = 1.15 // m above the rover's origin: the middle of the rover
@@ -28,8 +29,16 @@ function keepOut(p: THREE.Vector3) {
   return p
 }
 const HOLO_DIST = 4.6 // m: the camera from the hologram, framing it (16:9; further back on narrower screens)
-const MIN_DIST = 3.5,
-  MAX_DIST = 320 // m (far enough out to see the whole little moon)
+// The chase camera, as in a third-person driving game: low behind the rover, close enough to feel its
+// speed. The zoom stays in that range — out to 16 m, no longer out to orbit (owner's request, 2026-11-20).
+const MIN_DIST = 3,
+  MAX_DIST = 16 // m
+const PITCH = 0.13 // rad (~7°) above the rover, the chase height
+const DIST = 7 // m behind it
+const MAX_PITCH = 0.85 // rad (~49°): looking down, never straight down from overhead
+// On foot (systems/player/onFoot.ts): closer, at the astronaut's chest.
+const FOOT_DIST = 4.2,
+  FOOT_FOCUS = 1.35
 
 /**
  * The camera, in the rover's local frame (the moon is a sphere: "up" is away from its centre wherever
@@ -37,8 +46,8 @@ const MIN_DIST = 3.5,
  * above the rover it sits, `dist` how far — that travels with it:
  *  - the opening: a slow move in to the opening shot (low behind the rover, the lunar lander beyond it)
  *    while the world is rebuilt as a hologram; once it's done, a smooth move to the driving view;
- *  - mouse (once captured by a click) or the gamepad's right stick look around; the wheel zooms, from
- *    close in to far enough out to see the whole moon; the right button pulls in over the shoulder;
+ *  - mouse (once captured by a click) or the gamepad's right stick look around; the wheel zooms from 3 to
+ *    16 m; the right button pulls in over the shoulder;
  *  - left alone while driving, it swings back round behind the rover, like a chase camera;
  *  - autodrive: a side-on view, the rover crossing the screen;
  *  - R: the cinematic camera (cinematic.ts).
@@ -48,8 +57,9 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
   const state = useRef({
     placed: false,
     yaw: 0,
-    pitch: 0.22,
-    dist: 9,
+    pitch: PITCH,
+    dist: DIST,
+    foot: false,
     idle: 99,
     side: 0,
     wasCine: false,
@@ -76,7 +86,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       }),
     [director],
   )
-  // The wheel zooms (out to the whole moon).
+  // The wheel zooms (3–16 m).
   useEffect(() => {
     const el = gl.domElement
     const onWheel = (e: WheelEvent) => {
@@ -119,7 +129,14 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     if (!p.ready) return
     const f = p.frame
     cam.up.copy(f.up)
-    v.focus.copy(p.position).addScaledVector(f.up, FOCUS_HEIGHT)
+    // Getting out or in: the camera moves to the astronaut's (closer) or the rover's chase distance.
+    const foot = useOnFoot.getState().onFoot
+    if (foot !== s.foot) {
+      s.foot = foot
+      s.dist = foot ? FOOT_DIST : DIST
+      s.pitch = PITCH
+    }
+    v.focus.copy(p.position).addScaledVector(f.up, foot ? FOOT_FOCUS : FOCUS_HEIGHT)
     // Local coordinates (east, up, south) of the focus's frame → world.
     const toWorld = (l: THREE.Vector3, out: THREE.Vector3) =>
       out.copy(v.focus).addScaledVector(f.east, l.x).addScaledVector(f.up, l.y).addScaledVector(f.south, l.z)
@@ -164,8 +181,8 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     if (s.handover < 0) {
       s.handover = 0
       s.yaw = p.heading
-      s.pitch = 0.22
-      s.dist = 9
+      s.pitch = PITCH
+      s.dist = DIST
     }
     const handing = s.handover < HANDOVER
     if (handing) s.handover += dt
@@ -182,7 +199,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       s.wasCine = false
       v.dir.copy(v.focus).sub(camera.position)
       s.yaw = headingAt(f, v.dir)
-      s.pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(-v.dir.dot(f.up) / Math.max(1e-3, v.dir.length()), -1, 1)), -0.1, 1.3)
+      s.pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(-v.dir.dot(f.up) / Math.max(1e-3, v.dir.length()), -1, 1)), -0.1, MAX_PITCH)
       s.idle = 99
     }
 
@@ -194,7 +211,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       if (m.dx || m.dy) {
         const sens = aiming ? 0.0013 : 0.0022
         s.yaw -= m.dx * sens
-        s.pitch = THREE.MathUtils.clamp(s.pitch + m.dy * sens, -0.15, 1.35)
+        s.pitch = THREE.MathUtils.clamp(s.pitch + m.dy * sens, -0.15, MAX_PITCH)
         looked = true
       }
     }
@@ -202,13 +219,13 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     const tl = input.touch.takeLook()
     if (tl.dx || tl.dy) {
       s.yaw -= tl.dx * 0.005
-      s.pitch = THREE.MathUtils.clamp(s.pitch + tl.dy * 0.004, -0.15, 1.35)
+      s.pitch = THREE.MathUtils.clamp(s.pitch + tl.dy * 0.004, -0.15, MAX_PITCH)
       looked = true
     }
     const pad = input.look()
     if (pad.x || pad.y) {
       s.yaw -= pad.x * dt * 2.4
-      s.pitch = THREE.MathUtils.clamp(s.pitch + pad.y * dt * 1.6, -0.15, 1.35)
+      s.pitch = THREE.MathUtils.clamp(s.pitch + pad.y * dt * 1.6, -0.15, MAX_PITCH)
       looked = true
     }
     s.idle = looked ? 0 : s.idle + dt
@@ -217,7 +234,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       const behind = p.speed < 0 ? p.heading + Math.PI : p.heading
       const k = 1 - Math.exp(-dt * 1.6)
       s.yaw += Math.atan2(Math.sin(behind - s.yaw), Math.cos(behind - s.yaw)) * k
-      s.pitch += (0.22 - s.pitch) * k
+      s.pitch += (PITCH - s.pitch) * k
     }
     // Autodrive: the side-on view of a hill-climb game — the rover crossing the screen left to right.
     s.side += ((useAutodrive.getState().on && !aiming ? 1 : 0) - s.side) * (1 - Math.exp(-dt * 2.5))
@@ -248,6 +265,8 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     keepOut(v.want)
     keepAbove(v.want, 0.5)
     v.aim.copy(v.focus).addScaledVector(headingDir(f, p.heading, v.b), lead * Math.min(1, dist / 12) * (p.speed < -0.2 ? -1 : 1))
+    // (aimed a little above it: the subject in the lower third, the horizon in view, as in a driving game)
+    v.aim.addScaledVector(f.up, 0.45 * Math.min(1, dist / DIST))
     if (dist > 60) v.aim.copy(v.focus) // (far out: the moon itself is the subject)
 
     // A station's panel open: the camera glides round to face its hologram (stations/holoAnchor.ts: a

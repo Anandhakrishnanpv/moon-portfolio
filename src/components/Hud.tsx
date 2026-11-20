@@ -1,5 +1,7 @@
 import { useDrive } from '../stores/drive'
 import { useAutodrive } from '../systems/autodrive/autopilot'
+import { Key } from './Key'
+import { useDevice } from '../systems/input/device'
 import '../styles/hud.css'
 
 /**
@@ -13,6 +15,7 @@ const ARC = 2 * Math.PI * 34 * 0.75 // the gauge's arc: three quarters of a 34 p
 export function Hud() {
   const { speed, turbo, driven } = useDrive()
   const auto = useAutodrive((s) => s.on)
+  const pad = useDevice((s) => s.device === 'gamepad')
   const kmh = Math.abs(speed) * 3.6
   const fill = Math.min(1, kmh / MAX_KMH)
   return (
@@ -32,10 +35,17 @@ export function Hud() {
         </p>
       </div>
       <p className={`hud hud__keys${driven ? ' is-hidden' : ''}`}>
-        <kbd>W</kbd>
-        <kbd>A</kbd>
-        <kbd>S</kbd>
-        <kbd>D</kbd> drive · <kbd>Shift</kbd> turbo · <kbd>Space</kbd> brake · <kbd>Q</kbd> autodrive · <kbd>F</kbd> get out · <kbd>R</kbd> cinematic · click to look around
+        {pad ? (
+          <>
+            <Key action="drive" /> steer · <Key action="throttle" /> drive / reverse · <Key action="turbo" /> turbo · <Key action="brake" /> brake ·{' '}
+            <Key action="autodrive" /> autodrive · <Key action="vehicle" /> get out · <Key action="look" /> look · <Key action="cinematic" /> cinematic
+          </>
+        ) : (
+          <>
+            <Key action="drive" /> drive · <Key action="turbo" /> turbo · <Key action="brake" /> brake · <Key action="autodrive" /> autodrive ·{' '}
+            <Key action="vehicle" /> get out · <Key action="cinematic" /> cinematic · click to look around
+          </>
+        )}
       </p>
     </>
   )

@@ -7,6 +7,7 @@ import { useHoloSlots } from '../experience/stations/holoAnchor'
 import { useWaypoint } from '../systems/interaction/waypoint'
 import { useAutodrive } from '../systems/autodrive/autopilot'
 import { HoloAstronaut, HoloFrame, HoloHeader, HoloRadar, NavIcon } from './HoloArt'
+import { Key } from './Key'
 import '../styles/holo.css'
 
 /** "E Open About": shown while the rover is in reach of a station and no panel is open. */
@@ -17,7 +18,7 @@ export function InteractionPrompt() {
   if (!st || open) return null
   return (
     <p className="prompt" role="status">
-      <kbd>E</kbd> Open {st.title}
+      <Key action="interact" /> Open {st.title}
     </p>
   )
 }
@@ -230,8 +231,7 @@ export function StationPanel() {
           </div>
         )}
         <p className="holo__hint">
-          <kbd>↑</kbd>
-          <kbd>↓</kbd> sections · <kbd>Esc</kbd> back to the rover
+          <Key action="sections" /> sections · <Key action="exit" /> back to the rover
         </p>
       </div>
       {!flat && main && createPortal(card, main)}

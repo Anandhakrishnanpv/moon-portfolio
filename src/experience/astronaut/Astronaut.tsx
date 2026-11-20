@@ -12,6 +12,7 @@ import { useReveal } from '../../stores/reveal'
 import { STATIONS } from '../../content/stations'
 import { STATION_POS, stationLocal } from '../stations/stationPlace'
 import { scatter, type Rock } from '../terrain/rockScatter'
+import { hapticEvents } from '../../systems/input/haptics'
 
 /**
  * The astronaut on foot. F (D-pad up, the touch button) gets out of the rover — the astronaut steps down on
@@ -38,7 +39,7 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
   const root = useRef<THREE.Group>(null)
   const body = useRef<THREE.Group>(null)
   const limbs = useRef<Record<'armL' | 'armR' | 'legL' | 'legR' | 'shinL' | 'shinR', THREE.Group | null>>({ armL: null, armR: null, legL: null, legR: null, shinL: null, shinR: null })
-  const st = useRef({ phase: 0, rocks: [] as Rock[], rocksAt: new THREE.Vector3(1e9, 0, 0), lean: 0 })
+  const st = useRef({ phase: 0, rocks: [] as Rock[], rocksAt: new THREE.Vector3(1e9, 0, 0), lean: 0, foot: 0 })
   const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), fwd: new THREE.Vector3(), right: new THREE.Vector3(), move: new THREE.Vector3(), q: new THREE.Quaternion(), qy: new THREE.Quaternion(), Y: new THREE.Vector3(0, 1, 0) }), [])
 
   // Getting out and back in.
@@ -121,6 +122,10 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
     const k = THREE.MathUtils.clamp(p.speed / RUN, 0, 1)
     s.phase += dt * (p.speed > 0.05 ? 2.6 + 1.4 * k : 0) * Math.PI
     const step = Math.sin(s.phase)
+    // A soft bump in the controller each time a foot comes down (haptics.ts).
+    const foot = Math.sign(step)
+    if (p.speed > 0.3 && foot !== 0 && foot !== s.foot) hapticEvents.footstep(k)
+    if (foot !== 0) s.foot = foot
     const hop = Math.abs(Math.sin(s.phase)) * (0.05 + 0.16 * k)
     s.lean += (k * 0.22 - s.lean) * (1 - Math.exp(-dt * 5))
     const L = limbs.current

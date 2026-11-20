@@ -390,6 +390,28 @@ HUD, minimap, shadows and the rocks round about follow whichever is being played
 life-support pack, chest box, gold visor, commander's red stripe). Checked headlessly: out, walk, run, the
 rover unmoved, F too far away does nothing, back in, and driving again. 51/51 tests.
 
+## 2026-11-20: camera, controller feel, controller prompts
+
+- Chase camera (`camera/CameraRig.tsx`), as in a third-person driving game: 7 m behind and ~7° above the
+  rover (was 9 m, ~13°), aimed a little above it so the rover sits in the lower third with the horizon in
+  view; looking down capped at ~49° (no more top-down); the zoom limited to 3–16 m (it went out to 320 m:
+  the whole moon). On foot: 4.2 m, at chest height.
+- Dust thrown back by the wheels fades out within 1.5–4.5 m of the lens (the lower camera had it passing
+  the lens as big smudges across the sky).
+- Tried and dropped: horizon culling of terrain chunks (hiding ground behind the moon's curve). Measured at
+  camera heights of 2, 8 and 16 m it hid 1 chunk of 70–97 — the quadtree already makes the far side out of a
+  few large, cheap chunks that each reach round into view — so it wasn't worth its code.
+- Controller vibration retuned (`systems/input/haptics.ts`), after the owner found it flat and harsh on an
+  Xbox controller: the ground felt mostly through the heavy motor, growing with speed and roughness with a
+  slow organic texture (no constant buzz on the light motor); soft envelopes (15–40 ms rise, cosine fall,
+  rounded taps); a gentle ABS wave in the left trigger instead of a square wave; one mild master curve
+  (max 0.75); long overlapping effects (200 ms) resent only when the feel changes (≤ 30 a second); a soft
+  footstep bump per stride on foot. Not felt on a real controller here (headless).
+- Button prompts follow the device in use (`systems/input/device.ts`, `components/Key.tsx`): once a
+  controller is used, every prompt shows Xbox-style glyphs (A green, B red, X blue, Y yellow, LB/RB/LT/RT,
+  sticks, D-pad, View) — the hint bar, the objective, the "Open" prompt, the hologram's hints; a key or a
+  click switches back. The D-pad's up and down also step through an open station's sections.
+
 ## Open
 
 - Audit phases 4–6 (AUDIT-2026-11-12.md): assets, frame
