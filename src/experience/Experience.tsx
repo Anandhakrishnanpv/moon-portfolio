@@ -68,7 +68,7 @@ export function Experience() {
         {!flag('norover') && !flag('notracks') && <WheelTracks pose={pose} />}
       </Suspense>
       {!flag('norover') && <Astronaut pose={foot} rover={pose} />}
-      <WaypointGuide pose={pose} />
+      <WaypointGuide player={player} rover={pose} />
       <CameraRig pose={player} />
       <RevealDirector pose={pose} />
       <InteractionSystem pose={player} />

@@ -7,14 +7,15 @@ import { formatDistance, view } from '../systems/interaction/view'
 import { arcDistance } from '../experience/world/planet'
 import { useReveal } from '../stores/reveal'
 import { HALF, minimap, step } from '../systems/hud/minimapBake'
+import { guide, routeRemaining } from '../systems/route/guide'
 import { Key } from './Key'
 import '../styles/hud.css'
 
 /**
  * The minimap (bottom left; top left on touch screens): a relief map of the ground round the rover
  * (systems/hud/minimapBake.ts) turned so the camera's view is up, the rover an arrow at the centre pointing
- * where it faces, every station a marker — found ones cyan, the rest dim, the next one gold, with a dashed
- * route to it (pinned to the rim when it's further than the map reaches) — and N on the rim. Drawn on its
+ * where it faces, every station a marker — found ones cyan, the rest dim, the next one gold, with the
+ * planned route to it drawn as a GPS line (systems/route/guide.ts; dashed and straight while it's planned) — and N on the rim. Drawn on its
  * own animation frame into a canvas; React only mounts it.
  */
 const VIEW_M = 80 // m from the centre to the rim
@@ -67,21 +68,43 @@ export function Minimap() {
         return [d.dot(view.frame.east) * k, d.dot(view.frame.south) * k]
       }
       if (next >= 0) {
-        let [x, y] = local(next)
-        const r = Math.hypot(x, y)
-        if (r > R - 9 * dpr) {
-          x *= (R - 9 * dpr) / r
-          y *= (R - 9 * dpr) / r
+        const route = guide.goal === next ? guide.route : null
+        if (route) {
+          // The planned route, as a GPS line: from the rover's spot on it onward, to the map's rim.
+          g.lineJoin = g.lineCap = 'round'
+          g.beginPath()
+          g.moveTo(0, 0)
+          for (let i = guide.at; i < route.points.length; i += 2) {
+            const d = route.points[i].clone().sub(view.pos)
+            const x = d.dot(view.frame.east) * k,
+              y = d.dot(view.frame.south) * k
+            g.lineTo(x, y)
+            if (Math.hypot(x, y) > R) break
+          }
+          g.strokeStyle = 'rgba(10, 12, 18, 0.65)'
+          g.lineWidth = 5.5 * dpr
+          g.stroke()
+          g.strokeStyle = '#ffd27a'
+          g.lineWidth = 3 * dpr
+          g.stroke()
+        } else {
+          // (still planning: the straight way, dashed)
+          let [x, y] = local(next)
+          const r = Math.hypot(x, y)
+          if (r > R - 9 * dpr) {
+            x *= (R - 9 * dpr) / r
+            y *= (R - 9 * dpr) / r
+          }
+          g.setLineDash([5 * dpr, 4 * dpr])
+          g.lineDashOffset = (-(performance.now() - t0) / 60) * dpr
+          g.strokeStyle = 'rgba(255, 210, 122, 0.9)'
+          g.lineWidth = 2.2 * dpr
+          g.beginPath()
+          g.moveTo(0, 0)
+          g.lineTo(x, y)
+          g.stroke()
+          g.setLineDash([])
         }
-        g.setLineDash([5 * dpr, 4 * dpr])
-        g.lineDashOffset = (-(performance.now() - t0) / 60) * dpr
-        g.strokeStyle = 'rgba(255, 210, 122, 0.9)'
-        g.lineWidth = 2.2 * dpr
-        g.beginPath()
-        g.moveTo(0, 0)
-        g.lineTo(x, y)
-        g.stroke()
-        g.setLineDash([])
       }
       STATIONS.forEach((s, i) => {
         if (i === next) return
@@ -167,7 +190,8 @@ export function Objective() {
     let raf = 0
     const frame = () => {
       raf = requestAnimationFrame(frame)
-      if (view.ready && dist.current) dist.current.textContent = formatDistance(arcDistance(view.pos, STATION_POS[next]))
+      if (view.ready && dist.current)
+        dist.current.textContent = formatDistance(guide.goal === next && guide.route ? routeRemaining() : arcDistance(view.pos, STATION_POS[next]))
     }
     frame()
     return () => cancelAnimationFrame(raf)
@@ -179,8 +203,7 @@ export function Objective() {
   return (
     <section className="objective" role="status" aria-live="polite">
       <p className="objective__label">
-        Objective{' '}
-        <span className="objective__progress">{next < 0 ? 'All missions passed' : `Mission ${next + 1} / ${STATIONS.length}`}</span>
+        Objective <span className="objective__progress">{next < 0 ? 'All missions passed' : `Mission ${next + 1} / ${STATIONS.length}`}</span>
       </p>
       {here ? (
         <p className="objective__text">

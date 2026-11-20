@@ -3,95 +3,190 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useWaypoint } from '../../systems/interaction/waypoint'
 import { useReveal } from '../../stores/reveal'
+import { useOnFoot } from '../../systems/player/onFoot'
+import { guide, updateGuide } from '../../systems/route/guide'
+import { STEP } from '../../systems/route/route'
 import { STATION_POS } from '../stations/stationPlace'
-import { CENTRE, groundPoint, PLANET_R } from '../world/planet'
+import { CENTRE, groundPoint } from '../world/planet'
 import { useCinematic } from '../camera/cinematic'
 import type { RoverPose } from '../rover/RoverVehicle'
 
-const COUNT = 7
-const START = 6 // m ahead of the rover, the first chevron
-const STEP = 4 // m between chevrons
+const SAMPLES = 64 // route points drawn: ~95 m ahead
+const HALF_W = 1 // m: half the ribbon's width
+const LIFT = 0.1 // m above the ground (at the terrain's finest detail)
+const A_LAT = 3.2 // m/s²: the sideways grip the advice assumes (comfortable, below the limit)
+const A_BRAKE = 2.6 // m/s²: the braking it assumes
+const V_MAX = 10 // m/s: turbo's top speed
+const V_ARRIVE = 3 // m/s at the station
+
+const BLUE = new THREE.Color('#3fa9ff'),
+  YELLOW = new THREE.Color('#ffc53d'),
+  RED = new THREE.Color('#ff3b30')
 
 /**
- * The way to the next waypoint, drawn on the ground: a line of glowing gold chevrons along the great
- * circle from the rover to the station, a pulse running along them toward it. Hidden near the station,
- * before the game starts and in the cinematic camera.
+ * The way to the next waypoint, drawn on the ground as a racing game's driving line: a ribbon of
+ * chevrons scrolling along the planned route (systems/route/guide.ts — round massifs and steep crater
+ * walls, not straight over them), ~95 m ahead of the player. Its colour is the advice for the rover's
+ * speed: blue where it can keep going, yellow to ease off, red to brake — worked out from how sharp the
+ * bends ahead are and how fast it's going (on foot it stays blue). It fades in at the player's feet and
+ * out ahead, and ends at the station. Hidden before the game starts, in the cinematic camera and at the
+ * station itself.
  */
-export function WaypointGuide({ pose }: { pose: React.RefObject<RoverPose> }) {
-  const { mesh, mat } = useMemo(() => {
-    // A flat chevron (an arrowhead pointing along +z), 1.2 m across.
-    const s = new THREE.Shape()
-    s.moveTo(-0.6, -0.35)
-    s.lineTo(0, 0.25)
-    s.lineTo(0.6, -0.35)
-    s.lineTo(0.6, -0.05)
-    s.lineTo(0, 0.55)
-    s.lineTo(-0.6, -0.05)
-    s.closePath()
-    const g = new THREE.ShapeGeometry(s)
-    g.rotateX(-Math.PI / 2) // lie on the ground (its tip toward −z… turned below)
-    g.rotateY(Math.PI)
+export function WaypointGuide({ player, rover }: { player: React.RefObject<RoverPose>; rover: React.RefObject<RoverPose> }) {
+  const { mesh, geo, mat } = useMemo(() => {
+    const geo = new THREE.BufferGeometry()
+    const n = SAMPLES * 2
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage))
+    geo.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage))
+    geo.setAttribute(
+      'aV',
+      new THREE.BufferAttribute(
+        Float32Array.from({ length: n }, (_, i) => (i % 2 ? 1 : -1)),
+        1,
+      ),
+    )
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage))
+    const idx: number[] = []
+    for (let i = 0; i < SAMPLES - 1; i++) {
+      const a = 2 * i
+      idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
+    }
+    geo.setIndex(idx)
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 } },
-      vertexShader: `attribute float aPhase; varying float vPhase; void main() { vPhase = aPhase; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform float uTime; varying float vPhase;
+      uniforms: { uTime: { value: 0 }, uLen: { value: 1 }, uEnd: { value: 0 } },
+      vertexShader: /* glsl */ `
+attribute float aS; attribute float aV; attribute vec3 color;
+varying float vS; varying float vV; varying vec3 vCol; varying float vNear;
 void main() {
-  float pulse = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * 4.0 - vPhase * 1.3), 3.0);
-  gl_FragColor = vec4(vec3(1.0, 0.68, 0.18) * (0.9 + 0.8 * pulse), 0.55 + 0.4 * pulse);
+  vS = aS; vV = aV; vCol = color;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  // Drawn a little toward the camera, so the ground's finest bumps (between the samples) never poke
+  // through it; it's flat on the ground, so this doesn't show.
+  mv.xyz *= max(0.0, 1.0 - 0.45 / max(length(mv.xyz), 0.5));
+  vNear = smoothstep(2.5, 6.0, -mv.z); // (gone right by the lens: it would sweep across the screen)
+  gl_Position = projectionMatrix * mv;
+}`,
+      fragmentShader: /* glsl */ `
+uniform float uTime; uniform float uLen; uniform float uEnd;
+varying float vS; varying float vV; varying vec3 vCol; varying float vNear;
+void main() {
+  float av = abs(vV);
+  // Chevrons pointing along the way (every 2.4 m), scrolling forward.
+  float x = fract(vS / 2.4 + av * 0.42 - uTime * 0.9);
+  float w = fwidth(vS / 2.4) * 1.5 + 0.01;
+  float chev = smoothstep(0.0, w, x) * (1.0 - smoothstep(0.34 - w, 0.34, x));
+  // Soft sides, a brighter rim.
+  float side = 1.0 - smoothstep(0.78, 1.0, av);
+  float rim = smoothstep(0.72, 0.86, av) * side;
+  // In at the feet, out ahead (or right up to the station when it's in view).
+  float fade = smoothstep(1.5, 6.0, vS) * mix(1.0 - smoothstep(uLen - 30.0, uLen, vS), 1.0, uEnd);
+  float a = (0.16 + 0.62 * chev + 0.35 * rim) * side * fade * vNear;
+  gl_FragColor = vec4(vCol * (1.05 + 0.5 * chev), a);
 }`,
       transparent: true,
       depthWrite: false,
       toneMapped: false,
       side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     })
-    const mesh = new THREE.InstancedMesh(g, mat, COUNT)
-    g.setAttribute('aPhase', new THREE.InstancedBufferAttribute(Float32Array.from({ length: COUNT }, (_, i) => i), 1))
+    const mesh = new THREE.Mesh(geo, mat)
     mesh.frustumCulled = false
     mesh.renderOrder = 3
-    return { mesh, mat }
+    return { mesh, geo, mat }
   }, [])
   const v = useMemo(
-    () => ({ d0: new THREE.Vector3(), d1: new THREE.Vector3(), axis: new THREE.Vector3(), perp: new THREE.Vector3(), d: new THREE.Vector3(), t: new THREE.Vector3(), p: new THREE.Vector3(), m: new THREE.Matrix4(), x: new THREE.Vector3() }),
+    () => ({
+      t: new THREE.Vector3(),
+      up: new THREE.Vector3(),
+      side: new THREE.Vector3(),
+      q: new THREE.Vector3(),
+      c: new THREE.Color(),
+      vAllow: new Float32Array(SAMPLES),
+      kap: new Float32Array(SAMPLES),
+    }),
     [],
   )
 
-  useFrame(({ clock }) => {
-    mat.uniforms.uTime.value = clock.elapsedTime
-    const p = pose.current
+  useFrame(({ clock }, dt) => {
+    const p = player.current
     const next = useWaypoint.getState().next
-    const show = p.ready && next >= 0 && useReveal.getState().stage === 'done' && !useCinematic.getState().on
+    if (p.ready) updateGuide(p.position, next, Math.min(dt, 0.1))
+    mat.uniforms.uTime.value = clock.elapsedTime
+    const r = guide.route
+    const show =
+      p.ready &&
+      r &&
+      next >= 0 &&
+      guide.goal === next &&
+      useReveal.getState().stage === 'done' &&
+      !useCinematic.getState().on &&
+      p.position.distanceTo(STATION_POS[next]) > 7
     if (!show) {
       mesh.visible = false
       return
     }
-    // The great circle from the rover's direction (from the centre) to the station's.
-    v.d0.copy(p.position).sub(CENTRE).normalize()
-    v.d1.copy(STATION_POS[next]).sub(CENTRE).normalize()
-    const total = PLANET_R * Math.acos(THREE.MathUtils.clamp(v.d0.dot(v.d1), -1, 1))
-    v.axis.crossVectors(v.d0, v.d1)
-    if (total < START + 3 || v.axis.lengthSq() < 1e-12) {
+    mesh.visible = true
+    const i0 = guide.at
+    const count = Math.min(SAMPLES, r.points.length - i0)
+    if (count < 2) {
       mesh.visible = false
       return
     }
-    v.axis.normalize()
-    v.perp.crossVectors(v.axis, v.d0) // along the ground, toward the station
-    mesh.visible = true
-    let n = 0
-    for (let i = 0; i < COUNT; i++) {
-      const s = START + i * STEP
-      if (s > total - 4) break
-      const a = s / PLANET_R
-      v.d.copy(v.d0).multiplyScalar(Math.cos(a)).addScaledVector(v.perp, Math.sin(a))
-      v.t.copy(v.d0).multiplyScalar(-Math.sin(a)).addScaledVector(v.perp, Math.cos(a)) // the way on
-      groundPoint(v.p.copy(v.d).multiplyScalar(PLANET_R).add(CENTRE), v.p)
-      v.p.addScaledVector(v.d, 0.12)
-      // Basis: x across, y up (the local vertical), z along the way.
-      v.x.crossVectors(v.d, v.t)
-      v.m.makeBasis(v.x, v.d, v.t).setPosition(v.p)
-      mesh.setMatrixAt(n++, v.m)
+    const pos = geo.getAttribute('position') as THREE.BufferAttribute
+    const sAttr = geo.getAttribute('aS') as THREE.BufferAttribute
+    const col = geo.getAttribute('color') as THREE.BufferAttribute
+    const s0 = r.cum[i0] // (distances from the player's spot on the route)
+
+    // Speed advice: how sharp each bend is, the speed it allows, and, working back from the far end,
+    // the speed it's still possible to brake down to each one from.
+    for (let k = 0; k < count; k++) {
+      const a = r.dirs[Math.max(0, i0 + k - 2)],
+        b = r.dirs[i0 + k],
+        c = r.dirs[Math.min(r.dirs.length - 1, i0 + k + 2)]
+      const t1 = v.t.copy(b).sub(a),
+        t2 = v.q.copy(c).sub(b)
+      const l1 = t1.length(),
+        l2 = t2.length()
+      v.kap[k] = l1 > 1e-9 && l2 > 1e-9 ? t1.angleTo(t2) / (2 * STEP) : 0
     }
-    mesh.count = n
-    mesh.instanceMatrix.needsUpdate = true
+    const reachesEnd = i0 + count >= r.points.length
+    for (let k = count - 1; k >= 0; k--) {
+      // (smooth the curvature a little: the route's corners are rounded, but its samples are close)
+      const kap = Math.max(v.kap[k], k > 0 ? v.kap[k - 1] * 0.8 : 0, k < count - 1 ? v.kap[k + 1] * 0.8 : 0)
+      let allow = Math.min(V_MAX, kap > 1e-4 ? Math.sqrt(A_LAT / kap) : V_MAX)
+      const after = k === count - 1 ? (reachesEnd ? V_ARRIVE : V_MAX) : v.vAllow[k + 1]
+      allow = Math.min(allow, Math.sqrt(after * after + 2 * A_BRAKE * STEP))
+      v.vAllow[k] = allow
+    }
+    const onFoot = useOnFoot.getState().onFoot
+    const speed = onFoot ? 0 : Math.max(0, rover.current.speed)
+
+    for (let k = 0; k < count; k++) {
+      const i = i0 + k
+      const g = r.points[i]
+      v.up.copy(g).sub(CENTRE).normalize()
+      v.t.copy(r.points[Math.min(r.points.length - 1, i + 1)]).sub(r.points[Math.max(0, i - 1)])
+      v.side.crossVectors(v.t, v.up).normalize()
+      for (let e = 0; e < 2; e++) {
+        v.q.copy(g).addScaledVector(v.side, e ? HALF_W : -HALF_W)
+        groundPoint(v.q, v.q, 0.15).addScaledVector(v.up, LIFT)
+        pos.setXYZ(2 * k + e, v.q.x, v.q.y, v.q.z)
+        sAttr.setX(2 * k + e, r.cum[i] - s0)
+      }
+      // Blue → yellow → red as the speed over the advice grows.
+      const over = speed - v.vAllow[k]
+      if (over < 0.4) v.c.copy(BLUE)
+      else if (over < 2) v.c.copy(BLUE).lerp(YELLOW, Math.min(1, (over - 0.4) / 0.9))
+      else v.c.copy(YELLOW).lerp(RED, Math.min(1, (over - 2) / 1.2))
+      col.setXYZ(2 * k, v.c.r, v.c.g, v.c.b)
+      col.setXYZ(2 * k + 1, v.c.r, v.c.g, v.c.b)
+    }
+    geo.setDrawRange(0, (count - 1) * 6)
+    pos.needsUpdate = sAttr.needsUpdate = col.needsUpdate = true
+    mat.uniforms.uLen.value = r.cum[i0 + count - 1] - s0
+    mat.uniforms.uEnd.value = reachesEnd ? 1 : 0
   })
   return <primitive object={mesh} />
 }

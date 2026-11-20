@@ -428,6 +428,23 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   instead of scrubbing down to 1.3 m/s; everything below 6 m/s identical. In the game at 9.9 m/s the middle
   wheels turn 5.2° to the front's 11.1° (drawn from the physics' own angles). A new test pins it; 52/52.
 
+## 2026-11-20: GPS route guide (a racing game's driving line)
+
+- The guide to the next waypoint was seven gold chevrons in a straight line (over massifs and crater walls
+  alike). Now it's a planned route: A* on a 4 m grid over a strip of ground from the player to the station
+  (`systems/route/route.ts`) — steep climbs cost more, walls too steep to drive are avoided — then pulled
+  straight where that's as easy, corners rounded, resampled every 1.5 m. Planned a slice per frame (2 ms
+  budget; every mission leg plans in 2–31 ms in all), re-planned on a new waypoint or 10 m off the route
+  (`systems/route/guide.ts`). Across the massif at (264, 264) it goes round: peak 8 m instead of 32 m.
+- Drawn on the ground as a ribbon of chevrons scrolling toward the station, ~95 m ahead
+  (`experience/vfx/WaypointGuide.tsx`), coloured as speed advice: blue to keep going, yellow to ease off,
+  red to brake — from the bends ahead (3.2 m/s² sideways, 2.6 m/s² braking, 3 m/s on arrival) and the
+  rover's speed; blue on foot. It follows the player on foot too.
+- The minimap draws the route as a GPS line (dashed and straight only while planning); the objective's
+  distance is the distance along the route.
+- Tests: `tests/route.test.ts` (every leg ends at its station, no stretch steeper than 0.45, round the
+  massif); QA `scripts/qa/route.js`.
+
 ## Open
 
 - Audit phases 4–6 (AUDIT-2026-11-12.md): assets, frame
