@@ -18,6 +18,8 @@ import { WheelTracks } from './vfx/WheelTracks'
 import { RevealDirector } from './reveal/RevealDirector'
 import { Stations } from './stations/Stations'
 import { StationHologram } from './stations/StationHologram'
+import { Astronaut } from './astronaut/Astronaut'
+import { useOnFoot } from '../systems/player/onFoot'
 import { InteractionSystem } from '../systems/interaction/InteractionSystem'
 import { flag } from '../stores/profileFlags'
 
@@ -27,13 +29,32 @@ const START_HEADING = 0.35
 /** The scene graph: the lunar surface and its rocks, the sky, the light, the drivable rover and the camera. */
 export function Experience() {
   const pose = useRef<RoverPose>(newPose(START[0], START[1], START_HEADING))
-  // The shadow light follows the rover (the pose's position vector, updated in place).
-  const focus = useMemo(() => ({ current: pose.current.position }), [])
+  // The astronaut on foot (astronaut/Astronaut.tsx), and the player: whichever of the two is being played
+  // (systems/player/onFoot.ts). The camera, interactions, HUD, shadows and rocks follow the player.
+  const foot = useRef<RoverPose>(newPose(START[0], START[1], START_HEADING))
+  const player = useMemo(
+    () =>
+      ({
+        get current() {
+          return useOnFoot.getState().onFoot ? foot.current : pose.current
+        },
+      }) as React.RefObject<RoverPose>,
+    [],
+  )
+  // The shadow light follows the player (the pose's position vector, updated in place).
+  const focus = useMemo(
+    () => ({
+      get current() {
+        return player.current.position
+      },
+    }),
+    [player],
+  )
   return (
     <>
       <Lighting focus={focus} />
       {!flag('noterrain') && <Terrain />}
-      {!flag('norocks') && <RocksAround pose={pose} />}
+      {!flag('norocks') && <RocksAround pose={player} />}
       <Suspense fallback={null}>
         {!flag('nosky') && <Sky />}
         {!flag('norover') && (
@@ -46,10 +67,11 @@ export function Experience() {
         {!flag('norover') && !flag('nodust') && <WheelDust />}
         {!flag('norover') && !flag('notracks') && <WheelTracks pose={pose} />}
       </Suspense>
+      {!flag('norover') && <Astronaut pose={foot} rover={pose} />}
       <WaypointGuide pose={pose} />
-      <CameraRig pose={pose} />
+      <CameraRig pose={player} />
       <RevealDirector pose={pose} />
-      <InteractionSystem pose={pose} />
+      <InteractionSystem pose={player} />
     </>
   )
 }

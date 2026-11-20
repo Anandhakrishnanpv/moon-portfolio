@@ -178,6 +178,11 @@
   color: #04121c;
 }
 
+/* On foot: no rover speed to show. */
+body.is-onfoot .hud.speedo {
+  opacity: 0;
+}
+
 /* The controls, until the rover has first been driven: bottom centre. */
 .hud.hud__keys {
   left: 50%;

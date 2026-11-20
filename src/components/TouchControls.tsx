@@ -6,6 +6,7 @@ import { useAutodrive } from '../systems/autodrive/autopilot'
 import { useDrive } from '../stores/drive'
 import { STATIONS } from '../content/stations'
 import { flag } from '../stores/profileFlags'
+import { useOnFoot } from '../systems/player/onFoot'
 import '../styles/touch.css'
 
 /**
@@ -13,8 +14,8 @@ import '../styles/touch.css'
  *  - the left part of the screen is a thumb stick: it appears where the thumb lands and drives
  *    (forward/back and steer, analogue) as it's pushed, up to a 56 px reach;
  *  - dragging anywhere else looks around (the camera orbit);
- *  - buttons on the right: Brake and Turbo (held), Auto (autodrive to the next station), and Open when a
- *    station is in reach.
+ *  - buttons on the right: Brake and Turbo (held), Auto (autodrive to the next station), Get out / Get in
+ *    (walk as the astronaut: Turbo becomes Run), and Open when a station is in reach.
  * Everything goes through the same `controls` the keyboard and gamepad use (systems/input/controls.ts).
  * Shown once the world is handed over and while no station panel is open; released when hidden.
  */
@@ -39,6 +40,7 @@ export function TouchControls() {
   const nearby = useInteraction((s) => s.nearby)
   const auto = useAutodrive((s) => s.on)
   const driven = useDrive((s) => s.driven)
+  const onFoot = useOnFoot((s) => s.onFoot)
   const knob = useRef<HTMLDivElement>(null)
   const base = useRef<HTMLDivElement>(null)
   const stick = useRef<{ id: number; x: number; y: number } | null>(null)
@@ -147,15 +149,22 @@ export function TouchControls() {
             Open {st.title}
           </button>
         )}
-        <button type="button" className={`touch__btn${auto ? ' is-on' : ''}`} aria-pressed={auto} onClick={() => controls.touch.press('autodrive')}>
-          Auto
+        <button type="button" className="touch__btn" onClick={() => controls.touch.press('vehicle')}>
+          {onFoot ? 'Get in' : 'Get out'}
         </button>
+        {!onFoot && (
+          <button type="button" className={`touch__btn${auto ? ' is-on' : ''}`} aria-pressed={auto} onClick={() => controls.touch.press('autodrive')}>
+            Auto
+          </button>
+        )}
         <button type="button" className="touch__btn" {...hold('turbo')}>
-          Turbo
+          {onFoot ? 'Run' : 'Turbo'}
         </button>
-        <button type="button" className="touch__btn" {...hold('brake')}>
-          Brake
-        </button>
+        {!onFoot && (
+          <button type="button" className="touch__btn" {...hold('brake')}>
+            Brake
+          </button>
+        )}
       </div>
     </div>
   )

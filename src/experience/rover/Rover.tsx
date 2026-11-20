@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { ANTENNA, CAMERA_HEAD, CONCENTRIC, FINISH, MIRRORED_HUB, HANDS, ROVER_LENGTH_M, SUSPENSION, WHEELS, type Finish } from './roverParts'
 import { createRoverMaterials } from './roverMaterials'
 import { GPU } from '../../app/gpu'
+import { useOnFoot } from '../../systems/player/onFoot'
 
 // Full detail (226k triangles) on a dedicated GPU; a lighter build (126k, 1 cm error — the same at the
 // game camera's distance) on integrated graphics, where the rover was the second-largest cost.
@@ -49,6 +50,27 @@ export function Rover({ onRig }: { onRig?: (rig: RoverRig) => void }) {
   const model = useMemo(() => scene.clone(true), [scene])
   const caster = useMemo(() => shadowScene.clone(true), [shadowScene])
   const materials = useMemo(() => createRoverMaterials(0, ROVER_SCALE), [])
+
+  // The seated astronaut leaves the rover while the player walks (systems/player/onFoot.ts): its suit,
+  // helmet and gloves hidden, and their shadow-only copies too.
+  useEffect(() => {
+    const crew = new Set<THREE.Material>([materials.suit, materials.helmet, materials.glove])
+    const crewFinish = (n: number) => ['suit', 'helmet', 'glove'].includes(FINISH[n] ?? '')
+    const apply = (away: boolean) => {
+      model.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (m.isMesh && crew.has(m.material as THREE.Material)) m.visible = !away
+      })
+      caster.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (m.isMesh && crewFinish(Number(m.name.replace(/\D+/g, '')))) m.visible = !away && GPU.dedicated
+      })
+    }
+    apply(useOnFoot.getState().onFoot)
+    return useOnFoot.subscribe((s, prev) => {
+      if (s.onFoot !== prev.onFoot) apply(s.onFoot)
+    })
+  }, [model, caster, materials])
 
   useLayoutEffect(() => {
     // Rig once per model: React may run this effect twice (dev StrictMode), and a second pass over an

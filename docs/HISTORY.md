@@ -375,6 +375,21 @@ objective shows progress (n / 8) and "Open …" for whichever station is actuall
 station moves the waypoint on at once, so it never showed before). Checked in a headless run: mission 1's
 card, autodrive to the station, "Mission passed", mission 2's card.
 
+## 2026-11-20: redesign, stage 5 — the astronaut on foot
+
+F (gamepad D-pad up, a touch button) gets out of the rover and walks as the astronaut
+(`experience/astronaut/Astronaut.tsx`, `systems/player/onFoot.ts`); F within 3.5 m of the rover gets back
+in. Out: the astronaut steps down 2.4 m to the rover's left, the seated one (suit, helmet, gloves and their
+shadow copies) leaves the rover, the rover stands parked with its brake on, autodrive and turbo are off,
+the speedometer hides. Walking is kinematic on the drawn ground, relative to the camera as in a
+third-person game (the figure turns to face where it goes); Shift / Turbo runs (1.5 / 3.1 m/s). The gait
+is the Apollo crews' low-gravity lope: a bound per step, higher and longer when running, arms out, a lean.
+It can't pass through the stations, the lander, the rover or rocks over 45 cm. The camera, interactions,
+HUD, minimap, shadows and the rocks round about follow whichever is being played (an active pose in
+`Experience.tsx`), so stations and missions work the same on foot. The figure is built from shapes (suit,
+life-support pack, chest box, gold visor, commander's red stripe). Checked headlessly: out, walk, run, the
+rover unmoved, F too far away does nothing, back in, and driving again. 51/51 tests.
+
 ## Open
 
 - Audit phases 4–6 (AUDIT-2026-11-12.md): assets, frame

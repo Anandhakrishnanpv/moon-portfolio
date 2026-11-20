@@ -19,6 +19,7 @@ import { GPU } from '../../app/gpu'
 import { readWheels, roverInput, wheelContacts } from './telemetry'
 import { PHYSICS_STEP } from '../physics/step'
 import { Autopilot, useAutodrive } from '../../systems/autodrive/autopilot'
+import { useOnFoot } from '../../systems/player/onFoot'
 import { useWaypoint } from '../../systems/interaction/waypoint'
 import { STATION_POS } from '../stations/stationPlace'
 import { roverDust } from './roverMaterials'
@@ -123,8 +124,11 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     // are reached), stops there and hands back — it doesn't carry on to the one after.
     if (!auto.on) goal.current = -2
     else if (goal.current === -2) goal.current = useWaypoint.getState().next
-    const input =
-      auto.on && !controls.locked()
+    // Out on foot (systems/player/onFoot.ts): the rover stands parked, brake on; the controls walk.
+    const away = useOnFoot.getState().onFoot
+    const input = away
+      ? { throttle: 0, steer: 0, turbo: false, brake: true }
+      : auto.on && !controls.locked()
         ? pilot.drive(pv, headingAt(frameAt(pv, pfr), pf), s.vc.currentVehicleSpeed(), w.timestep, goal.current >= 0 ? STATION_POS[goal.current] : undefined)
         : { throttle: controls.throttle(), steer: controls.steer(), turbo: controls.turbo(), brake: controls.brake() }
     if (auto.on && pilot.arrived) {
@@ -168,7 +172,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   useEffect(
     () =>
       controls.onPress((a) => {
-        if (a === 'autodrive' && !controls.locked()) useAutodrive.getState().set(!useAutodrive.getState().on)
+        if (a === 'autodrive' && !controls.locked() && !useOnFoot.getState().onFoot) useAutodrive.getState().set(!useAutodrive.getState().on)
       }),
     [],
   )
@@ -236,7 +240,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
       w.pivot.rotation.z = -lerp(i * 3 + 1)
     }
     const steer = s.state.steer / VEHICLE.maxSteer
-    const throttle = controls.brake() ? -1 : controls.throttle()
+    const throttle = useOnFoot.getState().onFoot ? 0 : controls.brake() ? -1 : controls.throttle()
     animator?.update(Math.min(dt, 0.1), f, s.vc.currentVehicleSpeed(), steer, throttle)
     // Dust gathers with distance driven, faster when the wheels slip and spray (approaching a limit).
     const slip = wheelContacts.reduce((a, w) => a + Math.max(0, w.grip - 0.5), 0) / wheelContacts.length
@@ -250,9 +254,9 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     pose.current.forward.copy(fwd).addScaledVector(fr.up, -fwd.dot(fr.up)).normalize()
     pose.current.speed = s.vc.currentVehicleSpeed()
     pose.current.ready = true
-    setSpeed(pose.current.speed, controls.turbo())
+    setSpeed(pose.current.speed, controls.turbo() && !useOnFoot.getState().onFoot)
     updateRoverAudio(dt)
-    updateHaptics(dt, !controls.locked())
+    updateHaptics(dt, !controls.locked() && !useOnFoot.getState().onFoot)
   })
 
   return (
