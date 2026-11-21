@@ -572,6 +572,14 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   every station is visited. Phones: the page stacks (the world above, the text below). Favicon monogram,
   share text, display fonts preloaded. QA `scripts/qa/tour.js`.
 
+- **A round moon** (2026-11-22): seen from afar (and on the tour's flights) the moon was potato-shaped:
+  four massifs 26–36 m high on a 191 m moon bulged its outline, and the largest craters (to 96 m across,
+  19 m deep) dented it. The massifs are now rolling highlands (8–11 m, ×0.3), and past 24 m across a
+  crater's depth and rim grow more slowly than its width (×(24/D)^0.8: 0.33 at 96 m), so the great craters
+  are shallow basins. Tests: the route test now asks only that a route never climbs higher or steeper than
+  the straight line (going over a 10 m rise is sensible); the slalom moved to a flat stretch (a new
+  crater lip at its old site).
+
 ## Open
 
 

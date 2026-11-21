@@ -46,7 +46,7 @@ describe('route planner', () => {
       expect(steepest(r.dirs)).toBeLessThan(0.45)
     }
   })
-  test('goes round a massif rather than over it', () => {
+  test('takes a massif no steeper or higher than the straight line', () => {
     // Either side of the massif at chart (264, 264).
     const a = chartDir(264, 150),
       b = chartDir(264, 380)
@@ -71,6 +71,9 @@ describe('route planner', () => {
       'steepest',
       steepest(r.dirs).toFixed(2),
     )
-    expect(peak).toBeLessThan(straightPeak - 5)
+    // (Since the massifs became rolling highlands, 10 m high, 2026-11-22, going over one is often the
+    // sensible way: the route must just never climb higher, nor steeper, than the straight line would.)
+    expect(peak).toBeLessThanOrEqual(straightPeak + 0.5)
+    expect(steepest(r.dirs)).toBeLessThan(0.45)
   })
 })

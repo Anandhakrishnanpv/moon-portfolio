@@ -130,12 +130,16 @@ function cellCraters(b: Band, ci: number, cj: number, out: Crater[]): void {
     // still sharp enough, freshness > 0.5, to hold a shadow at a low Sun).
     const fresh = Math.pow(1 - hash2(ci, cj, s + 5), 5)
     const age = 1 - fresh
+    // The largest are shallow basins, not pits: on a moon 191 m round, a 96 m crater at the usual 0.2 D
+    // would be 19 m deep and dent the moon's outline (seen from above it read lumpy, not round). Past
+    // 24 m across, depth and rim grow more slowly than the width: 0.33× at 96 m.
+    const flat = D > 24 ? Math.pow(24 / D, 0.8) : 1
     out.push({
       x: (ci + hash2(ci, cj, s + 2)) * b.cell,
       z: (cj + hash2(ci, cj, s + 3)) * b.cell,
       r: D / 2,
-      depth: D * (0.05 + 0.15 * fresh * fresh), // 0.2 D fresh → 0.05 D old
-      rim: D * (0.006 + 0.034 * fresh * fresh), // 0.04 D fresh → 0.006 D old
+      depth: D * (0.05 + 0.15 * fresh * fresh) * flat, // 0.2 D fresh → 0.05 D old (less for the largest)
+      rim: D * (0.006 + 0.034 * fresh * fresh) * flat, // 0.04 D fresh → 0.006 D old
       age,
       blocky: D > 24 && fresh > 0.45,
     })
@@ -360,10 +364,12 @@ function groundAtDir(dx: number, dy: number, dz: number, minFeature: number): nu
 /** The massifs' sites: chart metres, foot radius r and height h (m). */
 export const MASSIF_SITES = [
   // (scaled with the moon, ×0.8 on 2026-11-20: the same places in angle, the same slopes)
-  { x: 264, z: 264, r: 104, h: 34 },
-  { x: -240, z: -160, r: 104, h: 36 },
-  { x: 72, z: -208, r: 80, h: 26 },
-  { x: -48, z: 240, r: 104, h: 34 },
+  // (×0.3 in height on 2026-11-22: at 26–36 m on a 191 m moon they bulged its outline into a potato
+  // shape, seen from the tour's flights and from afar; now rolling highlands, the moon round)
+  { x: 264, z: 264, r: 104, h: 10 },
+  { x: -240, z: -160, r: 104, h: 11 },
+  { x: 72, z: -208, r: 80, h: 8 },
+  { x: -48, z: 240, r: 104, h: 10 },
 ]
 const MASSIFS = MASSIF_SITES.map((m, i) => {
   const d = chartDir(m.x, m.z)

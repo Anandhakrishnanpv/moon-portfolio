@@ -52,11 +52,13 @@ describe('high-speed handling (keyboard steering)', () => {
     await simulate(
       (t) => ({ throttle: 1, turbo: true, brake: false, steer: t < 3 ? 0 : Math.floor((t - 3) / 0.9) % 2 ? -1 : 1 }),
       11,
-      SITE,
+      // (its own flat stretch since the moon's largest craters were made shallower, 2026-11-22: at SITE
+      // the slalom now swings across a new crater lip; found by a scan of sites and headings)
+      [160, 0],
       1,
       false,
       probeInto(p),
-      HEADING,
+      HEADING + Math.PI,
     )
     const after = (a: number[]) => a.slice(3 * 60)
     const slip = after(p.slip)
