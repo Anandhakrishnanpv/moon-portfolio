@@ -15,7 +15,7 @@ import { STATION_FRAME, STATION_POS, stationLocal } from './stationPlace'
  * paint, gold multi-layer insulation, solar cells, anodised and bare aluminium — every part standing on
  * the ground under it, the big ones solid, beacons blinking. (The first station has the lander.)
  */
-type Box = { at: [number, number, number]; half: [number, number, number] }
+type Box = { at: [number, number, number]; half: [number, number, number]; rotY?: number }
 
 /**
  * A hardware finish, weathered: regolith dust settled up from the ground (heaviest at the foot, gone by
@@ -48,15 +48,22 @@ float sNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
 {
   vec3 n = normalize(vSiteN);
   float blot = sNoise(vSiteP * 3.0) * 0.6 + sNoise(vSiteP * 11.0) * 0.4;
-  float dust = (1.0 - smoothstep(0.0, 1.5, vSiteP.y)) * (0.45 + 0.55 * blot) + smoothstep(0.6, 0.95, n.y) * 0.25 * blot;
-  float streak = smoothstep(0.62, 0.92, sNoise(vec3(vSiteP.x * 6.0 + vSiteP.z * 6.0, vSiteP.y * 0.7, 0.0))) * (1.0 - abs(n.y));
-  diffuseColor.rgb *= 1.0 - 0.18 * streak - 0.08 * (blot - 0.5);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.34, 0.31), clamp(dust, 0.0, 0.75));
+  // Regolith dust: kicked up the lower two metres (thickest at the foot, in blotches), settled on every
+  // upward face; grime streaks running down the sides; panel seams every half metre (flight hardware is
+  // built of panels, and the grid gives a flat white box its scale).
+  float dust = (1.0 - smoothstep(0.0, 2.0, vSiteP.y)) * (0.55 + 0.45 * blot) + smoothstep(0.6, 0.95, n.y) * (0.3 + 0.4 * blot);
+  float streak = smoothstep(0.55, 0.9, sNoise(vec3(vSiteP.x * 6.0 + vSiteP.z * 6.0, vSiteP.y * 0.7, 0.0))) * (1.0 - abs(n.y));
+  vec3 sp = abs(fract(vSiteP * 2.0 + 0.5) - 0.5);
+  vec3 an = abs(n);
+  float seamU = an.x > 0.7 ? min(sp.y, sp.z) : an.z > 0.7 ? min(sp.x, sp.y) : an.y > 0.7 ? min(sp.x, sp.z) : 1.0;
+  float seam = 1.0 - smoothstep(0.006, 0.014, seamU);
+  diffuseColor.rgb *= (1.0 - 0.28 * streak - 0.12 * (blot - 0.5)) * (1.0 - 0.45 * seam);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.19, 0.175), clamp(dust, 0.0, 0.85));
   roughnessFactor = mix(roughnessFactor, 1.0, clamp(dust, 0.0, 1.0));
 }`,
       )
   }
-  m.customProgramCacheKey = () => 'site-v1' + (extra.map ? '-map' : '')
+  m.customProgramCacheKey = () => 'site-v2' + (extra.map ? '-map' : '')
   return m
 }
 function stripeTexture(a: string, b: string, n = 8) {
@@ -98,7 +105,7 @@ function solarTexture() {
 let mats: ReturnType<typeof makeMats> | null = null
 function makeMats() {
   return {
-    white: std('#e4e2dc', 0.55, 0),
+    white: std('#cfccc4', 0.6, 0),
     panel: std('#cfcdc6', 0.42, 0.15),
     foil: std('#c8913a', 0.32, 1),
     alu: std('#b7bcc4', 0.34, 0.85),
@@ -106,7 +113,7 @@ function makeMats() {
     orange: std('#d26e27', 0.5, 0),
     solar: std('#ffffff', 0.25, 0.45, { map: solarTexture() }),
     hazard: std('#ffffff', 0.5, 0.1, { map: stripeTexture('#e1b43a', '#1b1c1f', 10) }),
-    dome: std('#e9e7e1', 0.7, 0),
+    dome: std('#d6d3cb', 0.75, 0),
     glass: std('#4c5a6a', 0.12, 0.6),
     red: new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.12, 0.08).multiplyScalar(6), toneMapped: false }),
     white_l: new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(6), toneMapped: false }),
@@ -143,7 +150,14 @@ class Builder {
   }
   box(w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, rotY = 0, solid = false) {
     const m = this.add(new THREE.BoxGeometry(w, h, d), mat, x, y + h / 2, z, [0, rotY, 0])
-    if (solid) this.boxes.push({ at: [m.position.x, m.position.y, m.position.z], half: [w / 2, h / 2, d / 2] })
+    if (solid) {
+      // The collider turns with the box, reaches a little into the ground (it may slope) and stands at
+      // least 2 m tall: a low crate the wheels could climb is a wall to bump off, not a ramp to hang on
+      // (the rover wedged itself on the science station's 0.65 m box doing donuts).
+      const bottom = m.position.y - h / 2 - 0.3
+      const half = Math.max(h + 0.3, 2) / 2
+      this.boxes.push({ at: [m.position.x, bottom + half, m.position.z], half: [w / 2, half, d / 2], rotY })
+    }
     return m
   }
   cyl(r1: number, r2: number, h: number, mat: THREE.Material, x: number, y: number, z: number, rot: [number, number, number] = [0, 0, 0], seg = 20) {
@@ -327,7 +341,7 @@ function drill(b: Builder) {
   b.boxes.push({ at: [b.ox + 3.8, b.ground(3.8, 1.8) + 1.6, b.oz + 1.8], half: [1.2, 1.6, 1.2] })
   for (let i = 0; i < 3; i++) {
     b.cyl(0.6, 0.6, 2.2, m.white, -3.2, 0.62, -1.5 + i * 1.4, [Math.PI / 2, 0, 0])
-    b.boxes.push({ at: [b.ox - 3.2, b.ground(-3.2, -1.5 + i * 1.4) + 0.62, b.oz - 1.5 + i * 1.4], half: [0.6, 0.6, 1.1] })
+    b.boxes.push({ at: [b.ox - 3.2, b.ground(-3.2, -1.5 + i * 1.4) + 0.9, b.oz - 1.5 + i * 1.4], half: [0.6, 1.0, 1.1] })
   }
   b.add(new THREE.BoxGeometry(6.6, 0.12, 0.12), m.dark, 0.3, 0.35, 0.2, [0, -0.25, 0])
   b.solar(1.5, -3.8, 3.4, 1.6, 0.1)
@@ -427,7 +441,7 @@ export function Site({ index }: { index: number }) {
       <primitive object={built.group} />
       <RigidBody type="fixed" colliders={false}>
         {built.boxes.map((bx, i) => (
-          <CuboidCollider key={i} args={bx.half} position={bx.at} />
+          <CuboidCollider key={i} args={bx.half} position={bx.at} rotation={[0, bx.rotY ?? 0, 0]} />
         ))}
       </RigidBody>
     </>

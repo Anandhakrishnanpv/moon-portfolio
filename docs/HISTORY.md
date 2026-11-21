@@ -542,6 +542,17 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   (Projects), drill rig (Experience), observatory (Education), comms dish (Certifications), beacon tower
   (Contact). QA `scripts/qa/sites.js`. Production play-test 110–119 FPS; one 173 ms frame opening the map.
 
+- **Follow-ups** (2026-11-22): fresh craters (D ≥ 6 m, the younger 40%) throw bright ray streaks of immature
+  ejecta out to 5.5 radii (`surfaceAt`; rock scatter skips the ray maths, it only needs rockiness). Site
+  hardware more weathered: darker whites, panel seams every half metre, heavier dust up to 2 m and on top
+  faces, stronger grime. Site colliders turn with their boxes and stand at least 2 m tall (the rover hung
+  itself on the science station's 0.65 m box doing donuts). Closing the map no longer replays up to 15
+  physics steps in one frame (a gap over 0.25 s is a resume: one ordinary step; slow frames capped at
+  0.1 s): 238 → 86 ms worst frame. Play-test: on foot last (the walk didn't bring the astronaut back in
+  reach, so later phases ran on foot and read as "stuck"); long frames listed with phase and scripts (the
+  remaining 100–600 ms frames had no scripts: the headless screenshot capture, not the game). Still seen
+  once in four runs: donuts pinned against the lander's body (throttle and full lock into a wall).
+
 ## Open
 
 

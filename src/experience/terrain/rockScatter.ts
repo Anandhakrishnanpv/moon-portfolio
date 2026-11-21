@@ -72,7 +72,7 @@ function cellRocks(face: number, ti: number, i: number, j: number): Rock[] {
   const seed = t.seed + face * 7717
   const rockiness = (u: number, v: number) => {
     dirFromFace(face, u, v, dd)
-    return surfaceAtDir(dd[0], dd[1], dd[2], 2).rocky
+    return surfaceAtDir(dd[0], dd[1], dd[2], 2, false).rocky // (no rays: only the rockiness)
   }
   // Rockiness varies within a big cell (boulder fields hug young craters): draw for the rockiest corner,
   // then thin each rock by the rockiness where it actually lands.

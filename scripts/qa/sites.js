@@ -52,4 +52,8 @@ await shot('toward-sun')
 C.set(pt(0, 1.4, 0), pt(0, 1.2, 30))
 await sleep(1500)
 await shot('horizon')
+// From above: the ray systems of fresh craters.
+C.set(pt(-20, 28, -10), pt(15, 0, 5))
+await sleep(2500)
+await shot('aerial')
 return 'ok'

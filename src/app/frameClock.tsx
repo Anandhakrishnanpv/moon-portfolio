@@ -26,7 +26,11 @@ export function FrameClock() {
         ft.last = ft.frame
         return original()
       }
-      const d = Math.min(0.25, (ft.frame - ft.last) / 1000)
+      // A gap over a quarter second is a resume (the pause map stops the frame loop, a hidden tab stops
+      // frames): one ordinary step, not a catch-up of up to 15 physics steps in one frame (a 170 ms hitch
+      // on closing the map). Slow frames short of that are capped at 0.1 s.
+      const gap = (ft.frame - ft.last) / 1000
+      const d = gap > 0.25 ? 1 / 60 : Math.min(0.1, gap)
       ft.last = ft.frame
       clock.oldTime = performance.now()
       clock.elapsedTime += d

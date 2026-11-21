@@ -37,6 +37,13 @@ const tick = () => {
   requestAnimationFrame(tick)
 }
 requestAnimationFrame(tick)
+// Frames over 150 ms, with the phase and the scripts that ran in them (Long Animation Frames API).
+const long = []
+new PerformanceObserver((l) => {
+  for (const e of l.getEntries())
+    if (e.duration > 150)
+      long.push({ phase, ms: Math.round(e.duration), render: Math.round(e.renderStart ? e.startTime + e.duration - e.renderStart : 0), scripts: e.scripts.map((x) => `${Math.round(x.duration)} ${x.invoker} ${x.sourceFunctionName}@${x.sourceCharPosition}`) })
+}).observe({ type: 'long-animation-frame', buffered: false })
 const results = {}
 const run = async (name, fn, shotAt) => {
   phase = name
@@ -99,20 +106,6 @@ await run('autodrive', async () => {
   await hold(18000, 'autodrive', 0.4)
   await tap('KeyW')
 })
-await run('onfoot', async () => {
-  await tap('KeyF')
-  await sleep(800)
-  down('KeyW')
-  await hold(4000, 'walk')
-  down('ShiftLeft')
-  await hold(3000, 'run')
-  up('ShiftLeft', 'KeyW')
-  down('KeyS')
-  await sleep(6000)
-  up('KeyS')
-  await tap('KeyF')
-  await sleep(1000)
-})
 await run('cinematic', async () => {
   await tap('KeyR')
   throttle = true
@@ -137,8 +130,20 @@ await run('photo', async () => {
 await run('donuts', async () => {
   throttle = true
   down('KeyW', 'ShiftLeft', 'KeyA')
-  await hold(8000, 'donuts')
+  await hold(8000, 'donuts', 0.97)
   up('KeyW', 'ShiftLeft', 'KeyA')
   throttle = false
 })
-return { results, stuck, heapMB: Math.round(performance.memory?.usedJSHeapSize / 1e6) }
+// On foot last: the walk doesn't bring the astronaut back within reach of the rover.
+await run('onfoot', async () => {
+  await tap('KeyF')
+  await sleep(800)
+  down('KeyW')
+  await hold(4000, 'walk')
+  down('ShiftLeft')
+  await hold(3000, 'run')
+  up('ShiftLeft', 'KeyW')
+  up('KeyS')
+  await sleep(1000)
+})
+return { results, stuck, long, heapMB: Math.round(performance.memory?.usedJSHeapSize / 1e6) }

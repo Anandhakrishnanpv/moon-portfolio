@@ -216,7 +216,7 @@ function naturalHeight(x: number, z: number, minFeature: number): number {
  * Surface character at (x, z): maturity 0…1 (1 = mature dark regolith, low = fresh bright ejecta) and
  * rockiness 0…1 (boulder fields around fresh blocky craters).
  */
-export function surfaceAt(x: number, z: number, minFeature = 1): { fresh: number; rocky: number } {
+export function surfaceAt(x: number, z: number, minFeature = 1, rays = true): { fresh: number; rocky: number } {
   let fresh = 0,
     rocky = 0
   for (let bi = 0; bi < BAND.length; bi++) {
@@ -230,8 +230,20 @@ export function surfaceAt(x: number, z: number, minFeature = 1): { fresh: number
           const dx = x - c.x,
             dz = z - c.z
           const r = Math.sqrt(dx * dx + dz * dz) / c.r
-          if (r > 3.2) continue
-          const f = Math.pow(1 - c.age, 3) * (1 - smooth(1.2, 3.2, r))
+          if (r > (rays && c.age < 0.6 ? 5.5 : 3.2)) continue
+          let f = Math.pow(1 - c.age, 3) * (1 - smooth(1.2, 3.2, r))
+          // Rays: young craters throw bright streaks of immature ejecta radially, much farther than the
+          // continuous blanket (Tycho, Copernicus, and the small fresh craters on LROC images). A few
+          // hundred narrow lobes of three crater-seeded frequencies, thinning outward. (Within 5.5 R: the
+          // neighbouring cells searched reach at least 6 R of this band's largest crater.)
+          if (rays && c.age < 0.6 && r > 1) {
+            const th = Math.atan2(dz, dx)
+            const sd = c.x * 12.9898 + c.z * 78.233
+            const lobe = (k: number, p: number, e: number) => Math.pow(0.5 + 0.5 * Math.sin(th * k + p), e)
+            const ray = lobe(7, sd % 6.28, 14) + lobe(11, (sd * 1.7) % 6.28, 20) + 0.7 * lobe(19, (sd * 2.3) % 6.28, 26)
+            const rf = Math.pow(1 - c.age, 3) * 0.9 * Math.min(1, ray) * (0.75 + 0.25 * Math.sin(r * 2.3 + sd)) * smooth(1.0, 1.5, r) * (1 - smooth(2.2, 5.5, r))
+            if (rf > f) f = rf
+          }
           if (f > fresh) fresh = f
           if (c.blocky) rocky = Math.max(rocky, (1 - c.age) * (1 - smooth(0.6, 2.4, r)))
         }
@@ -373,13 +385,13 @@ function massifs(dx: number, dy: number, dz: number): number {
 }
 
 /** Surface character along a unit direction (from the face it lies in). */
-export function surfaceAtDir(dx: number, dy: number, dz: number, minFeature = 1) {
+export function surfaceAtDir(dx: number, dy: number, dz: number, minFeature = 1, rays = true) {
   const f = faceOf(dx, dy, dz)
   dir3[0] = dx
   dir3[1] = dy
   dir3[2] = dz
   const [u, v] = faceCoords(f, dir3)
-  return surfaceAt(u + OFFSET[f][0], v + OFFSET[f][1], minFeature)
+  return surfaceAt(u + OFFSET[f][0], v + OFFSET[f][1], minFeature, rays)
 }
 
 /** A face's field offset (for things laid out in face coordinates, like the rocks). */
