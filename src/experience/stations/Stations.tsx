@@ -2,23 +2,21 @@ import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
-import { useTour } from '../../systems/tour/tour'
 import * as THREE from 'three'
 import { STATIONS, type StationDef } from '../../content/stations'
 import { groundPoint } from '../world/planet'
 import { STATION_POS, STATION_QUAT, STATION_FRAME, stationLocal } from './stationPlace'
 import { HoloAstronaut } from './HoloAstronaut'
+import { SignalBeam } from './SignalBeam'
 import { Site } from './Sites'
-import { useWaypoint } from '../../systems/interaction/waypoint'
-import { useInteraction } from '../../systems/interaction/interaction'
-import { stationGlow } from './stationGlow'
 import { buildStationGeometry, createStationMaterials, STATION_FINISHES } from './stationModel'
 
 /**
  * The stations: lunar surface instrument packages in the manner of Apollo's ALSEP, one per portfolio
  * section (the model: stationModel.ts — central station under its sunshield, antenna dish aimed at
- * Earth, RTG, retroreflector, seismometer, cables), and a beacon on the mast. A beam of light rises from it, seen
- * from afar so it can be found, fading as the rover arrives, and a holographic astronaut guide
+ * Earth, RTG, retroreflector, seismometer, cables), and a beacon on the mast. Its signal rises from it
+ * (SignalBeam.tsx: a beam with transmission rings and a label), seen from afar so it can be found, fading as
+ * the rover arrives, and a holographic astronaut guide
  * (HoloAstronaut.tsx) powers up beside it as the rover nears. Solid: the rover can't drive through it.
  * Each stands upright on the little moon in its own local frame (stationPlace.ts); the Sun and Earth are
  * where they stand over every place (the sky turns with the rover: world/skyFrame.ts).
@@ -79,7 +77,7 @@ function Station({ def, index, beaconMat }: { def: StationDef; index: number; be
       <mesh ref={beacon} material={beaconMat} position={[-0.45, 2.48, 0.35]}>
         <sphereGeometry args={[0.05, 12, 8]} />
       </mesh>
-      <Beam id={def.id} index={index} />
+      <SignalBeam id={def.id} index={index} />
       <HoloAstronaut index={index} />
       <Site index={index} />
       {def.landmark && (
@@ -92,49 +90,6 @@ function Station({ def, index, beaconMat }: { def: StationDef; index: number; be
 }
 
 /** A tall beam of light to find the station by: visible from far, fading out as the rover arrives. */
-function Beam({ id, index }: { id: string; index: number }) {
-  const mesh = useRef<THREE.Mesh>(null)
-  const discovered = useInteraction((s) => s.discovered.includes(id))
-  const mat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        uniforms: { uFade: { value: 1 }, uTime: { value: 0 }, uFound: { value: 0 }, uNext: { value: 0 } },
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `uniform float uFade, uTime, uFound, uNext; varying vec2 vUv;
-void main() {
-  float up = vUv.y;
-  float a = (1.0 - smoothstep(0.0, 1.0, up)) * (0.55 + 0.45 * smoothstep(0.0, 0.02, up));
-  a *= 0.85 + 0.15 * sin(uTime * 2.0 - up * 30.0);
-  // Earthlight blue (the art direction's guidance colour: styles/global.css); the next waypoint's in
-  // sunlight, and brighter.
-  vec3 col = mix(vec3(0.55, 0.74, 1.0) * mix(0.5, 0.25, uFound), vec3(1.0, 0.52, 0.22) * 0.95, uNext);
-  gl_FragColor = vec4(col * a * uFade, 1.0);
-}`,
-      }),
-    [],
-  )
-  useFrame(({ clock, camera }) => {
-    // Never thinner than ~2 px on screen, so it can be seen across the plain.
-    const d = camera.position.distanceTo(STATION_POS[index])
-    if (mesh.current) mesh.current.scale.set(Math.max(1, (d * 0.0025) / 0.18), 1, Math.max(1, (d * 0.0025) / 0.18))
-    mat.uniforms.uTime.value = clock.elapsedTime
-    // ("View the Work": the beams step aside, out of the page's type)
-    const k = mat.userData.tourK ?? 1
-    mat.userData.tourK = k + ((useTour.getState().mode === 'work' ? 0 : 1) - k) * 0.08
-    mat.uniforms.uFade.value = (stationGlow.beam[index] ?? 1) * mat.userData.tourK
-    mat.uniforms.uFound.value = discovered ? 1 : 0
-    mat.uniforms.uNext.value += ((useWaypoint.getState().next === index ? 1 : 0) - mat.uniforms.uNext.value) * 0.1
-  })
-  return (
-    <mesh ref={mesh} material={mat} position={[-0.45, 60, 0.35]} renderOrder={4} frustumCulled={false}>
-      <cylinderGeometry args={[0.18, 0.18, 120, 12, 1, true]} />
-    </mesh>
-  )
-}
 
 /**
  * A station's landmark: a supplied model standing beside it at true scale (the lunar lander at Skills),

@@ -593,6 +593,14 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   sunlight, beams in the palette (and faded out on the page). Fixed: the page's masked-line styles
   leaked onto the start screen ("PV" was pushed out of view).
 
+- **Signal beacons** (2026-11-22): the stations' plain glowing tubes are now instruments
+  (`stations/SignalBeam.tsx`): one camera-facing ribbon drawn by its shader — a hairline core (never under
+  ~1.5 px) with a soft halo, fading as it climbs; three transmission rings rising from the station at
+  6 m/s, widening and fading, bright where each ring's edge turns away; a survey scale of ticks up the
+  foot — and a label at the head set like the page (number and "Signal / Station / Next signal" in mono,
+  the name in the serif italic, "Undiscovered" until found), constant on screen, out up close and far
+  off. Earthlight blue; the next station in sunlight; hidden on the page.
+
 ## Open
 
 
