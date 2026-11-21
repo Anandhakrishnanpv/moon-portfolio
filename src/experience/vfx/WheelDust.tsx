@@ -73,7 +73,8 @@ export function WheelDust() {
       const travel = Math.sign(w.speed) || 1
       // The clouds: puffs thrown back out of the tread (forward when braking, out of the turn when
       // cornering), carried a little with the wheel, rising slowly as they bloom.
-      owedCloud.current[i] += CLOUD_RATE * amount
+      // (not standing still: a parked rover's brake holding it on a slope reads as slip, not dust)
+      if (speed > 0.5) owedCloud.current[i] += CLOUD_RATE * amount
       while (owedCloud.current[i] >= 1) {
         owedCloud.current[i] -= 1
         const r = Math.random

@@ -74,17 +74,21 @@ vec3 grade(vec3 c, vec2 p) {
 }
 // The Sun's lens flare, added in light (before tone mapping): a horizontal streak through the Sun and
 // ghosts along the line from it through the centre of the frame.
+// The Sun through a camera lens, in vacuum: a hot core blooming into a wide soft halo (the glare of
+// a source far brighter than anything else in view), a faint six-pointed starburst from the lens's
+// hexagonal aperture, a trace of horizontal streak, and the barest ghosts along the axis through the
+// middle of the frame — warm-white, never coloured blobs.
 vec3 flare(vec2 p) {
   if (uFlare <= 0.001) return vec3(0.0);
-  vec2 d = p - uSun;
-  float streak = exp(-abs(d.y) * 220.0) * exp(-abs(d.x * uAspect) * 2.6) * 0.9;
+  vec2 d = (p - uSun) * vec2(uAspect, 1.0);
+  float r = length(d);
+  float glow = exp(-r * 9.0) * 0.32 + exp(-r * 32.0) * 0.55 + 0.18 / (1.0 + r * r * 2500.0);
+  float th = atan(d.y, d.x);
+  float burst = pow(abs(cos(3.0 * th + 0.35)), 90.0) * exp(-r * 6.5) * 0.2 + pow(abs(cos(3.0 * th + 0.35 + 0.5236)), 160.0) * exp(-r * 11.0) * 0.09;
+  float streak = exp(-abs(d.y) * 260.0) * exp(-abs(d.x) * 3.2) * 0.14;
   vec2 axis = vec2(0.5) - uSun;
-  vec3 g = vec3(0.0);
-  g += vec3(1.0, 0.75, 0.45) * ghost(p, uSun + axis * 0.55, 0.035) * 0.22;
-  g += vec3(0.55, 0.8, 1.0) * ghost(p, uSun + axis * 1.25, 0.06) * 0.12;
-  g += vec3(0.9, 0.55, 1.0) * ghost(p, uSun + axis * 1.6, 0.025) * 0.18;
-  g += vec3(0.6, 1.0, 0.75) * ghost(p, uSun + axis * 2.0, 0.09) * 0.07;
-  return (vec3(1.0, 0.9, 0.78) * streak + g * 0.6) * uFlare;
+  float g = ghost(p, uSun + axis * 0.7, 0.03) * 0.05 + ghost(p, uSun + axis * 1.4, 0.055) * 0.035 + ghost(p, uSun + axis * 1.9, 0.08) * 0.02;
+  return (vec3(1.0, 0.93, 0.82) * (glow + burst + streak) + vec3(0.95, 0.9, 0.85) * g) * uFlare;
 }
 vec3 RRTAndODTFit(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
 vec3 aces(vec3 c) { // three.js's ACESFilmicToneMapping

@@ -157,7 +157,7 @@ function Sun() {
       <sprite scale={[r * 14, r * 14, 1]} renderOrder={903}>
         <spriteMaterial
           map={glareTexture()}
-          color={new THREE.Color(1, 0.97, 0.9).multiplyScalar(2.2)}
+          color={new THREE.Color(1, 0.96, 0.88).multiplyScalar(1.5)} // (the wide bloom is the lens's: RenderPipeline flare())
           transparent
           depthWrite={false}
           blending={THREE.AdditiveBlending}
