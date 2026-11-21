@@ -10,11 +10,18 @@ import { createTerrainMaterial } from './terrainMaterial'
  * workers (nearest first), and swaps them in without holes — a chunk being replaced stays until the
  * ground it covers is fully drawn by its replacements.
  *
- * All chunks live in one BatchedMesh: ~180 chunks are drawn with a single multi-draw call (WebGL's
- * WEBGL_multi_draw) instead of ~180 draw calls, each still culled against the view. Every chunk has the
+ * The chunks live in a few BatchedMeshes ("pages" of PAGE chunks): each page is drawn with one multi-draw
+ * call (WebGL's WEBGL_multi_draw), every chunk in it still culled against the view. Every chunk has the
  * same layout, so a retired chunk's slot is simply refilled by the next (no reallocation).
+ *
+ * Why pages and not one batch: refilling a slot writes into the batch's buffers, and on Direct3D (Chrome's
+ * ANGLE) a write into part of a buffer the GPU is still drawing from can cost a copy of the whole buffer.
+ * With all ~360 slots in one batch that was ~85 MB of vertices and indices — a GPU stall of up to ~10 ms
+ * for each chunk streamed in while driving. Pages of 40 keep every write's buffer ~9 MB.
  */
 const MAX_CHUNKS = 360
+const PAGE = 40
+type Slot = { page: THREE.BatchedMesh; geo: number; inst: number }
 export class TerrainSystem {
   readonly group = new THREE.Group()
   readonly material = createTerrainMaterial()
@@ -24,9 +31,9 @@ export class TerrainSystem {
   private idle: Worker[] = []
   private queue: (ChunkRequest & { d: number })[] = []
   private pending = new Set<string>()
-  private batch: THREE.BatchedMesh
-  private meshes = new Map<string, { geo: number; inst: number }>() // chunk key → its slot
-  private free: { geo: number; inst: number }[] = []
+  private pages: THREE.BatchedMesh[] = []
+  private meshes = new Map<string, Slot>() // chunk key → its slot
+  private free: Slot[] = []
   private matrix = new THREE.Matrix4()
   private wanted: Node[] = []
   private dir: number[] = [0, 0, 0]
@@ -43,12 +50,6 @@ export class TerrainSystem {
     for (let t = 0; t < flipped.length; t += 3) [flipped[t + 1], flipped[t + 2]] = [flipped[t + 2], flipped[t + 1]]
     this.indexFlipped = new THREE.BufferAttribute(flipped, 1)
     this.group.name = 'terrain'
-    const verts = (RES + 1) * (RES + 1) + 4 * (RES + 1)
-    this.batch = new THREE.BatchedMesh(MAX_CHUNKS, MAX_CHUNKS * verts, MAX_CHUNKS * this.index.count, this.material)
-    this.batch.frustumCulled = false // (culled per chunk instead)
-    this.batch.receiveShadow = true
-    this.batch.name = 'terrain-chunks'
-    this.group.add(this.batch)
     for (let i = 0; i < workers; i++) {
       const w = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' })
       w.onmessage = (e: MessageEvent<ChunkData>) => this.onBuilt(w, e.data)
@@ -121,17 +122,19 @@ export class TerrainSystem {
     // Exact bounds (the batch culls each chunk against the view with them; computing them would scan it).
     g.boundingBox = new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max))
     g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere())
-    // Into a free slot (refilled in place), or a new one while the batch still has room.
+    // Into a free slot (refilled in place), or a new one in a page with room (a new page if none has).
     let slot = this.free.pop()
     if (slot) {
-      this.batch.setGeometryAt(slot.geo, g)
-      this.batch.setVisibleAt(slot.inst, true)
+      slot.page.setGeometryAt(slot.geo, g)
+      slot.page.setVisibleAt(slot.inst, true)
     } else {
       if (this.meshes.size >= MAX_CHUNKS) return // (never in practice: ~180 chunks at most)
-      const geo = this.batch.addGeometry(g, g.attributes.position.count, this.index.count)
-      slot = { geo, inst: this.batch.addInstance(geo) }
+      let page = this.pages[this.pages.length - 1]
+      if (!page || page.instanceCount >= PAGE) page = this.addPage()
+      const geo = page.addGeometry(g, g.attributes.position.count, this.index.count)
+      slot = { page, geo, inst: page.addInstance(geo) }
     }
-    this.batch.setMatrixAt(slot.inst, this.matrix.makeTranslation(c.origin[0], c.origin[1], c.origin[2]))
+    slot.page.setMatrixAt(slot.inst, this.matrix.makeTranslation(c.origin[0], c.origin[1], c.origin[2]))
     this.meshes.set(c.key, slot)
     this.retire()
   }
@@ -146,11 +149,22 @@ export class TerrainSystem {
       const covered = covering.length > 0 && covering.every((w) => this.meshes.has(w.key))
       const offMap = covering.length === 0
       if (covered || offMap) {
-        this.batch.setVisibleAt(m.inst, false)
+        m.page.setVisibleAt(m.inst, false)
         this.free.push(m)
         this.meshes.delete(key)
       }
     }
+  }
+
+  private addPage() {
+    const verts = (RES + 1) * (RES + 1) + 4 * (RES + 1)
+    const page = new THREE.BatchedMesh(PAGE, PAGE * verts, PAGE * this.index.count, this.material)
+    page.frustumCulled = false // (culled per chunk instead)
+    page.receiveShadow = true
+    page.name = 'terrain-chunks'
+    this.pages.push(page)
+    this.group.add(page)
+    return page
   }
 
   get chunkCount() {
@@ -159,7 +173,7 @@ export class TerrainSystem {
 
   dispose() {
     for (const w of this.workers) w.terminate()
-    this.batch.dispose()
+    for (const p of this.pages) p.dispose()
     this.material.dispose()
   }
 }
