@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Model view (dev)</title>
+<style>html,body{margin:0;height:100%;background:#0b0c10;overflow:hidden}</style></head>
+<body><script type="module">
+// Dev tool: a model in a neutral studio, framed to its bounds: ?m=<path>. view('side'|'front'|'tq'|'top'|'back').
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(1); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(r.domElement)
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0c10)
+scene.add(new THREE.HemisphereLight(0xdde6ff, 0x302820, 1.4))
+const key = new THREE.DirectionalLight(0xfff2e0, 2.6); key.position.set(2, 3, 2); scene.add(key)
+const rim = new THREE.DirectionalLight(0x9cc2ff, 1.4); rim.position.set(-3, 1.5, -2); scene.add(rim)
+const cam = new THREE.PerspectiveCamera(28, 1, 0.01, 200)
+const t0 = performance.now()
+const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URLSearchParams(location.search).get('m'))
+const loadMs = performance.now() - t0
+let tris = 0, meshes = 0
+gltf.scene.traverse((o) => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; if (!o.material.map) o.material = new THREE.MeshStandardMaterial({ color: o.material.color ?? 0xcccccc, roughness: 0.55, metalness: 0.15 }) } })
+scene.add(gltf.scene)
+const box = new THREE.Box3().setFromObject(gltf.scene), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3())
+const R = s.length() / 2
+const D = { side: [0, 0.15, 1], front: [1, 0.15, 0], back: [-1, 0.15, 0], tq: [0.75, 0.45, 0.85], top: [0.001, 1, 0.001] }
+window.view = (k) => { const d = new THREE.Vector3(...D[k]).normalize().multiplyScalar(R / Math.tan(THREE.MathUtils.degToRad(14)) * 1.05); cam.position.copy(c).add(d); cam.lookAt(c) }
+view('tq')
+window.__info = { loadMs: Math.round(loadMs), meshes, tris: Math.round(tris), size: s.toArray().map((v) => +v.toFixed(3)), materials: new Set(gltf.parser.json.materials?.map((m) => JSON.stringify(m.pbrMetallicRoughness?.baseColorFactor))).size }
+const loop = () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); r.render(scene, cam); requestAnimationFrame(loop) }
+loop(); window.__ok = true
+</script></body></html>

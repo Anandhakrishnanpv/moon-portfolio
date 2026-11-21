@@ -9,3 +9,4 @@ tsconfig.tsbuildinfo
 # Supplied models: kept local (large), web copies in public/models
 references/titan/titan-source.glb
 references/lander/lander-source.glb
+references/rover/robotic-rover-source.glb
