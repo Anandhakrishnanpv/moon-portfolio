@@ -1,19 +1,31 @@
 :root {
   color-scheme: dark;
   /* ── Art direction ──
-     Type: a display serif for names, titles and big numbers; a tight grotesque for text and interface; a
-     mono for labels, indices and data (styles/fonts.ts). Colour: the Moon's own greys on black, warm paper
-     white for type, one accent (signal orange, the Apollo hardware's) used sparingly. */
-  --f-display: 'Instrument Serif', 'Times New Roman', serif;
-  --f-sans: 'Inter Tight Variable', 'Inter Tight', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
-  --f-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
-  --ink: #ece9e3;
-  --dim: #8e8c88;
-  --faint: #55534f;
-  --line: rgb(236 233 227 / 0.14);
-  --bg: #050506;
-  --accent: #ff5a1f;
-  --accent-ink: #120700;
+     Type (styles/fonts.ts): Fraunces for display (light, high contrast at size; its soft "wonky" italic
+     for emphasis), Geist for text and interface, Geist Mono for labels and data.
+     Colour: a complementary pair drawn from the scene itself — sunlight (warm: amber to signal orange) and
+     earthlight (cool: a pale blue) — over cool space-black and warm regolith whites. Warm is the call to
+     act (buttons, the active, the accent word); cool is the world's guidance (beams, routes, the map);
+     gold is for honours (medals, records). Neutrals carry everything else. */
+  --f-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --f-sans: 'Geist Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --f-mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Mono', monospace;
+  --bg: #06070a;
+  --surface: #0c0e13;
+  --ink: #efe9df;
+  --dim: #9b958b;
+  --faint: #5b5850;
+  --line: rgb(239 233 223 / 0.13);
+  --line-strong: rgb(239 233 223 / 0.28);
+  --accent: #ff6a2b;
+  --accent-ink: #160700;
+  --sun-1: #ffc27a;
+  --sun-2: #ff6a2b;
+  --sun-3: #e0391b;
+  --sun: linear-gradient(100deg, var(--sun-1) 0%, var(--sun-2) 48%, var(--sun-3) 100%);
+  --earth: #9cc2ff;
+  --earth-dim: rgb(156 194 255 / 0.22);
+  --gold: #e8c98c;
   /* Motion: one easing family; durations by distance travelled. */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
@@ -22,6 +34,22 @@
   --t-slow: 900ms;
   /* Layout */
   --gutter: clamp(16px, 3.2vw, 48px);
+}
+/* Display type: light and tight at size, with the soft serif's optical sizing. */
+.display {
+  font-family: var(--f-display);
+  font-optical-sizing: auto;
+  font-variation-settings: 'SOFT' 30, 'WONK' 0;
+}
+/* The accent word: Fraunces' wonky italic in sunlight. */
+.sunword {
+  font-style: italic;
+  font-variation-settings: 'SOFT' 100, 'WONK' 1;
+  background: var(--sun);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-right: 0.06em; /* (the italic's overhang, inside the clip) */
 }
 * {
   box-sizing: border-box;
@@ -32,7 +60,7 @@ body,
   margin: 0;
   width: 100%;
   height: 100%;
-  background: #000;
+  background: var(--bg);
   overflow: hidden;
 }
 body {
@@ -234,7 +262,7 @@ canvas {
   border-color: var(--line);
 }
 .panel__close:focus-visible {
-  outline: 2px solid #52d1ff;
+  outline: 2px solid var(--earth);
   outline-offset: 2px;
 }
 .panel__body {
@@ -297,7 +325,7 @@ canvas {
   z-index: 5;
   pointer-events: none;
   padding: 8px 14px;
-  border: 1px solid #52d1ff;
+  border: 1px solid var(--earth);
   background: rgb(0 0 0 / 0.7);
   color: var(--ink);
   font:
@@ -461,7 +489,7 @@ canvas {
   border-color: var(--dim);
 }
 .mute:focus-visible {
-  outline: 2px solid #52d1ff;
+  outline: 2px solid var(--earth);
   outline-offset: 2px;
 }
 .mute[aria-pressed='true'] {
@@ -579,17 +607,17 @@ body.is-cinematic .prompt {
   margin: 0 0 8px;
 }
 .panel__body a {
-  color: #52d1ff;
+  color: var(--earth);
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-color: rgb(82 209 255 / 0.4);
   overflow-wrap: anywhere;
 }
 .panel__body a:hover {
-  text-decoration-color: #52d1ff;
+  text-decoration-color: var(--earth);
 }
 .panel__body a:focus-visible {
-  outline: 2px solid #52d1ff;
+  outline: 2px solid var(--earth);
   outline-offset: 2px;
   border-radius: 2px;
 }
@@ -603,7 +631,7 @@ body.is-cinematic .prompt {
 .panel__body b {
   font:
     600 0.85em var(--f-mono);
-  color: #ffd27a;
+  color: var(--accent);
   letter-spacing: 0.06em;
 }
 .panel__body .cv-name {
@@ -619,7 +647,7 @@ body.is-cinematic .prompt {
   font:
     500 0.8rem/1.2 var(--f-mono);
   letter-spacing: 0.1em;
-  color: #ffd27a;
+  color: var(--accent);
 }
 .cv-list {
   margin: 0 0 8px;

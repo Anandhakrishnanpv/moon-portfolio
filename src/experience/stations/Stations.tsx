@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
+import { useTour } from '../../systems/tour/tour'
 import * as THREE from 'three'
 import { STATIONS, type StationDef } from '../../content/stations'
 import { groundPoint } from '../world/planet'
@@ -108,8 +109,9 @@ void main() {
   float up = vUv.y;
   float a = (1.0 - smoothstep(0.0, 1.0, up)) * (0.55 + 0.45 * smoothstep(0.0, 0.02, up));
   a *= 0.85 + 0.15 * sin(uTime * 2.0 - up * 30.0);
-  // The next waypoint's beam: gold, and brighter.
-  vec3 col = mix(vec3(0.32, 0.82, 1.0) * mix(0.5, 0.25, uFound), vec3(1.0, 0.72, 0.3) * 0.9, uNext);
+  // Earthlight blue (the art direction's guidance colour: styles/global.css); the next waypoint's in
+  // sunlight, and brighter.
+  vec3 col = mix(vec3(0.55, 0.74, 1.0) * mix(0.5, 0.25, uFound), vec3(1.0, 0.52, 0.22) * 0.95, uNext);
   gl_FragColor = vec4(col * a * uFade, 1.0);
 }`,
       }),
@@ -120,7 +122,10 @@ void main() {
     const d = camera.position.distanceTo(STATION_POS[index])
     if (mesh.current) mesh.current.scale.set(Math.max(1, (d * 0.0025) / 0.18), 1, Math.max(1, (d * 0.0025) / 0.18))
     mat.uniforms.uTime.value = clock.elapsedTime
-    mat.uniforms.uFade.value = stationGlow.beam[index] ?? 1
+    // ("View the Work": the beams step aside, out of the page's type)
+    const k = mat.userData.tourK ?? 1
+    mat.userData.tourK = k + ((useTour.getState().mode === 'work' ? 0 : 1) - k) * 0.08
+    mat.uniforms.uFade.value = (stationGlow.beam[index] ?? 1) * mat.userData.tourK
     mat.uniforms.uFound.value = discovered ? 1 : 0
     mat.uniforms.uNext.value += ((useWaypoint.getState().next === index ? 1 : 0) - mat.uniforms.uNext.value) * 0.1
   })

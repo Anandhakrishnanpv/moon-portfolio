@@ -88,8 +88,8 @@
 }
 .touch__btn:active,
 .touch__btn.is-on {
-  border-color: #ffd27a;
-  color: #ffd27a;
+  border-color: var(--accent);
+  color: var(--accent);
   background: rgb(40 30 10 / 0.6);
 }
 .touch__btn--open {

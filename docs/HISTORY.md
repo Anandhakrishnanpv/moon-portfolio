@@ -580,6 +580,19 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   the straight line (going over a 10 m rise is sensible); the slalom moved to a flat stretch (a new
   crater lip at its old site).
 
+- **Premium pass** (2026-11-22): new type — Fraunces (variable soft serif: light and high-contrast at
+  size, its "wonky" italic for the accent word), Geist and Geist Mono — and a colour system from the
+  scene's own two lights: sunlight (amber to signal orange, a gradient for the accent word and the calls
+  to act) and earthlight (pale blue, for guidance: beams, routes, indices), gold for honours, over cool
+  space-black and warm regolith whites. The start screen's angled panel montage (it read as broken) is
+  one cinematic frame: the key art full bleed, pushing in slowly, graded (sun warm from the right,
+  earthlight cool from the left, vignette), drifting against the pointer, in a hairline viewfinder with
+  mono captions; the name rises letter by letter. In the game: the HUD in the same direction (mono
+  labels, the station name in the serif italic, a thin speedo ring with serif numerals, a neutral lunar
+  minimap with an earthlight route and a sunlit goal), mission cards in display type with "passed" in
+  sunlight, beams in the palette (and faded out on the page). Fixed: the page's masked-line styles
+  leaked onto the start screen ("PV" was pushed out of view).
+
 ## Open
 
 

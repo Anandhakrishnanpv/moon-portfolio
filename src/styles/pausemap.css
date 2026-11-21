@@ -52,7 +52,7 @@
   opacity: 0.85;
 }
 .pmap__stats b {
-  color: #ffd27a;
+  color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 .pmap__legend {
@@ -82,13 +82,13 @@
   background: #e9ecf2;
 }
 .pmap__dot--next {
-  background: #ffd27a;
+  background: var(--accent);
 }
 .pmap__dot--seen {
-  background: #52d1ff;
+  background: var(--earth);
 }
 .pmap__dot--wp {
-  background: #ff5fd2;
+  background: var(--gold);
 }
 .pmap__dot--trial {
   background: transparent;

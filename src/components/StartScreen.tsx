@@ -8,20 +8,17 @@ import { OWNER } from '../content/work'
 import '../styles/start.css'
 
 /**
- * The start of the game, as an open-world game's loading sequence:
- *   1. card — a short opening card on black (MOON_POTO · an interactive portfolio);
- *   2. loading — the world loads from the first moment (not after an intro), behind a montage of panels cut
- *      from the key art (public/start/start-bg-clean.webp): three framed panels at angles, each slowly
- *      panning across a crop — the rover, Earth, the sunrise over the limb, the plain — and cutting to the
- *      next every few seconds, with a poster grade, halftone and grain; the title block bottom left; bottom
- *      right a spinner, what's loading and how far, and gameplay tips in turn;
- *   3. ready — once the world is in, the two ways in: Explore the Moon (Enter, or A on a controller) and
- *      View the Work (the portfolio as a page over the world: components/Tour.tsx);
+ * The start, as a film's title sequence:
+ *   1. card — a short opening card on black: the monogram and the name;
+ *   2. loading — the world loads from the first moment, behind one cinematic frame: the key art
+ *      (public/start/start-bg-clean.webp) full bleed, pushing in slowly, graded by the scene's two lights,
+ *      drifting a little against the pointer, in a hairline viewfinder; the name rises letter by letter;
+ *      at the foot a tip and the loading counter;
+ *   3. ready — the two ways in: Explore the Moon (Enter, or A on a controller) and View the Work (the
+ *      portfolio as a page over the world: components/Tour.tsx);
  *   4. launch — a whoosh and a cut to black, and the game's own opening (or the page) takes over.
- * Name first: the owner's name in large display type over the montage from the first second, a counter
- * of how far the world has loaded at the foot.
- * The montage and spinner are pure CSS animation: they keep moving while loading keeps the main thread
- * busy. Enter, a key or a tap during the card skips it.
+ * Everything that moves is CSS animation: it keeps moving while loading keeps the main thread busy.
+ * Enter, a key or a tap during the card skips it.
  */
 const TIPS = [
   'Tab opens the map. Click anywhere on it to set your own waypoint.',
@@ -39,27 +36,6 @@ const LAUNCH_MS = 900
 
 type Phase = 'card' | 'loading' | 'ready' | 'launch'
 
-/** Each panel's three crops of the key art: where its centre is (% of the picture) and how far zoomed in. */
-// (Each panel is first filled with the picture, then zoomed by z about the crop's point: a crop zoomed past
-// ~2.3 of a 1672-px picture goes soft.)
-const PANELS: { x: number; y: number; z: number }[][] = [
-  [
-    { x: 55, y: 60, z: 1 }, // the whole scene
-    { x: 85, y: 70, z: 1.7 }, // the rover
-    { x: 6, y: 36, z: 1.6 }, // sunrise over the limb
-  ],
-  [
-    { x: 86, y: 16, z: 2.2 }, // Earth
-    { x: 3, y: 30, z: 2.1 }, // the sunrise flaring over the limb
-    { x: 80, y: 62, z: 2.1 }, // the rover's dish and mast
-  ],
-  [
-    { x: 88, y: 76, z: 2.2 }, // the rover's wheels
-    { x: 14, y: 72, z: 1.7 }, // the limb's foot and the plain
-    { x: 40, y: 88, z: 1.6 }, // the rocks of the plain
-  ],
-]
-
 export function StartScreen() {
   const started = useReveal((s) => s.started)
   const start = useReveal((s) => s.start)
@@ -76,15 +52,15 @@ export function StartScreen() {
   const pct = Math.min(100, Math.round((progress / 100) * 40 + terrain * 60))
   const status = progress < 100 ? 'Rover and lander' : terrain < 0.98 ? 'Lunar surface' : 'Ready'
 
-  // Load the world as soon as the card hands over to the montage (loading busies the main thread: begun
-  // under the card, it held the card's own timer up for seconds; the montage animates on the compositor).
+  // Load the world as soon as the card hands over to the frame (loading busies the main thread: begun
+  // under the card, it held the card's own timer up for seconds; the frame animates on the compositor).
   useEffect(() => {
     if (gone || phase === 'card') return
     const id = setTimeout(() => useReveal.getState().loadWorld(), 120)
     return () => clearTimeout(id)
   }, [gone, phase])
 
-  // The card, then the montage.
+  // The card, then the frame.
   useEffect(() => {
     if (gone || phase !== 'card') return
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -152,30 +128,35 @@ export function StartScreen() {
   const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
   const prompt = device === 'gamepad' ? 'A' : device === 'touch' || (coarse && device === 'keyboard') ? null : 'Enter'
   return (
-    <div className={`start is-${phase}`} role="dialog" aria-label={`${OWNER.name} — portfolio`} onPointerDown={phase === 'card' ? advance : undefined}>
-      {/* The montage. */}
-      <div className="start__montage" aria-hidden>
-        {PANELS.map((layers, p) => (
-          <div key={p} className={`start__panel start__panel--${p}`}>
-            {layers.map((c, k) => (
-              <i
-                key={k}
-                className="start__shot"
-                style={
-                  {
-                    '--k': k,
-                    '--z': c.z,
-                    backgroundPosition: `${c.x}% ${c.y}%`,
-                    transformOrigin: `${c.x}% ${c.y}%`,
-                  } as React.CSSProperties
-                }
-              />
-            ))}
-            <i className="start__halftone" />
-          </div>
-        ))}
-        <i className="start__grain" />
+    <div
+      className={`start is-${phase}`}
+      role="dialog"
+      aria-label={`${OWNER.name} — portfolio`}
+      onPointerDown={phase === 'card' ? advance : undefined}
+      onPointerMove={(e) => {
+        // (a few pixels of parallax: the frame drifts against the pointer)
+        const el = e.currentTarget
+        el.style.setProperty('--px', `${((e.clientX / innerWidth - 0.5) * -18).toFixed(1)}px`)
+        el.style.setProperty('--py', `${((e.clientY / innerHeight - 0.5) * -12).toFixed(1)}px`)
+      }}
+    >
+      {/* The frame: the key art, graded, pushing in, shifting a little with the pointer. */}
+      <div className="start__bg" aria-hidden>
+        <i />
       </div>
+      <i className="start__grade" aria-hidden />
+      <div className="start__frame" aria-hidden>
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
+      <p className="start__cap start__cap--l" aria-hidden>
+        <b>{OWNER.monogram}</b> {OWNER.name}
+      </p>
+      <p className="start__cap start__cap--r" aria-hidden>
+        <i className="start__rec" /> Lunar surface · 20°11′ N 30°46′ E
+      </p>
 
       {/* The title block: the name first. */}
       <div className="start__lockup">
@@ -184,13 +165,13 @@ export function StartScreen() {
           <span>{OWNER.role}</span>
           <span>2026</span>
         </p>
-        <h1 className="start__title">
-          <span className="line">
-            <span>{OWNER.first}</span>
+        <h1 className="start__title" aria-label={OWNER.name}>
+          <span className="line" aria-hidden>
+            <Letters text={OWNER.first} />
           </span>
-          <span className="line">
-            <span>
-              <em>{OWNER.last}</em>
+          <span className="line" aria-hidden>
+            <span className="sunword">
+              <Letters text={OWNER.last} from={OWNER.first.length} />
             </span>
           </span>
         </h1>
@@ -241,6 +222,19 @@ export function StartScreen() {
       </div>
       <i className="start__fade" />
     </div>
+  )
+}
+
+/** Text as letters, each a span with its index (--i) for a staggered reveal (styles/start.css). */
+function Letters({ text, from = 0 }: { text: string; from?: number }) {
+  return (
+    <>
+      {[...text].map((c, k) => (
+        <span key={k} className="ch" style={{ '--i': from + k } as React.CSSProperties}>
+          {c === ' ' ? ' ' : c}
+        </span>
+      ))}
+    </>
   )
 }
 

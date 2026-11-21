@@ -55,7 +55,7 @@ export function Minimap() {
       g.beginPath()
       g.arc(0, 0, R, 0, Math.PI * 2)
       g.clip()
-      g.fillStyle = '#10141c'
+      g.fillStyle = '#0b0c10'
       g.fillRect(-R, -R, 2 * R, 2 * R)
       // The map, turned so the camera looks up the screen.
       g.save()
@@ -76,7 +76,8 @@ export function Minimap() {
       }
       const local = (i: number) => localP(STATION_POS[i])
       const tgt = currentTarget()
-      const accent = !tgt ? '#ffd27a' : tgt.kind === 'waypoint' ? '#ff5fd2' : tgt.kind === 'gate' ? '#52e0ff' : '#ffd27a'
+      // (the art direction's colours: sunlight for the goal, earthlight for the way, gold for a pin of your own)
+      const accent = !tgt ? '#ff7a3d' : tgt.kind === 'waypoint' ? '#e8c98c' : tgt.kind === 'gate' ? '#9cc2ff' : '#ff7a3d'
       if (tgt) {
         const route = guide.goal === tgt.key ? guide.route : null
         if (route) {
@@ -91,11 +92,11 @@ export function Minimap() {
             g.lineTo(x, y)
             if (Math.hypot(x, y) > R) break
           }
-          g.strokeStyle = 'rgba(10, 12, 18, 0.65)'
-          g.lineWidth = 5.5 * dpr
+          g.strokeStyle = 'rgba(6, 7, 10, 0.6)'
+          g.lineWidth = 5 * dpr
           g.stroke()
-          g.strokeStyle = accent
-          g.lineWidth = 3 * dpr
+          g.strokeStyle = '#9cc2ff'
+          g.lineWidth = 2.4 * dpr
           g.stroke()
         } else {
           // (still planning: the straight way, dashed)
@@ -107,7 +108,7 @@ export function Minimap() {
           }
           g.setLineDash([5 * dpr, 4 * dpr])
           g.lineDashOffset = (-(performance.now() - t0) / 60) * dpr
-          g.strokeStyle = 'rgba(255, 210, 122, 0.9)'
+          g.strokeStyle = 'rgba(156, 194, 255, 0.9)'
           g.lineWidth = 2.2 * dpr
           g.beginPath()
           g.moveTo(0, 0)
@@ -120,7 +121,7 @@ export function Minimap() {
         if (i === tgt?.station) return
         const [x, y] = local(i)
         if (Math.hypot(x, y) > R - 4 * dpr) return
-        g.fillStyle = found.includes(s.id) ? '#52d1ff' : 'rgba(233, 236, 242, 0.45)'
+        g.fillStyle = found.includes(s.id) ? '#efe9df' : 'rgba(239, 233, 223, 0.35)'
         g.beginPath()
         g.arc(x, y, 3.6 * dpr, 0, Math.PI * 2)
         g.fill()
@@ -149,7 +150,7 @@ export function Minimap() {
       // The rover: an arrow at the centre, pointing where it faces (relative to the view).
       g.save()
       g.rotate(((view.roverHeading - view.heading) * Math.PI) / 180)
-      g.fillStyle = '#ffffff'
+      g.fillStyle = '#efe9df'
       g.strokeStyle = 'rgba(0, 0, 0, 0.55)'
       g.lineWidth = 1.5 * dpr
       g.beginPath()
@@ -164,19 +165,19 @@ export function Minimap() {
       g.restore()
       // The rim, and north on it.
       g.setTransform(1, 0, 0, 1, size / 2, size / 2)
-      g.strokeStyle = 'rgba(233, 236, 242, 0.55)'
-      g.lineWidth = 2 * dpr
+      g.strokeStyle = 'rgba(239, 233, 223, 0.32)'
+      g.lineWidth = 1 * dpr
       g.beginPath()
       g.arc(0, 0, R, 0, Math.PI * 2)
       g.stroke()
       const nx = Math.sin(-H) * R,
         ny = -Math.cos(-H) * R
-      g.fillStyle = '#10141c'
+      g.fillStyle = '#0b0c10'
       g.beginPath()
       g.arc(nx, ny, 8 * dpr, 0, Math.PI * 2)
       g.fill()
-      g.fillStyle = '#ffffff'
-      g.font = `700 ${10 * dpr}px ui-sans-serif, system-ui, sans-serif`
+      g.fillStyle = '#efe9df'
+      g.font = `500 ${9.5 * dpr}px 'Geist Mono Variable', ui-monospace, monospace`
       g.textAlign = 'center'
       g.textBaseline = 'middle'
       g.fillText('N', nx, ny + 0.5 * dpr)

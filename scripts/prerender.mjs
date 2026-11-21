@@ -13,10 +13,10 @@ try {
   const file = 'dist/index.html'
   const page = readFileSync(file, 'utf8')
   if (!page.includes('<!--portfolio-->')) throw new Error('dist/index.html has no <!--portfolio--> marker')
-  // Preload the start page's display fonts (the name in Instrument Serif, roman and italic; the counter
-  // in JetBrains Mono), so the name doesn't wait for the stylesheet to be parsed first.
+  // Preload the start page's display fonts (the name in Fraunces, roman and italic; the counter in Geist
+  // Mono), so the name doesn't wait for the stylesheet to be parsed first.
   const fonts = readdirSync('dist/assets').filter((f) =>
-    /^(instrument-serif-latin-400-(normal|italic)|jetbrains-mono-latin-400-normal)-.*\.woff2$/.test(f),
+    /^(fraunces-latin-full-(normal|italic)|geist-mono-latin-wght-normal)-.*\.woff2$/.test(f),
   )
   const preload = fonts.map((f) => `<link rel="preload" as="font" type="font/woff2" href="/assets/${f}" crossorigin />`).join('')
   writeFileSync(file, page.replace('<!--portfolio-->', html).replace('<!--preload-fonts-->', preload))

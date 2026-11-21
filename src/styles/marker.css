@@ -25,7 +25,7 @@
   height: 18px;
   rotate: 45deg;
   border-radius: 3px 3px 3px 3px;
-  background: #ffd27a;
+  background: var(--accent);
   box-shadow:
     0 0 0 2px rgb(10 12 18 / 0.55),
     0 0 14px rgb(255 190 80 / 0.55);
@@ -44,7 +44,7 @@
   transform: translate(-50%, -50%) rotate(calc(var(--arrow) - 45deg)) translateY(-22px);
   border-left: 7px solid transparent;
   border-right: 7px solid transparent;
-  border-bottom: 10px solid #ffd27a;
+  border-bottom: 10px solid var(--accent);
   filter: drop-shadow(0 0 2px rgb(10 12 18 / 0.7));
 }
 .wpmark__label {
@@ -62,7 +62,7 @@
   text-transform: uppercase;
   font-size: 10.5px;
   letter-spacing: 0.14em;
-  color: #ffd27a;
+  color: var(--accent);
 }
 .wpmark__dist {
   font-size: 13px;
@@ -79,7 +79,7 @@
 
 /* The player's own waypoint (set on the pause map): magenta, as map waypoints are. */
 .wpmark.is-custom .wpmark__pin {
-  background: #ff5fd2;
+  background: var(--gold);
   box-shadow:
     0 0 0 2px rgb(10 12 18 / 0.55),
     0 0 14px rgb(255 95 210 / 0.55);
@@ -88,7 +88,7 @@
   color: #ff8fe0;
 }
 .wpmark.is-custom.is-edge .wpmark__arrow {
-  border-bottom-color: #ff5fd2;
+  border-bottom-color: var(--gold);
 }
 
 /* A time trial's next gate: cyan. */

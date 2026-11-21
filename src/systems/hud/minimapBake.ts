@@ -77,9 +77,10 @@ export function step(pos: THREE.Vector3) {
       const base = 0.2 + 0.035 * Math.max(-6, Math.min(10, h))
       const l = Math.max(0, Math.min(1, base + shade * 0.32 + contour * 0.07))
       const o = (j * SIZE + i) * 4
-      d[o] = 40 + l * 150
-      d[o + 1] = 46 + l * 158
-      d[o + 2] = 58 + l * 170
+      // (the site's lunar neutrals, the faintest warmth: styles/global.css)
+      d[o] = 22 + l * 168
+      d[o + 1] = 21 + l * 161
+      d[o + 2] = 20 + l * 150
       d[o + 3] = 255
     }
   bake.row = end

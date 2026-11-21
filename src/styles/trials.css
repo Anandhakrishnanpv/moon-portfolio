@@ -8,7 +8,7 @@
   min-width: 260px;
   padding: 12px 18px;
   background: rgb(10 12 18 / 0.78);
-  border-top: 3px solid #ffcf6b;
+  border-top: 3px solid var(--gold);
   border-radius: 6px;
   color: #e9ecf2;
   font-family: var(--f-sans);
@@ -30,7 +30,7 @@
   font-weight: 700;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: #ffcf6b;
+  color: var(--gold);
 }
 .trial-card__name {
   margin-top: 2px !important;

@@ -144,8 +144,8 @@ body.is-holo .playhint {
   opacity: 0.45;
 }
 .hradar__blip.is-next {
-  background: #ffd27a;
-  box-shadow: 0 0 8px #ffd27a;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
 }
 .hradar__me {
   position: absolute;

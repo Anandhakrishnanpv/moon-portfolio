@@ -83,7 +83,7 @@ body.is-pad .photo__mouse {
   background: rgb(10 12 18 / 0.7);
   border: 1px solid rgb(255 210 122 / 0.4);
   border-radius: 8px;
-  color: #ffd27a;
+  color: var(--gold);
   animation: photo-saved 2.2s ease forwards;
 }
 @keyframes photo-saved {

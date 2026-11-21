@@ -21,52 +21,48 @@
   margin: 0;
 }
 .mission__number {
-  font:
-    700 13px/1 var(--f-sans),
-    ui-sans-serif,
-    sans-serif;
-  letter-spacing: 0.42em;
+  font: 500 11px/1 var(--f-mono);
+  letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: rgb(244 246 250 / 0.75);
+  color: rgb(239 233 223 / 0.75);
   animation: mission-fade 0.6s ease both;
 }
 .mission__title {
-  margin: 12px 0 0;
-  font:
-    700 clamp(34px, 6vw, 64px) / 1 var(--f-sans),
-    ui-sans-serif,
-    sans-serif;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  margin: 14px 0 0;
+  font: 300 clamp(44px, 7.4vw, 104px) / 0.95 var(--f-display);
+  font-optical-sizing: auto;
+  font-variation-settings: 'SOFT' 20;
+  letter-spacing: -0.035em;
   animation: mission-title 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
 }
 .mission__rule {
   display: block;
   width: min(420px, 70vw);
-  height: 2px;
+  height: 1px;
   margin: 16px auto 14px;
   background: linear-gradient(90deg, transparent, currentColor 25%, currentColor 75%, transparent);
   opacity: 0.8;
   animation: mission-rule 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both;
 }
 .mission__sub {
-  font:
-    500 clamp(15px, 2vw, 19px) / 1.3 var(--f-sans),
-    ui-sans-serif,
-    sans-serif;
-  color: rgb(244 246 250 / 0.85);
+  font: 400 clamp(15px, 1.6vw, 18px) / 1.4 var(--f-sans);
+  color: rgb(239 233 223 / 0.85);
   animation: mission-fade 0.6s ease 0.55s both;
 }
 .mission.is-passed .mission__title,
 .mission.is-complete .mission__title {
-  color: #ffd27a;
-  text-shadow:
-    0 2px 3px rgb(0 0 0 / 0.8),
-    0 0 28px rgb(255 190 90 / 0.45);
+  font-style: italic;
+  font-variation-settings: 'SOFT' 100, 'WONK' 1;
+  background: var(--sun);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 4px 24px rgb(255 120 50 / 0.35));
 }
 .mission.is-passed .mission__rule,
 .mission.is-complete .mission__rule {
-  color: #ffd27a;
+  color: var(--accent);
 }
 body.is-holo .mission,
 body.is-cinematic .mission {

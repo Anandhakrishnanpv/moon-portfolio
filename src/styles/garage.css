@@ -31,7 +31,7 @@
   font-weight: 700;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: #ffcf6b;
+  color: var(--gold);
 }
 .garage__title {
   margin-top: 2px !important;
@@ -67,7 +67,7 @@
   background: rgb(233 236 242 / 0.08);
 }
 .garage__paint.is-on {
-  border-color: #ffcf6b;
+  border-color: var(--gold);
 }
 .garage__paint.is-locked {
   cursor: default;
@@ -92,7 +92,7 @@
   color: rgb(233 236 242 / 0.6);
 }
 .garage__paint.is-on .garage__how {
-  color: #ffcf6b;
+  color: var(--gold);
 }
 .garage__progress {
   margin-top: 14px;
