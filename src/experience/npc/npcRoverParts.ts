@@ -12,11 +12,31 @@ import * as THREE from 'three'
  */
 export const NPC_SCALE = 3
 
-/** The six wheels: left front, middle, rear; right front, middle, rear. */
+/** The model's own six wheels (left front, middle, rear; right front, middle, rear). The generated model's
+ * wheels and suspension are lopsided (the middle pair 0.1 units apart along the rover, the rear 0.055) and
+ * rigid, so they are not drawn: the cleanest wheel (WHEEL_PART) is drawn six times on a rocker-bogie built
+ * in code (NpcRover.tsx), symmetric and articulated. */
 export const WHEELS = [3, 8, 2, 1, 4, 0]
-/** The remote sensing mast's head (it pans as the rover looks around); pivot on the mast's axis. */
+export const WHEEL_PART = 1
+/** Also not drawn: the model's suspension — every part low (centre under 0.2) and outboard (|x| over 0.12). */
+export const isSuspension = (c: THREE.Vector3) => c.y < 0.2 && Math.abs(c.x) > 0.12
+/** The rig, model units: wheel radius and track, the wheels along the rover, the pivots. */
+export const RIG = {
+  r: 0.061,
+  x: 0.19, // wheel centres either side
+  zF: 0.194,
+  zM: -0.128,
+  zR: -0.355,
+  rocker: { x: 0.152, y: 0.178, z: -0.035 }, // the rocker's pivot on the body's side (the differential)
+  bogie: { y: 0.148, z: -0.242 }, // the bogie's pivot on the rocker
+}
+/** The remote sensing mast's head: it pans about the mast's axis and tilts about its own. */
 export const MAST_HEAD = [16, 92, 103, 105, 31]
 export const MAST_PIVOT: [number, number] = [-0.1, 0.085] // (x, z, model units)
+export const MAST_TILT_Y = 0.395 // the head's tilt axis
+/** The robotic arm and its turret: it unstows about the shoulder to place the turret on a rock. */
+export const ARM = [13, 10, 39, 38, 48, 58, 66, 69, 77, 80, 83, 85, 79, 45, 46, 49, 24, 27]
+export const SHOULDER = { y: 0.255, z: 0.14 }
 
 export type Finish = 'paint' | 'titanium' | 'wheel' | 'charcoal' | 'dark' | 'steel' | 'lens' | 'bronze'
 
@@ -46,7 +66,7 @@ export const partNumber = (name: string) => Number(name.replace(/\D+/g, ''))
  * down the sides, panel seams every ~25 cm on the painted parts (object space, so they ride with the
  * rover). One shader per finish (customProgramCacheKey).
  */
-export function makeFinishes(): Record<Finish, THREE.MeshStandardMaterial> {
+export function makeFinishes(paint = '#e9e6df'): Record<Finish, THREE.MeshStandardMaterial> {
   const make = (f: Finish, color: string, roughness: number, metalness: number, seams: number, dust: number) => {
     const m = new THREE.MeshStandardMaterial({ color, roughness, metalness })
     m.onBeforeCompile = (sh) => {
@@ -88,7 +108,7 @@ float nNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     return m
   }
   return {
-    paint: make('paint', '#e9e6df', 0.62, 0.0, 1, 1),
+    paint: make('paint', paint, 0.62, 0.0, 1, 1),
     titanium: make('titanium', '#a9adb2', 0.38, 0.85, 0, 0.8),
     wheel: make('wheel', '#8c9096', 0.42, 0.9, 0, 1.4),
     charcoal: make('charcoal', '#26272a', 0.55, 0.45, 0, 0.6),

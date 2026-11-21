@@ -5,55 +5,78 @@ import { plan, type Route } from '../route/route'
 import { stationLocal } from '../../experience/stations/stationPlace'
 
 /**
- * The NPC rover's driver — the moon's other inhabitant, a Perseverance-class science rover on its own
- * survey, like the traffic of an open-world game: it has somewhere to be and goes about it whether you
- * watch or not.
+ * The NPC rovers' driver: Perseverance-class science rovers going about their own survey, like an
+ * open-world game's traffic — they have somewhere to be and go about it whether you watch or not. Each
+ * rover is one `Npc` (createNpc); `stepNpc` advances one. systems/npc/twins.ts gives the two brothers their
+ * story on top (meetings, reactions, lines) through `override`.
  *
- * Its routine, round and round: plan a route to the next survey site (the route planner the player's
+ * The routine, round and round: plan a route to the next survey site (the route planner the player's
  * guide uses — round crater walls and anything too steep: systems/route/route.ts, sliced over frames),
- * drive it, park, and do science there — the mast pans across the site, then the SuperCam laser fires at
- * a rock (pulses of a red spot), the arm "works" — then on to the next. The sites are the stations'
- * outskirts (each one's far side, away from its mission site), visited in its own order.
+ * drive it, park, and do science — the mast sweeps the site, the arm unstows and places its turret on a
+ * rock, the SuperCam laser fires (pulses of a red spot), the arm stows — then on to the next.
  *
- * Driving, as a vehicle and not a cursor on a line: it steers toward a point a few metres ahead on the
- * route at a limited turn rate, cruises at 2.2 m/s and slows for turns, and yields — when the player is
- * close ahead (or anywhere within 5 m) it stops and waits, and after a while backs away and re-plans.
- * The planner's route keeps it off steep ground; the NPC itself keeps to the ground (terrain heights).
+ * Driving as the real rover does: it steers its four corner wheels (Ackermann from its turn rate) toward
+ * a point a few metres ahead on the route at a limited turn rate, cruises and slows for turns; for a sharp
+ * change of heading it stops and turns on the spot, corner wheels angled in. It steers round stations,
+ * their sites and the lander (the planner knows only the ground), and round its brother. It yields: the
+ * player close ahead (or within 5 m) — it stops and waits; if they stay, it backs off and re-plans.
  *
- * This module is the logic (no rendering): `npc` is its state, `stepNpc` advances it. experience/npc/
- * NpcRover.tsx draws it and moves its collider; the minimap shows it.
+ * Where it looks (the mast head, eased like a servo by NpcRover.tsx): ahead along the route with the odd
+ * glance aside; across the site and at the rock during science; at the player when they come near.
  */
 
-export type NpcMode = 'planning' | 'driving' | 'arriving' | 'science' | 'yielding' | 'reversing'
+export type NpcMode = 'planning' | 'driving' | 'turning' | 'science' | 'yielding' | 'reversing' | 'override'
 
-export const npc = {
-  pos: new THREE.Vector3(),
-  fwd: new THREE.Vector3(0, 0, 1), // tangent to the ground, the way it faces
-  up: new THREE.Vector3(0, 1, 0),
-  speed: 0, // m/s (negative: reversing)
-  mode: 'planning' as NpcMode,
-  modeT: 0, // s in the current mode
-  stop: 0, // index into ORDER of the site it's going to
-  route: null as Route | null,
-  at: 0, // m along the route
-  job: null as Generator<void, Route> | null,
-  wheel: 0, // rad: the wheels' roll
-  mastYaw: 0, // rad: the mast head's pan
-  laser: 0, // 0…1: the SuperCam laser's pulse now
-  laserAt: new THREE.Vector3(), // where it hits
-  ready: false,
+export interface NpcConfig {
+  id: string
+  /** Survey order: station indices. */
+  order: number[]
+  /** Where it starts: station index and offset there (east, south, m). */
+  start: [number, number, number]
+  cruise: number // m/s
+  science: number // s at a site
 }
 
-/** The survey order: every station but the landing site, in a sequence of its own. */
-const ORDER = [3, 5, 1, 6, 2, 7, 4]
-const CRUISE = 2.2 // m/s
-const ACCEL = 0.9 // m/s²
-const BRAKE = 2.2 // m/s²
-const TURN = 0.55 // rad/s at most
-const LOOK = 5 // m ahead on the route to steer at
-const SCIENCE = 14 // s at each site
+/** A story beat for the twins (twins.ts): go somewhere, face something, spin on the spot, or hold still. */
+export type Override = { kind: 'goto'; target: THREE.Vector3; within: number } | { kind: 'face'; target: THREE.Vector3 } | { kind: 'spin'; left: number } | { kind: 'hold' }
 
-/** Where it parks at station i: 15 m out, on the side away from the station's mission site. */
+export interface Npc {
+  cfg: NpcConfig
+  pos: THREE.Vector3
+  fwd: THREE.Vector3
+  up: THREE.Vector3
+  speed: number
+  yawRate: number // rad/s
+  mode: NpcMode
+  modeT: number
+  stop: number
+  route: Route | null
+  at: number
+  job: Generator<void, Route> | null
+  /** Pose for the rig (NpcRover.tsx). */
+  wheel: number // rad rolled
+  steer: number // the front corner wheels' Ackermann angle (the rear's follows: rearSteer)
+  pivot: number // 0…1: corner wheels angled in for turning on the spot
+  spinDir: number // which way it turns on the spot (left +1)
+  look: THREE.Vector3 | null // where the mast looks (null: ahead)
+  arm: number // 0 stowed … 1 placed: the target
+  laser: number
+  laserAt: THREE.Vector3
+  override: Override | null
+  glance: number // s until the next glance aside
+  glanceAt: THREE.Vector3
+  ready: boolean
+}
+
+const TURN = 0.55 // rad/s while driving
+const SPIN = 0.5 // rad/s turning on the spot
+const ACCEL = 0.9
+const BRAKE = 2.2
+const LOOK = 5 // m ahead on the route to steer at
+const S = 3 // model → metres (the rig's wheel positions)
+const Z_F = 0.194 * S,
+  Z_R = -0.355 * S
+
 const sites = new Map<number, [number, number]>()
 /** Things it steers round (the route planner knows only the ground): stations, their mission sites, the lander. */
 export const obstacles: { p: THREE.Vector3; r: number }[] = []
@@ -79,37 +102,71 @@ function localPoint(i: number, x: number, z: number, out: THREE.Vector3) {
 
 const tmp = new THREE.Vector3()
 const tmp2 = new THREE.Vector3()
-const dirA = new THREE.Vector3()
-const dirB = new THREE.Vector3()
+const tmp3 = new THREE.Vector3()
 
-/** Place it: near the landing site, facing its first survey site (seen from the very start). */
-export function initNpc() {
-  localPoint(0, -26, 18, npc.pos)
-  npc.up.copy(npc.pos).sub(CENTRE).normalize()
-  parking(ORDER[0], tmp)
-  npc.fwd.copy(tmp).sub(npc.pos)
-  npc.fwd.addScaledVector(npc.up, -npc.fwd.dot(npc.up)).normalize()
-  npc.mode = 'planning'
-  npc.modeT = 0
-  npc.stop = 0
-  npc.route = null
-  npc.job = null
-  npc.ready = true
+export function createNpc(cfg: NpcConfig): Npc {
+  const n: Npc = {
+    cfg,
+    pos: new THREE.Vector3(),
+    fwd: new THREE.Vector3(0, 0, 1),
+    up: new THREE.Vector3(0, 1, 0),
+    speed: 0,
+    yawRate: 0,
+    mode: 'planning',
+    modeT: 0,
+    stop: 0,
+    route: null,
+    at: 0,
+    job: null,
+    wheel: 0,
+    steer: 0,
+    pivot: 0,
+    spinDir: 1,
+    look: null,
+    arm: 0,
+    laser: 0,
+    laserAt: new THREE.Vector3(),
+    override: null,
+    glance: 6,
+    glanceAt: new THREE.Vector3(),
+    ready: false,
+  }
+  resetNpc(n)
+  return n
 }
 
-function setMode(m: NpcMode) {
-  npc.mode = m
-  npc.modeT = 0
+/** Place it at its start, facing its first survey site. */
+export function resetNpc(n: Npc) {
+  const [i, x, z] = n.cfg.start
+  localPoint(i, x, z, n.pos)
+  n.up.copy(n.pos).sub(CENTRE).normalize()
+  parking(n.cfg.order[0], tmp)
+  n.fwd.copy(tmp).sub(n.pos)
+  n.fwd.addScaledVector(n.up, -n.fwd.dot(n.up)).normalize()
+  n.speed = n.yawRate = 0
+  n.stop = 0
+  n.route = null
+  n.job = null
+  n.override = null
+  n.arm = n.laser = 0
+  setMode(n, 'planning')
+  n.ready = true
 }
 
-function startPlan() {
-  parking(ORDER[npc.stop % ORDER.length], tmp)
-  dirA.copy(npc.pos).sub(CENTRE).normalize()
-  dirB.copy(tmp).sub(CENTRE).normalize()
-  npc.job = plan(dirA.clone(), dirB.clone(), 250)
-  npc.route = null
-  npc.at = 0
-  setMode('planning')
+function setMode(n: Npc, m: NpcMode) {
+  n.mode = m
+  n.modeT = 0
+}
+
+/** Start planning a route to its next survey site. */
+export function replan(n: Npc) {
+  parking(n.cfg.order[n.stop % n.cfg.order.length], tmp)
+  const a = n.pos.clone().sub(CENTRE).normalize()
+  const b = tmp.sub(CENTRE).normalize().clone()
+  n.job = plan(a, b, 250)
+  n.route = null
+  n.at = 0
+  setMode(n, 'planning')
 }
 
 /** The route point `s` metres along (clamped), into out. */
@@ -128,113 +185,197 @@ function along(r: Route, s: number, out: THREE.Vector3) {
   return out.copy(r.points[lo]).lerp(r.points[hi], t)
 }
 
-/**
- * Advance the NPC by dt seconds. `player`: where the player is (rover or astronaut), for yielding.
- */
-export function stepNpc(dt: number, player: THREE.Vector3 | null) {
-  if (!npc.ready) initNpc()
-  npc.modeT += dt
-  let want = 0
-
-  // ── What to do ──
-  if (npc.mode === 'planning') {
-    if (!npc.job) startPlan()
-    // A few hundred grid steps a frame (the planner yields every 250).
-    for (let k = 0; k < 2 && npc.job; k++) {
-      const r = npc.job.next()
-      if (r.done) {
-        npc.job = null
-        npc.route = r.value
-        npc.at = 0
-        setMode('driving')
-      }
-    }
-    npc.mastYaw = Math.sin(npc.modeT * 0.8) * 0.5
-  } else if (npc.mode === 'driving' || npc.mode === 'arriving' || npc.mode === 'yielding') {
-    const r = npc.route!
-    // Progress along the route: the nearest point ahead of where it is (it doesn't drive the line exactly).
-    for (let k = 0; k < 6 && npc.at < r.length; k++) {
-      along(r, npc.at + 1, tmp)
-      if (tmp.distanceToSquared(npc.pos) < along(r, npc.at, tmp2).distanceToSquared(npc.pos)) npc.at += 1
-      else break
-    }
-    const left = r.length - npc.at
-    // Yield: the player close ahead (or right beside it) — stop and wait; after a while, back off and re-plan.
-    let blocked = false
-    if (player) {
-      tmp.copy(player).sub(npc.pos)
-      const d = tmp.length()
-      const ahead = tmp.dot(npc.fwd) / Math.max(d, 1e-3)
-      blocked = d < 5 || (d < 11 && ahead > 0.35)
-    }
-    if (blocked) {
-      if (npc.mode !== 'yielding') setMode('yielding')
-      want = 0
-      if (npc.modeT > 7) setMode('reversing')
-    } else {
-      if (npc.mode === 'yielding') setMode('driving')
-      want = left < 12 ? Math.max(0.5, CRUISE * (left / 12)) : CRUISE
-      if (left < 1.5) {
-        want = 0
-        if (Math.abs(npc.speed) < 0.05) setMode('science')
-      }
-    }
-    // Steer toward a point ahead on the route.
-    along(r, Math.min(r.length, npc.at + LOOK), tmp)
-    tmp.sub(npc.pos).addScaledVector(npc.up, -tmp.clone().dot(npc.up))
-    if (tmp.lengthSq() > 1e-4) {
-      tmp.normalize()
-      // Steer round obstacles near its way: a push away from each, stronger the closer (within 8 m of its
-      // edge), only for those not behind it.
-      for (const o of obstacles) {
-        tmp2.copy(npc.pos).sub(o.p)
-        tmp2.addScaledVector(npc.up, -tmp2.dot(npc.up))
-        const d = tmp2.length()
-        const reach = o.r + 8
-        if (d > reach || d < 1e-3 || -tmp2.dot(npc.fwd) / d < -0.3) continue
-        tmp.addScaledVector(tmp2, ((reach - d) / 8) * 1.6 / d)
-      }
-      tmp.addScaledVector(npc.up, -tmp.dot(npc.up)).normalize()
-      const side = tmp2.crossVectors(npc.up, npc.fwd) // (left)
-      const ang = Math.atan2(tmp.dot(side), tmp.dot(npc.fwd))
-      const turn = THREE.MathUtils.clamp(ang, -TURN * dt, TURN * dt) * Math.min(1, Math.abs(npc.speed) / 0.6 + 0.25)
-      npc.fwd.applyAxisAngle(npc.up, turn)
-      // Slow for the turn ahead.
-      want *= THREE.MathUtils.clamp(1 - Math.abs(ang) / 1.4, 0.25, 1)
-    }
-    npc.mastYaw += (Math.sin(npc.modeT * 0.35) * 0.25 - npc.mastYaw) * Math.min(1, dt * 1.5)
-  } else if (npc.mode === 'reversing') {
-    want = -0.8
-    if (npc.modeT > 3) startPlan()
-  } else if (npc.mode === 'science') {
-    // Look across the site (the mast sweeps), then the laser at a rock ahead-right, then move on.
-    const t = npc.modeT
-    npc.mastYaw = t < 6 ? Math.sin(t * 0.9) * 0.9 : THREE.MathUtils.lerp(npc.mastYaw, 0.45, Math.min(1, dt * 2))
-    if (t > 7 && t < 11) {
-      const ph = (t - 7) * 6
-      npc.laser = Math.max(0, Math.sin(ph * Math.PI)) * (Math.floor(ph) % 2 === 0 ? 1 : 0.4)
-      tmp.crossVectors(npc.up, npc.fwd).multiplyScalar(-2.2) // (right of the nose)
-      npc.laserAt.copy(npc.pos).addScaledVector(npc.fwd, 6).add(tmp)
-      groundPoint(npc.laserAt, npc.laserAt)
-    } else npc.laser = 0
-    if (t > SCIENCE) {
-      npc.laser = 0
-      npc.stop++
-      startPlan()
-    }
-  }
-
-  // ── Move: accelerate toward the wanted speed, roll along the ground ──
-  const a = Math.abs(want) > Math.abs(npc.speed) && Math.sign(want) === Math.sign(npc.speed || want) ? ACCEL : BRAKE
-  npc.speed += THREE.MathUtils.clamp(want - npc.speed, -a * dt, a * dt)
-  if (Math.abs(npc.speed) > 1e-4) {
-    npc.pos.addScaledVector(npc.fwd, npc.speed * dt)
-    groundPoint(npc.pos, npc.pos)
-    // Carry the heading over the curve: re-tangent it to the new up.
-    npc.up.copy(npc.pos).sub(CENTRE).normalize()
-    npc.fwd.addScaledVector(npc.up, -npc.fwd.dot(npc.up)).normalize()
-    npc.wheel += (npc.speed * dt) / 0.27
-  }
-  return npc
+/** Signed angle (rad, left positive) from its heading to direction `to` (world), in its ground plane. */
+export function bearing(n: Npc, to: THREE.Vector3) {
+  tmp3.copy(to).addScaledVector(n.up, -to.dot(n.up))
+  if (tmp3.lengthSq() < 1e-8) return 0
+  tmp3.normalize()
+  const side = tmp2.crossVectors(n.up, n.fwd)
+  return Math.atan2(tmp3.dot(side), tmp3.dot(n.fwd))
 }
 
+/** Push the wanted direction `dir` (in place) away from obstacles near its way. */
+function avoid(n: Npc, dir: THREE.Vector3, others: Npc[]) {
+  const push = (p: THREE.Vector3, r: number) => {
+    tmp2.copy(n.pos).sub(p)
+    tmp2.addScaledVector(n.up, -tmp2.dot(n.up))
+    const d = tmp2.length()
+    const reach = r + 8
+    if (d > reach || d < 1e-3 || -tmp2.dot(n.fwd) / d < -0.3) return
+    dir.addScaledVector(tmp2, (((reach - d) / 8) * 1.6) / d)
+  }
+  for (const o of obstacles) push(o.p, o.r)
+  for (const o of others) if (o !== n) push(o.pos, 2.5) // (its brother: keep a rover's length)
+  dir.addScaledVector(n.up, -dir.dot(n.up)).normalize()
+}
+
+export interface NpcWorld {
+  player: THREE.Vector3 | null
+  others: Npc[]
+}
+
+/** Advance one NPC by dt seconds. */
+export function stepNpc(n: Npc, dt: number, world: NpcWorld) {
+  if (!n.ready) resetNpc(n)
+  n.modeT += dt
+  let want = 0 // m/s
+  let steerTo: THREE.Vector3 | null = null // direction to steer toward (world)
+  let spin = 0 // rad/s turning on the spot (left positive)
+  const player = world.player
+
+  // Yield: the player close ahead (or right beside it).
+  let blocked = false
+  if (player && n.mode !== 'science' && n.mode !== 'planning') {
+    tmp.copy(player).sub(n.pos)
+    const d = tmp.length()
+    blocked = d < 5 || (d < 11 && tmp.dot(n.fwd) / Math.max(d, 1e-3) > 0.35)
+  }
+
+  // ── What to do ──
+  if (n.override) {
+    if (n.mode !== 'override') setMode(n, 'override')
+    const o = n.override
+    if (o.kind === 'goto') {
+      tmp.copy(o.target).sub(n.pos)
+      const d = tmp.length()
+      if (d > o.within && !blocked) {
+        steerTo = tmp.normalize().clone()
+        want = Math.min(n.cfg.cruise, Math.max(0.6, (d - o.within) * 0.5))
+      }
+    } else if (o.kind === 'face') {
+      const a = bearing(n, tmp.copy(o.target).sub(n.pos))
+      if (Math.abs(a) > 0.08) spin = Math.sign(a) * SPIN
+    } else if (o.kind === 'spin') {
+      spin = SPIN * 1.4
+      o.left -= SPIN * 1.4 * dt
+      if (o.left <= 0) n.override = { kind: 'hold' }
+    }
+    n.arm = 0
+    n.laser = 0
+  } else if (n.mode === 'override') {
+    replan(n) // (the story let go: back to the survey)
+  } else if (n.mode === 'planning') {
+    if (!n.job) replan(n)
+    for (let k = 0; k < 2 && n.job; k++) {
+      const r = n.job.next()
+      if (r.done) {
+        n.job = null
+        n.route = r.value
+        n.at = 0
+        setMode(n, 'driving')
+      }
+    }
+    n.look = null
+  } else if (n.mode === 'driving' || n.mode === 'yielding' || n.mode === 'turning') {
+    const r = n.route!
+    for (let k = 0; k < 6 && n.at < r.length; k++) {
+      along(r, n.at + 1, tmp)
+      if (tmp.distanceToSquared(n.pos) < along(r, n.at, tmp2).distanceToSquared(n.pos)) n.at += 1
+      else break
+    }
+    const left = r.length - n.at
+    along(r, Math.min(r.length, n.at + LOOK), tmp)
+    steerTo = tmp.sub(n.pos).clone()
+    if (blocked) {
+      if (n.mode !== 'yielding') setMode(n, 'yielding')
+      steerTo = null
+      if (n.modeT > 7) setMode(n, 'reversing')
+    } else {
+      if (n.mode === 'yielding') setMode(n, 'driving')
+      want = left < 12 ? Math.max(0.5, n.cfg.cruise * (left / 12)) : n.cfg.cruise
+      if (left < 1.5) {
+        want = 0
+        steerTo = null
+        if (Math.abs(n.speed) < 0.05) setMode(n, 'science')
+      }
+    }
+    // Where it looks: ahead along the route, with the odd glance aside.
+    n.glance -= dt
+    if (n.glance < -2.2) n.glance = 5 + Math.random() * 6
+    if (n.glance < 0) {
+      if (n.glance > -dt * 1.5)
+        n.glanceAt
+          .copy(n.pos)
+          .addScaledVector(n.fwd, 6)
+          .addScaledVector(tmp2.crossVectors(n.up, n.fwd), (Math.random() - 0.5) * 16)
+      n.look = n.glanceAt
+    } else n.look = along(r, Math.min(r.length, n.at + 14), new THREE.Vector3())
+  } else if (n.mode === 'reversing') {
+    want = -0.8
+    if (n.modeT > 3) replan(n)
+  } else if (n.mode === 'science') {
+    // Look across the site, unstow the arm and place the turret on a rock ahead-right, fire the laser at
+    // it, stow the arm, move on.
+    const t = n.modeT
+    const T = n.cfg.science
+    tmp.crossVectors(n.up, n.fwd).multiplyScalar(-1.6)
+    n.laserAt.copy(n.pos).addScaledVector(n.fwd, 4.2).add(tmp)
+    groundPoint(n.laserAt, n.laserAt)
+    if (t < T * 0.35) {
+      // (the sweep: a slow pan across the site, as the cameras build a panorama)
+      const a = Math.sin((t / (T * 0.35)) * Math.PI * 2) * 1.1
+      n.look = new THREE.Vector3().copy(n.fwd).applyAxisAngle(n.up, a).multiplyScalar(10).add(n.pos)
+    } else n.look = n.laserAt
+    n.arm = t > T * 0.2 && t < T * 0.82 ? 1 : 0
+    const l0 = T * 0.55,
+      l1 = T * 0.75
+    if (t > l0 && t < l1) {
+      const ph = (t - l0) * 6
+      n.laser = Math.max(0, Math.sin(ph * Math.PI)) * (Math.floor(ph) % 2 === 0 ? 1 : 0.4)
+    } else n.laser = 0
+    if (t > T) {
+      n.laser = 0
+      n.arm = 0
+      n.stop++
+      replan(n)
+    }
+  }
+
+  // The player near: look at them (unless a story beat or the science is directing its eyes).
+  if (player && !n.override && n.mode !== 'science' && player.distanceToSquared(n.pos) < 18 * 18) n.look = player
+
+  // ── Steer: toward the wanted direction (round obstacles); a sharp change of heading — stop and turn on the spot ──
+  let turn = 0
+  if (steerTo && steerTo.lengthSq() > 1e-6) {
+    steerTo.addScaledVector(n.up, -steerTo.dot(n.up)).normalize()
+    avoid(n, steerTo, world.others)
+    const ang = bearing(n, steerTo)
+    if (n.mode === 'turning' || (Math.abs(ang) > 1.1 && Math.abs(n.speed) < 0.4)) {
+      if (n.mode === 'driving') setMode(n, 'turning')
+      want = 0
+      if (Math.abs(n.speed) < 0.08) spin = Math.sign(ang) * SPIN
+      if (Math.abs(ang) < 0.2 && n.mode === 'turning') setMode(n, 'driving')
+    } else {
+      turn = THREE.MathUtils.clamp(ang, -TURN * dt, TURN * dt) * Math.min(1, Math.abs(n.speed) / 0.6 + 0.25)
+      want *= THREE.MathUtils.clamp(1 - Math.abs(ang) / 1.4, 0.25, 1)
+    }
+  }
+  if (spin) {
+    turn = spin * dt
+    want = 0
+    n.spinDir = Math.sign(spin)
+  }
+  n.fwd.applyAxisAngle(n.up, turn)
+  n.yawRate = turn / Math.max(dt, 1e-4)
+  // The corner wheels: angled in to turn on the spot, else Ackermann from the turn rate and speed.
+  n.pivot += ((spin ? 1 : 0) - n.pivot) * Math.min(1, dt * 3)
+  const v = Math.abs(n.speed)
+  const ack = v > 0.15 ? Math.atan((n.yawRate * Z_F) / Math.max(v, 0.3)) : 0
+  n.steer += (THREE.MathUtils.clamp(ack, -0.6, 0.6) - n.steer) * Math.min(1, dt * 4)
+
+  // ── Move: accelerate toward the wanted speed, roll along the ground ──
+  const a = Math.abs(want) > Math.abs(n.speed) && Math.sign(want) === Math.sign(n.speed || want) ? ACCEL : BRAKE
+  n.speed += THREE.MathUtils.clamp(want - n.speed, -a * dt, a * dt)
+  if (Math.abs(n.speed) > 1e-4) {
+    n.pos.addScaledVector(n.fwd, n.speed * dt)
+    groundPoint(n.pos, n.pos)
+    n.up.copy(n.pos).sub(CENTRE).normalize()
+    n.fwd.addScaledVector(n.up, -n.fwd.dot(n.up)).normalize()
+  }
+  // Wheels roll with the speed (turning on the spot, the rig rolls each wheel with the turn itself).
+  n.wheel += (n.speed * dt) / (0.061 * S)
+  return n
+}
+
+/** The rear corner wheels' Ackermann angle, from the front's (the turn centre on the middle axle). */
+export const rearSteer = (front: number) => -Math.atan((Math.tan(front) * -Z_R) / Z_F)

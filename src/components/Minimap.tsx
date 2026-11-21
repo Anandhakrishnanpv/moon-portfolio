@@ -4,7 +4,8 @@ import { STATION_POS } from '../experience/stations/stationPlace'
 import { useWaypoint } from '../systems/interaction/waypoint'
 import { currentTarget, useCustomWaypoint } from '../systems/route/target'
 import * as THREE from 'three'
-import { npc } from '../systems/npc/npcDriver'
+import { TWIN_NPCS } from '../systems/npc/twins'
+import { TWINS, type Who } from '../content/twins'
 import { useInteraction } from '../systems/interaction/interaction'
 import { formatDistance, view } from '../systems/interaction/view'
 import { arcDistance } from '../experience/world/planet'
@@ -127,27 +128,28 @@ export function Minimap() {
         g.arc(x, y, 3.6 * dpr, 0, Math.PI * 2)
         g.fill()
       })
-      // The other rover (systems/npc/npcDriver.ts): a small earthlight arrowhead the way it faces.
-      if (npc.ready) {
+      // The twins (systems/npc/twins.ts): small arrowheads the way they face, each in its own colour.
+      for (const who of ['percy', 'opti'] as Who[]) {
+        const npc = TWIN_NPCS[who]
+        if (!npc.ready) continue
         const [x, y] = localP(npc.pos)
-        if (Math.hypot(x, y) < R - 6 * dpr) {
-          const fx = npc.fwd.dot(view.frame.east),
-            fy = npc.fwd.dot(view.frame.south)
-          g.save()
-          g.translate(x, y)
-          g.rotate(Math.atan2(fx, -fy))
-          g.fillStyle = '#9cc2ff'
-          g.strokeStyle = 'rgba(6, 7, 10, 0.7)'
-          g.lineWidth = 1.2 * dpr
-          g.beginPath()
-          g.moveTo(0, -5.5 * dpr)
-          g.lineTo(4 * dpr, 4.5 * dpr)
-          g.lineTo(-4 * dpr, 4.5 * dpr)
-          g.closePath()
-          g.fill()
-          g.stroke()
-          g.restore()
-        }
+        if (Math.hypot(x, y) > R - 6 * dpr) continue
+        const fx = npc.fwd.dot(view.frame.east),
+          fy = npc.fwd.dot(view.frame.south)
+        g.save()
+        g.translate(x, y)
+        g.rotate(Math.atan2(fx, -fy))
+        g.fillStyle = TWINS[who].dot
+        g.strokeStyle = 'rgba(6, 7, 10, 0.75)'
+        g.lineWidth = 1.2 * dpr
+        g.beginPath()
+        g.moveTo(0, -5.5 * dpr)
+        g.lineTo(4 * dpr, 4.5 * dpr)
+        g.lineTo(-4 * dpr, 4.5 * dpr)
+        g.closePath()
+        g.fill()
+        g.stroke()
+        g.restore()
       }
       if (tgt) {
         let [x, y] = localP(tgt.pos)

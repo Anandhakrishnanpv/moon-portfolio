@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { createKestrel } from './kestrel'
 import * as THREE from 'three'
 import { CENTRE, chartPoint, frameAt, PLANET_R } from './planet'
 import { skyFrame } from './skyFrame'
@@ -9,7 +10,7 @@ import type { RoverPose } from '../rover/RoverVehicle'
 /**
  * Life on and over the little moon, so the world doesn't sit still. The horizon is only 30–60 m away from
  * the driving camera (the moon is 1.2 km round), so what's happening is overhead and close by:
- *  - shuttles: two ~10 m ships circling the moon 38–50 m up on their own orbits, engine glowing, red and
+ *  - Kestrels (the owner's starship, world/kestrel.ts): two circling the moon 40–54 m up on their own orbits, engine glowing, red and
  *    green navigation lights and a white strobe blinking — they pass over every minute or so;
  *  - launches: every ~45 s a rocket lifts off from a pad 110–160 m away, ahead of the camera, its flame flickering, rising
  *    over the horizon and pitching over, leaving an exhaust trail that hangs and fades;
@@ -33,58 +34,34 @@ export function Life({ player }: { player: React.RefObject<RoverPose> }) {
 const tmp = new THREE.Vector3()
 const tmp2 = new THREE.Vector3()
 
-// ── Shuttles ──────────────────────────────────────────────────────────────────────────────────────────────
-function shuttleMesh() {
+// ── Kestrels ──────────────────────────────────────────────────────────────────────────────────────────────
+// The owner's starship (world/kestrel.ts, from space_xp) as the traffic overhead: two of them on their own
+// orbits round the little moon, 38–50 m up, main engine burning a faint blue bell, turbines spinning,
+// strobe and wing-tip lights.
+const KESTREL_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 1).normalize(), Math.PI) // (model: nose +y, up +z)
+function kestrelShip() {
+  const k = createKestrel()
   const g = new THREE.Group()
-  const hull = new THREE.MeshStandardMaterial({ color: '#c9ccd2', metalness: 0.7, roughness: 0.35 })
-  const dark = new THREE.MeshStandardMaterial({ color: '#2b2e34', metalness: 0.5, roughness: 0.5 })
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 2.4, 4, 12).rotateZ(Math.PI / 2), hull)
-  const wing = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 3.6), dark)
-  wing.position.set(-0.3, -0.1, 0)
-  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.08), dark)
-  fin.position.set(-1.2, 0.55, 0)
-  g.add(body, wing, fin)
-  const glow = (color: string, size: number) => {
-    const m = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: glowTexture(),
-        color: new THREE.Color(color),
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        toneMapped: false,
-        fog: false,
-      }),
-    )
-    m.scale.setScalar(size)
-    return m
-  }
-  const engine = glow('#8fc8ff', 2.6)
-  engine.position.set(-1.9, 0, 0)
-  const red = glow('#ff3b30', 1.1)
-  red.position.set(-0.3, -0.1, -1.85)
-  const green = glow('#38ff6a', 1.1)
-  green.position.set(-0.3, -0.1, 1.85)
-  const strobe = glow('#ffffff', 1.6)
-  strobe.position.set(-1.2, 1.05, 0)
-  g.add(engine, red, green, strobe)
-  g.scale.setScalar(2.4) // (a ~10 m ship: read as a ship, not a dot, 40 m up)
-  return { g, engine, red, green, strobe }
+  k.group.quaternion.copy(KESTREL_TURN)
+  k.group.scale.setScalar(0.85) // (~16 m long)
+  g.add(k.group)
+  return { g, k }
 }
 
 function Shuttles() {
   const ships = useMemo(
     () =>
       [
-        { n: new THREE.Vector3(0.3, 0.2, 1).normalize(), h: 38, speed: 24, phase: 0 },
-        { n: new THREE.Vector3(-0.8, 0.35, 0.4).normalize(), h: 50, speed: -20, phase: 2.4 },
+        { n: new THREE.Vector3(0.3, 0.2, 1).normalize(), h: 40, speed: 22, phase: 0, thrust: 0.35 },
+        { n: new THREE.Vector3(-0.8, 0.35, 0.4).normalize(), h: 54, speed: -18, phase: 2.4, thrust: 0.25 },
       ].map((o) => {
         const a = new THREE.Vector3(0, 1, 0).cross(o.n).normalize()
         const b = new THREE.Vector3().crossVectors(o.n, a)
-        return { ...o, a, b, ...shuttleMesh() }
+        return { ...o, a, b, ...kestrelShip() }
       }),
     [],
   )
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
     if (import.meta.env.DEV) Object.assign(window, { __ships: ships.map((s) => s.g) }) // (QA: scripts/qa/life.js)
     for (const s of ships) {
@@ -92,18 +69,12 @@ function Shuttles() {
       const th = s.phase + (s.speed / r) * t
       const pos = tmp.copy(s.a).multiplyScalar(Math.cos(th)).addScaledVector(s.b, Math.sin(th))
       s.g.position.copy(pos).multiplyScalar(r).add(CENTRE)
-      // Facing along its path, belly to the ground.
+      // Facing along its path, belly to the ground, banked a touch into the curve of its orbit.
       const fwd = tmp2.copy(s.a).multiplyScalar(-Math.sin(th)).addScaledVector(s.b, Math.cos(th)).multiplyScalar(Math.sign(s.speed))
       s.g.up.copy(pos)
       s.g.lookAt(s.g.position.x + fwd.x, s.g.position.y + fwd.y, s.g.position.z + fwd.z)
-      s.g.rotateY(-Math.PI / 2) // (the model's nose is +x)
-      // Lights: red/green steady with a slow pulse, the strobe a double flash every 1.5 s, the engine flickering.
-      const k = t + s.phase
-      s.strobe.visible = k % 1.5 < 0.06 || (k % 1.5 > 0.18 && k % 1.5 < 0.24)
-      const pulse = 0.85 + 0.15 * Math.sin(k * 3)
-      s.red.scale.setScalar(1.1 * pulse)
-      s.green.scale.setScalar(1.1 * pulse)
-      s.engine.scale.setScalar(2.4 + 0.4 * Math.sin(k * 31) * Math.sin(k * 17))
+      s.g.rotateZ(Math.sin(t * 0.21 + s.phase) * 0.12)
+      s.k.update(Math.min(dt, 0.1), t + s.phase, s.thrust * (0.85 + 0.15 * Math.sin(t * 0.7 + s.phase)))
     }
   })
   return (

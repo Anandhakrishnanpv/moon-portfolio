@@ -619,6 +619,24 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   Tests `tests/npc.test.ts` (routine, yielding, 15 min clear of every obstacle by ≥ 3 m). Frame rate as
   before (production play-test A/B).
 
+- **The twins, and KESTREL** (2026-11-22): the NPC rover becomes two brothers with a story
+  (`content/twins.ts`, `systems/npc/twins.ts`): Percy (white, the careful elder surveyor) and Opti (orange,
+  the restless younger scout). Their routes cross and they meet — drive up, stop nose to nose, look at each
+  other and talk over the radio (captions in earshot: `components/RadioCaptions.tsx`); Opti spins for joy,
+  breaks off to visit his brother, shows off a turn on the spot for the player or tags along behind them;
+  Percy stops, turns his mast to the player and says a polite word; asides at survey sites and while
+  yielding. The rig is rebuilt (`experience/npc/NpcRover.tsx`): the model's wheels and suspension were
+  lopsided (the middle pair 30 cm apart along the rover, the rear 16 cm) and rigid, so they're replaced by
+  a symmetric, articulated rocker-bogie built in code — titanium tubes, a rocker per side on the body's
+  pivot carrying the front wheel and the bogie, the bogie carrying the middle and rear wheels — set each
+  frame from the ground under all six wheels; the four corner wheels steer on their actuators (Ackermann
+  from the turn rate, turning about the middle axle) and angle in to turn on the spot; every wheel rolls
+  with its own ground speed. The mast head pans and tilts like a damped servo toward what the rover looks
+  at (the route ahead, glances aside, the site's panorama, the rock, the player, its brother); the arm
+  unstows slowly about its shoulder to lower the turret to the rock. Driver (`npcDriver.ts`) now per rover,
+  with turning on the spot and story overrides. KESTREL, the owner's starship from space_xp, replaces the
+  two generic shuttles overhead (`world/kestrel.ts`). Tests `tests/npc.test.ts`, `tests/twins.test.ts`.
+
 ## Open
 
 

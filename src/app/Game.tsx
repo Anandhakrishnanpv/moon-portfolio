@@ -31,6 +31,7 @@ import { watchContext } from './fallbackState'
 import { useWorld } from '../stores/world'
 import { TouchControls } from '../components/TouchControls'
 import { Tour } from '../components/Tour'
+import { RadioCaptions } from '../components/RadioCaptions'
 import { ModeEffects, SiteHeader } from '../components/SiteChrome'
 import { useTour } from '../systems/tour/tour'
 
@@ -130,6 +131,7 @@ export default function Game() {
         <RadioToast />
         <MissionDirector />
         <MissionBanner />
+        <RadioCaptions />
         <InteractionPrompt />
         <StationPanel />
       </div>

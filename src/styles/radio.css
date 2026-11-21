@@ -1,0 +1,52 @@
+/* The twins' radio captions (components/RadioCaptions.tsx). */
+.twin-radio {
+  position: fixed;
+  left: 50%;
+  bottom: max(150px, calc(env(safe-area-inset-bottom) + 130px));
+  z-index: 6;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: min(640px, 86vw);
+  margin: 0;
+  translate: -50% 0;
+  text-align: center;
+  pointer-events: none;
+  color: var(--ink);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8), 0 0 18px rgb(0 0 0 / 0.6);
+  animation: radio-in 0.5s var(--ease-out) both;
+}
+@keyframes radio-in {
+  from {
+    opacity: 0;
+    translate: -50% 10px;
+  }
+}
+.twin-radio__who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 10.5px/1 var(--f-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgb(239 233 223 / 0.8);
+}
+.twin-radio__who i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+}
+.twin-radio__text {
+  font: 450 clamp(16px, 1.5vw, 20px) / 1.35 var(--f-sans);
+  letter-spacing: -0.01em;
+}
+body.is-holo .twin-radio,
+body.is-cinematic .twin-radio {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .twin-radio {
+    animation: none;
+  }
+}
