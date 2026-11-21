@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { speedFx } from '../experience/camera/speedFx'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { timed } from '../utils/perfMarks'
@@ -52,6 +53,7 @@ uniform float uGrade; // 0 off, 1 on
 uniform float uTime, uAspect;
 uniform vec2 uSun; // the Sun on screen (0…1)
 uniform float uFlare; // the flare's strength now (0: the Sun off screen or hidden)
+uniform float uBlur; // speed: radial motion blur and colour fringe toward the edges (camera/speedFx.ts)
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // A soft disc (a flare ghost) of radius r at c, in aspect-corrected screen space.
@@ -113,6 +115,20 @@ void main() {
     vec3 wgt = amp * (-1.0 / mix(8.0, 5.0, uSharp));
     c = max((c + (n + s + e + w) * wgt) / (1.0 + 4.0 * wgt), 0.0);
   }
+  // Speed: the picture streaks outward from just above the middle (where the rover is heading), more
+  // toward the edges, the middle left sharp — and a faint colour fringe out there, as a lens at speed.
+  if (uBlur > 0.01) {
+    vec2 d = vUv - vec2(0.5, 0.54);
+    float edge = smoothstep(0.12, 0.62, length(d * vec2(uAspect, 1.0)));
+    vec2 st = d * uScale * 0.06 * uBlur * edge;
+    vec3 acc = c;
+    for (int i = 1; i <= 7; i++) acc += tap(uv - st * (float(i) / 7.0));
+    c = acc / 8.0;
+    // (a hint only: stronger, thin bright lines — a station's beam — split into coloured stripes)
+    vec2 ca = d * uScale * 0.0016 * uBlur * edge;
+    c.r = mix(c.r, tap(uv + ca).r, 0.35);
+    c.b = mix(c.b, tap(uv - ca).b, 0.35);
+  }
   if (uGrade > 0.5) c += flare(vUv);
   vec3 o = srgb(aces(c));
   if (uGrade > 0.5) o = grade(o, vUv);
@@ -134,6 +150,7 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
         uAspect: { value: 1 },
         uSun: { value: new THREE.Vector2(-1, -1) },
         uFlare: { value: 0 },
+        uBlur: { value: 0 },
       },
       vertexShader: BLIT_VS,
       fragmentShader: BLIT_FS,
@@ -255,6 +272,7 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
     const fl = flareAt(camera, rawDt)
     u.uSun.value.copy(fl.at)
     u.uFlare.value = fl.strength
+    u.uBlur.value = flag('nograde') ? 0 : speedFx.amount
     const tb = gpuBegin(ctx, 'blit')
     gl.render(blit.scene, blit.cam)
     gpuEnd(tb)

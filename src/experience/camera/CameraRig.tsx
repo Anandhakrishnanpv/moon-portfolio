@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { speedFx } from './speedFx'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { revealProgress } from '../reveal/reveal'
@@ -60,6 +61,9 @@ const FOOT_DIST = 4.2,
 export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
   const { camera, gl } = useThree()
   const state = useRef({
+    fast: 0, // the speed effects' smoothed strength (0…1)
+    ride: { last: new THREE.Vector3(), vUp: 0, off: 0, vel: 0, trauma: 0, t: 0, heading: 0, roll: 0, primed: false },
+
     placed: false,
     yaw: 0,
     pitch: PITCH,
@@ -270,15 +274,20 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     // Autodrive: the side-on view of a hill-climb game — the rover crossing the screen left to right.
     s.side += ((useAutodrive.getState().on && !aiming ? 1 : 0) - s.side) * (1 - Math.exp(-dt * 2.5))
 
+    // Speed: from cruising (~4 m/s) to turbo top speed the view widens, the camera eases back and the
+    // picture streaks at the edges (speedFx → RenderPipeline), as racing games make speed felt.
+    const fast = foot || aiming || s.side > 0.5 ? 0 : THREE.MathUtils.clamp((Math.abs(p.speed) - 4) / 6, 0, 1)
+    s.fast += (fast - s.fast) * (1 - Math.exp(-dt * 2.5))
+    speedFx.amount = s.fast * s.fast
     // Where the orbit puts the camera.
-    const fov = aiming ? 48 : 62
+    const fov = aiming ? 48 : 62 + 11 * s.fast
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 10))
       cam.updateProjectionMatrix()
     }
     let yaw = s.yaw,
       pitch = s.pitch,
-      dist = aiming ? 4.6 : s.dist
+      dist = aiming ? 4.6 : s.dist * (1 + 0.14 * s.fast)
     let lead = 2.5 // m ahead of the rover the camera aims (to see the ground coming)
     if (s.side > 0.001) {
       const sideYaw = p.heading + Math.PI / 2
@@ -338,8 +347,37 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       return
     }
     camera.position.lerp(v.want, aiming ? 1 : 1 - Math.exp(-dt * 12))
+    // Riding feel: the camera rides on a spring, so the rover's bumps reach it a moment late — a jolt up
+    // over a rock, a dip as it lands, settling after — and hard knocks (a landing, a rock struck) shake it
+    // briefly; a fine judder grows with speed over the ground; and the horizon leans a little into turns.
+    const ride = s.ride
+    const vUp = dt > 0 ? v.a.copy(p.position).sub(ride.last).dot(f.up) / dt : 0
+    const acc = dt > 0 ? (vUp - ride.vUp) / dt : 0
+    ride.last.copy(p.position)
+    ride.vUp = vUp
+    if (ride.primed && !foot) {
+      const kick = THREE.MathUtils.clamp(acc, -40, 40)
+      ride.vel += (-90 * ride.off - 11 * ride.vel - kick * 0.05) * dt
+      ride.off = THREE.MathUtils.clamp(ride.off + ride.vel * dt, -0.22, 0.22)
+      if (Math.abs(acc) > 14) ride.trauma = Math.min(1, ride.trauma + Math.abs(acc) * 0.012)
+    } else ride.off = ride.vel = 0
+    if (!ride.primed) ride.vUp = 0 // (the first frame has no previous position to measure from)
+    ride.primed = true
+    ride.trauma = Math.max(0, ride.trauma - dt * 1.8)
+    ride.t += dt
+    const judder = foot ? 0 : 0.006 * Math.min(1, Math.abs(p.speed) / 6) + 0.05 * ride.trauma * ride.trauma
+    const n = (a: number, b: number) => Math.sin(ride.t * a) * 0.6 + Math.sin(ride.t * b + 1.3) * 0.4
+    v.b.crossVectors(v.dir, f.up).normalize()
+    camera.position.addScaledVector(f.up, ride.off + judder * n(37, 59)).addScaledVector(v.b, judder * n(29, 47) * 0.7)
     keepOut(camera.position)
     keepAbove(camera.position, 0.4)
+    // The lean: with the turn rate (heading change) times speed — sideways acceleration — up to ~2°.
+    const turn = dt > 0 ? Math.atan2(Math.sin(p.heading - ride.heading), Math.cos(p.heading - ride.heading)) / dt : 0
+    ride.heading = p.heading
+    const lean = foot ? 0 : THREE.MathUtils.clamp(turn * p.speed * 0.006, -0.035, 0.035)
+    ride.roll += (lean - ride.roll) * (1 - Math.exp(-dt * 4))
+    v.dir.copy(s.target).sub(camera.position).normalize()
+    cam.up.copy(f.up).applyAxisAngle(v.dir, ride.roll)
     look(s.target.lerp(v.aim, 1 - Math.exp(-dt * 14)))
   })
   return null

@@ -10,9 +10,9 @@ import { dirOf } from '../world/planet'
 import { skyFrame } from '../world/skyFrame'
 
 // A light, standard kick-up (the user asked for less): a thin fan off each wheel, more when slipping.
-const RATE = 16 // grains per second per wheel, per m/s of speed (at the high preset)
-const PLUME_RATE = 9 // rooster-tail sprites per second per wheel, per m/s
-const CLOUD_RATE = 1.4 // dust-cloud puffs per second per wheel, per m/s
+const RATE = 8 // grains per second per wheel, per m/s of speed (at the high preset)
+const PLUME_RATE = 4.5 // rooster-tail sprites per second per wheel, per m/s
+const CLOUD_RATE = 0.8 // dust-cloud puffs per second per wheel, per m/s
 const deg = THREE.MathUtils.degToRad
 
 /**

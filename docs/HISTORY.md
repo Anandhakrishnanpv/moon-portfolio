@@ -478,6 +478,21 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   exactly per pixel (`terrainMaterial.ts` craterCell), steep thin walls eased. Shadow edges softened
   (PCFSoftShadowMap: plain PCF showed stair-step teeth). GPU while driving 6.4 -> 6.7 ms median.
 
+- Handling at speed (tests/handling.test.ts, keyboard steering): stability control in `vehicle.ts` —
+  yaw rate held to what the steering asks (capped by grip), sideslip bled off, from ~3 m/s with wheels
+  down; the counter-steer assist now adds to the driver's steering instead of taking it over; steering
+  speed eases with speed and recentres quickly. Rocky turbo slalom max sideslip 25.8 -> 13.9 deg, lane
+  change max slip 14.5 -> 6.7 deg, yaw settles in 0.5 s. Middle wheels steer by the turn's geometry at
+  every speed (they joined only past 6 m/s before). Crest-jump test spot re-found ([-68, 220]); the
+  boulder test now checks it's stopped or turned aside (with middle steering it slides round).
+- The guide starts at once: the lander's station (where the game begins) counts as reached.
+- Dust halved (puff rate and density, grains, streaks).
+- Speed and ride feel (`camera/CameraRig.tsx`, `camera/speedFx.ts`, RenderPipeline): from ~4 m/s to
+  turbo the view widens (62 -> 73 deg), the camera eases back, the picture streaks radially toward the
+  edges with a hint of colour fringe; the camera rides on a spring (bumps reach it a moment late, landings
+  dip it), hard knocks shake it, a fine judder grows with speed, the horizon leans into turns. Play-test:
+  turbo 114 fps, slalom 113.
+
 ## Open
 
 

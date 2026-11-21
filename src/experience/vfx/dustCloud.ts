@@ -171,7 +171,7 @@ void main() {
   vec3 col = regolith * (0.16 + 1.05 * lit) + vec3(1.0, 0.95, 0.85) * fwd * 0.9 * density;
   // Thicker in the middle, broken at the edge, faded to nothing at the ground it rose from.
   float ground = smoothstep(-0.15, 0.45, vAbove);
-  gl_FragColor = vec4(col, density * vAlpha * ground * 0.72);
+  gl_FragColor = vec4(col, density * vAlpha * ground * 0.6); // (halved overall with the rates: the owner, 2026-11-21)
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
