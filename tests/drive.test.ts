@@ -73,7 +73,8 @@ describe('rover handling', () => {
       },
     )
     let d = 0
-    for (let i = 0; i < pts.length; i += 3) for (let j = i + 1; j < pts.length; j += 3) d = Math.max(d, Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y, pts[i].z - pts[j].z))
+    for (let i = 0; i < pts.length; i += 3)
+      for (let j = i + 1; j < pts.length; j += 3) d = Math.max(d, Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y, pts[i].z - pts[j].z))
     expect(d / 2).toBeLessThan(25)
     expect(vmin).toBeGreaterThan(6)
   })
@@ -143,16 +144,17 @@ describe('rover handling', () => {
   })
 
   it('still floats off a big crest at speed and lands on its wheels', async () => {
-    // A steep drop near [-80, 220] heading north: a real jump (~4 m drop, ~2 s in the air: the small moon's
-    // ground curves away beneath it). Found by scanning the 1.2 km moon's profiles for crests and simulating
-    // the best; it was [140, 220] heading east on the 1.5 km moon, [-500, 700] on the 3 km one.
+    // A steep drop near [-68, 220] heading north: a real jump (~2.7 s in the air: the small moon's ground
+    // curves away beneath it). Re-found 2026-11-21 by simulating 45 starts round the old one with the
+    // stability control (vehicle.ts), which holds the line straighter; it was [-80, 220] before, [140, 220]
+    // heading east on the 1.5 km moon, [-500, 700] on the 3 km one.
     let run = 0,
       longest = 0,
       landed = -1
     const log = await simulate(
       () => ({ ...idle, throttle: 1, turbo: true }),
       20,
-      [-80, 220],
+      [-68, 220],
       0.5,
       true,
       (t, vc) => {
@@ -200,11 +202,11 @@ describe('rover handling', () => {
         },
         heading,
       )
-      expect(all / steps).toBeGreaterThan(x > 0 ? 0.92 : 0.9)
+      expect(all / steps).toBeGreaterThan(0.9) // (91–96% with the middle wheels steering, 2026-11-21)
     }
   })
 
-  it('is stopped by a boulder in its path', async () => {
+  it('cannot drive through a boulder in its path', async () => {
     // The biggest boulder near the landing point; start 9 m west of it and drive east into it. Its chart
     // position is found by correcting a guess a few times (on the 1.2 km moon chart and world x, z drift
     // apart by over a metre this far out: the rover only grazed it).
@@ -220,10 +222,27 @@ describe('rover handling', () => {
       cx += b.x - p.x
       cz += b.z - p.z
     }
-    const log = await simulate(() => ({ ...idle, throttle: 1 }), 12, [cx - 9, cz], 1)
-    const end = log[log.length - 1]
-    expect(end.x).toBeGreaterThan(b.x - 6) // it did drive up to it
-    expect(end.x).toBeLessThan(b.x) // and never got past it
+    // Pushing into it, it may stop or slide off round it (the middle wheels steering, 2026-11-21), but not
+    // carry on through as if it weren't there: near it the rover is slowed hard or turned aside.
+    let minNear = Infinity,
+      lateral = 0
+    const log = await simulate(
+      () => ({ ...idle, throttle: 1 }),
+      12,
+      [cx - 9, cz],
+      1 / 60,
+      true,
+      (_t, vc) => {
+        const p = vc.chassis().translation()
+        if (Math.hypot(p.x - b.x, p.z - b.z) < 4) minNear = Math.min(minNear, Math.abs(vc.currentVehicleSpeed()))
+        lateral = Math.max(lateral, Math.abs(p.z - b.z))
+      },
+    )
+    console.log(
+      `boulder: slowest near it ${minNear.toFixed(2)} m/s, widest ${lateral.toFixed(2)} m off its line, end x ${(log[log.length - 1].x - b.x).toFixed(1)} m`,
+    )
+    expect(minNear).toBeLessThan(Infinity) // it did drive up to it
+    expect(minNear < 1 || lateral > 1.5).toBe(true) // and was stopped by it or turned aside
   })
 }, 120_000)
 

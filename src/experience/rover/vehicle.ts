@@ -116,7 +116,7 @@ export interface DriveState {
 }
 
 /** How the middle wheels steer (see drive()). */
-export const steering = { middle: 'speed' as 'fixed' | 'front' | 'ackermann' | 'speed', lockScale: 1 }
+export const steering = { middle: 'ackermann' as 'fixed' | 'front' | 'ackermann' | 'speed', lockScale: 1 }
 
 /** Applies the driver's input to the wheels for one physics step, then steps the vehicle. */
 export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelDef[], input: DriveInput, state: DriveState, dt: number) {
@@ -130,8 +130,11 @@ export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
   const grip = Math.atan((VEHICLE.wheelbase * VEHICLE.lateralGrip) / ((1 + rear) * Math.max(v * v, 1e-3)))
   // ('speed' mode: the middle wheels join in at turbo speeds — see below — and with less scrub the rover
   // holds a tighter line there, so the grip-limited lock is allowed to grow with them.)
-  const midBlend = steering.middle === 'speed' ? Math.max(0, Math.min(1, (Math.abs(v) - 6) / 2.5)) : steering.middle === 'fixed' ? 0 : 1
-  const lockScale = steering.middle === 'speed' ? 1 + 1.2 * midBlend : steering.lockScale
+  // (The middle wheels steer by the turn's geometry at every speed — 'ackermann', the default; 'speed'
+  // blended them in only at turbo, where they looked fixed in ordinary driving.)
+  const turboBlend = Math.max(0, Math.min(1, (Math.abs(v) - 6) / 2.5))
+  const midBlend = steering.middle === 'speed' ? turboBlend : steering.middle === 'fixed' ? 0 : 1
+  const lockScale = steering.middle === 'speed' || steering.middle === 'ackermann' ? 1 + 1.2 * turboBlend : steering.lockScale
   const lock = Math.min(VEHICLE.maxSteer, Math.max(0.06, grip * lockScale))
   // Counter-steer into a slide, as a driver would: steer toward where the rover is actually going when
   // its velocity swings off its heading (a landing from a hop, a turn taken too fast).
@@ -166,9 +169,15 @@ export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
     slip = Math.atan2(cx * ux + cy * uy + cz * uz, fx * gx + fy * gy + fz * gz) * Math.sign(v)
     if (v < 0) slip = Math.atan2(Math.sin(slip + Math.PI), Math.cos(slip + Math.PI))
   }
-  const assist = Math.abs(slip) > 0.08 ? Math.max(-VEHICLE.maxSteer, Math.min(VEHICLE.maxSteer, slip * 1.2)) : 0
-  const target = assist !== 0 ? assist : input.steer * lock
-  const maxStep = (assist !== 0 ? 3 : 1) * VEHICLE.steerRate * dt
+  // The assist is added to the driver's steering, never in place of it (taking the wheel away mid-slide
+  // was what made the rover feel uncontrollable at speed), and gives way as the driver steers harder.
+  const assist = Math.abs(slip) > 0.06 ? Math.max(-0.3, Math.min(0.3, slip * 0.9)) * (1 - 0.6 * Math.abs(input.steer)) : 0
+  const target = Math.max(-VEHICLE.maxSteer, Math.min(VEHICLE.maxSteer, input.steer * lock + assist))
+  // Speed-sensitive steering speed: quick at walking pace, smooth at turbo (a key tap doesn't jerk it).
+  const rate = VEHICLE.steerRate / (1 + 0.14 * Math.abs(v))
+  // (returning toward centre is always quick: letting go straightens the wheels at once)
+  const centring = Math.abs(target) < Math.abs(state.steer) && Math.sign(target - state.steer) === -Math.sign(state.steer)
+  const maxStep = (assist !== 0 || centring ? 2.4 : 1) * rate * dt
   state.steer += Math.max(-maxStep, Math.min(maxStep, target - state.steer))
 
   // Drive: push toward the speed limit and fade the force out as it's reached. Throttle against the
@@ -218,8 +227,61 @@ export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
   }
   state.rb?.step(vc, dt)
   groundForces(vc, wheels, dt)
+  stability(vc, wheels, state.steer, input.steer, (1 + rear) / VEHICLE.wheelbase, dt)
   vc.updateVehicle(dt)
   recover(vc.chassis(), state, dt)
+}
+
+/**
+ * Stability control, as a modern car's (and a racing game's) has: from ~3 m/s, with wheels on the ground,
+ *  - yaw: the rover's turn rate is pulled toward the one its steering asks for (v·tan δ·k, k = (1 + r)/L
+ *    for the rear share r), capped by what the grip can hold (a/v). Wheel straight, that's no turn at all:
+ *    the yaw wobble after a lane change dies out instead of swinging on; turned in too far, a spin is caught.
+ *  - sideslip: the sideways slide over the ground is bled off a little each step (the grip the tyres would
+ *    find), so the rover goes where it points.
+ * Both act on the chassis directly, in proportion to the share of wheels on the ground, and fade in with
+ * speed so manoeuvring at walking pace is untouched. In the air there's no correction (jumps stay free).
+ */
+export const STABILITY = { yaw: 5, slip: 1.6, on: true }
+function stability(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelDef[], steer: number, driver: number, k: number, dt: number) {
+  if (!STABILITY.on) return
+  let on = 0
+  for (let i = 0; i < wheels.length; i++) if (vc.wheelIsInContact(i)) on++
+  if (on < 2) return
+  const body = vc.chassis()
+  const v = vc.currentVehicleSpeed()
+  const fade = Math.max(0, Math.min(1, (Math.abs(v) - 2.5) / 2.5)) * (on / wheels.length)
+  if (fade <= 0) return
+  const bp = body.translation()
+  const ul = Math.hypot(bp.x, bp.y + PLANET_R, bp.z)
+  const ux = bp.x / ul,
+    uy = (bp.y + PLANET_R) / ul,
+    uz = bp.z / ul
+  const m = body.mass()
+  // Yaw.
+  const w = body.angvel()
+  const yaw = w.x * ux + w.y * uy + w.z * uz
+  const cap = (VEHICLE.lateralGrip * 1.6) / Math.max(Math.abs(v), 0.5)
+  const want = Math.max(-cap, Math.min(cap, v * Math.tan(steer) * k))
+  const inertia = (m * (3.6 * 3.6 + 1.9 * 1.9)) / 12 // about the vertical, as a 3.6 × 1.9 m slab
+  // (holding a straight line, wheel centred, the heading is held harder: bumps don't twitch it)
+  const gain = STABILITY.yaw * (Math.abs(driver) < 0.1 ? 2.2 : 1)
+  const tj = inertia * Math.min(1 / dt, gain) * (want - yaw) * fade * dt
+  body.applyTorqueImpulse({ x: ux * tj, y: uy * tj, z: uz * tj }, true)
+  // Sideslip.
+  const q = body.rotation()
+  let rx = 2 * (q.x * q.z + q.w * q.y),
+    ry = 2 * (q.y * q.z - q.w * q.x),
+    rz = 1 - 2 * (q.x * q.x + q.y * q.y) // chassis right (+z), world
+  const ru = rx * ux + ry * uy + rz * uz
+  rx -= ru * ux
+  ry -= ru * uy
+  rz -= ru * uz
+  const rl = Math.hypot(rx, ry, rz) || 1
+  const lv = body.linvel()
+  const side = (lv.x * rx + lv.y * ry + lv.z * rz) / rl
+  const sj = -m * side * Math.min(1, STABILITY.slip * fade * dt)
+  body.applyImpulse({ x: (rx / rl) * sj, y: (ry / rl) * sj, z: (rz / rl) * sj }, true)
 }
 
 /** The grip force (pressing the chassis down in proportion to the wheels on the ground) and the anti-roll bars. */

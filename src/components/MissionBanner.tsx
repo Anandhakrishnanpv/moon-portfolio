@@ -27,8 +27,11 @@ export function MissionDirector() {
     if (stage !== 'done') return
     const m = useMissions.getState()
     if (seen.current === null) {
-      // The game begins: the current mission's card (after the start station, if the rover is in it).
-      seen.current = [...reached]
+      // The game begins beside the lander's station: it counts as reached at once (quietly), so the guide,
+      // marker and objective lead on to the next one straight away (it can still be opened).
+      if (STATIONS[0].id === 'start') useWaypoint.getState().reach('start')
+      // The current mission's card.
+      seen.current = [...useWaypoint.getState().reached]
       since.current = performance.now()
       const t = setTimeout(() => {
         const next = useWaypoint.getState().next
