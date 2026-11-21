@@ -6,7 +6,7 @@
   z-index: 40;
   background: #0a0c12;
   color: #e9ecf2;
-  font-family: ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  font-family: var(--f-sans);
   animation: pmap-in 0.18s ease-out;
 }
 @keyframes pmap-in {
@@ -126,8 +126,7 @@
   border: 1px solid rgb(233 236 242 / 0.35);
   border-radius: 4px;
   font:
-    600 11px/1.4 ui-monospace,
-    monospace;
+    600 11px/1.4 var(--f-mono);
 }
 .pmap__mouse {
   opacity: 0.8;

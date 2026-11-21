@@ -30,6 +30,9 @@ import { WorldBoundary } from './fallback'
 import { watchContext } from './fallbackState'
 import { useWorld } from '../stores/world'
 import { TouchControls } from '../components/TouchControls'
+import { Tour } from '../components/Tour'
+import { FinaleCall, ModeEffects, SiteHeader } from '../components/SiteChrome'
+import { useTour } from '../systems/tour/tour'
 
 /** The performance overlay (debug only): its own chunk, never in a normal visit's download. */
 const Perf = lazy(() => import('r3f-perf').then((m) => ({ default: m.Perf })))
@@ -64,6 +67,7 @@ export default function Game() {
   const quality = useSettings((s) => s.quality)
   const worldLoad = useReveal((s) => s.worldLoad)
   const mapOpen = useMap((s) => s.open)
+  const mode = useTour((s) => s.mode)
   return (
     <>
       <AssetProgress />
@@ -108,25 +112,32 @@ export default function Game() {
           </Canvas>
         </WorldBoundary>
       )}
-      <TouchControls />
-      <Letterbox />
-      <DevDashboard />
-      <Hud />
-      <Minimap />
-      <Objective />
-      <WaypointMarker />
-      <PauseMap />
-      <CollectToast />
-      <PhotoMode />
-      <TrialHud />
-      <Garage />
-      <RewardDirector />
-      <RadioToast />
-      <MissionDirector />
-      <MissionBanner />
+      {/* The game's overlay (hidden while the portfolio page is up: styles/site.css). */}
+      <div className="game-ui">
+        <TouchControls />
+        <Letterbox />
+        <DevDashboard />
+        <Hud />
+        <Minimap />
+        <Objective />
+        <WaypointMarker />
+        <PauseMap />
+        <CollectToast />
+        <PhotoMode />
+        <TrialHud />
+        <Garage />
+        <RewardDirector />
+        <RadioToast />
+        <MissionDirector />
+        <MissionBanner />
+        <InteractionPrompt />
+        <StationPanel />
+      </div>
+      <ModeEffects />
+      {mode === 'work' && <Tour />}
+      <SiteHeader />
+      <FinaleCall />
       <MuteButton />
-      <InteractionPrompt />
-      <StationPanel />
       <Loader />
     </>
   )

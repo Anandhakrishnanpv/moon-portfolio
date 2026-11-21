@@ -553,6 +553,25 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   remaining 100–600 ms frames had no scripts: the headless screenshot capture, not the game). Still seen
   once in four runs: donuts pinned against the lander's body (throttle and full lock into a wall).
 
+- **Awwwards-style portfolio** (2026-11-22): an art direction for the whole site (`styles/global.css`
+  tokens, `styles/fonts.ts`): Instrument Serif for the name and titles, Inter Tight for text and interface,
+  JetBrains Mono for labels and numbers; warm paper white on black with one accent (signal orange); film
+  grain; motion tokens. Every stylesheet's type now goes through the tokens (Orbitron and Exo 2 removed).
+  The start page is name-first: the name in large display type over the montage, a big loading counter,
+  then two ways in — Explore the Moon (the game) and View the Work. **View the Work**
+  (`components/Tour.tsx`, `systems/tour/tour.ts`, `experience/camera/tourCamera.ts`): the portfolio as a
+  scrolling page over the live world — an opening with the name, the six sections set editorially with
+  text alternating sides, Projects as case studies (`content/work.ts`: stats, points, stack), and a closing
+  (contact large, copy e-mail, links, credits, "Take the wheel"); while a section is read the camera holds
+  on its station and mission site, framed away from the text, and scrolling on flies it there along the
+  moon's curve (progress eased along the path, never through the moon); the sky and shadows follow the
+  tour's subject so every station is in sunlight; terrain streams four chunks a frame. Site chrome
+  (`components/SiteChrome.tsx`, `SiteShell.tsx`): a header with monogram, section index and reading
+  progress, the Explore / View the work switch (in the game, top right only), a curtain wipe on every
+  switch, a custom cursor with labels (fine pointers), and "Mission complete — roll the credits" once
+  every station is visited. Phones: the page stacks (the world above, the text below). Favicon monogram,
+  share text, display fonts preloaded. QA `scripts/qa/tour.js`.
+
 ## Open
 
 

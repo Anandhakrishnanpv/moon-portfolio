@@ -8,7 +8,7 @@
 :root {
   --holo: 92 205 255; /* the hologram's light (rgb) */
   --holo-ink: #e6f7ff;
-  --holo-font: 'Exo 2', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --holo-font: var(--f-sans);
 }
 
 /* While a hologram is up, the driving HUD gives way to the showcase's own. */
@@ -164,8 +164,7 @@ body.is-holo .playhint {
   bottom: 22px;
   margin: 0;
   font:
-    500 0.72rem/1 ui-monospace,
-    monospace;
+    500 0.72rem/1 var(--f-mono);
   letter-spacing: 0.08em;
   color: rgb(var(--holo) / 0.75);
   animation: holo-fade 0.5s ease 1.4s backwards;
@@ -315,8 +314,7 @@ body.is-holo .playhint {
 .hcard__kicker {
   margin: 0 0 6px;
   font:
-    600 12px/1.2 ui-monospace,
-    monospace;
+    600 12px/1.2 var(--f-mono);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: rgb(var(--holo) / 0.8);

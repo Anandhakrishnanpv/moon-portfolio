@@ -1,14 +1,12 @@
 /**
- * The two typefaces, self-hosted (latin subset, WOFF2 with WOFF fallback; @fontsource packages): Orbitron
- * for the start page's title and button, Exo 2 for the station hologram and the portfolio page. The same
- * weights the site loaded from Google Fonts before, so the type renders exactly as it did (the start page
- * asks for Orbitron 400 and 600; the browser draws the nearest loaded weights, 500 and 700, as before).
- * No request to a third party, and they work offline.
+ * The site's three typefaces, self-hosted (latin subset, WOFF2; @fontsource packages: no third-party
+ * request, they work offline). The art direction (styles/global.css, the --f-* tokens):
+ *  - Instrument Serif — display: the name, section titles, big numbers; roman and italic for emphasis.
+ *  - Inter Tight (variable) — text and interface: body copy, the HUD, buttons.
+ *  - JetBrains Mono — labels, indices, data: section numbers, dates, coordinates, the loader's counter.
  */
-import '@fontsource/orbitron/latin-500.css'
-import '@fontsource/orbitron/latin-700.css'
-import '@fontsource/orbitron/latin-900.css'
-import '@fontsource/exo-2/latin-400.css'
-import '@fontsource/exo-2/latin-500.css'
-import '@fontsource/exo-2/latin-600.css'
-import '@fontsource/exo-2/latin-700.css'
+import '@fontsource/instrument-serif/latin-400.css'
+import '@fontsource/instrument-serif/latin-400-italic.css'
+import '@fontsource-variable/inter-tight/wght.css'
+import '@fontsource/jetbrains-mono/latin-400.css'
+import '@fontsource/jetbrains-mono/latin-500.css'

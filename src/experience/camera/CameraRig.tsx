@@ -7,6 +7,8 @@ import { useAutodrive } from '../../systems/autodrive/autopilot'
 import { mouse } from '../../systems/input/mouse'
 import { controls as input, pollGamepad } from '../../systems/input/controls'
 import { Director, useCinematic } from './cinematic'
+import { TourCamera } from './tourCamera'
+import { useTour } from '../../systems/tour/tour'
 import { headingAt, headingDir, keepAbove, newFrame } from '../world/planet'
 import { skyFrame } from '../world/skyFrame'
 import { useReveal } from '../../stores/reveal'
@@ -78,6 +80,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     frozen: false,
     holo: 0, // 0…1: how far into the station framing (a panel is open)
     holoT: 0, // s the framing has been held (its slow drift)
+    inTour: false, // "View the Work" has the camera (systems/tour/tour.ts)
   })
   const v = useMemo(
     () => ({
@@ -94,6 +97,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     [],
   )
   const director = useMemo(() => new Director(), [])
+  const tour = useMemo(() => new TourCamera(), [])
 
   // R (or View on a gamepad): the cinematic camera on and off.
   useEffect(
@@ -178,6 +182,25 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     if (s.frozen) {
       camera.lookAt(s.target)
       return
+    }
+    // "View the Work": the tour camera flies the page's path (tourCamera.ts); back in the game, the orbit
+    // picks up behind the rover (the switch is covered by the page's curtain).
+    if (useTour.getState().mode === 'work') {
+      if (!s.inTour) {
+        tour.reset(cam, s.target)
+        s.inTour = true
+      }
+      tour.update(cam, useTour.getState().progress, innerWidth < 820 ? 'stack' : 'side', dt)
+      s.target.copy(tour.target)
+      return
+    }
+    if (s.inTour) {
+      s.inTour = false
+      tour.stop()
+      s.yaw = p.heading
+      s.pitch = PITCH
+      s.dist = DIST
+      s.idle = 99
     }
 
     if (!s.placed) {

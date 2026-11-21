@@ -16,10 +16,7 @@
   background: #07121f;
   color: #e6f7ff;
   font:
-    600 14px/1 'Exo 2',
-    ui-sans-serif,
-    system-ui,
-    sans-serif;
+    600 14px/1 var(--f-sans);
   text-decoration: none;
   transition: top 0.2s ease;
 }
@@ -40,10 +37,7 @@
     #05070b;
   color: var(--ink, #e9ecf2);
   font:
-    400 16px/1.6 ui-sans-serif,
-    system-ui,
-    'Segoe UI',
-    sans-serif;
+    400 16px/1.6 var(--f-sans);
 }
 .pf > * {
   max-width: 760px;
@@ -73,8 +67,7 @@ html:not(.js) .pf__back {
 .pf__kicker {
   margin: 0 0 10px;
   font:
-    600 12px/1.2 ui-monospace,
-    monospace;
+    600 12px/1.2 var(--f-mono);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: rgb(92 205 255 / 0.85);
@@ -82,19 +75,13 @@ html:not(.js) .pf__back {
 .pf__name {
   margin: 0;
   font:
-    600 clamp(30px, 6vw, 46px) / 1.1 'Exo 2',
-    ui-sans-serif,
-    system-ui,
-    sans-serif;
+    600 clamp(30px, 6vw, 46px) / 1.1 var(--f-sans);
   color: #f2fbff;
 }
 .pf__role {
   margin: 8px 0 18px;
   font:
-    500 20px/1.3 'Exo 2',
-    ui-sans-serif,
-    system-ui,
-    sans-serif;
+    500 20px/1.3 var(--f-sans);
   color: #a9e8ff;
 }
 .pf__nav {
@@ -109,10 +96,7 @@ html:not(.js) .pf__back {
   border-radius: 4px;
   color: #d6eefa;
   font:
-    500 14px/1 'Exo 2',
-    ui-sans-serif,
-    system-ui,
-    sans-serif;
+    500 14px/1 var(--f-sans);
   text-decoration: none;
 }
 .pf__nav a:hover,
@@ -134,10 +118,7 @@ html:not(.js) .pf__back {
 .pf__section h2 {
   margin: 0 0 12px;
   font:
-    600 26px/1.2 'Exo 2',
-    ui-sans-serif,
-    system-ui,
-    sans-serif;
+    600 26px/1.2 var(--f-sans);
   color: #f2fbff;
 }
 .pf .pf__body {
@@ -171,7 +152,5 @@ html:not(.js) .pf__back {
   background: #1a1408;
   color: #ffe2a8;
   font:
-    500 14px/1.4 ui-sans-serif,
-    system-ui,
-    sans-serif;
+    500 14px/1.4 var(--f-sans);
 }

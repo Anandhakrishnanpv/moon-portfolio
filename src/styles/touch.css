@@ -58,8 +58,7 @@
   bottom: 58px;
   margin: 0;
   font:
-    500 0.75rem/1.4 ui-monospace,
-    monospace;
+    500 0.75rem/1.4 var(--f-mono);
   letter-spacing: 0.04em;
   color: var(--dim);
   pointer-events: none;
@@ -82,8 +81,7 @@
   background: rgb(10 14 22 / 0.55);
   color: var(--ink);
   font:
-    600 0.8rem/1 ui-monospace,
-    monospace;
+    600 0.8rem/1 var(--f-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   touch-action: none;
@@ -99,7 +97,7 @@
   color: #bfefff;
   text-transform: none;
   letter-spacing: 0;
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--f-sans);
 }
 
 /* The HUD on touch: keyboard hints and the key prompt give way to the touch controls; the speed sits at

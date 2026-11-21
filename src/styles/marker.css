@@ -52,10 +52,7 @@
   flex-direction: column;
   align-items: center;
   font:
-    700 12px/1.2 ui-sans-serif,
-    system-ui,
-    'Segoe UI',
-    sans-serif;
+    700 12px/1.2 var(--f-sans);
   letter-spacing: 0.04em;
   color: #fff;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);

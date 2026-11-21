@@ -3,6 +3,8 @@ import { useReveal } from '../stores/reveal'
 import { useWorld } from '../stores/world'
 import { useMusic } from '../systems/audio/music'
 import { useDevice } from '../systems/input/device'
+import { useTour, type Mode } from '../systems/tour/tour'
+import { OWNER } from '../content/work'
 import '../styles/start.css'
 
 /**
@@ -13,8 +15,11 @@ import '../styles/start.css'
  *      panning across a crop — the rover, Earth, the sunrise over the limb, the plain — and cutting to the
  *      next every few seconds, with a poster grade, halftone and grain; the title block bottom left; bottom
  *      right a spinner, what's loading and how far, and gameplay tips in turn;
- *   3. ready — once the world is in: "Press Enter" (A on a controller, "Tap to start" on touch);
- *   4. launch — a whoosh and a cut to black, and the game's own opening takes over.
+ *   3. ready — once the world is in, the two ways in: Explore the Moon (Enter, or A on a controller) and
+ *      View the Work (the portfolio as a page over the world: components/Tour.tsx);
+ *   4. launch — a whoosh and a cut to black, and the game's own opening (or the page) takes over.
+ * Name first: the owner's name in large display type over the montage from the first second, a counter
+ * of how far the world has loaded at the foot.
  * The montage and spinner are pure CSS animation: they keep moving while loading keeps the main thread
  * busy. Enter, a key or a tap during the card skips it.
  */
@@ -97,9 +102,11 @@ export function StartScreen() {
     return () => clearInterval(id)
   }, [gone])
 
-  const launch = () => {
+  const launch = (mode: Mode = 'explore') => {
     if (launched.current) return
     launched.current = true
+    useTour.getState().setMode(mode)
+    if (mode === 'work') useTour.getState().goTo(0)
     setPhase('launch')
     start()
     if (!useMusic.getState().muted) whoosh()
@@ -145,7 +152,7 @@ export function StartScreen() {
   const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
   const prompt = device === 'gamepad' ? 'A' : device === 'touch' || (coarse && device === 'keyboard') ? null : 'Enter'
   return (
-    <div className={`start is-${phase}`} role="dialog" aria-label="MOON_POTO" onPointerDown={phase === 'card' || phase === 'ready' ? advance : undefined}>
+    <div className={`start is-${phase}`} role="dialog" aria-label={`${OWNER.name} — portfolio`} onPointerDown={phase === 'card' ? advance : undefined}>
       {/* The montage. */}
       <div className="start__montage" aria-hidden>
         {PANELS.map((layers, p) => (
@@ -170,47 +177,66 @@ export function StartScreen() {
         <i className="start__grain" />
       </div>
 
-      {/* The title block. */}
+      {/* The title block: the name first. */}
       <div className="start__lockup">
-        <h1 className="start__title">MOON_POTO</h1>
-        <p className="start__subtitle">Lunar exploration · Portfolio</p>
+        <p className="start__eyebrow">
+          <span>Portfolio</span>
+          <span>{OWNER.role}</span>
+          <span>2026</span>
+        </p>
+        <h1 className="start__title">
+          <span className="line">
+            <span>{OWNER.first}</span>
+          </span>
+          <span className="line">
+            <span>
+              <em>{OWNER.last}</em>
+            </span>
+          </span>
+        </h1>
+        <p className="start__subtitle">
+          <b>An interactive portfolio on a small moon.</b> Drive a lunar rover between seven stations, or read it as a page while the camera flies the tour.
+        </p>
       </div>
 
-      {/* Loading, then the prompt. */}
+      {/* The foot: loading, then the two ways in. */}
       <div className="start__corner" aria-live="polite">
+        <i className="start__bar" aria-hidden>
+          <i style={{ transform: `scaleX(${pct / 100})` }} />
+        </i>
         <p className="start__tip" key={tip}>
           <b>Tip</b> {TIPS[tip]}
         </p>
         {phase === 'ready' || phase === 'launch' ? (
-          <button type="button" className="start__press" onClick={launch} autoFocus>
-            {prompt ? (
-              <>
-                Press <kbd className={prompt === 'A' ? 'is-pad' : undefined}>{prompt}</kbd> to start
-              </>
-            ) : (
-              'Tap to start'
-            )}
-          </button>
+          <div className="start__ways">
+            <button type="button" className="start__way" onClick={() => launch('work')} data-cursor="Read">
+              <b>
+                View the work <span aria-hidden>↓</span>
+              </b>
+              <small>Scroll the portfolio · 2 min</small>
+            </button>
+            <button type="button" className="start__way is-primary" onClick={() => launch('explore')} autoFocus data-cursor="Drive">
+              <b>
+                Explore the moon {prompt && <kbd>{prompt}</kbd>}
+              </b>
+              <small>Drive the rover · {coarse ? 'touch controls' : 'keyboard or controller'}</small>
+            </button>
+          </div>
         ) : (
           <div className="start__loading">
-            <i className="start__spinner" aria-hidden />
-            <p>
-              <span className="start__label">Loading</span>
-              <span className="start__status">
-                {status} · {pct}%
-              </span>
-            </p>
+            <span className="start__count" aria-label={`${pct}% loaded`}>
+              {String(pct).padStart(3, '0')}
+              <small>%</small>
+            </span>
+            <span className="start__status">{status}</span>
           </div>
         )}
-        <i className="start__bar" aria-hidden>
-          <i style={{ transform: `scaleX(${pct / 100})` }} />
-        </i>
       </div>
 
       {/* The opening card. */}
       <div className="start__card" aria-hidden={phase !== 'card'}>
-        <i className="start__mark" />
-        <p className="start__card-title">MOON_POTO</p>
+        <i className="start__mark">{OWNER.monogram}</i>
+        <p className="start__card-title">{OWNER.name}</p>
         <p className="start__card-sub">An interactive portfolio</p>
       </div>
       <i className="start__fade" />

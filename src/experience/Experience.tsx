@@ -14,6 +14,7 @@ import { newPose } from './rover/pose'
 import { CameraRig } from './camera/CameraRig'
 import { WheelDust } from './vfx/WheelDust'
 import { WaypointGuide } from './vfx/WaypointGuide'
+import { useTour } from '../systems/tour/tour'
 import { PauseClock } from '../components/PauseMap'
 import { FrameClock } from '../app/frameClock'
 import { PhotoCapture } from '../components/PhotoMode'
@@ -37,6 +38,7 @@ const START_HEADING = 0.35
 /** The scene graph: the lunar surface and its rocks, the sky, the light, the drivable rover and the camera. */
 export function Experience() {
   const photo = usePhoto((s) => s.on) // (photo mode: the world holds still)
+  const work = useTour((s) => s.mode === 'work') // ("View the Work": the game's guide steps aside)
   const pose = useRef<RoverPose>(newPose(START[0], START[1], START_HEADING))
   // The astronaut on foot (astronaut/Astronaut.tsx), and the player: whichever of the two is being played
   // (systems/player/onFoot.ts). The camera, interactions, HUD, shadows and rocks follow the player.
@@ -78,7 +80,9 @@ export function Experience() {
         {!flag('norover') && !flag('notracks') && <WheelTracks pose={pose} />}
       </Suspense>
       {!flag('norover') && <Astronaut pose={foot} rover={pose} />}
-      <WaypointGuide player={player} rover={pose} />
+      <group visible={!work}>
+        <WaypointGuide player={player} rover={pose} />
+      </group>
       <PauseClock />
       <FrameClock />
       <PhotoCapture />

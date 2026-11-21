@@ -183,8 +183,9 @@ function clamp1(v: number) {
 function typing(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null
   if (t && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return true
-  // Reading the portfolio as text (index.html #portfolio, over the world): keys scroll and follow links.
-  return !!document.querySelector('#portfolio:target, #portfolio :target, body.no-webgl')
+  // Reading the portfolio as text (index.html #portfolio, over the world, or the "View the Work" page:
+  // components/Tour.tsx): keys scroll and follow links.
+  return !!document.querySelector('#portfolio:target, #portfolio :target, body.no-webgl, body.is-work')
 }
 
 if (typeof window !== 'undefined') {

@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { StartScreen } from '../components/StartScreen'
 import { FallbackPage } from './fallback'
 import { useFallback } from './fallbackState'
+import { Cursor, Curtain, Grain } from '../components/SiteShell'
 
 /**
  * The application shell: the start page, and the game (Game.tsx: the 3D world and everything over it)
@@ -22,6 +23,9 @@ export function App() {
         <Game />
       </Suspense>
       <StartScreen />
+      <Curtain />
+      <Grain />
+      <Cursor />
     </>
   )
 }

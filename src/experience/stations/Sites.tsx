@@ -408,7 +408,7 @@ function beacon(b: Builder) {
   }
 }
 
-const SITES: Record<string, { build: (b: Builder) => void; at: [number, number] }> = {
+export const SITES: Record<string, { build: (b: Builder) => void; at: [number, number] }> = {
   about: { build: habitat, at: [-10, 5] },
   skills: { build: science, at: [-8, -6] },
   projects: { build: workshop, at: [9, 6] },

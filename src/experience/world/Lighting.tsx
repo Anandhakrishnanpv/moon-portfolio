@@ -7,6 +7,8 @@ import { EARTH_DIR, SKY, SUN_DIR } from './constants'
 import { LOOK } from './look'
 import { skyFrame, updateSkyFrame } from './skyFrame'
 import { revealUniforms } from '../reveal/reveal'
+import { useTour } from '../../systems/tour/tour'
+import { tourFocus } from '../camera/tourCamera'
 
 const SUN_INTENSITY = 3.4
 const EARTHSHINE = 0.3 * (6371 / SKY.earthDistanceKm) ** 2 * SKY.earthLit
@@ -81,7 +83,8 @@ void main() {
   }, [gl])
   const fresh = useRef({ frames: 90, children: -1, drawn: new THREE.Vector3(Infinity, 0, 0) })
   useFrame(() => {
-    const f = focus.current
+    // (the tour's subject while "View the Work" has the camera: every station in sunlight)
+    const f = useTour.getState().mode === 'work' && tourFocus.lengthSq() > 0 ? tourFocus : focus.current
     const l = sun.current
     if (!f || !l) return
     // The sky over the rover (always daytime: world/skyFrame.ts), and everything lit from it.

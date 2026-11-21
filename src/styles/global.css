@@ -1,8 +1,27 @@
 :root {
   color-scheme: dark;
-  --ink: #e9ecf2;
-  --dim: #8b93a3;
-  --line: rgb(233 236 242 / 0.14);
+  /* ── Art direction ──
+     Type: a display serif for names, titles and big numbers; a tight grotesque for text and interface; a
+     mono for labels, indices and data (styles/fonts.ts). Colour: the Moon's own greys on black, warm paper
+     white for type, one accent (signal orange, the Apollo hardware's) used sparingly. */
+  --f-display: 'Instrument Serif', 'Times New Roman', serif;
+  --f-sans: 'Inter Tight Variable', 'Inter Tight', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --f-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
+  --ink: #ece9e3;
+  --dim: #8e8c88;
+  --faint: #55534f;
+  --line: rgb(236 233 227 / 0.14);
+  --bg: #050506;
+  --accent: #ff5a1f;
+  --accent-ink: #120700;
+  /* Motion: one easing family; durations by distance travelled. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --t-fast: 180ms;
+  --t-mid: 420ms;
+  --t-slow: 900ms;
+  /* Layout */
+  --gutter: clamp(16px, 3.2vw, 48px);
 }
 * {
   box-sizing: border-box;
@@ -17,12 +36,36 @@ body,
   overflow: hidden;
 }
 body {
-  font:
-    500 14px/1.4 ui-sans-serif,
-    system-ui,
-    'Segoe UI',
-    sans-serif;
+  font: 450 14px/1.45 var(--f-sans);
   color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+/* Film grain over everything (the site's texture; pointer-events none, composited). */
+.grain {
+  position: fixed;
+  inset: -50%;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 0.9s steps(6) infinite;
+  mix-blend-mode: overlay;
+}
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-4%, 3%); }
+  40% { transform: translate(3%, -5%); }
+  60% { transform: translate(-6%, -2%); }
+  80% { transform: translate(5%, 4%); }
+  100% { transform: translate(0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grain { animation: none; }
 }
 canvas {
   display: block;
@@ -47,8 +90,7 @@ canvas {
 .loader__label {
   margin: 0;
   font:
-    700 0.8rem/1 ui-monospace,
-    monospace;
+    700 0.8rem/1 var(--f-mono);
   letter-spacing: 0.4em;
   color: var(--ink);
 }
@@ -66,8 +108,7 @@ canvas {
 .loader__stage {
   margin: 0;
   font:
-    500 0.72rem/1 ui-monospace,
-    monospace;
+    500 0.72rem/1 var(--f-mono);
   letter-spacing: 0.12em;
   color: var(--dim);
 }
@@ -84,8 +125,7 @@ canvas {
   z-index: 5;
   pointer-events: none;
   font:
-    500 0.75rem/1.4 ui-monospace,
-    monospace;
+    500 0.75rem/1.4 var(--f-mono);
   letter-spacing: 0.08em;
   color: var(--dim);
 }
@@ -136,8 +176,7 @@ canvas {
   z-index: 5;
   pointer-events: none;
   font:
-    500 0.85rem/1 ui-monospace,
-    monospace;
+    500 0.85rem/1 var(--f-mono);
   letter-spacing: 0.06em;
   color: var(--ink);
 }
@@ -176,10 +215,7 @@ canvas {
 .panel__head h2 {
   margin: 0;
   font:
-    600 1.25rem/1.2 ui-sans-serif,
-    system-ui,
-    'Segoe UI',
-    sans-serif;
+    600 1.25rem/1.2 var(--f-sans);
   color: var(--ink);
 }
 .panel__close {
@@ -188,8 +224,7 @@ canvas {
   border-radius: 4px;
   color: var(--ink);
   font:
-    500 0.75rem/1 ui-monospace,
-    monospace;
+    500 0.75rem/1 var(--f-mono);
   padding: 8px 10px;
   cursor: pointer;
   min-height: 40px;
@@ -235,8 +270,7 @@ canvas {
   pointer-events: none;
   text-align: right;
   font:
-    500 0.7rem/1.3 ui-monospace,
-    monospace;
+    500 0.7rem/1.3 var(--f-mono);
   color: var(--dim);
   letter-spacing: 0.08em;
 }
@@ -267,8 +301,7 @@ canvas {
   background: rgb(0 0 0 / 0.7);
   color: var(--ink);
   font:
-    600 0.85rem/1 ui-monospace,
-    monospace;
+    600 0.85rem/1 var(--f-mono);
   letter-spacing: 0.08em;
 }
 .health {
@@ -281,8 +314,7 @@ canvas {
   align-items: center;
   gap: 12px;
   font:
-    500 0.7rem/1 ui-monospace,
-    monospace;
+    500 0.7rem/1 var(--f-mono);
   color: var(--dim);
   letter-spacing: 0.08em;
 }
@@ -362,8 +394,7 @@ canvas {
   z-index: 5;
   pointer-events: none;
   font:
-    500 0.7rem/1 ui-monospace,
-    monospace;
+    500 0.7rem/1 var(--f-mono);
   color: var(--dim);
   letter-spacing: 0.08em;
 }
@@ -397,9 +428,7 @@ canvas {
 .downed p {
   margin: 0;
   font:
-    700 1.6rem/1 ui-sans-serif,
-    system-ui,
-    sans-serif;
+    700 1.6rem/1 var(--f-sans);
   letter-spacing: 0.3em;
   text-transform: uppercase;
   color: #ff5a4a;
@@ -488,8 +517,7 @@ body.is-cinematic .prompt {
   border: 1px solid var(--line);
   border-radius: 6px;
   font:
-    500 0.7rem/1.35 ui-monospace,
-    monospace;
+    500 0.7rem/1.35 var(--f-mono);
   color: var(--ink);
   pointer-events: none;
 }
@@ -542,8 +570,7 @@ body.is-cinematic .prompt {
 .panel__body h3 {
   margin: 24px 0 8px;
   font:
-    600 0.7rem/1.2 ui-monospace,
-    monospace;
+    600 0.7rem/1.2 var(--f-mono);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--dim);
@@ -571,23 +598,18 @@ body.is-cinematic .prompt {
   padding: 0 5px;
   border-color: var(--line);
   font:
-    600 0.8rem/1.4 ui-monospace,
-    monospace;
+    600 0.8rem/1.4 var(--f-mono);
 }
 .panel__body b {
   font:
-    600 0.85em ui-monospace,
-    monospace;
+    600 0.85em var(--f-mono);
   color: #ffd27a;
   letter-spacing: 0.06em;
 }
 .panel__body .cv-name {
   margin: 0;
   font:
-    600 1.5rem/1.2 ui-sans-serif,
-    system-ui,
-    'Segoe UI',
-    sans-serif;
+    600 1.5rem/1.2 var(--f-sans);
   letter-spacing: 0;
   text-transform: none;
   color: var(--ink);
@@ -595,8 +617,7 @@ body.is-cinematic .prompt {
 .panel__body .cv-role {
   margin: 4px 0 16px;
   font:
-    500 0.8rem/1.2 ui-monospace,
-    monospace;
+    500 0.8rem/1.2 var(--f-mono);
   letter-spacing: 0.1em;
   color: #ffd27a;
 }
@@ -642,10 +663,7 @@ body.is-cinematic .prompt {
 .panel__body .cv-entry h3 {
   margin: 0;
   font:
-    600 1rem/1.3 ui-sans-serif,
-    system-ui,
-    'Segoe UI',
-    sans-serif;
+    600 1rem/1.3 var(--f-sans);
   letter-spacing: 0;
   text-transform: none;
   color: var(--ink);
@@ -661,8 +679,7 @@ body.is-cinematic .prompt {
 .cv-date {
   margin-left: auto;
   font:
-    500 0.72rem/1.4 ui-monospace,
-    monospace;
+    500 0.72rem/1.4 var(--f-mono);
   color: var(--dim);
   white-space: nowrap;
 }
@@ -678,8 +695,7 @@ body.is-cinematic .prompt {
 .cv-contact dt {
   margin-top: 16px;
   font:
-    600 0.7rem/1.2 ui-monospace,
-    monospace;
+    600 0.7rem/1.2 var(--f-mono);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--dim);
