@@ -7,7 +7,8 @@ import '../styles/keys.css'
  * B red, X blue, Y yellow), bumpers and triggers as rounded tabs, the sticks as rings, the D-pad as a cross
  * with the direction lit, View as its two-squares icon. The mapping matches systems/input/controls.ts.
  */
-export type Action = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'turbo' | 'brake' | 'drive' | 'throttle' | 'look' | 'sections' | 'map'
+export type Action =
+  'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'turbo' | 'brake' | 'drive' | 'throttle' | 'look' | 'sections' | 'map' | 'radio' | 'photo'
 
 const KEYBOARD: Record<Action, string[]> = {
   interact: ['E'],
@@ -22,13 +23,15 @@ const KEYBOARD: Record<Action, string[]> = {
   look: ['Mouse'],
   sections: ['↑', '↓'],
   map: ['Tab'],
+  radio: ['N'],
+  photo: ['P'],
 }
 
 type Glyph =
   | { kind: 'face'; label: 'A' | 'B' | 'X' | 'Y' }
   | { kind: 'tab'; label: string }
   | { kind: 'stick'; label: 'LS' | 'RS' }
-  | { kind: 'dpad'; dir: 'up' | 'down' | 'updown' }
+  | { kind: 'dpad'; dir: 'up' | 'down' | 'updown' | 'right' }
   | { kind: 'view' }
   | { kind: 'menu' }
 
@@ -48,6 +51,8 @@ const PAD: Record<Action, Glyph[]> = {
   look: [{ kind: 'stick', label: 'RS' }],
   sections: [{ kind: 'dpad', dir: 'updown' }],
   map: [{ kind: 'menu' }],
+  radio: [{ kind: 'dpad', dir: 'right' }],
+  photo: [{ kind: 'stick', label: 'RS' }],
 }
 
 function PadGlyph({ g }: { g: Glyph }) {
@@ -77,6 +82,7 @@ function PadGlyph({ g }: { g: Glyph }) {
         <path className="key__arm" d="M6 1h4v5h5v4h-5v5H6v-5H1V6h5z" />
         {(g.dir === 'up' || g.dir === 'updown') && <path className="key__lit" d="M6 1h4v5H6z" />}
         {(g.dir === 'down' || g.dir === 'updown') && <path className="key__lit" d="M6 10h4v5H6z" />}
+        {g.dir === 'right' && <path className="key__lit" d="M10 6h5v4h-5z" />}
       </svg>
     </span>
   )

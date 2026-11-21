@@ -44,7 +44,8 @@ export function Hud() {
         ) : (
           <>
             <Key action="drive" /> drive · <Key action="turbo" /> turbo · <Key action="brake" /> brake · <Key action="autodrive" /> autodrive ·{' '}
-            <Key action="vehicle" /> get out · <Key action="cinematic" /> cinematic · <Key action="map" /> map · click to look around
+            <Key action="vehicle" /> get out · <Key action="cinematic" /> cinematic · <Key action="map" /> map · <Key action="radio" /> radio ·{' '}
+            <Key action="photo" /> photo · click to look around
           </>
         )}
       </p>

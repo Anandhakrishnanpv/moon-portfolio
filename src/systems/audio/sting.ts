@@ -7,7 +7,7 @@ import { useMusic } from './music'
  * visitor has interacted: missions begin once the world is handed over).
  */
 let ctx: AudioContext | null = null
-function audio() {
+export function audio() {
   if (ctx) return ctx
   const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!AC) return null

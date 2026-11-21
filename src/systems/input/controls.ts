@@ -6,13 +6,13 @@ import { noteInput } from './device'
  *
  *   W / ↑ forward · S / ↓ reverse · A / ← steer left · D / → steer right
  *   Shift turbo · Space brake · E interact · Esc leave an interaction · Q autodrive · R cinematic camera
- *   F get out of the rover and walk, or back in (systems/player/onFoot.ts) · Tab pause map
+ *   F get out of the rover and walk, or back in (systems/player/onFoot.ts) · Tab pause map · N radio · P photo mode
  *   V controller vibration on/off (systems/input/haptics.ts)
  *
  * Gamepad (standard mapping: Xbox, PlayStation and most others in the browser):
  *   RT accelerate · LT reverse/brake (both analogue) · left stick steer · right stick look around
  *   RB turbo · X brake · A interact · B back · Y autodrive · View/Share cinematic camera · D-pad up get out / in
- *   Menu pause map
+ *   Menu pause map · D-pad right radio · right stick click photo mode
  *
  * Touch (phones, tablets: components/TouchControls.tsx): an on-screen stick (analogue drive and steer),
  * held Brake and Turbo buttons, Auto and Open buttons, and dragging elsewhere on the screen to look around.
@@ -23,7 +23,7 @@ import { noteInput } from './device'
  */
 
 export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'turbo' | 'brake'
-export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map'
+export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo'
 
 const HELD: Record<string, HeldAction> = {
   KeyW: 'forward',
@@ -38,7 +38,16 @@ const HELD: Record<string, HeldAction> = {
   ShiftRight: 'turbo',
   Space: 'brake',
 }
-const PRESS: Record<string, PressAction> = { KeyE: 'interact', Escape: 'exit', KeyQ: 'autodrive', KeyR: 'cinematic', KeyF: 'vehicle', Tab: 'map' }
+const PRESS: Record<string, PressAction> = {
+  KeyE: 'interact',
+  Escape: 'exit',
+  KeyQ: 'autodrive',
+  KeyR: 'cinematic',
+  KeyF: 'vehicle',
+  Tab: 'map',
+  KeyN: 'radio',
+  KeyP: 'photo',
+}
 
 const held: Record<HeldAction, boolean> = { forward: false, back: false, left: false, right: false, turbo: false, brake: false }
 const listeners = new Set<(a: PressAction) => void>()
@@ -47,7 +56,7 @@ const locked = () => locks.size > 0
 
 /** The gamepad's state, polled once a frame (`pollGamepad`). */
 const pad = { connected: false, throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0, buttons: [] as boolean[], nav: [] as boolean[] }
-const PAD_PRESS: Record<number, PressAction> = { 0: 'interact', 1: 'exit', 3: 'autodrive', 8: 'cinematic', 12: 'vehicle', 9: 'map' }
+const PAD_PRESS: Record<number, PressAction> = { 0: 'interact', 1: 'exit', 3: 'autodrive', 8: 'cinematic', 12: 'vehicle', 9: 'map', 15: 'radio', 11: 'photo' }
 /** Touch's state, set by the on-screen controls. */
 const touch = { throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0 }
 const dead = (v: number, d = 0.15) => (Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d))

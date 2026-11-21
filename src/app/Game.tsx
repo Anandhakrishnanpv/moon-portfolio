@@ -22,6 +22,7 @@ import { useReveal } from '../stores/reveal'
 import { useMap } from '../systems/map/pauseMap'
 import { PauseMap } from '../components/PauseMap'
 import { CollectToast } from '../components/CollectToast'
+import { PhotoMode, RadioToast } from '../components/PhotoMode'
 import { useInteraction } from '../systems/interaction/interaction'
 import { WorldBoundary } from './fallback'
 import { watchContext } from './fallbackState'
@@ -114,6 +115,8 @@ export default function Game() {
       <WaypointMarker />
       <PauseMap />
       <CollectToast />
+      <PhotoMode />
+      <RadioToast />
       <MissionDirector />
       <MissionBanner />
       <MuteButton />
