@@ -2,161 +2,218 @@ import { useEffect, useRef, useState } from 'react'
 import { useReveal } from '../stores/reveal'
 import { useWorld } from '../stores/world'
 import { useMusic } from '../systems/audio/music'
+import { useDevice } from '../systems/input/device'
 import '../styles/start.css'
 
 /**
- * The start page, played like a game's title sequence:
- *   1. boot — system lines type in on black;
- *   2. reveal — the camera pushes in on the key art (public/start/start-bg-clean.webp) with a sunrise flare;
- *   3. title — MOON_POTO settles in letter by letter;
- *   4. button — the PLAY frame draws itself, two thin rails extend, PLAY fades up;
- *   5. idle — stars twinkle, shooting stars, dust, a faint light sweep crosses PLAY;
- *   6. launch (PLAY / Enter) — warp: stars streak, the scene dives into the button, a white flash, the game.
- * Enter or a click during the intro skips straight to the button. The world loads behind all of it; if it
- * isn't ready at launch the regular loader shows until it is.
- *
- * Everything that lines up with the art sits in `.start__stage`, a box with the image's 1672×941 aspect that
- * covers the screen, so percentages are positions in the picture and `cqw` scales with it.
+ * The start of the game, as an open-world game's loading sequence:
+ *   1. card — a short opening card on black (MOON_POTO · an interactive portfolio);
+ *   2. loading — the world loads from the first moment (not after an intro), behind a montage of panels cut
+ *      from the key art (public/start/start-bg-clean.webp): three framed panels at angles, each slowly
+ *      panning across a crop — the rover, Earth, the sunrise over the limb, the plain — and cutting to the
+ *      next every few seconds, with a poster grade, halftone and grain; the title block bottom left; bottom
+ *      right a spinner, what's loading and how far, and gameplay tips in turn;
+ *   3. ready — once the world is in: "Press Enter" (A on a controller, "Tap to start" on touch);
+ *   4. launch — a whoosh and a cut to black, and the game's own opening takes over.
+ * The montage and spinner are pure CSS animation: they keep moving while loading keeps the main thread
+ * busy. Enter, a key or a tap during the card skips it.
  */
-const TITLE = 'MOON_POTO'
-const BOOT = [
-  ['LUNAR LINK', 'ESTABLISHED'],
-  ['ROVER IRIS', 'ONLINE'],
-  ['TERRAIN STREAM', 'SYNCED'],
-  ['NAV SYSTEMS', 'READY'],
-] as const
-const LAUNCH_MS = 2100
+const TIPS = [
+  'Tab opens the map. Click anywhere on it to set your own waypoint.',
+  'Q hands the wheel to autodrive: it follows the route to the next station.',
+  'Five stunt ramps wait on the open plains. Hit them fast.',
+  'Twelve mission patches are hidden in hollows. They glow only up close.',
+  'F to climb out and walk. The low gravity makes every step a bound.',
+  'P for photo mode: the world holds still and the HUD steps aside.',
+  'N tunes the rover’s radio. Three stations, all made up as they play.',
+  'Every station is a section of the portfolio. Drive up and open it.',
+]
+const CARD_MS = 1700
+const TIP_MS = 6000
+const LAUNCH_MS = 900
 
-type Phase = 'intro' | 'ready' | 'launch'
+type Phase = 'card' | 'loading' | 'ready' | 'launch'
+
+/** Each panel's three crops of the key art: where its centre is (% of the picture) and how far zoomed in. */
+// (Each panel is first filled with the picture, then zoomed by z about the crop's point: a crop zoomed past
+// ~2.3 of a 1672-px picture goes soft.)
+const PANELS: { x: number; y: number; z: number }[][] = [
+  [
+    { x: 55, y: 60, z: 1 }, // the whole scene
+    { x: 85, y: 70, z: 1.7 }, // the rover
+    { x: 6, y: 36, z: 1.6 }, // sunrise over the limb
+  ],
+  [
+    { x: 86, y: 16, z: 2.2 }, // Earth
+    { x: 3, y: 30, z: 2.1 }, // the sunrise flaring over the limb
+    { x: 80, y: 62, z: 2.1 }, // the rover's dish and mast
+  ],
+  [
+    { x: 88, y: 76, z: 2.2 }, // the rover's wheels
+    { x: 14, y: 72, z: 1.7 }, // the limb's foot and the plain
+    { x: 40, y: 88, z: 1.6 }, // the rocks of the plain
+  ],
+]
 
 export function StartScreen() {
   const started = useReveal((s) => s.started)
   const start = useReveal((s) => s.start)
   const [gone, setGone] = useState(started)
-  const [phase, setPhase] = useState<Phase>('intro')
-  const [skipped, setSkipped] = useState(false)
-  const warp = useRef(false)
-  const skippedAt = useRef(0)
-  const buttonRef = useRef<HTMLButtonElement>(null)
+  const [phase, setPhase] = useState<Phase>('card')
+  const [tip, setTip] = useState(() => Math.floor(Math.random() * TIPS.length))
+  const device = useDevice((s) => s.device)
+  const launched = useRef(false)
 
   const progress = useWorld((s) => s.assetProgress)
   const active = useWorld((s) => s.assetsActive)
   const terrain = useWorld((s) => s.terrainProgress)
   const loaded = !active && terrain > 0.98
-  const pct = Math.round((progress / 100) * 40 + terrain * 60)
+  const pct = Math.min(100, Math.round((progress / 100) * 40 + terrain * 60))
+  const status = progress < 100 ? 'Rover and lander' : terrain < 0.98 ? 'Lunar surface' : 'Ready'
 
-  // The intro hands over to the idle loop when its last animation ends (CSS animations wait for a busy main
-  // thread while the world loads, so a timer would cut them short). Reduced motion has no intro; the long
-  // fallback covers a tab that never ran the animations.
+  // Load the world as soon as the card hands over to the montage (loading busies the main thread: begun
+  // under the card, it held the card's own timer up for seconds; the montage animates on the compositor).
   useEffect(() => {
-    if (gone || phase !== 'intro') return
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const id = setTimeout(() => setPhase('ready'), reduce ? 0 : 15000)
+    if (gone || phase === 'card') return
+    const id = setTimeout(() => useReveal.getState().loadWorld(), 120)
     return () => clearTimeout(id)
   }, [gone, phase])
 
+  // The card, then the montage.
   useEffect(() => {
-    if (phase !== 'ready') return
-    buttonRef.current?.focus({ preventScroll: true })
-    // Start loading the world now; a frame later so the idle loop's first frame is drawn first.
-    const id = setTimeout(() => useReveal.getState().loadWorld(), 120)
+    if (gone || phase !== 'card') return
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const id = setTimeout(() => setPhase('loading'), reduce ? 0 : CARD_MS)
     return () => clearTimeout(id)
-  }, [phase])
+  }, [gone, phase])
+  useEffect(() => {
+    if (phase === 'loading' && loaded) setPhase('ready')
+  }, [phase, loaded])
 
-  const skip = () => {
-    skippedAt.current = performance.now()
-    setSkipped(true)
-    setPhase('ready')
-  }
+  // Tips in turn.
+  useEffect(() => {
+    if (gone) return
+    const id = setInterval(() => setTip((t) => (t + 1) % TIPS.length), TIP_MS)
+    return () => clearInterval(id)
+  }, [gone])
+
   const launch = () => {
-    if (phase === 'launch' || performance.now() - skippedAt.current < 400) return // (the click that skipped the intro)
+    if (launched.current) return
+    launched.current = true
     setPhase('launch')
-    warp.current = true
     start()
     if (!useMusic.getState().muted) whoosh()
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    setTimeout(() => setGone(true), reduce ? 400 : LAUNCH_MS)
+    setTimeout(() => setGone(true), reduce ? 200 : LAUNCH_MS)
+  }
+  const advance = () => {
+    if (phase === 'card') setPhase('loading')
+    else if (phase === 'ready') launch()
   }
 
   useEffect(() => {
     if (gone) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'Enter' && e.code !== 'NumpadEnter' && e.code !== 'Space') return
-      e.preventDefault()
-      if (phase === 'intro') skip()
-      else if (phase === 'ready') launch()
+      if (e.repeat) return
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') e.preventDefault()
+      else if (phase !== 'card') return
+      advance()
+    }
+    // A controller's A (or Start) does the same.
+    let raf = 0
+    const was: boolean[] = []
+    const poll = () => {
+      raf = requestAnimationFrame(poll)
+      const g = Array.from(navigator.getGamepads?.() ?? []).find((p) => p && p.connected)
+      if (!g) return
+      for (const i of [0, 9]) {
+        const down = (g.buttons[i]?.value ?? 0) > 0.5
+        if (down && !was[i]) advance()
+        was[i] = down
+      }
     }
     addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
+    raf = requestAnimationFrame(poll)
+    return () => {
+      removeEventListener('keydown', onKey)
+      cancelAnimationFrame(raf)
+    }
   })
 
   if (gone) return null
+  // (a phone or tablet reads as touch before its first tap: no "Press Enter" on a screen without keys)
+  const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
+  const prompt = device === 'gamepad' ? 'A' : device === 'touch' || (coarse && device === 'keyboard') ? null : 'Enter'
   return (
-    <div
-      className={`start is-${phase}${skipped ? ' is-skipped' : ''}`}
-      role="dialog"
-      aria-label="MOON_POTO start"
-      onPointerDown={phase === 'intro' ? skip : undefined}
-      onAnimationEnd={(e) => {
-        if (phase === 'intro' && e.animationName === 'start-text-in') setPhase('ready')
-      }}
-    >
-      <div className="start__stage">
-        <div className="start__cam">
-          <div className="start__drift">
-            <img className="start__art" src="/start/start-bg-clean.webp" alt="" draggable={false} />
-            <i className="start__sun" />
-            <i className="start__earth" />
-            <i className="start__beacon" />
+    <div className={`start is-${phase}`} role="dialog" aria-label="MOON_POTO" onPointerDown={phase === 'card' || phase === 'ready' ? advance : undefined}>
+      {/* The montage. */}
+      <div className="start__montage" aria-hidden>
+        {PANELS.map((layers, p) => (
+          <div key={p} className={`start__panel start__panel--${p}`}>
+            {layers.map((c, k) => (
+              <i
+                key={k}
+                className="start__shot"
+                style={
+                  {
+                    '--k': k,
+                    '--z': c.z,
+                    backgroundPosition: `${c.x}% ${c.y}%`,
+                    transformOrigin: `${c.x}% ${c.y}%`,
+                  } as React.CSSProperties
+                }
+              />
+            ))}
+            <i className="start__halftone" />
           </div>
-        </div>
-
-        <h1 className="start__title" aria-label={TITLE}>
-          {[...TITLE].map((ch, i) => (
-            <span key={i} style={{ '--i': i } as React.CSSProperties} data-ch={ch}>
-              {ch}
-            </span>
-          ))}
-        </h1>
-        <p className="start__subtitle">Lunar exploration · Portfolio</p>
-
-        <i className="start__rail start__rail--l" />
-        <i className="start__rail start__rail--r" />
-
-        <button ref={buttonRef} type="button" className="start__play" onClick={launch} disabled={phase === 'intro'} aria-label="Play">
-          <svg viewBox="0 0 507 113" aria-hidden>
-            <defs>
-              <linearGradient id="start-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#0b1a30" stopOpacity="0.55" />
-                <stop offset="1" stopColor="#050c18" stopOpacity="0.55" />
-              </linearGradient>
-            </defs>
-            <path className="start__btn-fill" d="M28 1.5H479L505.5 56.5 479 111.5H28L1.5 56.5Z" fill="url(#start-fill)" />
-            <path className="start__btn-frame" d="M28 1.5H479L505.5 56.5 479 111.5H28L1.5 56.5Z" pathLength={1} />
-            <polygon className="start__btn-icon" points="150,40 150,73 178,56.5" />
-            <text className="start__btn-text" x="318" y="57" textAnchor="middle" dominantBaseline="central">
-              PLAY
-            </text>
-          </svg>
-          <span className="start__sweep" />
-        </button>
-      </div>
-
-      <StarField warp={warp} />
-      <i className="start__vignette" />
-      <i className="start__streak" />
-
-      <div className="start__boot" aria-hidden>
-        {BOOT.map(([k, v], i) => (
-          <p key={k} style={{ '--i': i } as React.CSSProperties}>
-            <span>{k}</span>
-            <b>{v}</b>
-          </p>
         ))}
+        <i className="start__grain" />
       </div>
 
-      <p className="start__status">{phase === 'intro' ? 'Press Enter to skip' : loaded ? 'Press Enter or click Play' : `Preparing lunar surface ${pct}%`}</p>
-      <i className="start__flash" />
+      {/* The title block. */}
+      <div className="start__lockup">
+        <h1 className="start__title">MOON_POTO</h1>
+        <p className="start__subtitle">Lunar exploration · Portfolio</p>
+      </div>
+
+      {/* Loading, then the prompt. */}
+      <div className="start__corner" aria-live="polite">
+        <p className="start__tip" key={tip}>
+          <b>Tip</b> {TIPS[tip]}
+        </p>
+        {phase === 'ready' || phase === 'launch' ? (
+          <button type="button" className="start__press" onClick={launch} autoFocus>
+            {prompt ? (
+              <>
+                Press <kbd className={prompt === 'A' ? 'is-pad' : undefined}>{prompt}</kbd> to start
+              </>
+            ) : (
+              'Tap to start'
+            )}
+          </button>
+        ) : (
+          <div className="start__loading">
+            <i className="start__spinner" aria-hidden />
+            <p>
+              <span className="start__label">Loading</span>
+              <span className="start__status">
+                {status} · {pct}%
+              </span>
+            </p>
+          </div>
+        )}
+        <i className="start__bar" aria-hidden>
+          <i style={{ transform: `scaleX(${pct / 100})` }} />
+        </i>
+      </div>
+
+      {/* The opening card. */}
+      <div className="start__card" aria-hidden={phase !== 'card'}>
+        <i className="start__mark" />
+        <p className="start__card-title">MOON_POTO</p>
+        <p className="start__card-sub">An interactive portfolio</p>
+      </div>
+      <i className="start__fade" />
     </div>
   )
 }
@@ -166,7 +223,7 @@ function whoosh() {
   try {
     const ac = new AudioContext()
     const t = ac.currentTime
-    const len = ac.sampleRate * 1.6
+    const len = ac.sampleRate * 1.1
     const buf = ac.createBuffer(1, len, ac.sampleRate)
     const d = buf.getChannelData(0)
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
@@ -174,185 +231,28 @@ function whoosh() {
     noise.buffer = buf
     const bp = ac.createBiquadFilter()
     bp.type = 'bandpass'
-    bp.Q.value = 1.2
-    bp.frequency.setValueAtTime(220, t)
-    bp.frequency.exponentialRampToValueAtTime(3800, t + 1.3)
+    bp.Q.value = 1.1
+    bp.frequency.setValueAtTime(260, t)
+    bp.frequency.exponentialRampToValueAtTime(3200, t + 0.7)
     const g = ac.createGain()
     g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(0.35, t + 1.05)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6)
+    g.gain.exponentialRampToValueAtTime(0.28, t + 0.55)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.05)
     noise.connect(bp).connect(g).connect(ac.destination)
     noise.start(t)
     const osc = ac.createOscillator()
     osc.type = 'sine'
-    osc.frequency.setValueAtTime(90, t + 1.1)
-    osc.frequency.exponentialRampToValueAtTime(38, t + 1.9)
+    osc.frequency.setValueAtTime(85, t + 0.6)
+    osc.frequency.exponentialRampToValueAtTime(36, t + 1.3)
     const og = ac.createGain()
-    og.gain.setValueAtTime(0.0001, t + 1.1)
-    og.gain.exponentialRampToValueAtTime(0.5, t + 1.18)
-    og.gain.exponentialRampToValueAtTime(0.0001, t + 2)
+    og.gain.setValueAtTime(0.0001, t + 0.6)
+    og.gain.exponentialRampToValueAtTime(0.45, t + 0.66)
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 1.4)
     osc.connect(og).connect(ac.destination)
-    osc.start(t + 1.1)
-    osc.stop(t + 2.1)
-    setTimeout(() => void ac.close(), 2600)
+    osc.start(t + 0.6)
+    osc.stop(t + 1.5)
+    setTimeout(() => void ac.close(), 2000)
   } catch {
     // (no audio)
   }
-}
-
-/**
- * Stars that twinkle, the odd shooting star and low drifting dust on one 2D canvas; on launch the stars turn
- * into warp streaks rushing out from the PLAY button.
- */
-function StarField({ warp }: { warp: React.RefObject<boolean> }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const canvas = ref.current!
-    const ctx = canvas.getContext('2d')!
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const dpr = Math.min(devicePixelRatio || 1, 2)
-    let w = 0
-    let h = 0
-    type Star = { x: number; y: number; r: number; p: number; s: number }
-    type Dust = { x: number; y: number; r: number; vx: number; vy: number; a: number }
-    type Streak = { a: number; d: number; v: number; r: number }
-    let stars: Star[] = []
-    let dust: Dust[] = []
-    let streaks: Streak[] = []
-    let shoot: { x: number; y: number; vx: number; vy: number; life: number } | null = null
-    let nextShoot = 5
-    let warpT = -1
-
-    // The PLAY button's centre on screen (the warp's vanishing point).
-    const centre = () => {
-      const b = canvas.parentElement?.querySelector('.start__play')?.getBoundingClientRect()
-      return b ? { cx: b.left + b.width / 2, cy: b.top + b.height / 2 } : { cx: w / 2, cy: h / 2 }
-    }
-
-    const resize = () => {
-      w = innerWidth
-      h = innerHeight
-      canvas.width = w * dpr
-      canvas.height = h * dpr
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      stars = Array.from({ length: Math.round((w * h) / 9000) }, () => ({
-        x: Math.random() * w,
-        y: Math.random() * h * 0.62,
-        r: Math.random() * 1.1 + 0.25,
-        p: Math.random() * Math.PI * 2,
-        s: Math.random() * 1.6 + 0.5,
-      }))
-      dust = Array.from({ length: Math.round(w / 28) }, () => ({
-        x: Math.random() * w,
-        y: h * (0.7 + Math.random() * 0.3),
-        r: Math.random() * 1.4 + 0.4,
-        vx: Math.random() * 6 + 2,
-        vy: -(Math.random() * 2 + 0.5),
-        a: Math.random() * 0.35 + 0.1,
-      }))
-    }
-    resize()
-    addEventListener('resize', resize)
-
-    let raf = 0
-    let last = performance.now()
-    const frame = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000)
-      last = now
-      const t = now / 1000
-      ctx.clearRect(0, 0, w, h)
-
-      if (warp.current && !still) {
-        if (warpT < 0) {
-          warpT = 0
-          const diag = Math.hypot(w, h)
-          streaks = Array.from({ length: 420 }, () => ({
-            a: Math.random() * Math.PI * 2,
-            d: Math.random() * diag * 0.5 + 8,
-            v: Math.random() * 0.8 + 0.6,
-            r: Math.random() * 1.2 + 0.5,
-          }))
-        }
-        warpT += dt
-        const { cx, cy } = centre()
-        const speed = 0.25 + warpT ** 2.4 * 9 // accelerating
-        ctx.lineCap = 'round'
-        for (const s of streaks) {
-          const d0 = s.d
-          s.d *= 1 + speed * s.v * dt
-          if (s.d > Math.hypot(w, h)) s.d = 6 + Math.random() * 40
-          const c = Math.cos(s.a)
-          const sn = Math.sin(s.a)
-          const tail = Math.min(s.d - 2, d0 - (s.d - d0) * 3)
-          ctx.globalAlpha = Math.min(1, warpT * 2.5) * Math.min(1, s.d / 120)
-          ctx.strokeStyle = '#cfe9ff'
-          ctx.lineWidth = s.r * (1 + warpT)
-          ctx.beginPath()
-          ctx.moveTo(cx + c * Math.max(0, tail), cy + sn * Math.max(0, tail))
-          ctx.lineTo(cx + c * s.d, cy + sn * s.d)
-          ctx.stroke()
-        }
-      } else {
-        for (const s of stars) {
-          ctx.globalAlpha = still ? 0.6 : 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * s.s + s.p)) ** 3
-          ctx.fillStyle = '#dfe9ff'
-          ctx.beginPath()
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2)
-          ctx.fill()
-        }
-        if (!still) {
-          nextShoot -= dt
-          if (!shoot && nextShoot <= 0) {
-            const fromLeft = Math.random() < 0.5
-            shoot = {
-              x: fromLeft ? Math.random() * w * 0.5 : w * (0.5 + Math.random() * 0.5),
-              y: Math.random() * h * 0.3,
-              vx: (fromLeft ? 1 : -1) * (w * 0.55 + Math.random() * 200),
-              vy: h * 0.22 + Math.random() * 80,
-              life: 0,
-            }
-            nextShoot = 4 + Math.random() * 5
-          }
-          if (shoot) {
-            shoot.life += dt
-            shoot.x += shoot.vx * dt
-            shoot.y += shoot.vy * dt
-            const k = Math.sin(Math.min(1, shoot.life / 0.9) * Math.PI)
-            const g = ctx.createLinearGradient(shoot.x, shoot.y, shoot.x - shoot.vx * 0.12, shoot.y - shoot.vy * 0.12)
-            g.addColorStop(0, `rgba(220,235,255,${0.9 * k})`)
-            g.addColorStop(1, 'rgba(120,180,255,0)')
-            ctx.globalAlpha = 1
-            ctx.strokeStyle = g
-            ctx.lineWidth = 1.6
-            ctx.beginPath()
-            ctx.moveTo(shoot.x, shoot.y)
-            ctx.lineTo(shoot.x - shoot.vx * 0.12, shoot.y - shoot.vy * 0.12)
-            ctx.stroke()
-            if (shoot.life > 0.9) shoot = null
-          }
-          ctx.fillStyle = '#cfd6e2'
-          for (const d of dust) {
-            d.x += d.vx * dt
-            d.y += d.vy * dt + Math.sin(t + d.x * 0.01) * 0.05
-            if (d.x > w + 4 || d.y < h * 0.62) {
-              d.x = -4
-              d.y = h * (0.75 + Math.random() * 0.25)
-            }
-            ctx.globalAlpha = d.a
-            ctx.beginPath()
-            ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2)
-            ctx.fill()
-          }
-        }
-      }
-      ctx.globalAlpha = 1
-      raf = requestAnimationFrame(frame)
-    }
-    raf = requestAnimationFrame(frame)
-    return () => {
-      cancelAnimationFrame(raf)
-      removeEventListener('resize', resize)
-    }
-  }, [warp])
-  return <canvas ref={ref} className="start__stars" aria-hidden />
 }

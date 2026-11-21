@@ -1,622 +1,451 @@
-/* ── Start page (components/StartScreen.tsx) ──────────────────────────────────────────────────────────────────
-   Positions inside .start__stage are percentages of the 1672×941 art; cqw scales with it. Base styles are the
-   finished look; `.is-intro` plays the title sequence into it, `.is-ready` the idle loop, `.is-launch` the warp. */
+/* The start of the game (components/StartScreen.tsx): an opening card, then a loading montage of framed
+   panels cut from the key art with the title block and a loading corner, then "Press Enter". Everything
+   that moves is a CSS animation of transform or opacity (the compositor keeps it smooth while the world
+   loads on the main thread). */
 .start {
-  --cyan: #6fd6ff;
+  --ink: #f4f1ea;
+  --dim: rgb(244 241 234 / 0.62);
+  --gold: #ffcf6b;
+  --gutter: clamp(6px, 0.7vw, 12px);
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: 30;
   overflow: hidden;
-  background: #02040a;
+  background: #050608;
+  color: var(--ink);
+  font-family: 'Exo 2', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
   user-select: none;
 }
-.start__stage {
+
+/* ── The montage ───────────────────────────────────────────────────────────────────────────────────────── */
+.start__montage {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: max(100vw, 100vh * 1672 / 941);
-  aspect-ratio: 1672 / 941;
-  transform: translate(-50%, -50%);
-  container-type: inline-size;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: var(--gutter);
+  padding: var(--gutter);
+  background: #050608;
+  opacity: 0;
+  transform: scale(1.04);
+  transition:
+    opacity 0.9s ease,
+    transform 2.4s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-@media (max-aspect-ratio: 1 / 1) {
-  .start__stage {
-    width: min(max(100vw, 100vh * 1672 / 941), 220vw);
-    top: auto;
-    bottom: 0;
-    transform: translateX(-50%);
+.start:not(.is-card) .start__montage {
+  opacity: 1;
+  transform: none;
+}
+.start__panel {
+  position: relative;
+  overflow: hidden;
+  background: #0b0d12;
+}
+/* The frames at angles, as cut panels: the big one left, two stacked right, the cuts between them slanted. */
+.start__panel--0 {
+  grid-row: 1 / 3;
+  clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+  margin-right: calc(-1 * 5%);
+}
+.start__panel--1 {
+  clip-path: polygon(6% 0, 100% 0, 100% 100%, 0 100%);
+}
+.start__panel--2 {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 7% 100%);
+  margin-left: calc(-1 * 3%);
+}
+/* Each panel cuts between its three shots every 5 s (offset per panel), each shot slowly pushing in. */
+.start__shot {
+  position: absolute;
+  inset: -4%;
+  background-image: url('/start/start-bg-clean.webp');
+  background-repeat: no-repeat;
+  background-size: cover;
+  filter: contrast(1.16) saturate(1.22) brightness(1.04);
+  opacity: 0;
+  animation:
+    start-cut 15s steps(1, end) infinite,
+    start-push 5s linear infinite;
+  animation-delay: calc(var(--k) * 5s + var(--panel-offset, 0s)), calc(var(--k) * 5s + var(--panel-offset, 0s));
+  will-change: transform, opacity;
+}
+.start__panel--1 {
+  --panel-offset: -1.6s;
+}
+.start__panel--2 {
+  --panel-offset: -3.2s;
+}
+@keyframes start-cut {
+  0% {
+    opacity: 1;
   }
-  .start__art {
-    -webkit-mask-image: linear-gradient(transparent, #000 18%);
-    mask-image: linear-gradient(transparent, #000 18%);
-  } /* (a thumb-sized PLAY on phones: 1.6× wider and taller, same centre) */
-  .start .start__play {
-    left: 39.96%;
-    top: 44.14%;
-    width: 20.48%;
-    height: 8.13%;
-  }
-  .start .start__rail--l {
-    left: 32.8%;
-  }
-  .start .start__rail--r {
-    left: 61.2%;
+  33.333% {
+    opacity: 0;
   }
 }
-.start__cam {
-  position: absolute;
-  inset: 0;
-  transform-origin: 50.2% 45.3%;
+@keyframes start-push {
+  from {
+    transform: scale(calc(var(--z) * 1.02)) translate3d(1%, 0.5%, 0);
+  }
+  to {
+    transform: scale(calc(var(--z) * 1.1)) translate3d(-1%, -0.5%, 0);
+  }
 }
-.start__drift {
+/* Poster grade: warm light from the sunrise's corner, cool shadows, a halftone screen and a vignette. */
+.start__halftone {
   position: absolute;
   inset: 0;
-  transform-origin: 50% 45%;
-  animation: start-drift 38s ease-in-out infinite alternate;
-}
-.start__art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.start__stars {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 1;
-  pointer-events: none;
-  mix-blend-mode: screen;
-}
-.start__vignette {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(0 0 0 / 0.6) 100%),
-    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.02) 0 1px, transparent 1px 3px);
+    radial-gradient(circle at 20% 15%, rgb(255 190 110 / 0.16), transparent 55%),
+    linear-gradient(180deg, rgb(20 40 70 / 0.08), rgb(5 8 14 / 0.42)),
+    radial-gradient(rgb(0 0 0 / 0.16) 0.8px, transparent 1.3px) 0 0 / 4px 4px;
+  mix-blend-mode: multiply;
+  box-shadow: inset 0 0 120px rgb(0 0 0 / 0.65);
+}
+.start__grain {
+  position: absolute;
+  inset: -50%;
+  pointer-events: none;
+  opacity: 0.09;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
+  animation: start-grain 0.6s steps(3) infinite;
+}
+@keyframes start-grain {
+  33% {
+    transform: translate3d(-4%, 3%, 0);
+  }
+  66% {
+    transform: translate3d(3%, -2%, 0);
+  }
 }
 
-.start__sun {
+/* ── The title block ──────────────────────────────────────────────────────────────────────────────────── */
+.start__lockup {
   position: absolute;
-  left: 1.5%;
-  top: 42.5%;
-  width: 34%;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  border-radius: 50%;
-  mix-blend-mode: screen;
-  pointer-events: none;
-  opacity: 0.85;
-  background: radial-gradient(circle, rgb(255 220 160 / 0.8) 0%, rgb(255 170 80 / 0.3) 14%, rgb(255 140 60 / 0.08) 34%, transparent 62%);
-}
-.start__earth {
-  position: absolute;
-  left: 85.2%;
-  top: 16.5%;
-  width: 15%;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  border-radius: 50%;
-  mix-blend-mode: screen;
-  pointer-events: none;
-  opacity: 0.8;
-  background: radial-gradient(circle, transparent 54%, rgb(90 170 255 / 0.32) 64%, rgb(60 130 255 / 0.1) 74%, transparent 84%);
-}
-.start__beacon {
-  position: absolute;
-  left: 92.4%;
-  top: 55.2%;
-  width: 0.5%;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  border-radius: 50%;
-  background: #ff5a3c;
-  box-shadow: 0 0 10px 3px rgb(255 80 50 / 0.8);
-  pointer-events: none;
-}
-.start__streak {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 3px;
-  z-index: 1;
-  pointer-events: none;
+  left: clamp(20px, 4vw, 64px);
+  bottom: clamp(24px, 5vh, 60px);
+  padding: 18px 26px 16px;
+  background: rgb(5 6 8 / 0.82);
+  border-left: 4px solid var(--gold);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.5);
   opacity: 0;
-  mix-blend-mode: screen;
-  background: linear-gradient(90deg, transparent, rgb(255 210 150 / 0.9) 20%, #fff 50%, rgb(140 200 255 / 0.9) 80%, transparent);
-  box-shadow: 0 0 18px 3px rgb(255 200 140 / 0.3);
-  height: 1px;
+  transform: translateY(14px);
+  transition:
+    opacity 0.7s ease 0.5s,
+    transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.5s;
 }
-
+.start:not(.is-card) .start__lockup {
+  opacity: 1;
+  transform: none;
+}
 .start__title {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 33%;
   margin: 0;
-  z-index: 2;
-  text-align: center;
   font:
-    600 2.1cqw/1 Orbitron,
+    900 clamp(30px, 4.6vw, 68px) / 0.95 Orbitron,
     ui-sans-serif,
+    system-ui,
     sans-serif;
-  letter-spacing: 0.7em;
-  padding-left: 0.7em;
-  color: #f1f6ff;
-  text-shadow: 0 0 0.8em rgb(90 170 255 / 0.25);
-}
-.start__title span {
-  display: inline-block;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.6);
 }
 .start__subtitle {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 38.4%;
-  margin: 0;
-  z-index: 2;
-  text-align: center;
-  font:
-    400 0.62cqw/1 Orbitron,
-    ui-sans-serif,
-    sans-serif;
-  letter-spacing: 0.6em;
-  padding-left: 0.6em;
+  margin: 10px 0 0;
+  font-size: clamp(11px, 1vw, 14px);
+  font-weight: 600;
+  letter-spacing: 0.3em;
   text-transform: uppercase;
-  color: rgb(190 210 235 / 0.6);
+  color: var(--gold);
 }
 
-.start__rail {
+/* ── The loading corner ───────────────────────────────────────────────────────────────────────────────── */
+.start__corner {
   position: absolute;
-  top: 48.6%;
-  height: 1px;
-  width: 6%;
-  translate: 0 -50%;
-  pointer-events: none;
-  z-index: 2;
-  opacity: 0.55;
+  right: clamp(20px, 4vw, 64px);
+  bottom: clamp(24px, 5vh, 60px);
+  width: min(400px, calc(100vw - 40px));
+  display: grid;
+  justify-items: end;
+  gap: 12px;
+  opacity: 0;
+  transition: opacity 0.6s ease 0.8s;
 }
-.start__rail--l {
-  left: 36.4%;
-  transform-origin: right center;
-  background: linear-gradient(90deg, transparent, var(--cyan));
+.start:not(.is-card) .start__corner {
+  opacity: 1;
 }
-.start__rail--r {
-  left: 57.6%;
-  transform-origin: left center;
-  background: linear-gradient(270deg, transparent, var(--cyan));
-}
-
-.start__play {
-  position: absolute;
-  left: 43.6%;
-  top: 46.2%;
-  width: 12.8%;
-  height: 5.08%;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  overflow: hidden;
-  z-index: 2;
-  clip-path: polygon(5.5% 0, 94.5% 0, 100% 50%, 94.5% 100%, 5.5% 100%, 0 50%);
-  transition:
-    transform 0.18s ease,
-    filter 0.18s ease;
-}
-.start__play:disabled {
-  cursor: default;
-}
-.start__play svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-  overflow: visible;
-  filter: drop-shadow(0 0 0.3cqw rgb(80 180 255 / 0.35));
-}
-.start__play:not(:disabled):hover,
-.start__play:focus-visible {
-  transform: scale(1.02);
-  filter: brightness(1.3);
-  outline: none;
-}
-.start__play:not(:disabled):active {
-  transform: scale(0.98);
-}
-.start__btn-frame {
-  fill: none;
-  stroke: rgb(140 210 255 / 0.85);
-  stroke-width: 2.4;
-  stroke-dasharray: 1;
-}
-.start__btn-icon {
-  fill: #e8f4ff;
-}
-.start__btn-text {
-  fill: #f4f9ff;
-  font:
-    600 38px Orbitron,
-    ui-sans-serif,
-    sans-serif;
-  letter-spacing: 16px;
-}
-.start__sweep {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 22%;
-  translate: -150% 0;
-  background: linear-gradient(100deg, transparent, rgb(200 240 255 / 0.18), transparent);
-  mix-blend-mode: screen;
-  pointer-events: none;
-}
-
-.start__boot {
-  display: none;
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  place-content: center;
-  gap: 10px;
-  background: #02040a;
-  pointer-events: none;
-  font:
-    500 clamp(11px, 1vw, 14px)/1 ui-monospace,
-    monospace;
-  letter-spacing: 0.16em;
-  color: rgb(150 205 255 / 0.85);
-}
-.start__boot p {
+.start__tip {
   margin: 0;
-  display: flex;
-  gap: 1.5em;
-  width: min(360px, 80vw);
-  justify-content: space-between;
-  overflow: hidden;
-  white-space: nowrap;
+  max-width: 380px;
+  padding: 9px 14px;
+  background: rgb(5 6 8 / 0.72);
+  text-align: right;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--dim);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.9);
+  animation: start-tip 0.6s ease;
 }
-.start__boot b {
+.start__tip b {
+  margin-right: 6px;
   font-weight: 700;
-  color: var(--cyan);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+@keyframes start-tip {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.start__loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: rgb(5 6 8 / 0.72);
+}
+.start__loading p {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  text-align: right;
+}
+.start__label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
 }
 .start__status {
-  position: absolute;
-  bottom: 22px;
-  left: 50%;
-  translate: -50% 0;
-  margin: 0;
-  z-index: 4;
-  white-space: nowrap;
-  font:
-    500 0.7rem/1 ui-monospace,
-    monospace;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: rgb(170 210 255 / 0.75);
-  text-shadow: 0 1px 3px #000;
+  font-size: 12px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
 }
-.start__flash {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
+/* The spinner: a ring with a gold arc chasing round it. */
+.start__spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2.5px solid rgb(244 241 234 / 0.18);
+  border-top-color: var(--gold);
+  border-right-color: var(--gold);
+  animation: start-spin 0.9s linear infinite;
+}
+@keyframes start-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.start__bar {
+  display: block;
+  width: 100%;
+  height: 2px;
+  background: rgb(244 241 234 / 0.15);
+  overflow: hidden;
+}
+.start__bar i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transform-origin: left;
+  transition: transform 0.4s ease;
+}
+.start.is-ready .start__bar,
+.start.is-launch .start__bar {
   opacity: 0;
-  background: radial-gradient(circle at 50% 45%, #fff 0%, #e8f6ff 45%, #bfe3ff 100%);
 }
-
-/* 1–4 · title sequence */
-.is-intro .start__boot {
-  display: grid;
-  animation: start-fade-out 0.45s ease 1.75s forwards;
+/* Press Enter. */
+.start__press {
+  appearance: none;
+  border: 0;
+  padding: 12px 20px;
+  background: rgb(5 6 8 / 0.78);
+  color: var(--ink);
+  font:
+    700 15px/1 'Exo 2',
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  cursor: pointer;
+  animation: start-press 1.6s ease-in-out infinite;
 }
-.is-intro .start__boot p {
-  animation: start-type 0.4s steps(18) calc(0.2s + var(--i) * 0.3s) backwards;
+.start__press:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
 }
-.is-intro .start__boot b {
-  animation: start-fade-in 0.15s steps(2) calc(0.55s + var(--i) * 0.3s) backwards;
+.start__press kbd {
+  display: inline-block;
+  margin: 0 6px;
+  padding: 4px 9px;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  font:
+    700 12px/1 'Exo 2',
+    ui-sans-serif,
+    sans-serif;
+  letter-spacing: 0.06em;
 }
-.is-intro .start__cam {
-  animation: start-cam-in 2.7s cubic-bezier(0.16, 0.84, 0.24, 1) 1.55s backwards;
-}
-.is-intro .start__sun {
-  animation: start-sun-burst 1.8s ease-out 2.3s backwards;
-}
-.is-intro .start__streak {
-  animation: start-streak 1.2s ease-out 2.35s;
-}
-.is-intro .start__title span {
-  animation: start-letter-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) calc(3.1s + var(--i) * 0.06s) backwards;
-}
-.is-intro .start__subtitle {
-  animation: start-rise 0.8s ease-out 3.75s backwards;
-}
-.is-intro .start__btn-frame {
-  animation: start-draw 0.9s cubic-bezier(0.6, 0, 0.3, 1) 3.6s backwards;
-}
-.is-intro .start__btn-fill {
-  animation: start-fade-in 0.45s ease 4.15s backwards;
-}
-.is-intro .start__btn-icon {
-  animation: start-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) 4.3s backwards;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.is-intro .start__btn-text {
-  animation: start-text-in 0.5s ease-out 4.3s backwards;
-}
-.is-intro .start__rail {
-  animation: start-rail-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) 4s backwards;
-}
-.is-intro .start__status {
-  animation: start-fade-in 0.6s ease 2.2s backwards;
-}
-.is-skipped .start__stage {
-  animation: start-fade-in 0.35s ease;
-}
-
-/* 5 · idle */
-.is-ready .start__sun {
-  animation: start-sun 5.5s ease-in-out infinite;
-}
-.is-ready .start__earth {
-  animation: start-earth 7s ease-in-out infinite;
-}
-.is-ready .start__beacon,
-.is-launch .start__beacon {
-  animation: start-beacon 1.8s steps(1) infinite;
-}
-.is-ready .start__play svg {
-  animation: start-glow 2.6s ease-in-out infinite;
-}
-.is-ready .start__sweep {
-  animation: start-sweep 3.4s ease-in-out 0.6s infinite;
-}
-.is-ready .start__rail {
-  animation: start-rail-pulse 2.6s ease-in-out infinite;
-}
-
-/* 6 · launch */
-.is-launch {
-  pointer-events: none;
-  animation: start-fade-out 0.5s ease 1.6s forwards;
-}
-.is-launch .start__cam {
-  animation: start-dive 1.7s cubic-bezier(0.55, 0, 0.9, 0.35) 0.15s forwards;
-}
-.is-launch .start__play {
-  animation:
-    start-press 0.5s ease-out forwards,
-    start-fade-out 0.45s ease 0.45s forwards;
-}
-.is-launch .start__rail {
-  animation: start-rail-out 0.7s ease-in 0.1s forwards;
-}
-.is-launch .start__title,
-.is-launch .start__subtitle {
-  animation: start-lift 0.7s ease-in 0.1s forwards;
-}
-.is-launch .start__status {
-  animation: start-fade-out 0.3s ease forwards;
-}
-.is-launch .start__flash {
-  animation: start-flash 1.7s ease-in forwards;
-}
-
-@keyframes start-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes start-fade-out {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-@keyframes start-type {
-  from {
-    width: 0;
-  }
-}
-@keyframes start-drift {
-  from {
-    transform: scale(1.02) translate(0, 0);
-  }
-  to {
-    transform: scale(1.07) translate(-1.1%, 0.5%);
-  }
-}
-@keyframes start-cam-in {
-  from {
-    opacity: 0;
-    transform: scale(1.5) translateY(4%);
-    filter: blur(14px) brightness(0.2);
-  }
-  55% {
-    opacity: 1;
-  }
-  to {
-    transform: none;
-    filter: none;
-  }
-}
-@keyframes start-sun-burst {
-  from {
-    opacity: 0;
-    scale: 0.2;
-  }
-  35% {
-    opacity: 1;
-    scale: 1.9;
-  }
-  to {
-    opacity: 0.85;
-    scale: 1;
-  }
-}
-@keyframes start-streak {
-  0% {
-    opacity: 0;
-    transform: scaleX(0);
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: scaleX(1.4);
-  }
-}
-@keyframes start-letter-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.4em);
-    filter: blur(6px);
-  }
-}
-@keyframes start-rise {
-  from {
-    opacity: 0;
-    transform: translateY(0.8em);
-    letter-spacing: 1.2em;
-  }
-}
-@keyframes start-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
-@keyframes start-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.2);
-  }
-}
-@keyframes start-text-in {
-  from {
-    opacity: 0;
-    letter-spacing: 40px;
-  }
-}
-@keyframes start-rail-in {
-  from {
-    transform: scaleX(0);
-    opacity: 0;
-  }
-  40% {
-    opacity: 1;
-  }
-}
-@keyframes start-sun {
-  0%,
-  100% {
-    opacity: 0.75;
-    scale: 1;
-  }
-  50% {
-    opacity: 1;
-    scale: 1.08;
-  }
-}
-@keyframes start-earth {
-  0%,
-  100% {
-    opacity: 0.6;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-@keyframes start-beacon {
-  0%,
-  60% {
-    opacity: 1;
-  }
-  61%,
-  100% {
-    opacity: 0.15;
-  }
-}
-@keyframes start-glow {
-  50% {
-    filter: drop-shadow(0 0 0.45cqw rgb(110 200 255 / 0.6));
-  }
-}
-@keyframes start-sweep {
-  0% {
-    translate: -150% 0;
-  }
-  55%,
-  100% {
-    translate: 560% 0;
-  }
-}
-@keyframes start-rail-pulse {
-  50% {
-    opacity: 0.6;
-  }
-}
-@keyframes start-dive {
-  from {
-    transform: none;
-    filter: none;
-  }
-  to {
-    transform: scale(3.4);
-    filter: blur(5px) brightness(2.4);
-  }
+.start__press kbd.is-pad {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: #1a1d22;
+  color: #57d163;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.15);
+  vertical-align: middle;
 }
 @keyframes start-press {
-  0% {
-    transform: scale(1);
-    filter: brightness(1);
-  }
-  30% {
-    transform: scale(0.93);
-    filter: brightness(2.6);
-  }
-  100% {
-    transform: scale(1.12);
-    filter: brightness(3);
+  50% {
+    opacity: 0.55;
   }
 }
-@keyframes start-rail-out {
-  to {
-    transform: scaleX(2.5);
+
+/* ── The opening card ─────────────────────────────────────────────────────────────────────────────────── */
+.start__card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  background: #050608;
+  pointer-events: none;
+  transition: opacity 0.7s ease;
+}
+.start:not(.is-card) .start__card {
+  opacity: 0;
+}
+.start__mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 34%, #e9e4d8, #8b877d 60%, #3a3833 100%);
+  box-shadow: 10px -6px 0 -2px #050608 inset;
+  animation: start-card-in 1s ease both;
+}
+.start__card-title {
+  margin: 6px 0 0;
+  font:
+    700 18px/1 Orbitron,
+    ui-sans-serif,
+    sans-serif;
+  letter-spacing: 0.42em;
+  animation: start-card-in 1s ease 0.15s both;
+}
+.start__card-sub {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--dim);
+  animation: start-card-in 1s ease 0.3s both;
+}
+@keyframes start-card-in {
+  from {
     opacity: 0;
+    transform: translateY(6px);
   }
 }
-@keyframes start-lift {
-  to {
-    transform: translateY(-40%);
-    opacity: 0;
-    filter: blur(6px);
+
+/* ── Launch: a cut to black ───────────────────────────────────────────────────────────────────────────── */
+.start__fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.7s ease;
+}
+.start.is-launch .start__fade {
+  opacity: 1;
+}
+
+/* The loader that may show after Start while the world's shaders finish (components/Loader.tsx): the same
+   corner, on black. */
+.loader {
+  place-content: end;
+  justify-items: end;
+  padding: 0 clamp(20px, 4vw, 64px) clamp(24px, 5vh, 60px);
+}
+.loader__label {
+  display: none;
+}
+.loader__stage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font:
+    600 12px/1 'Exo 2',
+    ui-sans-serif,
+    sans-serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.loader__stage::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgb(244 241 234 / 0.18);
+  border-top-color: #ffcf6b;
+  animation: start-spin 0.9s linear infinite;
+}
+.loader__bar i {
+  background: #ffcf6b;
+}
+
+/* ── Phones: the panels stack, the corner sits under the title ────────────────────────────────────────── */
+@media (max-width: 720px) {
+  .start__montage {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1.4fr 1fr 1fr;
+  }
+  .start__panel--0 {
+    grid-row: auto;
+    margin-right: 0;
+    clip-path: polygon(0 0, 100% 0, 100% 92%, 0 100%);
+  }
+  .start__panel--1 {
+    clip-path: polygon(0 8%, 100% 0, 100% 100%, 0 100%);
+  }
+  .start__panel--2 {
+    margin-left: 0;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .start__lockup {
+    left: 16px;
+    right: 16px;
+    bottom: auto;
+    top: 16px;
+    padding: 12px 16px;
+  }
+  .start__corner {
+    right: 16px;
+    left: 16px;
+    bottom: 16px;
+    width: auto;
+  }
+  .start__tip {
+    font-size: 13px;
   }
 }
-@keyframes start-flash {
-  0%,
-  45% {
-    opacity: 0;
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-  }
-}
+
 @media (prefers-reduced-motion: reduce) {
-  .start *,
-  .start {
-    animation: none !important;
-    transition: none !important;
+  .start__shot {
+    animation: start-cut 15s steps(1, end) infinite;
+    transform: scale(calc(var(--z) * 1.05));
   }
-  .is-launch {
-    opacity: 0;
-    transition: opacity 0.35s !important;
+  .start__grain,
+  .start__press {
+    animation: none;
   }
 }

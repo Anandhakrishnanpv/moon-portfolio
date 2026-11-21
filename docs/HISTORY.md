@@ -502,6 +502,16 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   follows tightly along the ground and slowly (critically damped) in height, so the rover works its
   suspension inside a steady frame; only a real landing dips it once.
 
+- **The start of the game, redesigned** (`components/StartScreen.tsx`, `styles/start.css`), as an
+  open-world game's loading sequence: a short opening card, then the world loads behind a montage of three
+  angled, framed panels cut from the key art (rover, Earth, the sunrise over the limb, the plain), each
+  slowly pushing in and cutting to its next shot every 5 s, with a poster grade, fine halftone and grain;
+  the title block bottom left; bottom right gameplay tips in turn, a spinner with what's loading and how
+  far, and a progress line; once loaded, "Press Enter" (A on a controller, "Tap to start" on touch), a
+  whoosh and a cut to black into the game's own opening. Loading begins when the card hands over (begun
+  under it, it held the card up for seconds); all motion is CSS (smooth while loading busies the main
+  thread). Production, 1080p: montage at 2.9 s, ready at 16.5 s, playable at 19.4 s.
+
 ## Open
 
 
