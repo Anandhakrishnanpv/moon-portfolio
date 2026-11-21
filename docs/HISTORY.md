@@ -601,6 +601,9 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   the name in the serif italic, "Undiscovered" until found), constant on screen, out up close and far
   off. Earthlight blue; the next station in sunlight; hidden on the page.
 
+- **No credits pop-up** (2026-11-22): the "Mission complete · Roll the credits" call in the game, shown
+  once every station was visited, is gone (owner's request); the credits stay at the end of View the Work.
+
 ## Open
 
 

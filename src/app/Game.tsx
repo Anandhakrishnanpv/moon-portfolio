@@ -31,7 +31,7 @@ import { watchContext } from './fallbackState'
 import { useWorld } from '../stores/world'
 import { TouchControls } from '../components/TouchControls'
 import { Tour } from '../components/Tour'
-import { FinaleCall, ModeEffects, SiteHeader } from '../components/SiteChrome'
+import { ModeEffects, SiteHeader } from '../components/SiteChrome'
 import { useTour } from '../systems/tour/tour'
 
 /** The performance overlay (debug only): its own chunk, never in a normal visit's download. */
@@ -136,7 +136,6 @@ export default function Game() {
       <ModeEffects />
       {mode === 'work' && <Tour />}
       <SiteHeader />
-      <FinaleCall />
       <MuteButton />
       <Loader />
     </>

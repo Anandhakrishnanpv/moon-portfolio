@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { switchMode } from './SiteShell'
 import { useTour, TOUR_STOPS } from '../systems/tour/tour'
 import { useReveal } from '../stores/reveal'
 import { useInteraction } from '../systems/interaction/interaction'
-import { useWaypoint } from '../systems/interaction/waypoint'
 import { useMap } from '../systems/map/pauseMap'
 import { useCinematic } from '../experience/camera/cinematic'
 import { useAutodrive } from '../systems/autodrive/autopilot'
@@ -87,31 +86,5 @@ export function SiteHeader() {
       </div>
       {work && <i className="site__progress" style={{ transform: `scaleX(${progress / (TOUR_STOPS.length - 1)})` }} aria-hidden />}
     </header>
-  )
-}
-
-/**
- * Every station visited in the game: an invitation to the closing — the credits and contact on the page
- * (Tour.tsx's last section). Dismissable; it stays away once dismissed this visit.
- */
-export function FinaleCall() {
-  const done = useWaypoint((s) => s.next === -1)
-  const mode = useTour((s) => s.mode)
-  const stage = useReveal((s) => s.stage)
-  const [closed, setClosed] = useState(false)
-  if (!done || closed || mode !== 'explore' || stage !== 'done') return null
-  return (
-    <aside className="finale-call" aria-label="Mission complete">
-      <p>
-        <span>Mission complete</span>
-        All seven stations visited.
-      </p>
-      <button type="button" className="finale-call__go" onClick={() => switchMode('work', TOUR_STOPS.length - 1)} data-cursor="Credits">
-        Roll the credits <i aria-hidden>→</i>
-      </button>
-      <button type="button" className="finale-call__x" onClick={() => setClosed(true)} aria-label="Dismiss">
-        ×
-      </button>
-    </aside>
   )
 }
