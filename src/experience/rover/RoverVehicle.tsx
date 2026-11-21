@@ -21,6 +21,7 @@ import { PHYSICS_STEP } from '../physics/step'
 import { Autopilot, useAutodrive } from '../../systems/autodrive/autopilot'
 import { useOnFoot } from '../../systems/player/onFoot'
 import { currentTarget } from '../../systems/route/target'
+import { stuntStep } from '../../systems/stunts/stunts'
 import { guide } from '../../systems/route/guide'
 import { STEP } from '../../systems/route/route'
 import { roverDust } from './roverMaterials'
@@ -155,6 +156,11 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     roverInput.turbo = input.turbo
     drive(s.vc, s.wheels, input, s.state, w.timestep)
     readWheels(s.vc, w.timestep)
+    // Stunt jumps (systems/stunts/stunts.ts): wheels on the ground, how upright, how fast.
+    let contacts = 0
+    for (let i = 0; i < s.wheels.length; i++) if (s.vc.wheelIsInContact(i)) contacts++
+    stuntUp.set(0, 1, 0).applyQuaternion(pq)
+    stuntStep(pv, stuntUp.dot(frameAt(pv, pfr).up), Math.abs(s.vc.currentVehicleSpeed()), contacts, w.timestep)
   })
 
   // The wheels' state after each of the last two physics steps (suspension length, spin, steering). The
@@ -187,6 +193,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   const pilot = useMemo(() => new Autopilot(), [])
   const goal = useRef(-2) // autodrive's target key (target.ts; −1: round the moon; −2: off)
   const goalPos = useMemo(() => new THREE.Vector3(), [])
+  const stuntUp = useMemo(() => new THREE.Vector3(), [])
   const [pv, pf, pq, pfr] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), newFrame()] as const, [])
   useEffect(
     () =>

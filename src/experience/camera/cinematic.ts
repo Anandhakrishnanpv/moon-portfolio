@@ -10,9 +10,11 @@ import type { RoverPose } from '../rover/RoverVehicle'
  * the lens, down by a wheel, orbiting, a crane rising away, a fixed fly-by it passes, a long telephoto,
  * against Earth, a drone overhead. Cuts every ~7 s, never the same shot twice in a row.
  */
-export const useCinematic = create<{ on: boolean; toggle: () => void }>((set) => ({
+export const useCinematic = create<{ on: boolean; toggle: () => void; prefer: string | null }>((set) => ({
   on: false,
   toggle: () => set((s) => ({ on: !s.on })),
+  /** A shot to open with the next time it's switched on (a stunt jump asks for the fly-by). */
+  prefer: null,
 }))
 
 type Frame = { f: THREE.Vector3; r: THREE.Vector3; up: THREE.Vector3; focus: THREE.Vector3; speed: number; earth: THREE.Vector3; earthFlat: THREE.Vector3 }
@@ -164,9 +166,11 @@ export class Director {
   }
   readonly look = new THREE.Vector3()
 
-  /** Start over with a fresh cut (each time the mode is switched on). */
-  reset() {
+  /** Start over with a fresh cut (each time the mode is switched on), with shot `name` first if given. */
+  reset(name?: string | null) {
     this.t = SHOT_SECONDS
+    const j = name ? SHOTS.findIndex((s) => s.name === name) : -1
+    if (j >= 0) this.order = [j, ...this.order.filter((x) => x !== j)]
   }
 
   update(camera: THREE.PerspectiveCamera, pose: RoverPose, focus: THREE.Vector3, dt: number) {

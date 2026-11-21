@@ -78,6 +78,11 @@
 .pmap__dot--wp {
   background: #ff5fd2;
 }
+.pmap__dot--jump {
+  background: #ff9a3c;
+  border-radius: 2px;
+  clip-path: polygon(100% 50%, 0 0, 30% 50%, 0 100%);
+}
 .pmap__keys {
   position: absolute;
   left: 50%;

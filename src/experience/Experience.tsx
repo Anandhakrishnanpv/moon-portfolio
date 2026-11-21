@@ -15,6 +15,7 @@ import { CameraRig } from './camera/CameraRig'
 import { WheelDust } from './vfx/WheelDust'
 import { WaypointGuide } from './vfx/WaypointGuide'
 import { PauseClock } from '../components/PauseMap'
+import { Ramps } from './stunts/Ramps'
 import { WheelTracks } from './vfx/WheelTracks'
 import { RevealDirector } from './reveal/RevealDirector'
 import { Stations } from './stations/Stations'
@@ -62,6 +63,7 @@ export function Experience() {
           <Physics gravity={[0, 0, 0]} timeStep={PHYSICS_STEP} interpolate>
             <RoverVehicle start={START} heading={START_HEADING} pose={pose} />
             {!flag('nostations') && <Stations />}
+            <Ramps />
           </Physics>
         )}
         {!flag('nostations') && <StationHologram />}

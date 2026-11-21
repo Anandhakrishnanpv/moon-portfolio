@@ -11,6 +11,8 @@ import { bakeMap, MAP_RADIUS, mapPicture, toChart, useMap } from '../systems/map
 import { guide, planRouteNow } from '../systems/route/guide'
 import { currentTarget, useCustomWaypoint } from '../systems/route/target'
 import { useReveal } from '../stores/reveal'
+import { STUNT_JUMPS } from '../content/stunts'
+import { useStunts } from '../systems/stunts/stunts'
 import { Key } from './Key'
 import '../styles/pausemap.css'
 
@@ -284,6 +286,35 @@ export function PauseMap() {
         g.fillStyle = col
         g.fillText(label, sx + 14, sy)
       })
+      // Stunt ramps: an orange chevron pointing the way to jump, gold once done.
+      const done = useStunts.getState().done
+      STUNT_JUMPS.forEach((j) => {
+        const [sx, sy] = toScreen(j.x, j.z)
+        const ok = done.includes(j.id)
+        g.save()
+        g.translate(sx, sy)
+        g.rotate(-j.heading)
+        g.fillStyle = ok ? '#ffd27a' : '#ff9a3c'
+        g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
+        g.lineWidth = 2
+        g.beginPath()
+        g.moveTo(9, 0)
+        g.lineTo(-6, -7)
+        g.lineTo(-2, 0)
+        g.lineTo(-6, 7)
+        g.closePath()
+        g.stroke()
+        g.fill()
+        g.restore()
+        if (st.scale > 1.6) {
+          g.font = "600 11px ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
+          g.lineWidth = 3
+          g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
+          g.strokeText(j.name, sx + 12, sy + 12)
+          g.fillStyle = ok ? '#ffd27a' : '#ffb877'
+          g.fillText(j.name, sx + 12, sy + 12)
+        }
+      })
       // The map waypoint.
       const w = useCustomWaypoint.getState().point
       if (w) {
@@ -376,6 +407,9 @@ export function PauseMap() {
         </li>
         <li>
           <i className="pmap__dot pmap__dot--wp" /> Your waypoint
+        </li>
+        <li>
+          <i className="pmap__dot pmap__dot--jump" /> Stunt jump
         </li>
       </ul>
       <footer className="pmap__keys">

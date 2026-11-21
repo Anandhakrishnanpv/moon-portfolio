@@ -97,7 +97,17 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       input.onPress((a) => {
         if (a !== 'cinematic' || revealProgress.active) return
         useCinematic.getState().toggle()
-        director.reset()
+      }),
+    [director],
+  )
+  // However it's switched on (R, or a stunt jump: systems/stunts/stunts.ts), the director starts with a cut.
+  useEffect(
+    () =>
+      useCinematic.subscribe((s, prev) => {
+        if (s.on && !prev.on) {
+          director.reset(s.prefer)
+          if (s.prefer) useCinematic.setState({ prefer: null })
+        }
       }),
     [director],
   )
