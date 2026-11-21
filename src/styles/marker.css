@@ -93,3 +93,17 @@
 .wpmark.is-custom.is-edge .wpmark__arrow {
   border-bottom-color: #ff5fd2;
 }
+
+/* A time trial's next gate: cyan. */
+.wpmark.is-gate .wpmark__pin {
+  background: #52e0ff;
+  box-shadow:
+    0 0 0 2px rgb(10 12 18 / 0.55),
+    0 0 14px rgb(82 224 255 / 0.6);
+}
+.wpmark.is-gate .wpmark__name {
+  color: #8fecff;
+}
+.wpmark.is-gate.is-edge .wpmark__arrow {
+  border-bottom-color: #52e0ff;
+}

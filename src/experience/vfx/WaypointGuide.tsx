@@ -115,7 +115,7 @@ void main() {
     const p = player.current
     const t = currentTarget()
     // The map waypoint, reached: cleared (the guide goes back to the stations).
-    if (t && t.station < 0 && p.ready && p.position.distanceTo(t.pos) < WAYPOINT_REACHED) {
+    if (t && t.kind === 'waypoint' && p.ready && p.position.distanceTo(t.pos) < WAYPOINT_REACHED) {
       useCustomWaypoint.getState().set(null)
       return
     }
@@ -125,7 +125,7 @@ void main() {
     marker.visible = on && p.position.distanceTo(t!.pos) > 12
     if (marker.visible && t) {
       v.q.copy(t.pos).sub(CENTRE).normalize()
-      v.t.copy(t.pos).addScaledVector(v.q, t.station >= 0 ? 6.5 : 2.5)
+      v.t.copy(t.pos).addScaledVector(v.q, t.kind === 'station' ? 6.5 : t.kind === 'gate' ? 8.5 : 2.5)
       v.up.copy(v.t).applyMatrix4(camera.matrixWorldInverse)
       marker.behind = v.up.z > 0
       v.t.project(camera)
@@ -133,6 +133,7 @@ void main() {
       marker.y = marker.behind ? -v.t.y : v.t.y
       marker.key = t.key
       marker.title = t.title
+      marker.kind = t.kind
       marker.pos.copy(t.pos)
     }
     mat.uniforms.uTime.value = clock.elapsedTime

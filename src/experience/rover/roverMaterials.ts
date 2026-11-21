@@ -44,6 +44,9 @@ const SPECS: Record<Finish, Spec> = {
  */
 export const roverDust = { value: 0.8 }
 
+/** The body paint's material, once made (the garage repaints it: components/Garage.tsx). */
+export const roverPaint = { material: null as THREE.MeshStandardMaterial | null }
+
 /** One material per finish (shared by every part with that finish). */
 export function createRoverMaterials(groundY: number, scale: number): Record<Finish, THREE.MeshStandardMaterial> {
   const out = {} as Record<Finish, THREE.MeshStandardMaterial>
@@ -172,6 +175,7 @@ if (uRevealOn > 0.5) {
     // per finish, a large share of the loading stall on Direct3D.
     m.customProgramCacheKey = () => 'rover-v10'
     out[finish] = m
+    if (finish === 'paint') roverPaint.material = m
   }
   return out
 }

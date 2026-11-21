@@ -21,6 +21,7 @@ import { usePhoto } from '../systems/photo/photo'
 import { Ramps } from './stunts/Ramps'
 import { Patches } from './collect/Patches'
 import { Life } from './world/Life'
+import { Trials } from './trials/Trials'
 import { WheelTracks } from './vfx/WheelTracks'
 import { RevealDirector } from './reveal/RevealDirector'
 import { Stations } from './stations/Stations'
@@ -83,6 +84,7 @@ export function Experience() {
       <PhotoCapture />
       <Patches player={player} />
       {!flag('nolife') && <Life player={player} />}
+      <Trials rover={pose} />
       <CameraRig pose={player} />
       <RevealDirector pose={pose} />
       <InteractionSystem pose={player} />

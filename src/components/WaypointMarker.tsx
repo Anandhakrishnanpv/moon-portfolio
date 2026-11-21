@@ -51,7 +51,8 @@ export function WaypointMarker() {
       if (shown !== marker.key && name.current) {
         shown = marker.key
         name.current.textContent = marker.title
-        e.classList.toggle('is-custom', marker.key < 0)
+        e.classList.toggle('is-custom', marker.kind === 'waypoint')
+        e.classList.toggle('is-gate', marker.kind === 'gate')
       }
       if (dist.current) {
         const m = guide.goal === marker.key && guide.route ? routeRemaining() : arcDistance(view.pos, marker.pos)

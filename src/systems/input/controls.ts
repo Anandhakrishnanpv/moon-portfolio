@@ -23,7 +23,7 @@ import { noteInput } from './device'
  */
 
 export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'turbo' | 'brake'
-export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo'
+export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo' | 'garage'
 
 const HELD: Record<string, HeldAction> = {
   KeyW: 'forward',
@@ -47,6 +47,7 @@ const PRESS: Record<string, PressAction> = {
   Tab: 'map',
   KeyN: 'radio',
   KeyP: 'photo',
+  KeyG: 'garage',
 }
 
 const held: Record<HeldAction, boolean> = { forward: false, back: false, left: false, right: false, turbo: false, brake: false }
@@ -56,7 +57,17 @@ const locked = () => locks.size > 0
 
 /** The gamepad's state, polled once a frame (`pollGamepad`). */
 const pad = { connected: false, throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0, buttons: [] as boolean[], nav: [] as boolean[] }
-const PAD_PRESS: Record<number, PressAction> = { 0: 'interact', 1: 'exit', 3: 'autodrive', 8: 'cinematic', 12: 'vehicle', 9: 'map', 15: 'radio', 11: 'photo' }
+const PAD_PRESS: Record<number, PressAction> = {
+  0: 'interact',
+  1: 'exit',
+  3: 'autodrive',
+  8: 'cinematic',
+  12: 'vehicle',
+  9: 'map',
+  15: 'radio',
+  11: 'photo',
+  4: 'garage',
+}
 /** Touch's state, set by the on-screen controls. */
 const touch = { throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0 }
 const dead = (v: number, d = 0.15) => (Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d))

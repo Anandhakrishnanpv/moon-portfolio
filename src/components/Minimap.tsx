@@ -76,7 +76,7 @@ export function Minimap() {
       }
       const local = (i: number) => localP(STATION_POS[i])
       const tgt = currentTarget()
-      const accent = tgt && tgt.station < 0 ? '#ff5fd2' : '#ffd27a'
+      const accent = !tgt ? '#ffd27a' : tgt.kind === 'waypoint' ? '#ff5fd2' : tgt.kind === 'gate' ? '#52e0ff' : '#ffd27a'
       if (tgt) {
         const route = guide.goal === tgt.key ? guide.route : null
         if (route) {

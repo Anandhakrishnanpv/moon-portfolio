@@ -5,7 +5,7 @@ import { STATION_POS } from '../../experience/stations/stationPlace'
 import { useWaypoint } from '../interaction/waypoint'
 
 /**
- * Where the guide leads: a waypoint the player set on the pause map (components/PauseMap.tsx), or else
+ * Where the guide leads: a time trial's next gate while one is on; else a waypoint the player set on the pause map (components/PauseMap.tsx), or else
  * the next station to visit (systems/interaction/waypoint.ts), or nowhere once every station is visited
  * and no waypoint is set. The route guide, destination marker, minimap, objective and autodrive all
  * follow this one target.
@@ -17,7 +17,12 @@ export interface Target {
   title: string
   /** A station to visit (not the player's own waypoint). */
   station: number
+  /** What it is: the next station, the player's map waypoint, or a time trial's next gate. */
+  kind: 'station' | 'waypoint' | 'gate'
 }
+
+/** A time trial in progress leads instead (systems/trials: set while a run is on). */
+export const targetOverride = { get: null as null | (() => Target | null) }
 
 let serial = -10
 export const useCustomWaypoint = create<{ point: THREE.Vector3 | null; key: number; set: (p: THREE.Vector3 | null) => void }>((set) => ({
@@ -26,10 +31,12 @@ export const useCustomWaypoint = create<{ point: THREE.Vector3 | null; key: numb
   set: (p) => set({ point: p ? p.clone() : null, key: --serial }),
 }))
 
-const stationTargets = STATIONS.map((s, i): Target => ({ key: i, pos: STATION_POS[i], title: s.title, station: i }))
-const custom: Target = { key: -10, pos: new THREE.Vector3(), title: 'Waypoint', station: -1 }
+const stationTargets = STATIONS.map((s, i): Target => ({ key: i, pos: STATION_POS[i], title: s.title, station: i, kind: 'station' }))
+const custom: Target = { key: -10, pos: new THREE.Vector3(), title: 'Waypoint', station: -1, kind: 'waypoint' }
 
 export function currentTarget(): Target | null {
+  const o = targetOverride.get?.()
+  if (o) return o
   const c = useCustomWaypoint.getState()
   if (c.point) {
     custom.key = c.key

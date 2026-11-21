@@ -522,6 +522,14 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   stars, micrometeorite impacts near the player every 10–20 s (flash and ballistic ejecta). GPU while
   driving unchanged (6.8 ms median, against 7.0 with bloom and life off).
 
+- **Time trials and rewards** (2026-11-22): three lap courses (`content/trials.ts`: Crater Sprint, Ridge
+  Circuit, Grand Loop — rings of gates found by a terrain search for loops the route planner drives without
+  walls or detours), gold arches at their starts; driving through one starts a 3-2-1 countdown; the next
+  gate glows cyan and the guide, marker and minimap lead to it (a trial target, `route/target.ts`); splits
+  against the best, a results card with a gold/silver/bronze medal; the best run kept with its ghost (a
+  translucent rover replaying it). Rewards (`systems/rewards`): seven paint jobs unlocked by medals, stunts
+  and patches, chosen in the garage (G / LB), with progress; unlocks announced. QA `scripts/qa/trial.js`.
+
 ## Open
 
 

@@ -26,7 +26,16 @@ export const guide = {
 
 /** The target's place on screen, for the destination marker (written by WaypointGuide each frame):
  * normalised device coordinates (−1…1), flipped when it's behind the camera. */
-export const marker = { visible: false, x: 0, y: 0, behind: false, key: -1, title: '', pos: new THREE.Vector3() }
+export const marker = {
+  visible: false,
+  x: 0,
+  y: 0,
+  behind: false,
+  key: -1,
+  title: '',
+  kind: 'station' as 'station' | 'waypoint' | 'gate',
+  pos: new THREE.Vector3(),
+}
 
 let job: { it: Generator<void, Route>; goal: number } | null = null
 let sinceReplan = 99

@@ -90,6 +90,10 @@
 .pmap__dot--wp {
   background: #ff5fd2;
 }
+.pmap__dot--trial {
+  background: transparent;
+  box-shadow: inset 0 0 0 2.5px #52e0ff;
+}
 .pmap__dot--jump {
   background: #ff9a3c;
   border-radius: 2px;

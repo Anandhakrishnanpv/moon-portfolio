@@ -8,7 +8,21 @@ import '../styles/keys.css'
  * with the direction lit, View as its two-squares icon. The mapping matches systems/input/controls.ts.
  */
 export type Action =
-  'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'turbo' | 'brake' | 'drive' | 'throttle' | 'look' | 'sections' | 'map' | 'radio' | 'photo'
+  | 'interact'
+  | 'exit'
+  | 'autodrive'
+  | 'cinematic'
+  | 'vehicle'
+  | 'turbo'
+  | 'brake'
+  | 'drive'
+  | 'throttle'
+  | 'look'
+  | 'sections'
+  | 'map'
+  | 'radio'
+  | 'photo'
+  | 'garage'
 
 const KEYBOARD: Record<Action, string[]> = {
   interact: ['E'],
@@ -25,6 +39,7 @@ const KEYBOARD: Record<Action, string[]> = {
   map: ['Tab'],
   radio: ['N'],
   photo: ['P'],
+  garage: ['G'],
 }
 
 type Glyph =
@@ -53,6 +68,7 @@ const PAD: Record<Action, Glyph[]> = {
   map: [{ kind: 'menu' }],
   radio: [{ kind: 'dpad', dir: 'right' }],
   photo: [{ kind: 'stick', label: 'RS' }],
+  garage: [{ kind: 'tab', label: 'LB' }],
 }
 
 function PadGlyph({ g }: { g: Glyph }) {

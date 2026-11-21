@@ -28,7 +28,7 @@ function tone(c: AudioContext, out: AudioNode, freq: number, at: number, dur: nu
   o.stop(at + dur + 0.05)
 }
 
-export function sting(kind: 'start' | 'passed') {
+export function sting(kind: 'start' | 'passed' | 'gate' | 'count' | 'go') {
   if (useMusic.getState().muted) return
   const c = audio()
   if (!c) return
@@ -45,7 +45,16 @@ export function sting(kind: 'start' | 'passed') {
   out.connect(d)
   d.connect(fb).connect(d)
   d.connect(c.destination)
-  if (kind === 'start') {
+  if (kind === 'gate') {
+    // A time-trial gate: a quick bright double ping.
+    tone(c, out, 880, t, 0.35, 0.22)
+    tone(c, out, 1320, t + 0.07, 0.4, 0.16)
+  } else if (kind === 'count') {
+    // The countdown's beeps, and the higher GO.
+    tone(c, out, 660, t, 0.25, 0.24, 'square')
+  } else if (kind === 'go') {
+    tone(c, out, 1320, t, 0.6, 0.26, 'square')
+  } else if (kind === 'start') {
     // A low fifth swelling in, then a soft higher note.
     tone(c, out, 98, t, 1.6, 0.5, 'triangle')
     tone(c, out, 147, t + 0.05, 1.5, 0.35, 'triangle')

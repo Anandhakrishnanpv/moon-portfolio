@@ -1,0 +1,171 @@
+/* Time trials (components/TrialHud.tsx): the start card, the countdown, the running clock. */
+.trial-card {
+  position: fixed;
+  left: 50%;
+  bottom: max(110px, calc(env(safe-area-inset-bottom) + 96px));
+  translate: -50% 0;
+  z-index: 6;
+  min-width: 260px;
+  padding: 12px 18px;
+  background: rgb(10 12 18 / 0.78);
+  border-top: 3px solid #ffcf6b;
+  border-radius: 6px;
+  color: #e9ecf2;
+  font-family: 'Exo 2', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  text-align: center;
+  pointer-events: none;
+  animation: trial-in 0.3s ease;
+}
+@keyframes trial-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.trial-card p {
+  margin: 0;
+}
+.trial-card__kind {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #ffcf6b;
+}
+.trial-card__name {
+  margin-top: 2px !important;
+  font-size: 20px;
+  font-weight: 700;
+}
+.trial-card__meta {
+  margin-top: 6px !important;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: rgb(233 236 242 / 0.8);
+  font-variant-numeric: tabular-nums;
+}
+.trial-card__meta b {
+  color: #fff;
+}
+.trial-card__how {
+  margin-top: 6px !important;
+  font-size: 12px;
+  color: rgb(233 236 242 / 0.6);
+}
+.medal {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  vertical-align: -2px;
+  box-shadow: inset 0 0 0 2px rgb(0 0 0 / 0.25);
+}
+.medal--gold {
+  background: radial-gradient(circle at 35% 35%, #fff1b8, #e2a92c);
+}
+.medal--silver {
+  background: radial-gradient(circle at 35% 35%, #ffffff, #a9b0bb);
+}
+.medal--bronze {
+  background: radial-gradient(circle at 35% 35%, #ffd9b0, #b86b33);
+}
+
+.trial-count {
+  position: fixed;
+  left: 50%;
+  top: 34%;
+  translate: -50% -50%;
+  z-index: 7;
+  margin: 0;
+  font:
+    900 clamp(70px, 12vw, 150px) / 1 Orbitron,
+    ui-sans-serif,
+    sans-serif;
+  color: #fff;
+  text-shadow:
+    0 0 30px rgb(82 224 255 / 0.55),
+    0 4px 0 rgb(0 0 0 / 0.35);
+  pointer-events: none;
+  animation: trial-count 0.9s ease-out both;
+}
+.trial-count--go {
+  color: #7dffa0;
+  text-shadow: 0 0 34px rgb(125 255 160 / 0.6);
+}
+@keyframes trial-count {
+  from {
+    opacity: 0;
+    scale: 1.6;
+  }
+  30% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+.trial-hud {
+  position: fixed;
+  left: 50%;
+  top: max(18px, env(safe-area-inset-top));
+  translate: -50% 0;
+  z-index: 6;
+  display: grid;
+  justify-items: center;
+  padding: 8px 22px 10px;
+  background: rgb(10 12 18 / 0.72);
+  border-bottom: 3px solid #52e0ff;
+  border-radius: 6px;
+  color: #e9ecf2;
+  font-family: 'Exo 2', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  pointer-events: none;
+}
+.trial-hud p {
+  margin: 0;
+}
+.trial-hud__name {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #8fecff;
+}
+.trial-hud__time {
+  font:
+    700 34px/1.1 Orbitron,
+    ui-sans-serif,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.trial-hud__meta {
+  display: flex;
+  gap: 14px;
+  font-size: 12.5px;
+  color: rgb(233 236 242 / 0.75);
+  font-variant-numeric: tabular-nums;
+}
+.trial-hud__delta {
+  position: absolute;
+  top: calc(100% + 8px);
+  padding: 3px 10px;
+  border-radius: 4px;
+  font:
+    700 16px/1.2 Orbitron,
+    ui-sans-serif,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  animation: trial-in 0.25s ease;
+}
+.trial-hud__delta.is-ahead {
+  background: rgb(30 170 90 / 0.85);
+}
+.trial-hud__delta.is-behind {
+  background: rgb(210 60 50 / 0.85);
+}
+body.is-photo .trial-hud,
+body.is-photo .trial-card {
+  visibility: hidden;
+}
