@@ -110,33 +110,50 @@ float regolithBump(vec3 p, float fw) {
 // cell of a 3D lattice (turned off the axes, so no grid shows), in about a third of the cells, radius 12–30% of
 // the cell, a parabolic bowl ~0.16 deep for its diameter with a raised rim. Younger ones are crisp and
 // ringed with brighter ejecta; older ones are softened and shallow. Returns height (m) and freshness.
-vec2 craterCell(vec3 p, float cell, float seed) {
-  vec3 q = mat3(0.857, -0.31, 0.41, 0.42, 0.88, -0.22, -0.29, 0.36, 0.887) * p / cell;
+// The slope is worked out exactly too (added, times k, into grad: world space), so the craters' relief
+// is lit per pixel. Taking it from the height's screen-space derivatives, as the finer bumps do, gave one
+// slope per 2×2 pixels: on a steep bowl wall seen low that drew blocky black stair-steps round the rims.
+const mat3 CRATER_ROT = mat3(0.857, -0.31, 0.41, 0.42, 0.88, -0.22, -0.29, 0.36, 0.887);
+vec2 craterCell(vec3 p, float cell, float seed, float k, inout vec3 grad) {
+  vec3 q = CRATER_ROT * p / cell;
   vec3 c = floor(q), f = fract(q);
   float h0 = hash13(c + seed);
   if (h0 > 0.34) return vec2(0.0);
   float r = 0.12 + 0.18 * hash13(c + seed + 7.1) * hash13(c + seed + 3.3);
   vec3 o = vec3(hash13(c + seed + 1.3), hash13(c + seed + 2.9), hash13(c + seed + 4.7)) * (1.0 - 3.4 * r) + 1.7 * r;
-  float x = length(f - o) / r;
+  vec3 fo = f - o;
+  float len = length(fo);
+  float x = len / r;
   if (x > 1.7) return vec2(0.0);
   float R = r * cell;
   float age = h0 / 0.34; // 0 fresh … 1 old
+  float depth = R * mix(0.32, 0.18, hash13(c + seed + 5.9));
+  float w = mix(0.22, 0.45, age);
+  float fade = 1.0 - smoothstep(1.4, 1.7, x);
   // (old ones worn to soft dishes: the bowl's sides eased in, its floor filled)
-  float xx = mix(x * x, smoothstep(0.0, 1.0, x), age * 0.8);
-  float bowl = x < 1.0 ? (xx - 1.0) * R * mix(0.32, 0.18, hash13(c + seed + 5.9)) : 0.0;
-  float rim = R * 0.08 * exp(-pow((x - 1.0) / mix(0.22, 0.45, age), 2.0)) * (1.0 - smoothstep(1.4, 1.7, x));
+  float a8 = age * 0.8;
+  float xx = mix(x * x, smoothstep(0.0, 1.0, x), a8);
+  float bowl = x < 1.0 ? (xx - 1.0) * depth : 0.0;
+  float e = exp(-pow((x - 1.0) / w, 2.0));
+  float rim = R * 0.08 * e * fade;
+  float worn = mix(1.0, 0.22, age);
   float fresh = smoothstep(0.35, 0.0, age) * (1.0 - smoothstep(0.7, 1.6, x));
-  return vec2((bowl + rim) * mix(1.0, 0.22, age), fresh);
+  // dh/dx, then x's gradient in the world (the lattice is the world turned and scaled).
+  float dbowl = x < 1.0 ? mix(2.0 * x, 6.0 * x * (1.0 - x), a8) * depth : 0.0;
+  float drim = R * 0.08 * e * (-2.0 * (x - 1.0) / (w * w)) * fade;
+  vec3 dxdp = transpose(CRATER_ROT) * (fo / max(len * r, 1e-5)) / cell;
+  grad += (dbowl + drim) * worn * k * dxdp;
+  return vec2((bowl + rim) * worn, fresh);
 }
-vec2 craterField(vec3 p, float fw) {
+vec2 craterField(vec3 p, float fw, inout vec3 grad) {
   vec2 c = vec2(0.0);
   float k = 1.0 - smoothstep(0.25, 1.0, fw);
-  if (k > 0.0) c += craterCell(p, 9.0, 11.0) * k;
+  if (k > 0.0) c += craterCell(p, 9.0, 11.0, k, grad) * k;
   k = 1.0 - smoothstep(0.08, 0.35, fw);
-  if (k > 0.0) c += craterCell(p, 3.0, 37.0) * k;
+  if (k > 0.0) c += craterCell(p, 3.0, 37.0, k, grad) * k;
 #ifndef LITE
   k = 1.0 - smoothstep(0.03, 0.12, fw);
-  if (k > 0.0) c += craterCell(p, 1.0, 73.0) * k;
+  if (k > 0.0) c += craterCell(p, 1.0, 73.0, k, grad) * k;
 #endif
   return c;
 }
@@ -172,9 +189,10 @@ float trackBump(vec4 tr, vec2 p, float fw) {
 float fw = length(fwidth(vWorld)) * 0.7;
 vec2 tp = trackCoords(vWorld);
 vec4 trk = trackAt(tp);
-vec2 crat = craterField(vWorld, fw);
-// (the surface's detail height, used for the bump below)
-float hbTerrain = regolithBump(vWorld, fw) + crat.x + trackBump(trk, tp, fw);
+vec3 cratGrad = vec3(0.0);
+vec2 crat = craterField(vWorld, fw, cratGrad);
+// (the surface's fine detail height, for the bump below; the craters' relief goes in from cratGrad)
+float hbTerrain = regolithBump(vWorld, fw) + trackBump(trk, tp, fw);
 {
   vec3 p = vWorld;
   float m = tnoise3(p * 0.03) * 0.5 + tnoise3(p * 0.12) * 0.3 + tnoise3(p * 0.5) * 0.2;
@@ -197,6 +215,11 @@ float hbTerrain = regolithBump(vWorld, fw) + crat.x + trackBump(trk, tp, fw);
         `#include <normal_fragment_maps>
 {
   normal = perturbNormalH(-vViewPosition, normal, vec2(dFdx(hbTerrain), dFdy(hbTerrain)), faceDirection);
+  // The craters' exact slope (world), tilting the normal per pixel: n − (g − n (n·g)).
+  // (slopes past ~50° eased: a thin wall seen edge-on would otherwise be a line of black pixels)
+  float gl = length(cratGrad);
+  vec3 g = (viewMatrix * vec4(cratGrad * (gl > 1.2 ? (1.2 + (gl - 1.2) * 0.25) / gl : 1.0), 0.0)).xyz;
+  normal = normalize(normal - (g - normal * dot(normal, g)));
 }`,
       )
       .replace('#include <lights_physical_pars_fragment>', lunar)
@@ -216,6 +239,6 @@ for (int i = 0; i < 8; i++) {
 gl_FragColor = revealGround(gl_FragColor, vWorld, fw);`,
       )
   }
-  mat.customProgramCacheKey = () => 'lunar-regolith-v19' + (GPU.dedicated ? '' : '-lite')
+  mat.customProgramCacheKey = () => 'lunar-regolith-v20' + (GPU.dedicated ? '' : '-lite')
   return mat
 }

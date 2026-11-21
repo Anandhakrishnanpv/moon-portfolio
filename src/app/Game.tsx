@@ -84,7 +84,7 @@ export default function Game() {
             }}
             // Real-time shadows on dedicated GPUs; integrated graphics use the terrain's baked shadows and a
             // contact shadow under the rover (the shadow pass and sampling were a large share of their frame).
-            shadows={flag('noshadow') || !GPU.dedicated ? false : { type: THREE.PCFShadowMap }}
+            shadows={flag('noshadow') || !GPU.dedicated ? false : { type: THREE.PCFSoftShadowMap }} // (soft: plain PCF showed stair-step teeth along shadow edges)
             dpr={flag('dpr1') ? 1 : MAX_DPR}
             gl={{
               antialias: false, // (anti-aliasing happens in the render pipeline's own buffer)

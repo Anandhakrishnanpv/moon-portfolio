@@ -473,9 +473,13 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
 - Sun: a camera's view of it (bloom, aperture starburst, faint streak, no coloured ghosts); warmer
   sunlight and bounce fill.
 
+- Crater rims: the small procedural craters' slope was taken from the height's screen-space derivatives
+  (one slope per 2×2 pixels), drawing blocky black stair-steps round rims seen low; it's now worked out
+  exactly per pixel (`terrainMaterial.ts` craterCell), steep thin walls eased. Shadow edges softened
+  (PCFSoftShadowMap: plain PCF showed stair-step teeth). GPU while driving 6.4 -> 6.7 ms median.
+
 ## Open
 
-- Blocky dark pixels along some crater rims (shadow/terrain sampling) can shimmer while moving.
 
 - Audit phases 4–6 (AUDIT-2026-11-12.md): assets, frame
   pacing (also: a few rocks float slightly on far massif slopes, where the terrain is drawn coarser),
