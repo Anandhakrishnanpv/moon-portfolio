@@ -11,6 +11,8 @@ import { useTour } from '../../systems/tour/tour'
 import { tourFocus } from '../camera/tourCamera'
 
 const SUN_INTENSITY = 3.4
+/** Something that casts a shadow moved near the camera this frame (the NPC rover): redraw the shadow map. */
+export const shadowWake = { frames: 0 }
 const EARTHSHINE = 0.3 * (6371 / SKY.earthDistanceKm) ** 2 * SKY.earthLit
 import { PRESETS, useSettings } from '../../stores/settings'
 
@@ -97,6 +99,10 @@ void main() {
     l.shadow.intensity = revealUniforms.uRevealShadow.value
     const s = fresh.current
     if (f.distanceToSquared(s.drawn) > 0.004 * 0.004) s.frames = Math.max(s.frames, 1)
+    if (shadowWake.frames > 0) {
+      s.frames = Math.max(s.frames, shadowWake.frames)
+      shadowWake.frames = 0
+    }
     let n = 0
     scene.traverse((o) => void (o.castShadow && n++))
     if (n !== s.children) {

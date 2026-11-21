@@ -26,6 +26,7 @@ import { Trials } from './trials/Trials'
 import { WheelTracks } from './vfx/WheelTracks'
 import { RevealDirector } from './reveal/RevealDirector'
 import { Stations } from './stations/Stations'
+import { NpcRover } from './npc/NpcRover'
 import { StationHologram } from './stations/StationHologram'
 import { Astronaut } from './astronaut/Astronaut'
 import { useOnFoot } from '../systems/player/onFoot'
@@ -73,6 +74,8 @@ export function Experience() {
             <RoverVehicle start={START} heading={START_HEADING} pose={pose} />
             {!flag('nostations') && <Stations />}
             <Ramps />
+            {/* The other rover: a Perseverance-class science rover on its own survey (npc/NpcRover.tsx). */}
+            {!flag('nonpc') && <NpcRover />}
           </Physics>
         )}
         {!flag('nostations') && <StationHologram />}

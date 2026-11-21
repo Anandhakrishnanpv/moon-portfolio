@@ -9,6 +9,7 @@ export const flag = (
     | 'logdepth'
     | 'noshadow'
     | 'nolife'
+    | 'nonpc'
     | 'nobloom'
     | 'noaa'
     | 'norover'

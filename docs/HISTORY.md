@@ -604,6 +604,21 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
 - **No credits pop-up** (2026-11-22): the "Mission complete · Roll the credits" call in the game, shown
   once every station was visited, is gone (owner's request); the credits stay at the end of View the Work.
 
+- **The other rover** (2026-11-22): a Perseverance-class science rover lives on the moon as an NPC, like an
+  open-world game's traffic. Model: the owner's "robotic rover" (space_xp), 1.9M triangles / 44 MB →
+  211k / 1.8 MB (`scripts/npc-rover-build.mjs`), plus a 44k-triangle copy that only casts its shadow;
+  parts identified from labelled renders (`experience/npc/npcRoverParts.ts`) and given the real rover's
+  finishes — white paint, titanium rocker-bogie, aluminium wheels, the charcoal MMRTG, a steel turret,
+  black camera eyes, a few bronze details — weathered with seams, dust and grime. Its routine
+  (`systems/npc/npcDriver.ts`): plan a route to the next survey site (the stations' far sides, its own
+  order) with the route planner, sliced over frames; drive it as a vehicle (lookahead steering, 0.55 rad/s
+  turns, 2.2 m/s, slowing for turns); steer round stations, sites and the lander; park; do science (the
+  mast sweeps, then the SuperCam laser fires at a rock: a red beam and flickering spot); move on. It
+  yields — stops for the player close ahead, backs off and re-plans if they stay. Wheels roll, the body
+  pitches and rolls with the ground, the mast pans; a kinematic collider; an arrowhead on the minimap.
+  Tests `tests/npc.test.ts` (routine, yielding, 15 min clear of every obstacle by ≥ 3 m). Frame rate as
+  before (production play-test A/B).
+
 ## Open
 
 
