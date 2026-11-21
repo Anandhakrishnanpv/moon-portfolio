@@ -637,6 +637,19 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   with turning on the spot and story overrides. KESTREL, the owner's starship from space_xp, replaces the
   two generic shuttles overhead (`world/kestrel.ts`). Tests `tests/npc.test.ts`, `tests/twins.test.ts`.
 
+- **The hologram, redesigned** (2026-11-22): the station panel (`components/StationUI.tsx`, `styles/holo.css`)
+  in the site's art direction and in real depth — CSS 3D layers in the world's perspective, back to front:
+  an earthlight glass plate, a fine grid, the station's number in huge outlined Fraunces, the content,
+  corner brackets, a scan line and a sheen; they slide past each other as the camera drifts and the panel
+  tilts toward the pointer. Fraunces titles and names, mono kickers with the number in sunlight, résumé
+  rows on hairlines resolving one by one; an angled section rail (numbers, progress bar of signals found,
+  the current section in sunlight, undiscovered ones in italic); the call on the pad a sunlight pill
+  ("Drive to About"); a small live-signal header (station number, dots for found stations) replaces the
+  game-style bar and radar; the globe moved above the panel; the beam in earthlight. While roaming, a
+  preview card rises over the nearest station within ~38 m (`experience/stations/StationPreview.tsx`):
+  number, kind, title, teaser, what's inside, the distance — "E · Open" in reach; the signal beam's label
+  hands over to it. Phones: the panel flat, sections as swipeable chips. QA `scripts/qa/holo.js`.
+
 ## Open
 
 

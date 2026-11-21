@@ -3,10 +3,11 @@ import { createPortal } from 'react-dom'
 import { STATIONS } from '../content/stations'
 import { useInteraction } from '../systems/interaction/interaction'
 import { SECTION_CONTENT } from '../content/sections'
+import { INTROS, OWNER } from '../content/work'
 import { useHoloSlots } from '../experience/stations/holoAnchor'
 import { useWaypoint } from '../systems/interaction/waypoint'
 import { useAutodrive } from '../systems/autodrive/autopilot'
-import { HoloAstronaut, HoloFrame, HoloHeader, HoloRadar, NavIcon } from './HoloArt'
+import { HoloAstronaut, NavIcon } from './HoloArt'
 import { Key } from './Key'
 import '../styles/holo.css'
 
@@ -25,22 +26,21 @@ export function InteractionPrompt() {
 
 /**
  * A station's panel, as a hologram projected into the world (experience/stations/StationHologram.tsx): the
- * camera glides round to face the station's projector, the HUD gives way to the showcase's own (a header
- * bar, a radar), the projector powers up and its beam climbs to where the panel opens out of the light —
- * a line first, then the panel — and its contents resolve line by line. The menu of sections stands beside
- * it (the ones not yet found stay locked: the exploring still matters); the button under it sends the
- * rover on to the next station. Closing collapses it back into the beam.
+ * camera glides round to face the projector, the beam climbs out of the lens, and the panel opens out of
+ * the light — a line, then the panel — its contents resolving row by row.
  *
- * The panel and the button are this component's DOM, rendered through portals into the hologram (so they
- * stay fixed in the world); on narrow screens they're shown flat over the scene instead.
+ * It is built in depth, in the art direction of the rest of the site (styles/global.css): CSS 3D layers in
+ * the world's own perspective — a glass plate behind (earthlight-tinted, its edges catching the light), a
+ * fine grid behind that, the station's number in huge outlined display type set back in the glass, the
+ * content on the front plane, corner brackets and a scan line in front of it — so the layers slide past
+ * each other as the camera drifts, and the whole panel tilts toward the pointer. Beside it, the section
+ * rail, angled in; on the pad below, the call to go on (in sunlight).
  *
- * Keyboard first: focus moves to it when it opens and stays inside it (Tab cycles), ↑/↓ change section,
- * Esc or Close shuts it, and focus goes back to where it was.
+ * The panel and the call are this component's DOM, rendered through portals into the hologram (fixed in the
+ * world); on narrow screens they're shown flat over the scene instead. Keyboard first: focus moves into it
+ * when it opens and stays inside it (Tab cycles), ↑/↓ change section, Esc or Close shuts it.
  */
 const LEAVE_MS = 420
-const LABEL: Record<string, string> = { start: 'Portfolio', about: 'About Me' }
-const label = (id: string, title: string) => LABEL[id] ?? title
-
 const FLAT_QUERY = '(max-width: 760px), (max-aspect-ratio: 1/1)'
 function useFlat() {
   const [flat, setFlat] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(FLAT_QUERY).matches)
@@ -52,6 +52,8 @@ function useFlat() {
   }, [])
   return flat
 }
+const num = (i: number) => String(i).padStart(2, '0')
+const titleOf = (id: string) => (id === 'start' ? 'Mission brief' : (INTROS[id]?.title ?? STATIONS.find((s) => s.id === id)?.title ?? id))
 
 export function StationPanel() {
   const open = useInteraction((s) => s.open)
@@ -63,7 +65,6 @@ export function StationPanel() {
   const flat = useFlat()
   const overlay = useRef<HTMLDivElement>(null)
   const closeBtn = useRef<HTMLButtonElement>(null)
-  // The station shown (kept for a moment after closing, for the collapse) and the section on screen.
   const [shownStation, setShownStation] = useState<string | null>(open)
   const [section, setSection] = useState<string | null>(open)
   const [switched, setSwitched] = useState(false)
@@ -100,7 +101,6 @@ export function StationPanel() {
   const available = STATIONS.filter((s) => s.id === open || discovered.includes(s.id))
   const mounted = flat || !!main
 
-  // Focus: into the panel once it has opened out of the beam; kept inside it; back where it was after.
   useEffect(() => {
     if (!open || !mounted) return
     const before = document.activeElement as HTMLElement | null
@@ -132,7 +132,6 @@ export function StationPanel() {
       else if (e.shiftKey && at === 0) to = f.length - 1
       else if (!e.shiftKey && at === f.length - 1) to = 0
       else to = at + (e.shiftKey ? -1 : 1)
-      // (moved by hand: the browser would scroll the world's DOM to bring the focused element into view)
       e.preventDefault()
       f[to].focus({ preventScroll: true })
     }
@@ -143,23 +142,49 @@ export function StationPanel() {
   const st = STATIONS.find((s) => s.id === shownStation)
   if (!st) return null
   const shown = STATIONS.find((s) => s.id === section) ?? st
-  const number = String(STATIONS.indexOf(shown) + 1).padStart(2, '0')
+  const idx = STATIONS.indexOf(shown)
+  const intro = INTROS[shown.id]
+  const found = STATIONS.filter((s) => s.id === open || discovered.includes(s.id)).length
   const goNext = () => {
     close()
     useAutodrive.getState().set(true)
   }
+  // Tilt toward the pointer: the layers' depths do the rest.
+  const tilt = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (flat) return
+    const r = e.currentTarget.getBoundingClientRect()
+    const x = (e.clientX - r.left) / r.width - 0.5,
+      y = (e.clientY - r.top) / r.height - 0.5
+    e.currentTarget.style.setProperty('--ry', `${(x * 7).toFixed(2)}deg`)
+    e.currentTarget.style.setProperty('--rx', `${(-y * 6).toFixed(2)}deg`)
+  }
+  const untilt = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.style.setProperty('--ry', '0deg')
+    e.currentTarget.style.setProperty('--rx', '0deg')
+  }
 
   const card: ReactNode = (
-    <div className={`hwrap${leaving ? ' is-leaving' : ''}${flat ? ' hwrap--flat' : ''}`} key={st.id}>
-      <section className={`hcard${shown.id === 'start' ? ' hcard--profile' : ''}`} aria-labelledby="holo-title">
-        <HoloFrame />
-        <i className="hcard__scan" />
-        <button ref={closeBtn} type="button" className="hcard__close" onClick={close} aria-label="Close (Esc)">
+    <div className={`hwrap${leaving ? ' is-leaving' : ''}${flat ? ' hwrap--flat' : ''}`} key={st.id} onPointerMove={tilt} onPointerLeave={untilt}>
+      <section className={`hc${shown.id === 'start' ? ' hc--profile' : ''}`} aria-labelledby="holo-title">
+        {/* Depth, back to front. */}
+        <i className="hc__plate" aria-hidden />
+        <i className="hc__grid" aria-hidden />
+        <span className="hc__num" aria-hidden>
+          {num(idx)}
+        </span>
+        <i className="hc__corners" aria-hidden>
+          <i />
+          <i />
+          <i />
+          <i />
+        </i>
+        <button ref={closeBtn} type="button" className="hc__close" onClick={close} aria-label="Close (Esc)" data-cursor="Close">
+          <span>Esc</span>
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
+            <path d="M7 7l10 10M17 7L7 17" />
           </svg>
         </button>
-        <div className={`hcard__content${switched ? ' is-switch' : ''}`} key={shown.id}>
+        <div className={`hc__content${switched ? ' is-switch' : ''}`} key={shown.id}>
           {shown.id === 'start' ? (
             <div className="hprofile">
               <div className="hportrait">
@@ -168,53 +193,77 @@ export function StationPanel() {
                 <HoloAstronaut />
               </div>
               <div className="hprofile__text">
-                <p className="hcard__kicker">Station {number} · Moon base</p>
+                <p className="hc__kicker">
+                  <b>{num(idx)}</b> Landing site · Mission brief
+                </p>
                 <h2 id="holo-title" className="hprofile__name">
-                  Anandhakrishnan P V
+                  {OWNER.first} <em>{OWNER.last}</em>
                 </h2>
-                <p className="hprofile__role">Software Developer</p>
-                <i className="hprofile__rule" />
+                <p className="hprofile__role">{OWNER.role}</p>
+                <p className="hprofile__lead">Seven stations, one moon. Each signal on the horizon is a section of this portfolio — drive to it, open it, read on.</p>
                 <p className="hprofile__tag">
-                  Design <i>•</i> Build <i>•</i> Innovate
+                  <span>Design</span>
+                  <span>Build</span>
+                  <span>Ship</span>
                 </p>
               </div>
             </div>
           ) : (
             <>
-              <header className="hcard__head">
-                <p className="hcard__kicker">Station {number} · Moon base</p>
-                <h2 id="holo-title">{shown.title}</h2>
+              <header className="hc__head">
+                <p className="hc__kicker">
+                  <b>{num(idx)}</b> {intro?.kicker ?? 'Station'}
+                </p>
+                <h2 id="holo-title">{titleOf(shown.id)}</h2>
+                {intro?.lead && <p className="hc__lead">{intro.lead}</p>}
               </header>
-              <div className="hcard__body panel__body">{SECTION_CONTENT[shown.id]}</div>
+              <div className="hc__body panel__body">{SECTION_CONTENT[shown.id]}</div>
             </>
           )}
         </div>
+        <i className="hc__scan" aria-hidden />
+        <i className="hc__sheen" aria-hidden />
       </section>
-      <nav className="hnav" aria-label="Sections">
-        {STATIONS.map((s) => {
-          const found = s.id === open || discovered.includes(s.id)
+      <nav className="hr" aria-label="Sections">
+        <p className="hr__head">
+          <span>Signals</span>
+          <span>
+            {found}/{STATIONS.length}
+          </span>
+        </p>
+        <i className="hr__bar" aria-hidden>
+          <i style={{ transform: `scaleX(${found / STATIONS.length})` }} />
+        </i>
+        {STATIONS.map((s, i) => {
+          const ok = s.id === open || discovered.includes(s.id)
+          const cur = s.id === shown.id
           return (
             <button
               key={s.id}
               type="button"
-              className={`hnav__item${s.id === shown.id ? ' is-current' : ''}`}
-              disabled={!found}
-              aria-current={s.id === shown.id ? 'true' : undefined}
+              className={`hr__item${cur ? ' is-current' : ''}${ok ? '' : ' is-locked'}`}
+              disabled={!ok}
+              aria-current={cur ? 'true' : undefined}
               onClick={() => pick(s.id)}
+              style={{ '--i': i } as React.CSSProperties}
+              data-cursor={ok ? 'Open' : undefined}
             >
-              <NavIcon id={found ? s.id : 'lock'} />
-              <span>{found ? label(s.id, s.title) : 'Locked'}</span>
+              <span className="hr__num">{num(i)}</span>
+              <span className="hr__label">{ok ? titleOf(s.id) : 'Undiscovered'}</span>
+              <NavIcon id={ok ? s.id : 'lock'} />
             </button>
           )
         })}
       </nav>
     </div>
   )
+  const nextSt = next >= 0 ? STATIONS[next] : null
   const cta: ReactNode = (
-    <button type="button" className={`hcta${leaving ? ' is-leaving' : ''}`} onClick={next >= 0 ? goNext : close}>
-      <span>{next < 0 ? 'Back to the Rover' : st.id === 'start' ? 'Explore My Portfolio' : 'Next Station'}</span>
+    <button type="button" className={`hcta${leaving ? ' is-leaving' : ''}`} onClick={next >= 0 ? goNext : close} data-cursor="Go">
+      <span className="hcta__k">{nextSt ? `Next · ${num(next)}` : 'All signals found'}</span>
+      <span className="hcta__t">{nextSt ? (st.id === 'start' ? 'Begin the tour' : `Drive to ${titleOf(nextSt.id)}`) : 'Back to the rover'}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M6 9l6 6 6-6" />
+        <path d="M5 12h13M13 6l6 6-6 6" />
       </svg>
     </button>
   )
@@ -222,8 +271,19 @@ export function StationPanel() {
   return (
     <>
       <div ref={overlay} className={`holo${leaving ? ' is-leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby="holo-title">
-        <HoloHeader />
-        <HoloRadar />
+        <header className="htop" aria-hidden="true">
+          <p className="htop__live">
+            <i /> Live signal
+          </p>
+          <p className="htop__where">
+            Station <b>{num(idx)}</b> <span>/ {num(STATIONS.length - 1)}</span>
+          </p>
+          <p className="htop__dots">
+            {STATIONS.map((s) => (
+              <i key={s.id} className={`${s.id === shown.id ? 'is-current' : ''} ${s.id === open || discovered.includes(s.id) ? 'is-found' : ''}`} />
+            ))}
+          </p>
+        </header>
         {flat && (
           <div className="holo__flat">
             {card}
@@ -231,7 +291,7 @@ export function StationPanel() {
           </div>
         )}
         <p className="holo__hint">
-          <Key action="sections" /> sections · <Key action="exit" /> back to the rover
+          <Key action="sections" /> sections <span>·</span> <Key action="exit" /> back to the rover
         </p>
       </div>
       {!flat && main && createPortal(card, main)}

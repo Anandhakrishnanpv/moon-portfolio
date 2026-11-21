@@ -27,6 +27,7 @@ import { WheelTracks } from './vfx/WheelTracks'
 import { RevealDirector } from './reveal/RevealDirector'
 import { Stations } from './stations/Stations'
 import { NpcRovers } from './npc/NpcRover'
+import { StationPreview } from './stations/StationPreview'
 import { StationHologram } from './stations/StationHologram'
 import { Astronaut } from './astronaut/Astronaut'
 import { useOnFoot } from '../systems/player/onFoot'
@@ -79,6 +80,7 @@ export function Experience() {
           </Physics>
         )}
         {!flag('nostations') && <StationHologram />}
+        {!flag('nostations') && <StationPreview />}
         {!flag('norover') && !flag('nodust') && <WheelDust />}
         {!flag('norover') && !flag('notracks') && <WheelTracks pose={pose} />}
       </Suspense>

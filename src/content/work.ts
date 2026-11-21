@@ -20,16 +20,18 @@ export interface SectionIntro {
   title: string
   kicker: string // the mono label over the title
   lead: string // one line under it
+  chip?: string // what's inside, in a few words (the station's preview in the world)
 }
 
 export const INTROS: Record<string, SectionIntro> = {
-  about: { id: 'about', title: 'About', kicker: 'Mission profile', lead: 'Python, Java, web applications and databases — built to scale and to be kept.' },
-  skills: { id: 'skills', title: 'Skills', kicker: 'Instrument payload', lead: 'The languages, platforms and practices I work with.' },
-  projects: { id: 'projects', title: 'Selected work', kicker: 'Field experiments', lead: 'Two projects, from a machine-learning pipeline to a working point of sale.' },
-  experience: { id: 'experience', title: 'Experience', kicker: 'Flight record', lead: 'An internship, a flagship event’s website and the workshops along the way.' },
-  education: { id: 'education', title: 'Education', kicker: 'Training', lead: 'Computer applications, from the bachelor’s to the master’s in progress.' },
-  certifications: { id: 'certifications', title: 'Certifications', kicker: 'Credentials', lead: 'Cloud, security and office certifications.' },
-  contact: { id: 'contact', title: 'Contact', kicker: 'Open channel', lead: 'Available for software development roles.' },
+  start: { id: 'start', title: 'Mission brief', kicker: 'Landing site', lead: 'Who built this moon, and how to read it: start here.', chip: 'Profile' },
+  about: { id: 'about', title: 'About', kicker: 'Mission profile', lead: 'Python, Java, web applications and databases — built to scale and to be kept.', chip: 'Profile · objective' },
+  skills: { id: 'skills', title: 'Skills', kicker: 'Instrument payload', lead: 'The languages, platforms and practices I work with.', chip: '4 skill groups' },
+  projects: { id: 'projects', title: 'Selected work', kicker: 'Field experiments', lead: 'Two projects, from a machine-learning pipeline to a working point of sale.', chip: '2 case studies' },
+  experience: { id: 'experience', title: 'Experience', kicker: 'Flight record', lead: 'An internship, a flagship event’s website and the workshops along the way.', chip: 'Internship · 2 workshops' },
+  education: { id: 'education', title: 'Education', kicker: 'Training', lead: 'Computer applications, from the bachelor’s to the master’s in progress.', chip: '4 records' },
+  certifications: { id: 'certifications', title: 'Certifications', kicker: 'Credentials', lead: 'Cloud, security and office certifications.', chip: '4 credentials' },
+  contact: { id: 'contact', title: 'Contact', kicker: 'Open channel', lead: 'Available for software development roles.', chip: '4 channels' },
 }
 
 export interface CaseStudy {

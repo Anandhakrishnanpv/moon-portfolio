@@ -1,43 +1,7 @@
-import { useEffect, useRef } from 'react'
-import { STATIONS } from '../content/stations'
-import { STATION_POS } from '../experience/stations/stationPlace'
-import { view } from '../systems/interaction/view'
-import { useWaypoint } from '../systems/interaction/waypoint'
-
 /**
- * Line art for the station hologram (StationUI.tsx): the panel's frame, the astronaut portrait, the menu's
- * icons, the header bar and the radar. All drawn in `currentColor` (the hologram's cyan) so the glow and
- * flicker come from CSS.
+ * Line art for the station hologram (StationUI.tsx): the astronaut portrait and the section rail's icons.
+ * Drawn in `currentColor` (the hologram's light), so the glow and flicker come from CSS.
  */
-
-/** The panel's frame: a chamfered outline with a notched top, an inner trace and bright corner marks. */
-export function HoloFrame() {
-  return (
-    <svg className="hcard__frame" viewBox="0 0 880 400" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="hcard-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="rgb(20 82 170)" stopOpacity="0.8" />
-          <stop offset="0.55" stopColor="rgb(7 30 78)" stopOpacity="0.86" />
-          <stop offset="1" stopColor="rgb(22 94 190)" stopOpacity="0.78" />
-        </linearGradient>
-        <pattern id="hcard-grid" width="22" height="22" patternUnits="userSpaceOnUse">
-          <path d="M22 0H0V22" fill="none" stroke="currentColor" strokeOpacity="0.07" strokeWidth="1" />
-        </pattern>
-      </defs>
-      <path className="hcard__shape" d="M30 6H560L574 16H850L874 40V330L842 394H300L286 384H36L6 354V30Z" fill="url(#hcard-fill)" />
-      <path d="M30 6H560L574 16H850L874 40V330L842 394H300L286 384H36L6 354V30Z" fill="url(#hcard-grid)" />
-      <path className="hcard__edge" d="M30 6H560L574 16H850L874 40V330L842 394H300L286 384H36L6 354V30Z" fill="none" />
-      <path className="hcard__trace" d="M40 16H552L566 26H842L862 46V324L834 382H306L292 372H44L18 348V38Z" fill="none" />
-      <path className="hcard__mark" d="M6 74V30L30 6H96 M874 92V40L850 16H780 M842 394H760 M6 300V354L36 384H110" fill="none" />
-      <path className="hcard__tab" d="M600 394h120 M330 6h70" fill="none" />
-      <g className="hcard__ticks">
-        <rect x="244" y="388" width="30" height="5" />
-        <rect x="210" y="388" width="26" height="5" />
-        <rect x="186" y="388" width="16" height="5" />
-      </g>
-    </svg>
-  )
-}
 
 /** A spacesuited figure from the shoulders up, drawn in light: helmet, visor with Earth in it, comms cap. */
 export function HoloAstronaut() {
@@ -138,85 +102,5 @@ export function NavIcon({ id }: { id: string }) {
     <svg className="hnav__icon" viewBox="0 0 24 24" aria-hidden="true" {...P}>
       {d[id] ?? d.start}
     </svg>
-  )
-}
-
-/** The header bar across the top of the shot. */
-export function HoloHeader() {
-  return (
-    <header className="htop" aria-hidden="true">
-      <svg className="htop__line" viewBox="0 0 1000 40" preserveAspectRatio="none">
-        <path d="M0 4H330L352 30H648L670 4H1000" />
-        <path className="htop__faint" d="M120 4l-14 14M880 4l14 14" />
-      </svg>
-      <p className="htop__left">
-        <svg viewBox="0 0 24 24" {...P}>
-          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
-        </svg>
-        Moon Base v1.0
-      </p>
-      <p className="htop__mid">Portfolio Showcase</p>
-      <p className="htop__right">
-        Explore <i>•</i> Dream <i>•</i> Create <span className="htop__slash">///</span>
-      </p>
-    </header>
-  )
-}
-
-/**
- * The radar, bottom left: the rover at its centre facing up the screen (the way the camera looks), each
- * station a blip within 120 m (further ones on the rim), the next waypoint in gold, a sweep going round.
- */
-const RANGE = 120
-const RADAR_R = 64 // px: the radar's radius to its rim (styles: .hradar is 148 px)
-export function HoloRadar() {
-  const blips = useRef<(HTMLElement | null)[]>([])
-  useEffect(() => {
-    let raf = 0
-    const tick = () => {
-      raf = requestAnimationFrame(tick)
-      if (!view.ready) return
-      const h = (view.heading * Math.PI) / 180
-      const next = useWaypoint.getState().next
-      STATIONS.forEach((_, i) => {
-        const el = blips.current[i]
-        if (!el) return
-        const d = STATION_POS[i].clone().sub(view.pos)
-        const e = d.dot(view.frame.east),
-          n = -d.dot(view.frame.south)
-        const dist = Math.hypot(e, n)
-        const a = Math.atan2(e, n) - h
-        const r = Math.min(1, dist / RANGE) * RADAR_R
-        el.style.transform = `translate(${(Math.sin(a) * r).toFixed(1)}px, ${(-Math.cos(a) * r).toFixed(1)}px)`
-        el.classList.toggle('is-far', dist > RANGE)
-        el.classList.toggle('is-next', i === next)
-      })
-    }
-    tick()
-    return () => cancelAnimationFrame(raf)
-  }, [])
-  return (
-    <div className="hradar" aria-hidden="true">
-      <svg viewBox="0 0 100 100" className="hradar__rings">
-        <circle cx="50" cy="50" r="48" />
-        <circle cx="50" cy="50" r="32" className="hradar__faint" />
-        <circle cx="50" cy="50" r="16" className="hradar__faint" />
-        <path d="M50 2v96M2 50h96" className="hradar__faint" />
-        <path d="M50 2v5M50 93v5M2 50h5M93 50h5" />
-      </svg>
-      <i className="hradar__sweep" />
-      {STATIONS.map((s, i) => (
-        <i
-          key={s.id}
-          className="hradar__blip"
-          ref={(el) => {
-            blips.current[i] = el
-          }}
-        />
-      ))}
-      <svg viewBox="0 0 24 24" className="hradar__me">
-        <path d="M12 3l7 17-7-4-7 4z" />
-      </svg>
-    </div>
   )
 }

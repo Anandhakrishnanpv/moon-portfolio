@@ -30,7 +30,7 @@ import { clearHologram, ensureHologram, holoAnchor, holoLight, holoSignal, useHo
  * Frame (holoAnchor.ts): x right, y up, z towards the viewer; metres; the pad's centre on the ground.
  */
 
-const CYAN = new THREE.Color(0.32, 0.8, 1.0)
+const CYAN = new THREE.Color(0.52, 0.72, 1.0) // (earthlight: the site's guidance colour, styles/global.css)
 /** The panel's scale: 880 CSS px across 4.2 m (≈1 CSS px per screen pixel at 1080p in the framing). */
 export const HOLO_PX = 4.2 / 880
 const DF = HOLO_PX * 400 // drei's distanceFactor (one CSS px is distanceFactor/400 world units)
@@ -39,7 +39,7 @@ const CARD_HALF_H = (400 / 2) * HOLO_PX
 const BEAM_BOTTOM = 0.17
 const BEAM_TOP = CARD_Y - CARD_HALF_H + 0.06
 const SLOT_SHIFT = 133 * HOLO_PX // the slot is the panel plus the menu: shift it so the panel is over the pad
-const GLOBE = { pos: [0.6, 4.0, -2.2] as const, r: 1.2 } // behind the panel, its upper half above it
+const GLOBE = { pos: [0.6, 4.75, -2.6] as const, r: 1.15 } // above and behind the panel (clear of its title)
 const LIGHT_POWER = 3 // cd: the hologram's own light
 
 const setMain = (el: HTMLElement | null) => useHoloSlots.getState().set('main', el)
