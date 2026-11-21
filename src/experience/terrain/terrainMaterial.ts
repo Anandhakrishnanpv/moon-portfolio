@@ -92,6 +92,10 @@ float regolithBump(vec3 p, float fw) {
   if (k > 0.0) h += (tnoise3(p * 45.0) - 0.5) * 0.0025 * k; // grit
   k = 1.0 - smoothstep(0.006, 0.018, fw);
   if (k > 0.0) h += (tnoise3(p * 19.0) - 0.5) * 0.005 * k;
+  // "Elephant hide": the soft, wrinkled ridges the regolith creeps into on slopes (Apollo surface photos):
+  // ridged noise, a few centimetres high, ~0.7–1.5 m apart.
+  k = 1.0 - smoothstep(0.02, 0.08, fw);
+  if (k > 0.0) h += (0.5 - abs(tnoise3(p * vec3(0.9, 0.9, 1.6)) - 0.5) * 2.0) * 0.018 * k;
   // Pebbles (gravel too small for the rock instances): sparse, fully jittered bumps in a 3D lattice
   // turned off the world axes, so no grid shows. Only near the camera, where they're more than a pixel.
   float pf = 1.0 - smoothstep(0.008, 0.025, fw);
@@ -118,7 +122,7 @@ vec2 craterCell(vec3 p, float cell, float seed, float k, inout vec3 grad) {
   vec3 q = CRATER_ROT * p / cell;
   vec3 c = floor(q), f = fract(q);
   float h0 = hash13(c + seed);
-  if (h0 > 0.34) return vec2(0.0);
+  if (h0 > 0.5) return vec2(0.0); // (half the cells: the Moon is cratered at every scale)
   float r = 0.12 + 0.18 * hash13(c + seed + 7.1) * hash13(c + seed + 3.3);
   vec3 o = vec3(hash13(c + seed + 1.3), hash13(c + seed + 2.9), hash13(c + seed + 4.7)) * (1.0 - 3.4 * r) + 1.7 * r;
   vec3 fo = f - o;
@@ -126,7 +130,7 @@ vec2 craterCell(vec3 p, float cell, float seed, float k, inout vec3 grad) {
   float x = len / r;
   if (x > 1.7) return vec2(0.0);
   float R = r * cell;
-  float age = h0 / 0.34; // 0 fresh … 1 old
+  float age = h0 / 0.5; // 0 fresh … 1 old
   float depth = R * mix(0.32, 0.18, hash13(c + seed + 5.9));
   float w = mix(0.22, 0.45, age);
   float fade = 1.0 - smoothstep(1.4, 1.7, x);
@@ -154,6 +158,8 @@ vec2 craterField(vec3 p, float fw, inout vec3 grad) {
 #ifndef LITE
   k = 1.0 - smoothstep(0.03, 0.12, fw);
   if (k > 0.0) c += craterCell(p, 1.0, 73.0, k, grad) * k;
+  k = 1.0 - smoothstep(0.012, 0.05, fw);
+  if (k > 0.0) c += craterCell(p, 0.45, 131.0, k, grad) * k;
 #endif
   return c;
 }
@@ -203,30 +209,27 @@ float hbTerrain = regolithBump(vWorld, fw) + trackBump(trk, tp, fw);
   if (k > 0.0) grit = (tnoise3(p * 31.0) - 0.5) * k;
   k = 1.0 - smoothstep(0.002, 0.006, fw);
   if (k > 0.0) grit += (tnoise3(p * 83.0) - 0.5) * 0.7 * k;
-  // The regolith's look at riding distance (5–20 m), where the finest grit has already faded: soil
-  // mottling at 0.3–1 m, scattered clods and pebbles' dark and light specks at ~15 cm, and stronger grit
-  // close up — before, the ground there was one smooth grey and read as flat and white.
-  float mott = 0.0;
-  k = 1.0 - smoothstep(0.06, 0.25, fw);
-  if (k > 0.0) mott = ((tnoise3(p * 1.15) - 0.5) * 0.6 + (tnoise3(p * 3.3) - 0.5) * 0.4) * k;
+  // The regolith's tone, after the Apollo surface photographs: nearly uniform at the scale of metres (soft,
+  // cloudy blotches there read as painted, not as soil); its variety comes from the craters — fresh rims
+  // and ejecta brighter, floors darker — and, close up, from grain: a salt-and-pepper of tiny clods and
+  // pebbles, dark and light, at 3–8 cm, and the grit below that.
   float clod = 0.0;
-  k = 1.0 - smoothstep(0.012, 0.045, fw);
+  k = 1.0 - smoothstep(0.008, 0.03, fw);
   if (k > 0.0) {
-    vec3 cq = mat3(0.8, 0.0, -0.6, 0.0, 1.0, 0.0, 0.6, 0.0, 0.8) * p * 6.5;
+    vec3 cq = mat3(0.8, 0.0, -0.6, 0.0, 1.0, 0.0, 0.6, 0.0, 0.8) * p * 16.0;
     vec3 cc = floor(cq);
     float hsh = hash13(cc + 2.3);
-    float r = 0.18 + 0.2 * hash13(cc + 7.7);
+    float r = 0.16 + 0.2 * hash13(cc + 7.7);
     float d = length(fract(cq) - (vec3(hash13(cc + 1.1), hash13(cc + 5.9), hash13(cc + 8.3)) * 0.6 + 0.2));
-    clod = (hsh < 0.22 ? -1.0 : hsh > 0.9 ? 0.8 : 0.0) * smoothstep(r, r * 0.4, d) * k;
+    clod = (hsh < 0.3 ? -1.0 : hsh > 0.86 ? 0.9 : 0.0) * smoothstep(r, r * 0.35, d) * k;
   }
-  float a = 0.085 * (0.8 + 0.42 * m) * (1.0 + 0.38 * mott + 0.3 * clod) + speck * 0.032 + grit * 0.038;
+  float a = 0.085 * (0.92 + 0.16 * m) * (1.0 + 0.28 * clod) + speck * 0.028 + grit * 0.034;
   a = mix(a, 0.2, vShade.y * 0.85); // immature, bright ejecta around young craters
-  a = mix(a, 0.15, clamp(crat.y, 0.0, 1.0) * 0.55); // and round the fresh small ones
+  a = mix(a, 0.15, clamp(crat.y, 0.0, 1.0) * 0.6); // and round the fresh small ones
   a *= 1.0 - 0.1 * clamp(trk.r, 0.0, 1.0) * smoothstep(0.0, 0.3, trk.a); // compacted regolith: a little darker
-  a *= 1.0 + clamp(crat.x * 1.6, -0.22, 0.0); // crater floors a little darker (the light reaching in less)
-  // Colour: lunar highland soil is a warm grey; the darker, older patches a touch browner, fresh soil cooler.
-  vec3 tint = mix(vec3(1.0, 0.965, 0.92), vec3(0.97, 0.975, 1.0), clamp(vShade.y + crat.y * 0.5, 0.0, 1.0));
-  tint = mix(tint, vec3(1.02, 0.95, 0.88), clamp(-mott * 1.5, 0.0, 0.35));
+  a *= 1.0 + clamp(crat.x * 1.4, -0.18, 0.0); // crater floors a little darker
+  // Colour: near-neutral grey with the faintest warmth; fresh material a touch cooler.
+  vec3 tint = mix(vec3(1.0, 0.975, 0.945), vec3(0.975, 0.98, 1.0), clamp(vShade.y + crat.y * 0.5, 0.0, 1.0));
   diffuseColor.rgb = tint * a;
 }`,
       )
@@ -259,6 +262,6 @@ for (int i = 0; i < 8; i++) {
 gl_FragColor = revealGround(gl_FragColor, vWorld, fw);`,
       )
   }
-  mat.customProgramCacheKey = () => 'lunar-regolith-v21' + (GPU.dedicated ? '' : '-lite')
+  mat.customProgramCacheKey = () => 'lunar-regolith-v22' + (GPU.dedicated ? '' : '-lite')
   return mat
 }

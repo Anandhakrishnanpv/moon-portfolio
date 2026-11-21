@@ -19,7 +19,7 @@ import { noiseUniforms, TNOISE_GLSL } from '../../shaders/noiseTextures'
  */
 
 /** Brightness the cube's stored 0…1 stands for (SkyDome squares it and multiplies by this). */
-export const DEEP_SKY_SCALE = 0.07
+export const DEEP_SKY_SCALE = 0.035 // (as a camera exposed for sunlit ground sees it: faint)
 
 const BAKE_FS = /* glsl */ `
 uniform vec3 uPole, uCentre, uN1, uN2, uN3, uG1;

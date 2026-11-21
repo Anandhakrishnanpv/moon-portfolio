@@ -100,9 +100,11 @@ function cellRocks(face: number, ti: number, i: number, j: number): Rock[] {
     const uu = umin + (1 - umin) * h(3)
     const d = t.dmin / Math.sqrt(uu) // inverse CDF of N(≥D) ∝ D⁻² between dmin and dmax
     const flat = 0.5 + 0.4 * h(4)
-    // Partly buried: the centre sits half a height above the ground (the mesh is a unit sphere), less
-    // a sinking of 5–30% of the height. Ground as the nearest terrain chunks draw it (~0.45 m detail).
-    const r = PLANET_R + heightAtDir(dd[0], dd[1], dd[2], 0.45) + d * flat * (0.5 - 0.05 - 0.25 * h(5))
+    // Partly buried, as rocks on the Moon sit (rolled in, half sunk in regolith that has crept round them):
+    // the centre just above the ground, the flattened base (Rocks.tsx: 0.1 of the unit size below the centre)
+    // a little below it. Ground as the nearest terrain chunks draw it (~0.45 m detail). (Lifted half a
+    // height, as before the angular shapes, the rocks floated.)
+    const r = PLANET_R + heightAtDir(dd[0], dd[1], dd[2], 0.45) + d * flat * (0.06 - 0.1 * h(5))
     list.push({
       x: dd[0] * r,
       y: dd[1] * r - PLANET_R,

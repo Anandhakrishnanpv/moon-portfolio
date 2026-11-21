@@ -87,7 +87,7 @@ vec3 flare(vec2 p) {
   float r = length(d);
   float glow = exp(-r * 9.0) * 0.32 + exp(-r * 32.0) * 0.55 + 0.18 / (1.0 + r * r * 2500.0);
   float th = atan(d.y, d.x);
-  float burst = pow(abs(cos(3.0 * th + 0.35)), 90.0) * exp(-r * 6.5) * 0.2 + pow(abs(cos(3.0 * th + 0.35 + 0.5236)), 160.0) * exp(-r * 11.0) * 0.09;
+  float burst = pow(abs(cos(3.0 * th + 0.35)), 90.0) * exp(-r * 7.5) * 0.11 + pow(abs(cos(3.0 * th + 0.35 + 0.5236)), 160.0) * exp(-r * 12.0) * 0.05;
   float streak = exp(-abs(d.y) * 260.0) * exp(-abs(d.x) * 3.2) * 0.14;
   vec2 axis = vec2(0.5) - uSun;
   float g = ghost(p, uSun + axis * 0.7, 0.03) * 0.05 + ghost(p, uSun + axis * 1.4, 0.055) * 0.035 + ghost(p, uSun + axis * 1.9, 0.08) * 0.02;

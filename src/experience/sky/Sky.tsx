@@ -151,7 +151,18 @@ function Sun() {
     <group ref={g} position={p}>
       <mesh renderOrder={903}>
         <sphereGeometry args={[r, 24, 12]} />
-        <meshBasicMaterial color={new THREE.Color(1, 0.98, 0.94).multiplyScalar(40)} toneMapped={false} fog={false} />
+        {/* The disc, with limb darkening: hottest and whitest at the centre, the edge ~40% dimmer and warmer. */}
+        <shaderMaterial
+          toneMapped={false}
+          fog={false}
+          vertexShader={`varying vec3 vN; varying vec3 vV; void main() { vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`}
+          fragmentShader={`varying vec3 vN; varying vec3 vV; void main() {
+  float mu = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0);
+  float limb = 1.0 - 0.6 * (1.0 - mu) - 0.2 * (1.0 - mu * mu);
+  vec3 col = mix(vec3(1.0, 0.86, 0.66), vec3(1.0, 0.985, 0.955), smoothstep(0.0, 0.8, mu));
+  gl_FragColor = vec4(col * 44.0 * limb, 1.0);
+}`}
+        />
       </mesh>
       {/* A soft glare from the camera's optics (there's no air to make a halo). */}
       <sprite scale={[r * 14, r * 14, 1]} renderOrder={903}>
@@ -220,11 +231,11 @@ ${NOISE_GLSL}
 void main() {
   vec3 d = normalize(vD);
   float e = d.y;
-  vec3 zenith = vec3(0.0015, 0.002, 0.006);
+  vec3 zenith = vec3(0.0007, 0.0008, 0.0011); // (black: no blue cast — there's no air to scatter light)
   vec3 c = mix(uHaze, zenith, smoothstep(-0.02, 0.35, e));
   float s = max(dot(d, uSun), 0.0);
   float low = 1.0 - smoothstep(0.0, 0.5, e);
-  c += vec3(0.045, 0.03, 0.016) * pow(s, 12.0) * low + vec3(0.16, 0.12, 0.07) * pow(s, 90.0);
+  c += vec3(0.02, 0.014, 0.008) * pow(s, 12.0) * low + vec3(0.12, 0.09, 0.055) * pow(s, 90.0);
 #ifdef DEEP
   // The deep sky (one read of the baked cube), washed out towards the horizon haze and near the Sun's glare.
   vec3 ds = textureCube(uDeep, d).rgb;

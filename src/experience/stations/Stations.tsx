@@ -7,6 +7,7 @@ import { STATIONS, type StationDef } from '../../content/stations'
 import { groundPoint } from '../world/planet'
 import { STATION_POS, STATION_QUAT, STATION_FRAME, stationLocal } from './stationPlace'
 import { HoloAstronaut } from './HoloAstronaut'
+import { Site } from './Sites'
 import { useWaypoint } from '../../systems/interaction/waypoint'
 import { useInteraction } from '../../systems/interaction/interaction'
 import { stationGlow } from './stationGlow'
@@ -79,6 +80,7 @@ function Station({ def, index, beaconMat }: { def: StationDef; index: number; be
       </mesh>
       <Beam id={def.id} index={index} />
       <HoloAstronaut index={index} />
+      <Site index={index} />
       {def.landmark && (
         <Suspense fallback={null}>
           <Landmark def={def} index={index} />

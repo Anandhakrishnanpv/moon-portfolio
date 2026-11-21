@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { timed } from '../../utils/perfMarks'
 import * as THREE from 'three'
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { GRAVEL, TIERS, VARIANTS, scatter, type Rock } from './rockScatter'
 import { GPU } from '../../app/gpu'
 import { PLANET_R } from './heightfield'
@@ -28,18 +28,26 @@ import { REVEAL_GLSL, revealUniforms } from '../reveal/reveal'
 /**
  * A rock as in the Apollo photographs: a broken block of basalt or breccia, its fracture faces worn round
  * at the edges by a few billion years of micrometeorites, lumpy, sitting a little buried. Built from a
- * subdivided icosahedron: low-frequency lumps, then cut by a handful of random planes (the fractures,
- * blended with a soft minimum so the edges are rounded, not sharp), a flattened base; smooth normals
- * (the pits and grain are in the shader).
+ * subdivided icosahedron: low-frequency lumps, then cut by 7–11 random planes close in (the fracture faces,
+ * met with a small soft minimum: edges worn, not glassy), a flattened, deeply buried base; normals creased
+ * at 32°, so the fracture faces read as faces and the lumps stay smooth (the pits and grain are in the
+ * shader). Shapes vary: blocks, flat slabs, tall shards. (With fewer, farther cuts, softly blended and
+ * smooth-shaded, they came out as eggs and potatoes.)
  */
 function rockGeometry(seed: number, detail: number): THREE.BufferGeometry {
   let st = seed * 9301 + 49297
   const rnd = () => (st = (st * 233280 + 49297) % 233280) / 233280
-  const planes = Array.from({ length: 5 + Math.floor(rnd() * 3) }, () => {
+  const planes = Array.from({ length: 7 + Math.floor(rnd() * 5) }, () => {
     const n = new THREE.Vector3(rnd() * 2 - 1, rnd() * 1.6 - 0.4, rnd() * 2 - 1).normalize()
-    return { n, d: 0.24 + rnd() * 0.13 }
+    return { n, d: 0.19 + rnd() * 0.14 }
   })
-  const stretch = new THREE.Vector3(1 + rnd() * 0.35, 0.65 + rnd() * 0.25, 0.85 + rnd() * 0.3)
+  const kind = rnd()
+  const stretch =
+    kind < 0.3
+      ? new THREE.Vector3(1.2 + rnd() * 0.4, 0.42 + rnd() * 0.15, 1 + rnd() * 0.3) // a flat slab
+      : kind < 0.45
+        ? new THREE.Vector3(0.8 + rnd() * 0.2, 1 + rnd() * 0.3, 0.75 + rnd() * 0.2) // a tall shard
+        : new THREE.Vector3(1 + rnd() * 0.35, 0.65 + rnd() * 0.25, 0.85 + rnd() * 0.3) // a block
   const g0 = new THREE.IcosahedronGeometry(0.5, detail)
   g0.deleteAttribute('normal')
   g0.deleteAttribute('uv')
@@ -60,14 +68,15 @@ function rockGeometry(seed: number, detail: number): THREE.BufferGeometry {
     // Fractures: the ray from the centre stops at each plane it meets (soft minimum: worn edges).
     for (const pl of planes) {
       const c = v.dot(pl.n)
-      if (c > 0.05) r = smin(r, pl.d / c, 0.035)
+      if (c > 0.05) r = smin(r, pl.d / c, 0.012)
     }
     v.multiplyScalar(r).multiply(stretch)
-    if (v.y < -0.18) v.y = -0.18 + (v.y + 0.18) * 0.25 // the buried base, flattened
+    if (v.y < -0.1) v.y = -0.1 + (v.y + 0.1) * 0.25 // the buried base, flattened (sunk deeper by the placement)
     p.setXYZ(i, v.x, v.y, v.z)
   }
-  g.computeVertexNormals()
-  return g
+  const creased = toCreasedNormals(g, THREE.MathUtils.degToRad(32))
+  g.dispose()
+  return creased
 }
 
 function rockMaterial(): THREE.MeshStandardMaterial {
@@ -76,15 +85,15 @@ function rockMaterial(): THREE.MeshStandardMaterial {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, revealUniforms, noiseUniforms)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRockP;\nvarying vec3 vRockN;\nvarying vec3 vRockW;\nvarying float vRockS;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRockP;\nvarying vec3 vRockN;\nvarying vec3 vRockW;\nvarying float vRockS;\nvarying vec3 vRockC;')
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvRockP = position;\nvRockN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);\nvRockW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\nvRockS = length(instanceMatrix[0].xyz);',
+        '#include <begin_vertex>\nvRockP = position;\nvRockN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);\nvRockW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\nvRockS = length(instanceMatrix[0].xyz);\nvRockC = instanceMatrix[3].xyz;',
       )
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vRockP;\nvarying vec3 vRockN;\nvarying vec3 vRockW;\nvarying float vRockS;\n${NOISE_GLSL}\n${TNOISE_GLSL}\n${PERTURB_GLSL}\n${REVEAL_GLSL}`,
+        `#include <common>\nvarying vec3 vRockP;\nvarying vec3 vRockN;\nvarying vec3 vRockW;\nvarying float vRockS;\nvarying vec3 vRockC;\n${NOISE_GLSL}\n${TNOISE_GLSL}\n${PERTURB_GLSL}\n${REVEAL_GLSL}`,
       )
       .replace(
         '#include <dithering_fragment>',
@@ -94,8 +103,11 @@ function rockMaterial(): THREE.MeshStandardMaterial {
         '#include <color_fragment>',
         `#include <color_fragment>
 float grain = tnoise3(vRockP * 23.0) * 0.6 + tnoise3(vRockP * 61.0) * 0.4;
+// Each rock its own stone: dark basalt to lighter, speckled breccia (from its position: varies per rock).
+float stone = fract(sin(dot(floor(vRockC * 7.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+float clast = smoothstep(0.62, 0.7, tnoise3(vRockP * 9.0)) * step(0.55, stone);
 float dusty = smoothstep(0.25, 0.85, dot(vRockN, normalize(vRockW + vec3(0.0, ${PLANET_R.toFixed(3)}, 0.0)))); // (local up)
-diffuseColor.rgb *= 0.17 * (0.8 + 0.45 * grain);
+diffuseColor.rgb *= mix(0.13, 0.22, stone) * (0.78 + 0.5 * grain) * (1.0 + 0.6 * clast);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.108, 0.105), dusty * 0.6);`,
       )
       // Surface relief, in true metres (the shape is stored at unit size, vRockS its scale): a few vesicles
@@ -113,7 +125,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.108, 0.105), dusty * 0.6);
 }`,
       )
   }
-  m.customProgramCacheKey = () => 'lunar-rock-v7'
+  m.customProgramCacheKey = () => 'lunar-rock-v8'
   return m
 }
 

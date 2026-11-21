@@ -10,6 +10,6 @@ export const LOOK = {
   fillSky: new THREE.Color(0.5, 0.55, 0.66), // faint cool fill from above (earthshine, the camera's lift)
   fillGround: new THREE.Color(0.38, 0.345, 0.3), // bounce from the sunlit regolith, warm
   fill: 0.68, // (shadows readable, as a game shows them, not the photographs' black)
-  haze: new THREE.Color(0.02, 0.022, 0.028), // distance haze = the sky's horizon colour (nearly black)
-  hazeDensity: 0.00042,
+  haze: new THREE.Color(0.004, 0.0045, 0.006), // distance haze = the sky's horizon colour: all but black (no air)
+  hazeDensity: 0.00015, // (barely any: an airless horizon is crisp)
 }

@@ -530,6 +530,18 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   translucent rover replaying it). Rewards (`systems/rewards`): seven paint jobs unlocked by medals, stunts
   and patches, chosen in the garage (G / LB), with progress; unlocks announced. QA `scripts/qa/trial.js`.
 
+- **Natural surface, real rocks, sky, Sun, mission sites** (2026-11-22), after LROC NAC / Apollo surface
+  photos (the mottling read painted, the rocks round): the regolith loses its cloudy blotches; tone now
+  comes from craters (fresh rims bright, floors darker), a salt-and-pepper of clods and grit, and "elephant
+  hide" wrinkles; craters at twice the density and a fourth, 0.45 m scale. Rocks are fractured angular
+  basalt and breccia (slabs, shards, blocks; creased normals; per-rock tone), sunk into the soil instead of
+  sitting on it. Sky: darker zenith, softer sun-side glow, less deep-sky haze, so the lit ground meets a
+  black sky as in the photographs; the Sun is a limb-darkened disc with a smaller glare and starburst.
+  Each station gets a themed mission site (`stations/Sites.tsx`, merged per material, ~10 draws each, with
+  colliders and weathered, dust-skirted materials): habitat (About), ALSEP science array (Skills), workshop
+  (Projects), drill rig (Experience), observatory (Education), comms dish (Certifications), beacon tower
+  (Contact). QA `scripts/qa/sites.js`. Production play-test 110–119 FPS; one 173 ms frame opening the map.
+
 ## Open
 
 
