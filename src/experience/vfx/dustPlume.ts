@@ -112,7 +112,7 @@ void main() {
   // Sunlit fine dust: grey-white, much brighter looking toward the Sun (strong forward scattering).
   float fwd = pow(max(dot(toP, uSun), 0.0), 5.0);
   vec3 col = vec3(1.0, 0.97, 0.93) * (0.26 + 1.1 * fwd);
-  gl_FragColor = vec4(col, soft * vAlpha * 0.13);
+  gl_FragColor = vec4(col, soft * vAlpha * 0.1);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,

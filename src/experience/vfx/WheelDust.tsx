@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { DustSystem } from './dust'
 import { DustPlume } from './dustPlume'
+import { DustCloud } from './dustCloud'
 import { wheelContacts } from '../rover/telemetry'
 import { PRESETS, useSettings } from '../../stores/settings'
 import { dirOf } from '../world/planet'
@@ -10,7 +11,8 @@ import { skyFrame } from '../world/skyFrame'
 
 // A light, standard kick-up (the user asked for less): a thin fan off each wheel, more when slipping.
 const RATE = 16 // grains per second per wheel, per m/s of speed (at the high preset)
-const PLUME_RATE = 20 // rooster-tail sprites per second per wheel, per m/s
+const PLUME_RATE = 9 // rooster-tail sprites per second per wheel, per m/s
+const CLOUD_RATE = 1.4 // dust-cloud puffs per second per wheel, per m/s
 const deg = THREE.MathUtils.degToRad
 
 /**
@@ -21,21 +23,25 @@ const deg = THREE.MathUtils.degToRad
  *  - Braking: the soil is shoved forward, ahead of the wheel.
  *  - Turning: the wheels push soil out of the turn, a sideways spray.
  * How hard is measured by the share of the wheel's grip in use, so a slipping wheel throws the most.
- * Two layers from the same launch physics: the rooster-tail sheet of fine dust (dustPlume.ts, soft
- * streaks that read as continuous fans) and coarse grains and clods (dust.ts, specks).
+ * Three layers: billowing clouds of dust that hang behind the rover and drift apart (dustCloud.ts — the
+ * open-world-game look), the rooster-tail sheet of fine dust off the treads (dustPlume.ts, soft streaks)
+ * and coarse grains and clods (dust.ts, specks).
  */
 export function WheelDust() {
   const quality = useSettings((s) => s.quality)
   const capacity = PRESETS[quality].dust
   const dust = useMemo(() => new DustSystem(capacity), [capacity])
-  const plume = useMemo(() => new DustPlume(Math.round(capacity * 0.6)), [capacity])
+  const plume = useMemo(() => new DustPlume(Math.round(capacity * 0.4)), [capacity])
+  const cloud = useMemo(() => new DustCloud(Math.max(160, Math.round(capacity * 0.16))), [capacity])
   useEffect(
     () => () => {
       dust.dispose()
       plume.dispose()
+      cloud.dispose()
     },
-    [dust, plume],
+    [dust, plume, cloud],
   )
+  const owedCloud = useRef(new Float32Array(6))
   const owed = useRef(new Float32Array(6))
   const owedPlume = useRef(new Float32Array(6))
   const v = useMemo(() => ({ p: new THREE.Vector3(), vel: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) }), [])
@@ -46,7 +52,7 @@ export function WheelDust() {
     // Gravity and light where the rover is: the local vertical, and the Sun as it stands over it.
     const on = wheelContacts.find((w) => w.contact)
     if (on) dirOf(on.point, v.up)
-    for (const u of [dust.uniforms, plume.uniforms]) {
+    for (const u of [dust.uniforms, plume.uniforms, cloud.uniforms]) {
       u.uUp.value.copy(v.up)
       u.uSun.value.copy(skyFrame.sun)
     }
@@ -54,7 +60,7 @@ export function WheelDust() {
       const w = wheelContacts[i]
       const speed = Math.abs(w.speed)
       if (!w.contact || (speed < 0.15 && w.grip < 0.5)) {
-        owed.current[i] = owedPlume.current[i] = 0
+        owed.current[i] = owedPlume.current[i] = owedCloud.current[i] = 0
         continue
       }
       const grip = Math.max(1, 0.9 * w.load)
@@ -65,14 +71,37 @@ export function WheelDust() {
       owed.current[i] += RATE * amount
       owedPlume.current[i] += PLUME_RATE * amount
       const travel = Math.sign(w.speed) || 1
+      // The clouds: puffs thrown back out of the tread (forward when braking, out of the turn when
+      // cornering), carried a little with the wheel, rising slowly as they bloom.
+      owedCloud.current[i] += CLOUD_RATE * amount
+      while (owedCloud.current[i] >= 1) {
+        owedCloud.current[i] -= 1
+        const r = Math.random
+        const dU = Math.min(1.5, Math.abs(w.drive) / grip),
+          sU = Math.min(1.5, Math.abs(w.side) / grip)
+        v.vel
+          .copy(v.up)
+          .multiplyScalar((0.35 + 0.7 * r()) * (0.35 + 0.1 * speed))
+          .addScaledVector(w.forward, w.speed * 0.32 - travel * (0.4 + 0.8 * r()))
+          .addScaledVector(w.forward, -Math.sign(w.drive) * dU * 0.9)
+          .addScaledVector(w.right, (r() - 0.5) * 1.3 - Math.sign(w.side) * sU * 1.6)
+        v.p
+          .copy(w.point)
+          .addScaledVector(w.forward, -travel * (0.2 + 0.3 * r()))
+          .addScaledVector(w.right, (r() - 0.5) * 0.3)
+          .addScaledVector(v.up, 0.18)
+        cloud.emit(time, v.p, v.vel, 0.18, 0.38 + 0.34 * r() + 0.03 * speed, 2 + 1.6 * r() + 0.1 * speed, Math.min(1, 0.35 + 0.07 * speed + 0.6 * slip))
+      }
       while (owed.current[i] >= 1 || owedPlume.current[i] >= 1) {
         const sheet = owedPlume.current[i] >= 1
         if (sheet) owedPlume.current[i] -= 1
         else owed.current[i] -= 1
         const r = Math.random
         const dig = Math.max(0, Math.sign(w.drive) === travel ? driveU - 0.4 : 0) // accelerating or climbing
-        const a = deg(20 + 45 * r()) - deg(15) * dig
-        const s = (speed * (0.25 + 0.6 * r()) + 0.2) * 0.65 // low arcs: knee-high, not over the rover
+        // Low arcs, under ~1.5 m: thrown higher (as lunar gravity would let them), the grains and streaks
+        // showed against the black sky as smudges with the camera low behind the rover.
+        const a = deg(14 + 26 * r()) - deg(10) * dig
+        const s = (Math.min(speed, 6) * (0.2 + 0.45 * r()) + 0.2) * 0.6
         v.vel
           .copy(v.up)
           .multiplyScalar(s * Math.sin(a))
@@ -100,10 +129,12 @@ export function WheelDust() {
     }
     dust.update(time, camera as THREE.PerspectiveCamera, size.height)
     plume.update(time, size.width / Math.max(1, size.height))
+    cloud.update(time)
   })
 
   return (
     <>
+      <primitive object={cloud.mesh} />
       <primitive object={plume.mesh} />
       <primitive object={dust.points} />
     </>
