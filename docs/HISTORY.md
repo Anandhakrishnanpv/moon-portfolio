@@ -449,7 +449,33 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
 - Tests: `tests/route.test.ts` (every leg ends at its station, no stretch steeper than 0.45, round the
   massif); QA `scripts/qa/route.js`.
 
+## 2026-11-21: open-world features, the stutter fix, dust and sun
+
+- Optimisation (measured while driving): the route ribbon caches its ground points, the stations' landmark
+  models have frozen matrices (most of the scene's 453 objects), the minimap draws at 30 Hz without
+  allocations, HUD text is written only when it changes. Main-thread idle while driving 27% -> 59%.
+- **Driving stutter fixed** (play-tested on the production build, keyboard only, scripts/qa/playtest.js):
+  all terrain chunks were in one BatchedMesh (~85 MB of vertices and indices); on Direct3D every chunk
+  streamed in while driving stalled the GPU up to ~10 ms. Now pages of 40 chunks
+  (`TerrainSystem.ts`). Frames over 33 ms per 10 s at turbo 58 -> 4, slalom 41 -> 0, autodrive 63 -> 1;
+  GPU while driving median 8.2 -> 6.4 ms, worst 16.7 -> 8.4 ms. Long-frame tracing: scripts/qa/loaf.js.
+- Pause map (Tab / Menu / tap the minimap; `components/PauseMap.tsx`): the whole moon baked in a worker,
+  stations, ramps, route, your own waypoint (click / A); the game paused behind it (no frames drawn). One
+  target (`systems/route/target.ts`) for the guide, marker, minimap, objective and autodrive; autodrive
+  now follows the planned route.
+- Stunt jumps: five ramps on the flattest open ground (`content/stunts.ts`), takeoff from wheel contact,
+  the cinematic fly-by for the flight, "Stunt jump completed n / 5" (remembered).
+- Collectibles: twelve mission patches hidden in hollows (`content/patches.ts`), seen only close by.
+- Radio (N / D-pad right): three synthesised stations, in the rover only. Photo mode (P / right stick
+  click): HUD hidden, world paused, Space / A saves a PNG.
+- Dust: billowing sunlit dust clouds behind the wheels (`vfx/dustCloud.ts`); grains and streaks kept low
+  (thrown ~9 m high they smeared across the black sky).
+- Sun: a camera's view of it (bloom, aperture starburst, faint streak, no coloured ghosts); warmer
+  sunlight and bounce fill.
+
 ## Open
+
+- Blocky dark pixels along some crater rims (shadow/terrain sampling) can shimmer while moving.
 
 - Audit phases 4–6 (AUDIT-2026-11-12.md): assets, frame
   pacing (also: a few rocks float slightly on far massif slopes, where the terrain is drawn coarser),
