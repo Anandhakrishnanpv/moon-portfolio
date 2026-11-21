@@ -650,6 +650,17 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   number, kind, title, teaser, what's inside, the distance — "E · Open" in reach; the signal beam's label
   hands over to it. Phones: the panel flat, sections as swipeable chips. QA `scripts/qa/holo.js`.
 
+- **The real astronaut** (2026-11-22): the owner's astronaut model (space_xp, a floating spacewalker, no
+  skeleton; 1.9M triangles / 46 MB → 127k / 1.1 MB, and a 40k "lite" copy: `scripts/astronaut-build.mjs`)
+  replaces the capsule figures. Rigged in code (`experience/astronaut/astroModel.ts`, `astroRig.ts`): a
+  20-joint skeleton fitted inside it (checked in `dev/astro-rig.html`), each vertex weighted to the nearest
+  bones of its own body part, posed standing and scaled to 1.85 m; the EMU suit's finishes
+  (`astroMaterials.ts`: woven white fabric with dust worked in from the boots up, glossy helmet shell and
+  pack, gold visor, grey gloves, dark fittings, blue hoses, red patch). Actions (`astroMotion.ts`): idle
+  (breathing, glancing round), the lunar lope walking and running, wave, open arms, point, sit. It is the
+  player on foot, and — drawn in light, built from the feet up — every station's hologram guide (idle,
+  waving as the rover arrives, arms open while the panel is up). Small skin seams at the waist remain.
+
 ## Open
 
 

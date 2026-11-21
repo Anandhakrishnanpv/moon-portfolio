@@ -1,4 +1,8 @@
 import { useMemo, useRef } from 'react'
+import { useGLTF } from '@react-three/drei'
+import { buildAstroGeometry, createAstronaut, type AstroGeometry } from '../astronaut/astroModel'
+import { makeHoloFinish } from '../astronaut/astroMaterials'
+import { astroPose, blend } from '../astronaut/astroMotion'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { stationGlow } from './stationGlow'
@@ -7,8 +11,8 @@ import { useInteraction } from '../../systems/interaction/interaction'
 import { STATIONS } from '../../content/stations'
 
 /**
- * The station's guide: a holographic astronaut projected over the station's pad — a figure in a
- * spacesuit drawn in light (glowing at its edges, scan lines running up it, a faint flicker), on a
+ * The station's guide: a holographic astronaut projected over the station's pad — the owner's astronaut
+ * model (rigged: astronaut/astroModel.ts) drawn in light (glowing at its edges, scan lines running up it, a faint flicker), on a
  * projector disc with a beam of light rising from it. It powers up as the rover nears (built from the
  * feet up), turns to face the rover, breathes and sways while idle, waves when the rover is in reach, and
  * opens its arms while the station's panel is open. Lives in the station's frame (metres, y up).
@@ -53,7 +57,9 @@ function holoMaterial() {
   })
 }
 
-const capsule = (r: number, len: number) => new THREE.CapsuleGeometry(r, len, 6, 14)
+const LITE_URL = '/models/astronaut/astronaut-lite.glb' // (the light copy: eight guides, one per station)
+let liteGeo: AstroGeometry | null = null
+useGLTF.preload(LITE_URL)
 
 export function HoloAstronaut({ index }: { index: number }) {
   const mat = useMemo(holoMaterial, [])
@@ -70,15 +76,6 @@ export function HoloAstronaut({ index }: { index: number }) {
   }, [])
   const geo = useMemo(
     () => ({
-      helmet: new THREE.SphereGeometry(0.2, 24, 18),
-      visor: new THREE.SphereGeometry(0.15, 20, 14, -Math.PI * 0.45, Math.PI * 0.9, Math.PI * 0.3, Math.PI * 0.35),
-      torso: capsule(0.21, 0.36),
-      pack: new THREE.BoxGeometry(0.34, 0.46, 0.2),
-      upperArm: capsule(0.075, 0.24),
-      foreArm: capsule(0.065, 0.22),
-      thigh: capsule(0.095, 0.3),
-      shin: capsule(0.085, 0.3),
-      boot: new THREE.BoxGeometry(0.14, 0.09, 0.24),
       pad: new THREE.CylinderGeometry(0.75, 0.82, 0.06, 40, 1, true),
       padTop: new THREE.RingGeometry(0.2, 0.75, 40, 1),
       cone: new THREE.CylinderGeometry(0.42, 0.75, 2.3, 32, 1, true),
@@ -87,11 +84,14 @@ export function HoloAstronaut({ index }: { index: number }) {
   )
   const root = useRef<THREE.Group>(null)
   const fig = useRef<THREE.Group>(null)
-  const body = useRef<THREE.Group>(null)
-  const armL = useRef<THREE.Group>(null)
-  const armR = useRef<THREE.Group>(null)
-  const foreL = useRef<THREE.Group>(null)
-  const foreR = useRef<THREE.Group>(null)
+  // The owner's astronaut, rigged (astroModel.ts), drawn in light.
+  const { scene } = useGLTF(LITE_URL)
+  const figMat = useMemo(() => makeHoloFinish(), [])
+  const astro = useMemo(() => {
+    const a = createAstronaut((liteGeo ??= buildAstroGeometry(scene)), new Proxy({} as Record<string, THREE.Material>, { get: () => figMat }) as never, false)
+    for (const m of a.meshes) m.renderOrder = 5
+    return a
+  }, [scene, figMat])
   const st = useRef({ on: 0, yaw: 0, wave: 0, open: 0 })
   const tmp = useMemo(() => ({ v: new THREE.Vector3(), q: new THREE.Quaternion() }), [])
 
@@ -106,15 +106,16 @@ export function HoloAstronaut({ index }: { index: number }) {
     const isOpen = it.open === id
     s.wave += ((inReach && !isOpen ? 1 : 0) - s.wave) * (1 - Math.exp(-dt * 4))
     s.open += ((isOpen ? 1 : 0) - s.open) * (1 - Math.exp(-dt * 4))
-    for (const m of [mat, padMat, beamMat]) {
+    for (const m of [mat, padMat, beamMat, figMat]) {
       m.uniforms.uTime.value = t
       m.uniforms.uOn.value = s.on
     }
     if (!root.current || !fig.current) return
     root.current.visible = s.on > 0.01
     if (!root.current.visible) return
-    // Built from the feet up as it powers on.
-    fig.current.scale.set(1, Math.max(0.02, Math.min(1, s.on * 1.3)), 1)
+    // Built from the feet up as it powers on (the shader's uBase/uUp: its feet, its up, in the world).
+    fig.current.getWorldPosition(figMat.uniforms.uBase.value)
+    figMat.uniforms.uUp.value.set(0, 1, 0).applyQuaternion(STATION_QUAT[index])
     // Turn to face the camera (in the station's frame, about its vertical).
     tmp.v.copy(camera.position).sub(STATION_POS[index]).applyQuaternion(tmp.q.copy(STATION_QUAT[index]).invert())
     const want = Math.atan2(tmp.v.x - 1.4, tmp.v.z - 0.6)
@@ -122,28 +123,10 @@ export function HoloAstronaut({ index }: { index: number }) {
     d = Math.atan2(Math.sin(d), Math.cos(d))
     s.yaw += d * (1 - Math.exp(-dt * 2.5))
     fig.current.rotation.y = s.yaw
-    // Idle: breathing, a slow sway.
-    if (body.current) {
-      body.current.position.y = 0.02 * Math.sin(t * 1.6)
-      body.current.rotation.z = 0.03 * Math.sin(t * 0.7)
-    }
-    // Arms: at rest by the sides; a wave (right arm up, forearm swinging); open wide while the panel is up.
-    const wave = s.wave,
-      open = s.open
-    if (armR.current && foreR.current) {
-      armR.current.rotation.z = -0.15 - wave * 2.5 - open * 1.1
-      armR.current.rotation.x = 0.05
-      foreR.current.rotation.z = -wave * (0.35 + 0.45 * Math.sin(t * 7)) - open * 0.2
-    }
-    if (armL.current && foreL.current) {
-      armL.current.rotation.z = 0.15 + open * 1.1 + 0.02 * Math.sin(t * 1.6)
-      foreL.current.rotation.z = open * 0.2
-    }
+    // Idle, a wave when the rover is in reach, arms open while the panel is up.
+    astro.pose(blend(astroPose('idle', t, 1 - Math.max(s.wave, s.open)), astroPose('wave', t, s.wave), astroPose('open', t, s.open)))
   })
 
-  const part = (g: THREE.BufferGeometry, p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => (
-    <mesh geometry={g} material={mat} position={p} rotation={r} renderOrder={5} />
-  )
   return (
     <group ref={root} position={[1.4, 0, 0.6]} visible={false}>
       {/* Projector pad and the light rising from it. */}
@@ -151,33 +134,7 @@ export function HoloAstronaut({ index }: { index: number }) {
       <mesh geometry={geo.padTop} material={padMat} position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={5} />
       <mesh geometry={geo.cone} material={beamMat} position={[0, 1.2, 0]} renderOrder={4} />
       <group ref={fig} position={[0, 0.08, 0]}>
-        <group ref={body}>
-          {/* Legs. */}
-          {part(geo.thigh, [-0.11, 0.66, 0])}
-          {part(geo.shin, [-0.11, 0.3, 0])}
-          {part(geo.boot, [-0.11, 0.05, 0.03])}
-          {part(geo.thigh, [0.11, 0.66, 0])}
-          {part(geo.shin, [0.11, 0.3, 0])}
-          {part(geo.boot, [0.11, 0.05, 0.03])}
-          {/* Torso, life-support pack, helmet and visor. */}
-          {part(geo.torso, [0, 1.14, 0])}
-          {part(geo.pack, [0, 1.18, -0.2])}
-          {part(geo.helmet, [0, 1.6, 0.01])}
-          {part(geo.visor, [0, 1.6, 0.06])}
-          {/* Arms: shoulder pivots, elbows. */}
-          <group ref={armL} position={[0.29, 1.36, 0]}>
-            {part(geo.upperArm, [0, -0.17, 0])}
-            <group ref={foreL} position={[0, -0.34, 0]}>
-              {part(geo.foreArm, [0, -0.16, 0])}
-            </group>
-          </group>
-          <group ref={armR} position={[-0.29, 1.36, 0]}>
-            {part(geo.upperArm, [0, -0.17, 0])}
-            <group ref={foreR} position={[0, -0.34, 0]}>
-              {part(geo.foreArm, [0, -0.16, 0])}
-            </group>
-          </group>
-        </group>
+        <primitive object={astro.group} />
       </group>
     </group>
   )

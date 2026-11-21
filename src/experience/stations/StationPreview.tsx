@@ -52,7 +52,7 @@ export function StationPreview() {
       card.current.style.opacity = k.toFixed(3)
       card.current.style.setProperty('--k', k.toFixed(3))
       // (a steady ~300–350 px on screen whatever the distance: drei's own scale goes as 1/distance)
-      card.current.style.setProperty('--s', THREE.MathUtils.clamp(bd / 22, 0.55, 1.3).toFixed(3))
+      card.current.style.setProperty('--s', THREE.MathUtils.clamp(bd / 22, 0.3, 1.3).toFixed(3))
     }
     if (dist.current) dist.current.textContent = `${Math.max(0, Math.round(bd))} m`
   })
