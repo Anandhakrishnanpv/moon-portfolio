@@ -62,7 +62,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
   const { camera, gl } = useThree()
   const state = useRef({
     fast: 0, // the speed effects' smoothed strength (0…1)
-    ride: { last: new THREE.Vector3(), vUp: 0, off: 0, vel: 0, trauma: 0, t: 0, heading: 0, roll: 0, primed: false },
+    ride: { last: new THREE.Vector3(), vUp: 0, off: 0, vel: 0, primed: false }, // the chase camera's landing dip
 
     placed: false,
     yaw: 0,
@@ -140,6 +140,8 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
         camera.lookAt(state.current.target)
       },
       release: () => void (state.current.frozen = false),
+      // (where the camera is and looks, for the QA jitter measure: scripts/qa/camjitter.js)
+      pose: () => [...camera.position.toArray(), ...state.current.target.toArray()],
       fov: (f: number) => {
         const c = camera as THREE.PerspectiveCamera
         c.fov = f
@@ -346,39 +348,40 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       look(v.b.lerp(v.aim, e))
       return
     }
-    camera.position.lerp(v.want, aiming ? 1 : 1 - Math.exp(-dt * 12))
-    // Riding feel: the camera rides on a spring, so the rover's bumps reach it a moment late — a jolt up
-    // over a rock, a dip as it lands, settling after — and hard knocks (a landing, a rock struck) shake it
-    // briefly; a fine judder grows with speed over the ground; and the horizon leans a little into turns.
+    // The chase camera of an off-road driving game: it follows the rover tightly along the ground, but
+    // its height follows slowly (critically damped), so the bumps stay with the rover — you watch it work
+    // its suspension over the rocks inside a steady frame — instead of being passed on to the lens. Only a
+    // real landing (a fast fall stopped short) reaches the camera: one soft dip and back, no wobble. The
+    // aim's height is eased the same way. (Shaking the lens with noise, as before, read as cheap.)
     const ride = s.ride
-    const vUp = dt > 0 ? v.a.copy(p.position).sub(ride.last).dot(f.up) / dt : 0
-    const acc = dt > 0 ? (vUp - ride.vUp) / dt : 0
-    ride.last.copy(p.position)
-    ride.vUp = vUp
-    if (ride.primed && !foot) {
-      const kick = THREE.MathUtils.clamp(acc, -40, 40)
-      ride.vel += (-90 * ride.off - 11 * ride.vel - kick * 0.05) * dt
-      ride.off = THREE.MathUtils.clamp(ride.off + ride.vel * dt, -0.22, 0.22)
-      if (Math.abs(acc) > 14) ride.trauma = Math.min(1, ride.trauma + Math.abs(acc) * 0.012)
-    } else ride.off = ride.vel = 0
-    if (!ride.primed) ride.vUp = 0 // (the first frame has no previous position to measure from)
-    ride.primed = true
-    ride.trauma = Math.max(0, ride.trauma - dt * 1.8)
-    ride.t += dt
-    const judder = foot ? 0 : 0.006 * Math.min(1, Math.abs(p.speed) / 6) + 0.05 * ride.trauma * ride.trauma
-    const n = (a: number, b: number) => Math.sin(ride.t * a) * 0.6 + Math.sin(ride.t * b + 1.3) * 0.4
-    v.b.crossVectors(v.dir, f.up).normalize()
-    camera.position.addScaledVector(f.up, ride.off + judder * n(37, 59)).addScaledVector(v.b, judder * n(29, 47) * 0.7)
+    if (aiming || foot) {
+      camera.position.lerp(v.want, aiming ? 1 : 1 - Math.exp(-dt * 12))
+      ride.primed = false
+    } else {
+      v.a.copy(v.want).sub(camera.position)
+      const up = v.a.dot(f.up)
+      v.a.addScaledVector(f.up, -up) // along the ground
+      camera.position.addScaledVector(v.a, 1 - Math.exp(-dt * 11)).addScaledVector(f.up, up * (1 - Math.exp(-dt * 3.2)))
+      // Landing: the rover's fall along the local vertical, stopped within a frame or two.
+      const vUp = ride.primed && dt > 0 ? v.b.copy(p.position).sub(ride.last).dot(f.up) / dt : 0
+      if (ride.primed && ride.vUp < -2.2 && vUp - ride.vUp > 1.8) ride.vel -= Math.min(1.6, (vUp - ride.vUp) * 0.35)
+      ride.last.copy(p.position)
+      ride.vUp = vUp
+      ride.primed = true
+      // (critically damped: ω = 7/s)
+      ride.vel += (-49 * ride.off - 14 * ride.vel) * dt
+      ride.off += ride.vel * dt
+      camera.position.addScaledVector(f.up, ride.off)
+    }
     keepOut(camera.position)
     keepAbove(camera.position, 0.4)
-    // The lean: with the turn rate (heading change) times speed — sideways acceleration — up to ~2°.
-    const turn = dt > 0 ? Math.atan2(Math.sin(p.heading - ride.heading), Math.cos(p.heading - ride.heading)) / dt : 0
-    ride.heading = p.heading
-    const lean = foot ? 0 : THREE.MathUtils.clamp(turn * p.speed * 0.006, -0.035, 0.035)
-    ride.roll += (lean - ride.roll) * (1 - Math.exp(-dt * 4))
-    v.dir.copy(s.target).sub(camera.position).normalize()
-    cam.up.copy(f.up).applyAxisAngle(v.dir, ride.roll)
-    look(s.target.lerp(v.aim, 1 - Math.exp(-dt * 14)))
+    cam.up.copy(f.up)
+    // The aim: along the ground at once, its height eased (the rover's bounce doesn't nod the view).
+    v.a.copy(v.aim).sub(s.target)
+    const aimUp = v.a.dot(f.up)
+    v.a.addScaledVector(f.up, -aimUp)
+    s.target.addScaledVector(v.a, 1 - Math.exp(-dt * 14)).addScaledVector(f.up, aimUp * (1 - Math.exp(-dt * (aiming || foot ? 14 : 4.5))))
+    camera.lookAt(s.target)
   })
   return null
 }

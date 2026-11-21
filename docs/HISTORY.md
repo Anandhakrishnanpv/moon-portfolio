@@ -493,6 +493,15 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   dip it), hard knocks shake it, a fine judder grows with speed, the horizon leans into turns. Play-test:
   turbo 114 fps, slalom 113.
 
+- **The shaking at speed, found and fixed.** The scene's time step came from the clock read when React
+  Three Fiber's frame callback ran — after the HUD's own callbacks, which take a varying few ms — so the
+  physics (and its interpolated bodies) advanced unevenly: at turbo the rover moved 7–13 cm on frames that
+  should all have been 8.6. Now the time step is the difference of the browser's frame timestamps
+  (`app/frameClock.tsx`). Rover drawn-motion jitter 368 -> 9 m/s², camera 391 -> 24 m/s², aim 2.84 ->
+  0.16 rad/s² (scripts/qa/camjitter.js). The noise "shake" added the day before is gone: the chase camera
+  follows tightly along the ground and slowly (critically damped) in height, so the rover works its
+  suspension inside a steady frame; only a real landing dips it once.
+
 ## Open
 
 

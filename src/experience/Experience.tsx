@@ -15,6 +15,7 @@ import { CameraRig } from './camera/CameraRig'
 import { WheelDust } from './vfx/WheelDust'
 import { WaypointGuide } from './vfx/WaypointGuide'
 import { PauseClock } from '../components/PauseMap'
+import { FrameClock } from '../app/frameClock'
 import { PhotoCapture } from '../components/PhotoMode'
 import { usePhoto } from '../systems/photo/photo'
 import { Ramps } from './stunts/Ramps'
@@ -77,6 +78,7 @@ export function Experience() {
       {!flag('norover') && <Astronaut pose={foot} rover={pose} />}
       <WaypointGuide player={player} rover={pose} />
       <PauseClock />
+      <FrameClock />
       <PhotoCapture />
       <Patches player={player} />
       <CameraRig pose={player} />

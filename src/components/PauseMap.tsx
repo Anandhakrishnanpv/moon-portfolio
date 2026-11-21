@@ -15,6 +15,7 @@ import { STUNT_JUMPS } from '../content/stunts'
 import { useStunts } from '../systems/stunts/stunts'
 import { PATCHES } from '../content/patches'
 import { usePatches } from '../systems/collect/patches'
+import { resetFrameClock } from '../app/frameClockState'
 import { Key } from './Key'
 import '../styles/pausemap.css'
 
@@ -464,7 +465,10 @@ export function PauseClock() {
   const clock = useThree((s) => s.clock)
   const open = useMap((s) => s.open)
   useEffect(() => {
-    if (!open) clock.getDelta()
+    if (!open) {
+      resetFrameClock()
+      clock.getDelta()
+    }
   }, [open, clock])
   return null
 }
