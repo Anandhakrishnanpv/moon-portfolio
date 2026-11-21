@@ -1,0 +1,60 @@
+/* Mission patch found (components/CollectToast.tsx): a quiet card at the top right, sliding in. */
+.collect {
+  position: fixed;
+  top: max(20px, env(safe-area-inset-top));
+  right: max(24px, env(safe-area-inset-right));
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 10px;
+  background: rgb(10 12 18 / 0.72);
+  border: 1px solid rgb(255 210 122 / 0.35);
+  border-radius: 10px;
+  color: #e9ecf2;
+  font-family: ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  animation:
+    collect-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    collect-out 0.4s ease-in 3.2s forwards;
+}
+@keyframes collect-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+@keyframes collect-out {
+  to {
+    opacity: 0;
+  }
+}
+.collect__badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #24407a, #0d1833 70%);
+  box-shadow:
+    0 0 0 3px #f3d27a,
+    0 0 14px rgb(255 200 100 / 0.5);
+}
+.collect__text {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.collect__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffd27a;
+}
+.collect__count {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .collect {
+    animation: collect-out 0.4s ease-in 3.2s forwards;
+  }
+}

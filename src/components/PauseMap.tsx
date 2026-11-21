@@ -13,6 +13,8 @@ import { currentTarget, useCustomWaypoint } from '../systems/route/target'
 import { useReveal } from '../stores/reveal'
 import { STUNT_JUMPS } from '../content/stunts'
 import { useStunts } from '../systems/stunts/stunts'
+import { PATCHES } from '../content/patches'
+import { usePatches } from '../systems/collect/patches'
 import { Key } from './Key'
 import '../styles/pausemap.css'
 
@@ -394,6 +396,20 @@ export function PauseMap() {
       <header className="pmap__head">
         <p className="pmap__title">Map</p>
         <p className="pmap__sub">The little moon · 1.2 km round</p>
+        <p className="pmap__stats">
+          <span>
+            Stunt jumps{' '}
+            <b>
+              {useStunts.getState().done.length} / {STUNT_JUMPS.length}
+            </b>
+          </span>
+          <span>
+            Mission patches{' '}
+            <b>
+              {usePatches.getState().found.length} / {PATCHES.length}
+            </b>
+          </span>
+        </p>
       </header>
       <ul className="pmap__legend" aria-hidden="true">
         <li>

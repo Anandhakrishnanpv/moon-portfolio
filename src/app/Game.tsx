@@ -21,6 +21,7 @@ import { attachMouse } from '../systems/input/mouse'
 import { useReveal } from '../stores/reveal'
 import { useMap } from '../systems/map/pauseMap'
 import { PauseMap } from '../components/PauseMap'
+import { CollectToast } from '../components/CollectToast'
 import { useInteraction } from '../systems/interaction/interaction'
 import { WorldBoundary } from './fallback'
 import { watchContext } from './fallbackState'
@@ -112,6 +113,7 @@ export default function Game() {
       <Objective />
       <WaypointMarker />
       <PauseMap />
+      <CollectToast />
       <MissionDirector />
       <MissionBanner />
       <MuteButton />
