@@ -20,6 +20,7 @@ import { PhotoCapture } from '../components/PhotoMode'
 import { usePhoto } from '../systems/photo/photo'
 import { Ramps } from './stunts/Ramps'
 import { Patches } from './collect/Patches'
+import { Life } from './world/Life'
 import { WheelTracks } from './vfx/WheelTracks'
 import { RevealDirector } from './reveal/RevealDirector'
 import { Stations } from './stations/Stations'
@@ -81,6 +82,7 @@ export function Experience() {
       <FrameClock />
       <PhotoCapture />
       <Patches player={player} />
+      {!flag('nolife') && <Life player={player} />}
       <CameraRig pose={player} />
       <RevealDirector pose={pose} />
       <InteractionSystem pose={player} />

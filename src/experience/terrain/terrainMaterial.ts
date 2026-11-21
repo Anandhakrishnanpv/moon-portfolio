@@ -203,11 +203,31 @@ float hbTerrain = regolithBump(vWorld, fw) + trackBump(trk, tp, fw);
   if (k > 0.0) grit = (tnoise3(p * 31.0) - 0.5) * k;
   k = 1.0 - smoothstep(0.002, 0.006, fw);
   if (k > 0.0) grit += (tnoise3(p * 83.0) - 0.5) * 0.7 * k;
-  float a = 0.085 * (0.8 + 0.42 * m) + speck * 0.014 + grit * 0.02;
+  // The regolith's look at riding distance (5–20 m), where the finest grit has already faded: soil
+  // mottling at 0.3–1 m, scattered clods and pebbles' dark and light specks at ~15 cm, and stronger grit
+  // close up — before, the ground there was one smooth grey and read as flat and white.
+  float mott = 0.0;
+  k = 1.0 - smoothstep(0.06, 0.25, fw);
+  if (k > 0.0) mott = ((tnoise3(p * 1.15) - 0.5) * 0.6 + (tnoise3(p * 3.3) - 0.5) * 0.4) * k;
+  float clod = 0.0;
+  k = 1.0 - smoothstep(0.012, 0.045, fw);
+  if (k > 0.0) {
+    vec3 cq = mat3(0.8, 0.0, -0.6, 0.0, 1.0, 0.0, 0.6, 0.0, 0.8) * p * 6.5;
+    vec3 cc = floor(cq);
+    float hsh = hash13(cc + 2.3);
+    float r = 0.18 + 0.2 * hash13(cc + 7.7);
+    float d = length(fract(cq) - (vec3(hash13(cc + 1.1), hash13(cc + 5.9), hash13(cc + 8.3)) * 0.6 + 0.2));
+    clod = (hsh < 0.22 ? -1.0 : hsh > 0.9 ? 0.8 : 0.0) * smoothstep(r, r * 0.4, d) * k;
+  }
+  float a = 0.085 * (0.8 + 0.42 * m) * (1.0 + 0.38 * mott + 0.3 * clod) + speck * 0.032 + grit * 0.038;
   a = mix(a, 0.2, vShade.y * 0.85); // immature, bright ejecta around young craters
   a = mix(a, 0.15, clamp(crat.y, 0.0, 1.0) * 0.55); // and round the fresh small ones
   a *= 1.0 - 0.1 * clamp(trk.r, 0.0, 1.0) * smoothstep(0.0, 0.3, trk.a); // compacted regolith: a little darker
-  diffuseColor.rgb = vec3(1.0, 0.99, 0.975) * a;
+  a *= 1.0 + clamp(crat.x * 1.6, -0.22, 0.0); // crater floors a little darker (the light reaching in less)
+  // Colour: lunar highland soil is a warm grey; the darker, older patches a touch browner, fresh soil cooler.
+  vec3 tint = mix(vec3(1.0, 0.965, 0.92), vec3(0.97, 0.975, 1.0), clamp(vShade.y + crat.y * 0.5, 0.0, 1.0));
+  tint = mix(tint, vec3(1.02, 0.95, 0.88), clamp(-mott * 1.5, 0.0, 0.35));
+  diffuseColor.rgb = tint * a;
 }`,
       )
       .replace(
@@ -239,6 +259,6 @@ for (int i = 0; i < 8; i++) {
 gl_FragColor = revealGround(gl_FragColor, vWorld, fw);`,
       )
   }
-  mat.customProgramCacheKey = () => 'lunar-regolith-v20' + (GPU.dedicated ? '' : '-lite')
+  mat.customProgramCacheKey = () => 'lunar-regolith-v21' + (GPU.dedicated ? '' : '-lite')
   return mat
 }

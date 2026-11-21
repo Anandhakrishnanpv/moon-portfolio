@@ -8,6 +8,8 @@ export const flag = (
   name:
     | 'logdepth'
     | 'noshadow'
+    | 'nolife'
+    | 'nobloom'
     | 'noaa'
     | 'norover'
     | 'norocks'

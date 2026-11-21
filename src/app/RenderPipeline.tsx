@@ -53,6 +53,7 @@ uniform float uGrade; // 0 off, 1 on
 uniform float uTime, uAspect;
 uniform vec2 uSun; // the Sun on screen (0…1)
 uniform float uFlare; // the flare's strength now (0: the Sun off screen or hidden)
+uniform sampler2D uBloom; uniform float uBloomK; // bloom (quarter resolution, blurred): added before the tone curve
 uniform float uBlur; // speed: radial motion blur and colour fringe toward the edges (camera/speedFx.ts)
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -129,6 +130,7 @@ void main() {
     c.r = mix(c.r, tap(uv + ca).r, 0.35);
     c.b = mix(c.b, tap(uv - ca).b, 0.35);
   }
+  c += texture2D(uBloom, vUv).rgb * uBloomK;
   if (uGrade > 0.5) c += flare(vUv);
   vec3 o = srgb(aces(c));
   if (uGrade > 0.5) o = grade(o, vUv);
@@ -151,6 +153,8 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
         uSun: { value: new THREE.Vector2(-1, -1) },
         uFlare: { value: 0 },
         uBlur: { value: 0 },
+        uBloom: { value: null },
+        uBloomK: { value: 0 },
       },
       vertexShader: BLIT_VS,
       fragmentShader: BLIT_FS,
@@ -162,7 +166,50 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
     quad.frustumCulled = false
     const s = new THREE.Scene()
     s.add(quad)
-    return { scene: s, cam: new THREE.Camera(), mat }
+    // Bloom (a real lens's glow round bright things: sunlit gold foil and metal glints, lights, the rocket's
+    // flame): the bright part of the frame at a quarter of the resolution (a soft threshold; capped, so the
+    // Sun's disc — its glow is the flare's — doesn't flood the screen), blurred wide in two passes, added
+    // before the tone curve. ~1/16 of the pixels: a fraction of a millisecond.
+    const pass = (fs: string, uniforms: Record<string, THREE.IUniform>) => {
+      const m = new THREE.ShaderMaterial({ uniforms, vertexShader: BLIT_VS, fragmentShader: fs, depthTest: false, depthWrite: false, toneMapped: false })
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m)
+      q.frustumCulled = false
+      const sc = new THREE.Scene()
+      sc.add(q)
+      return { scene: sc, mat: m }
+    }
+    const bright = pass(
+      `uniform sampler2D uTex; uniform vec2 uScale, uTexel; varying vec2 vUv;
+void main() {
+  vec2 uv = vUv * uScale;
+  vec3 c = vec3(0.0);
+  c += texture2D(uTex, uv + uTexel * vec2(-1.0, -1.0)).rgb;
+  c += texture2D(uTex, uv + uTexel * vec2(1.0, -1.0)).rgb;
+  c += texture2D(uTex, uv + uTexel * vec2(-1.0, 1.0)).rgb;
+  c += texture2D(uTex, uv + uTexel * vec2(1.0, 1.0)).rgb;
+  c = min(c * 0.25, vec3(6.0));
+  float l = max(c.r, max(c.g, c.b));
+  float k = smoothstep(0.9, 2.2, l);
+  gl_FragColor = vec4(c * k, 1.0);
+}`,
+      { uTex: { value: null }, uScale: { value: new THREE.Vector2(1, 1) }, uTexel: { value: new THREE.Vector2() } },
+    )
+    const blur = pass(
+      `uniform sampler2D uTex; uniform vec2 uDir; varying vec2 vUv;
+void main() {
+  // 13 taps, a texel apart, Gaussian weights; run twice each way (two texels apart left gaps that
+  // striped the glow round small bright things).
+  float w[7]; w[0] = 0.1596; w[1] = 0.1473; w[2] = 0.1159; w[3] = 0.0777; w[4] = 0.0444; w[5] = 0.0216; w[6] = 0.0090;
+  vec3 c = texture2D(uTex, vUv).rgb * w[0];
+  for (int i = 1; i < 7; i++) {
+    vec2 o = uDir * float(i);
+    c += (texture2D(uTex, vUv + o).rgb + texture2D(uTex, vUv - o).rgb) * w[i];
+  }
+  gl_FragColor = vec4(c, 1.0);
+}`,
+      { uTex: { value: null }, uDir: { value: new THREE.Vector2() } },
+    )
+    return { scene: s, cam: new THREE.Camera(), mat, bright, blur, bloom: [null, null] as (THREE.WebGLRenderTarget | null)[] }
   }, [])
   const ctl = useRef({ frames: [] as { t: number; miss: boolean }[], clean: 0, cool: 0, ceiling: 1, ceilingFor: 0, floored: 0, t: 0 })
 
@@ -258,8 +305,42 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
     devStats.triangles = gl.info.render.triangles
     devStats.points = gl.info.render.points
     devStats.lines = gl.info.render.lines
+    // Bloom: bright pass to a quarter-size target, blurred across and down.
+    const bw = Math.max(1, Math.ceil(W / 4)),
+      bh = Math.max(1, Math.ceil(H / 4))
+    if (!flag('nobloom')) {
+      for (let i = 0; i < 2; i++) {
+        const b = blit.bloom[i]
+        if (!b || b.width !== bw || b.height !== bh) {
+          b?.dispose()
+          blit.bloom[i] = new THREE.WebGLRenderTarget(bw, bh, { type: THREE.HalfFloatType, depthBuffer: false })
+        }
+      }
+      const [b0, b1] = blit.bloom as THREE.WebGLRenderTarget[]
+      const tbl = gpuBegin(ctx, 'bloom')
+      const bu = blit.bright.mat.uniforms
+      bu.uTex.value = rt.texture
+      bu.uScale.value.set(w / W, h / H)
+      bu.uTexel.value.set(1 / W, 1 / H)
+      gl.setRenderTarget(b0)
+      gl.render(blit.bright.scene, blit.cam)
+      const lu = blit.blur.mat.uniforms
+      for (let k = 0; k < 2; k++) {
+        lu.uTex.value = b0.texture
+        lu.uDir.value.set(1 / bw, 0)
+        gl.setRenderTarget(b1)
+        gl.render(blit.blur.scene, blit.cam)
+        lu.uTex.value = b1.texture
+        lu.uDir.value.set(0, 1 / bh)
+        gl.setRenderTarget(b0)
+        gl.render(blit.blur.scene, blit.cam)
+      }
+      gpuEnd(tbl)
+    }
     gl.setRenderTarget(null)
     const u = blit.mat.uniforms
+    u.uBloom.value = blit.bloom[0]?.texture ?? null
+    u.uBloomK.value = flag('nobloom') || !blit.bloom[0] ? 0 : 0.35
     u.uTex.value = rt.texture
     u.uScale.value.set(w / W, h / H)
     u.uTexel.value.set(1 / W, 1 / H)

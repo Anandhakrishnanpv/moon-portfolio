@@ -25,7 +25,7 @@ interface Spec {
 }
 
 const SPECS: Record<Finish, Spec> = {
-  paint: { color: '#e7e5df', roughness: 0.42, metalness: 0, dust: 0.45, low: 0.6, clearcoat: 0.25 },
+  paint: { color: '#dcd8ce', roughness: 0.46, metalness: 0, dust: 0.5, low: 0.7, clearcoat: 0.25 }, // (aged white, not pure)
   gunmetal: { color: '#3a3d43', roughness: 0.36, metalness: 0.85, dust: 0.3, low: 0.2 }, // (rims and arms: kept clean too)
   steel: { color: '#c9cdd3', roughness: 0.2, metalness: 1, dust: 0.3, low: 0.5 },
   gold: { color: '#c99a3e', roughness: 0.26, metalness: 1, dust: 0.25, low: 0.5 },
@@ -65,6 +65,7 @@ export function createRoverMaterials(groundY: number, scale: number): Record<Fin
       shader.uniforms.uScale = { value: scale }
       shader.uniforms.uGround = { value: groundY }
       shader.uniforms.uTyre = { value: tyre ? 1 : 0 }
+      shader.uniforms.uPanel = { value: finish === 'paint' ? 1 : finish === 'gunmetal' || finish === 'black' ? 0.5 : 0 }
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
@@ -81,7 +82,7 @@ export function createRoverMaterials(groundY: number, scale: number): Record<Fin
           `#include <common>
 varying vec3 vObj; varying vec3 vObjN; varying vec3 vObjM;
 varying float vVisor;
-uniform float uDust, uLow, uScale, uGround, uDustLevel, uTyre;
+uniform float uDust, uLow, uScale, uGround, uDustLevel, uTyre, uPanel;
 ${NOISE_GLSL}
 ${TNOISE_GLSL}
 ${REVEAL_GLSL}
@@ -102,7 +103,7 @@ float up = smoothstep(0.35, 0.95, nObj.y);
 float lowK = 1.0 - smoothstep(0.0, 0.55, (vObj.y - uGround) * uScale);
 float blot = smoothstep(0.35, 0.75, tri(pm * 6.0, nObj) * 0.7 + tri(pm * 25.0, nObj) * 0.3);
 float dust = clamp((uDust * up * (0.35 + 0.65 * blot) + uLow * lowK * (0.4 + 0.6 * blot)) * uDustLevel, 0.0, 0.92);
-vec3 dustCol = vec3(0.30, 0.295, 0.285);`,
+vec3 dustCol = vec3(0.37, 0.345, 0.31); // (regolith: a warm grey, so it shows on white paint)`,
         )
         .replace(
           '#include <metalnessmap_fragment>',
@@ -129,6 +130,23 @@ if (uTyre > 0.5) {
   diffuseColor.rgb *= mix(0.42, 1.3, wire);
   roughnessFactor = mix(0.78, 0.32, wire);
 }
+// Wear (the painted body most, the dark metal parts half as much): panel seams every 30–40 cm — thin dark
+// lines, crisp up close and faded where they'd be finer than a pixel — grime gathered in streaks running
+// down the sides from the seams and fixings, and a faint, uneven discolouring of the paint.
+if (uPanel > 0.0) {
+  vec3 pq = pm * vec3(2.7, 3.3, 2.9);
+  vec3 wn2 = pow(abs(nObj), vec3(4.0)); wn2 /= (wn2.x + wn2.y + wn2.z);
+  vec3 fq = fwidth(pq);
+  vec3 sl = 1.0 - smoothstep(vec3(0.012), vec3(0.012) + fq * 1.5, abs(fract(pq + 0.5) - 0.5));
+  sl *= 1.0 - smoothstep(0.08, 0.25, fq); // (gone before they'd alias)
+  float seam = max(sl.y, sl.z) * wn2.x + max(sl.x, sl.z) * wn2.y + max(sl.x, sl.y) * wn2.z;
+  float streak = smoothstep(0.55, 0.95, tnoise2(vec2((pm.x + pm.z) * 7.0, pm.y * 0.6))) * (1.0 - wn2.y);
+  float stain = tri(pm * 2.2, nObj);
+  float wear = uPanel * (0.32 * seam + 0.16 * streak + 0.1 * (stain - 0.5));
+  diffuseColor.rgb *= 1.0 - wear;
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.0, 0.97, 0.9), uPanel * smoothstep(0.4, 0.8, stain) * 0.5);
+  roughnessFactor = min(1.0, roughnessFactor + uPanel * (0.25 * seam + 0.12 * streak));
+}
 diffuseColor.rgb = mix(diffuseColor.rgb, dustCol, dust);
 metalnessFactor = mix(metalnessFactor, 0.0, dust);
 roughnessFactor = mix(roughnessFactor, 1.0, dust);`,
@@ -152,7 +170,7 @@ if (uRevealOn > 0.5) {
     }
     // One program for every finish (they differ only in uniforms): 11 programs were compiled before, one
     // per finish, a large share of the loading stall on Direct3D.
-    m.customProgramCacheKey = () => 'rover-v9'
+    m.customProgramCacheKey = () => 'rover-v10'
     out[finish] = m
   }
   return out

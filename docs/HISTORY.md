@@ -512,6 +512,16 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   under it, it held the card up for seconds); all motion is CSS (smooth while loading busies the main
   thread). Production, 1080p: montage at 2.9 s, ready at 16.5 s, playable at 19.4 s.
 
+- **Looks and life** (2026-11-22): the regolith at riding distance gets soil mottling (0.3–1 m), scattered
+  dark and light clods (~15 cm), stronger grit, darker crater floors and a warm-grey tint (it read flat and
+  white: the finest detail had faded by 5 m); the rover gets panel seams, grime streaks, aged paint and
+  regolith-coloured dust; bloom at quarter resolution (bright pass, two-round Gaussian, added before the
+  tone curve). Life (`world/Life.tsx`): two ~10 m shuttles circling 38–50 m up with navigation lights and
+  engine glow, a rocket launch every 45 s from a pad 110–160 m away ahead of the camera (clears the close
+  horizon in seconds) with a lingering exhaust trail, glinting satellites and a lit station crossing the
+  stars, micrometeorite impacts near the player every 10–20 s (flash and ballistic ejecta). GPU while
+  driving unchanged (6.8 ms median, against 7.0 with bloom and life off).
+
 ## Open
 
 
