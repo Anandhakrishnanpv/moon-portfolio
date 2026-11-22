@@ -18,6 +18,7 @@ export const flag = (
     | 'nosky'
     | 'nomilky'
     | 'nostars'
+    | 'nomother'
     | 'nosun'
     | 'noearth'
     | 'nodust'

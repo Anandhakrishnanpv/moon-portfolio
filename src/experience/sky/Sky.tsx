@@ -13,6 +13,7 @@ import { LOOK } from '../world/look'
 import { skyFrame } from '../world/skyFrame'
 import { FIGURES, P_FIGURE } from './constellations'
 import { MORE_FIGURES } from './constellationsMore'
+import { Mothership } from './Mothership'
 
 /**
  * The lunar sky at the epoch (world/constants.ts), every body where it really was (sky/ephemeris.ts):
@@ -43,6 +44,8 @@ export function Sky() {
       {!flag('nostars') && <Constellations />}
       {!flag('nosun') && <Sun />}
       {!flag('noearth') && <Earth />}
+      {/* The mothership, in its cloud (Mothership.tsx). */}
+      {!flag('nomother') && <Mothership />}
     </group>
   )
 }
@@ -98,7 +101,11 @@ function StarsAndPlanets() {
       for (let i = 0; i < (GPU.dedicated ? 700 : 300); i++) {
         const r = Math.pow(rnd(), 0.7) * 0.26,
           a = rnd() * Math.PI * 2
-        const dir = c.clone().addScaledVector(e1, Math.cos(a) * r).addScaledVector(e2, Math.sin(a) * r).normalize()
+        const dir = c
+          .clone()
+          .addScaledVector(e1, Math.cos(a) * r)
+          .addScaledVector(e2, Math.sin(a) * r)
+          .normalize()
         const mag = 4.6 + rnd() * 2.6
         items.push({ dir, mag, col: starColour(-0.1 + rnd() * 0.9) })
       }
@@ -120,7 +127,7 @@ function StarsAndPlanets() {
       // Bright points saturate and spread a little (as on a sensor); faint ones dim.
       // (a floor for the faint ones: a camera exposed for the sunlit ground would lose them, but the sky
       // reads as a sky only with them — a fine dust of stars at every magnitude down to 7)
-      const k = Math.min(Math.max(I, 0.16 + 0.22 * Math.max(0, 7.2 - it.mag) / 4), 1.6)
+      const k = Math.min(Math.max(I, 0.16 + (0.22 * Math.max(0, 7.2 - it.mag)) / 4), 1.6)
       col.set([it.col[0] * k, it.col[1] * k, it.col[2] * k], i * 3)
       size[i] = (it.mag > 5.5 ? 1.7 : 2.0) * Math.min(3.2, Math.max(1, Math.pow(I, 0.25)))
     })
@@ -223,7 +230,13 @@ function SkyDome() {
     const at = (el: number, daz: number) => skyDir((el * Math.PI) / 180, earthAz + (daz * Math.PI) / 180)
     const sky = createDeepSky(
       gl,
-      { pole: local(GALACTIC_POLE), centre: local(GALACTIC_CENTRE), nebulae: [at(34, 75), at(52, -70), at(74, 170)], galaxy: at(26, -135), more: [at(18, 120), at(44, 20), at(30, -100), at(62, -150), at(40, 155)] },
+      {
+        pole: local(GALACTIC_POLE),
+        centre: local(GALACTIC_CENTRE),
+        nebulae: [at(34, 75), at(52, -70), at(74, 170)],
+        galaxy: at(26, -135),
+        more: [at(18, 120), at(44, 20), at(30, -100), at(62, -150), at(40, 155)],
+      },
       GPU.dedicated ? 1024 : 512,
     )
     deepCache.set(gl, sky)
@@ -304,8 +317,16 @@ function Constellations() {
       const dirs = f.stars.map(([, ra, dec]) => local(radec(ra, dec)).normalize())
       // The figure: faint lines, stopped short of each star so the stars stand clear of them.
       for (const [a, b] of f.lines) {
-        const A = dirs[a].clone().lerp(dirs[b], 0.12).normalize().multiplyScalar(R * 1.001)
-        const B = dirs[b].clone().lerp(dirs[a], 0.12).normalize().multiplyScalar(R * 1.001)
+        const A = dirs[a]
+          .clone()
+          .lerp(dirs[b], 0.12)
+          .normalize()
+          .multiplyScalar(R * 1.001)
+        const B = dirs[b]
+          .clone()
+          .lerp(dirs[a], 0.12)
+          .normalize()
+          .multiplyScalar(R * 1.001)
         linePts.push(A.x, A.y, A.z, B.x, B.y, B.z)
       }
       add(
@@ -341,7 +362,14 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
     })
     const lg = new THREE.BufferGeometry()
     lg.setAttribute('position', new THREE.Float32BufferAttribute(linePts, 3))
-    const lineMat = new THREE.LineBasicMaterial({ color: new THREE.Color(0.32, 0.45, 0.75), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+    const lineMat = new THREE.LineBasicMaterial({
+      color: new THREE.Color(0.32, 0.45, 0.75),
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    })
     return { points: pg, pointMat, lines: lg, lineMat }
   }, [])
   useFrame(({ gl }) => {

@@ -710,6 +710,21 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   - The scene is about 1.6–1.9 M triangles in view, at ~100 FPS on the GTX 1650.
 - QA: `scripts/qa/shipmotion.js` shoots the spine at intervals to show the motion.
 
+## 2026-11-22 — The mothership
+
+- **A deep-space station in the sky** (`sky/Mothership.tsx`), after the owner's reference sheets.
+  - It is a habitat ring 3.5 km across, with four spokes and a hub belt, turning once in about 4 minutes.
+  - At its centre is a 1.2 km core sphere, banded and studded with ~1,100 modules, with an observation blister and masts.
+  - A 3.7 km lofted spine runs through the core, with layered decks, side armour, fins, a nose probe, a lit hangar and four engines.
+  - It is drawn 1.5 km out, scaled to look like it is 9.5 km away (~22° of sky), so the depth buffer keeps its parts apart.
+  - It rides with the sky at 27° up, 52° from Earth.
+- **The look.**
+  - **Hull:** dark metal with shader-painted panels, and warm window runs that come and go. Windows smaller than a pixel are averaged, so they don't sparkle.
+  - **Cloud:** a bank of churning, drifting nebular cloud sits below the ship and reaches up in front of it, with wisps behind. Its edges toward the Sun are lit warm.
+  - **Motion and lights:** two searchlights sweep down through the cloud, and running lights blink on the ring (which turn with it) and along the spine. The core's belt and the engines breathe blue.
+  - **Shuttles:** four come and go from the hangar on arcing runs.
+- Flag `?x=nomother` hides it. `scripts/qa/mother.js` shoots it from the ground (wide, tele, close, with Earth).
+
 ## Open
 
 
