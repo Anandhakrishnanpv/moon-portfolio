@@ -3,11 +3,13 @@
  * alien ship sets down beside it. Pure math, no three.js: the terrain worker shapes the ground with it
  * (terrain/heightfield.ts), the game places the cave, the ship and the footprints with it.
  *
- * Laid out in the crater's own flat frame (gnomonic: metres east `e` and south `s` of its centre, along
- * the ground). The crater is 60 m across and 8 m deep, with a raised rim. A lava tube opens at the foot of
- * its north wall: you drive in off the crater floor, under the wall and the rim through a chamber, and
- * climb out up an open cutting beyond. The ground itself is cut (a trench, `caveShape`); the tube's rock
- * walls and roof are a mesh laid in it (world/Cave.tsx), so the rover drives on the real terrain.
+ * Laid out in the crater's own flat frame (gnomonic: metres east `e` and south `s` of its centre).
+ *  - The crater: ~60 m across and 8 m deep, not a turned bowl: its rim wanders in and out and rises and
+ *    falls, a slumped bench runs round the inside of the wall, the floor is hummocky.
+ *  - The cave: one opening, a dark mouth low in the north wall. The passage runs in under the wall and the
+ *    rim, narrowing and dropping, to a closed chamber. The ground is cut away for it (a slot the terrain
+ *    carries, so the rover drives on real ground), and covered again (world/Cave.tsx): a lid shaped as the
+ *    ground was, and a rock outcrop round the mouth. From outside you see only the mouth.
  */
 const R = 1200 / (2 * Math.PI) // (terrain/heightfield.ts PLANET_R; not imported: it imports this)
 
@@ -51,29 +53,26 @@ export function dirOfLocal(e: number, s: number): V3 {
 }
 
 /**
- * The tube's path: e, s (m), floor (m relative to the plain at the crater's centre), half-width and
- * height of the passage (m). From the mouth on the crater floor, north under the wall, a chamber under
- * the rim, then east and up an open cutting to the plain.
+ * The passage: e, s (m), floor (m relative to the plain at the crater's centre), half-width and height
+ * (m). [0] is the approach on the crater floor (graded, open), [1] the mouth; the last is the chamber's
+ * end wall. Winding a little, pinching once, dropping ~3 m.
  */
 export const TUBE: [number, number, number, number, number][] = [
-  [0, -13, -8, 3.6, 5.0],
-  [1, -22, -8.2, 3.9, 5.3],
-  [3, -31, -8.4, 5.6, 6.6], // (the chamber)
-  [7, -38, -8.4, 5.9, 6.8],
-  [13, -43, -8.0, 4.0, 5.3],
-  [21, -48, -6.2, 3.6, 5.0],
-  [30, -52, -3.8, 3.6, 5.0],
-  [40, -55, -1.2, 3.6, 5.0],
-  [52, -57, 1.5, 3.6, 5.0],
+  [0, -14.5, -6.9, 3.2, 4.2],
+  [0, -19, -6.7, 3.1, 4.3],
+  [-1.6, -25.5, -7.2, 3.3, 4.5],
+  [0.2, -32, -7.9, 2.9, 4.0], // (the squeeze)
+  [4.2, -38.5, -8.6, 3.6, 4.6],
+  [6.2, -45, -9.3, 6.0, 6.2], // (the chamber)
+  [5.4, -51.5, -9.6, 6.4, 6.6],
 ]
-/** How far along the path (index, fractional) the roofed tube runs; beyond it, the open cutting. */
-export const ROOF_END = 6.15
-/** Where the eyes watch from: the chamber's far wall (on the outside of the bend), local e, s, height over the floor. */
-export const EYES_AT: V3 = [11.5, -36.5, 2.2]
-/** The alien ship's landing pad (local e, s) and its radius: beside the crater, ~40 m from the cutting. */
-export const PAD = { e: 72, s: -24, r: 10 }
+export const MOUTH = 1
+/** Where the creature waits: near the chamber's end wall (local e, s), facing back down the passage. */
+export const CREATURE_AT: [number, number] = [5.6, -49.4]
+/** The alien ship's pad (local e, s), radius: outside the east rim, ~50 m round from the mouth. */
+export const PAD = { e: 50, s: 6, r: 10 }
 
-/** Nearest point on the tube's path to (e, s): distance, the fractional index, floor, half-width, height. */
+/** Nearest point on the passage's path to (e, s): distance, the fractional index, floor, half-width, height. */
 export function nearestOnTube(e: number, s: number) {
   let best = { d: Infinity, i: 0, floor: 0, w: 0, h: 0 }
   for (let i = 0; i < TUBE.length - 1; i++) {
@@ -94,46 +93,84 @@ const smooth = (a: number, b: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
+// A little value noise (2D) for the crater's irregularities.
+const hh = (x: number, y: number) => {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
+  return s - Math.floor(s)
+}
+function vn(x: number, y: number) {
+  const ix = Math.floor(x),
+    iy = Math.floor(y),
+    fx = x - ix,
+    fy = y - iy
+  const u = fx * fx * (3 - 2 * fx),
+    v = fy * fy * (3 - 2 * fy)
+  return hh(ix, iy) * (1 - u) * (1 - v) + hh(ix + 1, iy) * u * (1 - v) + hh(ix, iy + 1) * (1 - u) * v + hh(ix + 1, iy + 1) * u * v
+}
+
+/** The crater's ground (m above the datum), with h the natural height there and h0 the plain's level. */
+function craterGround(e: number, s: number, h: number, h0: number) {
+  const th = Math.atan2(s, e)
+  // The rim wanders in and out, its height rises and falls (no impact makes a perfect circle).
+  const wob = 1 + 0.06 * Math.sin(3 * th + 1.3) + 0.035 * Math.sin(5 * th + 0.4) + 0.02 * Math.sin(9 * th + 2.2)
+  const r = Math.hypot(e, s) / (CRATER.r * wob)
+  if (r >= 1.9) return h
+  const rim = CRATER.rim * (0.65 + 0.55 * vn(th * 2.2 + 3, 1.7))
+  // Bowl: flat-ish floor, steep upper wall, a slumped bench (a terrace) part way up.
+  let bowl = h0 - CRATER.depth + (CRATER.depth + rim) * Math.pow(smooth(0.33, 1, r), 1.55)
+  bowl += 0.9 * Math.exp(-Math.pow((r - 0.74) / 0.07, 2)) * (0.5 + 0.5 * Math.sin(th * 2 + 0.7))
+  // Hummocks and slump debris on the floor; the natural relief, softened.
+  bowl += (vn(e * 0.18, s * 0.18) - 0.5) * 1.1 * (1 - smooth(0.5, 0.95, r)) + (h - h0) * 0.25
+  const outside = h + rim * Math.exp(-Math.pow(((r - 1) * CRATER.r) / 8, 2)) * (0.8 + 0.4 * vn(e * 0.1 + 9, s * 0.1))
+  return bowl + (outside - bowl) * smooth(0.93, 1.1, r)
+}
 
 /**
- * The ground shaped by the crater, the tube's trench and the ship's pad: h is the natural height (m above
- * the datum) at direction d, h0 the natural height at the crater's centre (the plain's level there).
+ * The ground shaped by the crater, the cave's slot and the ship's pad: h is the natural height (m above
+ * the datum) at direction d, h0 the natural height at the crater's centre. `carve` false: the ground as it
+ * was before the slot (the lid over the passage takes that shape: world/Cave.tsx).
  */
-export function caveShape(dx: number, dy: number, dz: number, h: number, h0: number): number {
+export function caveShape(dx: number, dy: number, dz: number, h: number, h0: number, carve = true): number {
   const l = localOf(dx, dy, dz)
   if (!l) return h
   const [e, s] = l
-  // The crater: a flat-floored bowl, steep walls up to a raised rim, its ejecta falling away outside;
-  // a quarter of the natural relief kept inside (it isn't a machined dish).
-  const r = Math.hypot(e, s) / CRATER.r
-  if (r < 1.9) {
-    const inside = h0 - CRATER.depth + (CRATER.depth + CRATER.rim) * Math.pow(smooth(0.35, 1, r), 1.6) + (h - h0) * 0.25
-    const outside = h + CRATER.rim * Math.exp(-Math.pow(((r - 1) * CRATER.r) / 7, 2))
-    const t = smooth(0.92, 1.08, r)
-    h = inside + (outside - inside) * t
-  }
-  // The tube's trench: the floor along the path, its walls steep.
+  h = craterGround(e, s, h, h0)
   const n = nearestOnTube(e, s)
-  if (n.d < n.w + 1) {
-    const w = 1 - smooth(n.w - 0.1, n.w + 0.9, n.d)
-    h += (Math.min(h, h0 + n.floor) - h) * w
+  // The bank the mouth opens in: the wall built up round and over it (slumped regolith over rock), a
+  // steep face at the mouth, so the cave is set into the slope and not stood out from it.
+  if (n.i > MOUTH - 1 && n.i < MOUTH + 2.2 && n.d < n.w + 13) {
+    const top = h0 + n.floor + n.h + 1.5 + 0.6 * (vn(e * 0.4, s * 0.4) - 0.5)
+    const wa = Math.pow(smooth(MOUTH - 1, MOUTH + 0.05, n.i), 1.4) * (1 - smooth(MOUTH + 1.2, MOUTH + 2.2, n.i))
+    const wl = Math.pow(1 - smooth(n.w + 2.5, n.w + 13, n.d), 1.3)
+    h = Math.max(h, h + (top - h) * wa * wl)
   }
-  // The pad: levelled where the ship stands.
+  if (n.i < MOUTH + 0.05) {
+    // The approach: graded down to the mouth's floor — wide out on the crater floor, narrowing to the mouth.
+    const lat = 4 - 3 * smooth(0.5, 1.0, n.i)
+    if (n.d < n.w + lat) {
+      const w = 1 - smooth(n.w - 0.5, n.w + lat, n.d)
+      h += (Math.min(h, h0 + n.floor) - h) * w
+    }
+  }
+  if (n.i >= MOUTH + 0.05 && carve) {
+    if (n.d < n.w + 1) {
+      // The slot: straight down to the floor, its walls steep (hidden behind the passage's own rock).
+      const w = 1 - smooth(n.w + 0.2, n.w + 0.8, n.d)
+      h += (h0 + n.floor - h) * w
+    }
+  }
   const dp = Math.hypot(e - PAD.e, s - PAD.s)
-  if (dp < PAD.r + 8) {
-    const w = 1 - smooth(PAD.r, PAD.r + 8, dp)
-    const padH = h0 + 0.3
-    h += (padH - h) * w
-  }
+  if (dp < PAD.r + 8) h += (h0 + 0.4 - h) * (1 - smooth(PAD.r, PAD.r + 8, dp))
   return h
 }
 
-/** Ground kept clear of rocks (crater-local e, s, radius): along the passage, and the pad. */
+/** Ground kept clear of rocks (crater-local e, s, radius): along the passage, round the mouth, the pad. */
 export const CAVE_CLEARINGS: [number, number, number][] = [
   ...TUBE.flatMap((a, i) => {
-    if (i === TUBE.length - 1) return []
+    if (i === TUBE.length - 1) return [[a[0], a[1], a[3] + 2] as [number, number, number]]
     const b = TUBE[i + 1]
-    return [0, 0.5].map((t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.max(a[3], b[3]) + 2] as [number, number, number])
+    return [0, 0.5].map((t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.max(a[3], b[3]) + 2.5] as [number, number, number])
   }),
+  [TUBE[0][0], TUBE[0][1] + 3, 6],
   [PAD.e, PAD.s, PAD.r + 2],
 ]

@@ -744,6 +744,32 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   - Once it has landed, glowing three-toed footprints appear one by one from its ramp to the cave and into it.
 - Flags `?x=nocave`. QA: `scripts/qa/cave.js` (crater, ship, cave interior) and `scripts/qa/alienflight.js` (the flight stays high, lands, leaves prints).
 
+## 2026-11-22 — The visit: a directed story, a natural cave, a living soundscape
+
+- **The cave rebuilt as a real cave** (`world/cavePlace.ts`, `world/Cave.tsx`). The earlier version read as an open trench, a pipe across the crater. Now:
+  - **One mouth:** a dark opening low in the crater's north wall, set into a bank of slumped regolith, under a lip of rock, with boulders fallen round it.
+  - **A passage under the ground:** it winds down ~3 m, pinches once and ends in a closed chamber.
+  - **Hidden from outside:** the terrain still carries a slot for the rover to drive on, but it's covered by a lid shaped exactly as the ground was. The lid is drawn with the terrain's own material and has its own collider, so from outside you see only the mouth. Far terrain is drawn uncut.
+- **The crater made natural:** its rim wanders in and out and rises and falls, a slumped bench runs round the wall, and the floor is hummocky.
+- **The story** (`world/story.ts`), told in the world while you roam:
+  1. **Launch:** about a minute in, the camera's eye is drawn up to the mothership. A trailer horn sounds, and a light leaves it.
+  2. **Flight:** the eye follows the ship down out of the sky. It hangs over you, lights on and bars in, then flies on round the moon to land beside the hidden crater. Footprints walk from it into the cave.
+  3. **The cave:** the headlamp comes on and dust hangs in its beam. Eyes show in the dark far down the passage.
+  4. **The encounter:** in the chamber the light finds a tall, thin, long-skulled figure. It turns its head to you, and a scare sting hits.
+  5. **The hallucination:** the picture breathes and swims, doubles and splits, the colours drift toward chartreuse and violet, and the edges pulse with a heartbeat. The figure dissolves, a rush builds, and everything goes white.
+  6. **Waking:** you come to outside the mouth.
+  7. **Departure:** the ship lifts off and climbs back to the mothership, the camera's eye following it. Only the footprints are left.
+- **The camera:** `CameraRig` turns toward whatever the story points at, as strongly as it asks, and narrows or widens the lens to match.
+- **The final pass:** `trip` (warp, double image, colour split, hue drift, heartbeat vignette) and `flash` (the white-out).
+- **The rover:** a teleport hook (`roverControl.ts`) lets the story set you down outside the cave.
+- **Sound** (`systems/audio/worldAudio.ts`, all synthesised):
+  - **Outside:** a deep drone and the mothership's slow-beating hum under the suit's hiss. Now and then, life somewhere: radio chatter, metal creaking as it cools, a servo turning, a far thump. All panned and set back in a reverb.
+  - **The cave:** the outside bed falls away. A rumble in the rock, a shifting whistle, ticks and drips in a big stone reverb, groans as the rock settles.
+  - **Near the chamber:** a dissonant cluster, whispers and a heartbeat.
+  - **The ship:** a thrum and a whoosh, panned and pitch-shifted as it comes and goes, and jets on landing and lift-off.
+  - **The story's moments:** the horn, the scare, the hallucination's bending choir, the rush into white and a shimmer on waking.
+- QA: `scripts/qa/cave.js` (the crater, mouth, passage, the encounter through to departure) and `scripts/qa/launch.js` (the launch as seen from the start).
+
 ## Open
 
 

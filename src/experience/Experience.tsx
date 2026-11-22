@@ -1,3 +1,4 @@
+import { WorldAudio } from './world/WorldAudio'
 import { Cave } from './world/Cave'
 import { AlienShip } from './world/AlienShip'
 import { Suspense, useMemo, useRef, useState } from 'react'
@@ -101,6 +102,8 @@ export function Experience() {
       {!flag('nolife') && <Life player={player} />}
       <Trials rover={pose} />
       <CameraRig pose={player} />
+      {/* The world's sound: ambience, the cave, the story (systems/audio/worldAudio.ts). */}
+      <WorldAudio />
       <RevealDirector pose={pose} />
       <InteractionSystem pose={player} />
     </>

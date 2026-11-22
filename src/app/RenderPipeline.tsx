@@ -1,3 +1,4 @@
+import { story } from '../experience/world/story'
 import { cinema, updateBars } from '../experience/world/cinema'
 import { useEffect, useMemo, useRef } from 'react'
 import { speedFx } from '../experience/camera/speedFx'
@@ -58,6 +59,8 @@ uniform sampler2D uBloom; uniform float uBloomK; // bloom (quarter resolution, b
 uniform float uBars; // the letterbox (0…1): cinematic moments (world/cinema.ts)
 uniform float uCave; // 0…1, deep in the cave: a heavier vignette, a colder dark
 uniform float uStreak; // the anamorphic streak's strength
+uniform float uTrip; // the hallucination (world/story.ts): the picture breathes, doubles, splits, shifts colour
+uniform float uFlash; // a white-out (0…1)
 uniform float uBlur; // speed: radial motion blur and colour fringe toward the edges (camera/speedFx.ts)
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -115,7 +118,22 @@ vec3 tap(vec2 uv) { return texture2D(uTex, min(uv, uScale - uTexel * 0.5)).rgb; 
 vec3 srgb(vec3 c) { return mix(pow(c, vec3(1.0 / 2.4)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
 void main() {
   vec2 uv = vUv * uScale;
+  // The hallucination: the frame breathes and swims, a second image drifts off the first, the colours
+  // part at the edges — as if the air itself had gone strange.
+  if (uTrip > 0.001) {
+    vec2 w = vec2(sin(vUv.y * 9.0 + uTime * 1.3) + sin(vUv.y * 23.0 - uTime * 2.1) * 0.4, cos(vUv.x * 7.0 - uTime * 1.1) + cos(vUv.x * 19.0 + uTime * 1.7) * 0.4);
+    vec2 d0 = vUv - 0.5;
+    float breathe = 1.0 - 0.035 * uTrip * (0.5 + 0.5 * sin(uTime * 1.6));
+    uv = (0.5 + d0 * breathe + w * 0.006 * uTrip) * uScale;
+  }
   vec3 c = tap(uv);
+  if (uTrip > 0.001) {
+    vec2 g = vec2(sin(uTime * 0.7), cos(uTime * 0.53)) * 0.018 * uTrip * uScale;
+    c = mix(c, tap(uv + g), 0.42 * uTrip);
+    vec2 ca = (vUv - 0.5) * 0.012 * uTrip * uScale;
+    c.r = mix(c.r, tap(uv + ca).r, 0.8 * uTrip);
+    c.b = mix(c.b, tap(uv - ca).b, 0.8 * uTrip);
+  }
   if (uSharp > 0.0) {
     // Contrast-adaptive sharpening (AMD FidelityFX CAS, simplified). Weights from a cheap tone curve
     // (x/(1+x)) so HDR values behave; the sharpening itself on the linear values; ACES once, after.
@@ -155,6 +173,16 @@ void main() {
   if (uGrade > 0.5) c += flare(vUv);
   vec3 o = srgb(aces(c));
   if (uGrade > 0.5) o = grade(o, vUv);
+  if (uTrip > 0.001) {
+    // Colour drifting toward the alien's (chartreuse) and violet in slow turns, saturation up, a pulsing
+    // dark at the edges like a heartbeat.
+    float l2 = dot(o, vec3(0.2126, 0.7152, 0.0722));
+    vec3 tint = mix(vec3(0.72, 1.0, 0.35), vec3(0.75, 0.45, 1.0), 0.5 + 0.5 * sin(uTime * 0.45));
+    o = mix(o, mix(vec3(l2), o, 1.5) * tint * 1.15, 0.55 * uTrip);
+    float beat = pow(max(0.0, sin(uTime * 7.3)), 12.0) + 0.6 * pow(max(0.0, sin(uTime * 7.3 - 0.9)), 12.0);
+    o *= 1.0 - uTrip * (0.25 + 0.2 * beat) * smoothstep(0.25, 0.85, length((vUv - 0.5) * vec2(uAspect, 1.0)));
+  }
+  o = mix(o, vec3(1.0, 0.99, 0.96), uFlash);
   gl_FragColor = vec4(o, 1.0);
 }`
 
@@ -177,6 +205,8 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
         uBars: { value: 0 },
         uCave: { value: 0 },
         uStreak: { value: 0 },
+        uTrip: { value: 0 },
+        uFlash: { value: 0 },
         uBloom: { value: null },
         uBloomK: { value: 0 },
       },
@@ -382,6 +412,8 @@ void main() {
     u.uBars.value = flag('nograde') ? 0 : cinema.bars
     u.uCave.value = flag('nograde') ? 0 : cinema.cave
     u.uStreak.value = flag('nograde') || flag('nobloom') ? 0 : 0.09
+    u.uTrip.value = story.trip
+    u.uFlash.value = story.flash
     const tb = gpuBegin(ctx, 'blit')
     gl.render(blit.scene, blit.cam)
     gpuEnd(tb)

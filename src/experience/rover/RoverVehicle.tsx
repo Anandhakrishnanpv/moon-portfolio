@@ -30,6 +30,7 @@ import { updateHaptics } from '../../systems/input/haptics'
 import { markSince } from '../../utils/perfMarks'
 
 import type { RoverPose } from './pose'
+import { roverControl } from './roverControl'
 export type { RoverPose }
 
 /**
@@ -89,6 +90,18 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   useEffect(() => drop, [drop])
   // The drawn wheels' state (see the after-step hook and the frame loop below).
   const wheelState = useMemo(() => ({ prev: new Float32Array(18), cur: new Float32Array(18), n: 0, primed: false, acc: 0, settle: new Float32Array(6) }), [])
+  // The story can set the rover down elsewhere (world/story.ts: waking outside the cave).
+  useEffect(() => {
+    roverControl.teleport = (p, q) => {
+      const b = body.current
+      if (!b) return
+      b.setTranslation({ x: p.x, y: p.y, z: p.z }, true)
+      b.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true)
+      b.setLinvel({ x: 0, y: 0, z: 0 }, true)
+      b.setAngvel({ x: 0, y: 0, z: 0 }, true)
+    }
+    return () => void (roverControl.teleport = null)
+  }, [])
   // Dev-only handle for the headless QA scripts (scripts/qa/drive.js).
   useEffect(() => {
     if (!import.meta.env.DEV) return

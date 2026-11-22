@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { timed } from '../../utils/perfMarks'
-import { heightAtDir, PLANET_R } from '../terrain/heightfield'
+import { caveSlotWanted, heightAtDir, PLANET_R } from '../terrain/heightfield'
 import { scatter } from '../terrain/rockScatter'
 import { CENTRE, frameAt, frameQuaternion, type Frame } from '../world/planet'
 
@@ -30,7 +30,7 @@ function patchFrame(p: P3) {
  * Heights for Rapier's heightfield, `(cells+1)²` samples in column-major order (columns along the local
  * east, rows along the local south), measured up from the tangent plane at the patch centre.
  */
-export function patchHeights(f: Frame, size = PATCH_SIZE, cells = PATCH_CELLS): Float32Array {
+export function patchHeights(f: Frame, size = PATCH_SIZE, cells = PATCH_CELLS, slot = false): Float32Array {
   const n = cells + 1
   const h = new Float32Array(n * n)
   const step = size / cells
@@ -54,7 +54,7 @@ export function patchHeights(f: Frame, size = PATCH_SIZE, cells = PATCH_CELLS): 
         dx /= l
         dy /= l
         dz /= l
-        const r = R + heightAtDir(dx, dy, dz, 0.45)
+        const r = R + heightAtDir(dx, dy, dz, 0.45, slot)
         y = Math.sqrt(Math.max(0, r * r - x * x - z * z)) - R
       }
       h[j * n + i] = y
@@ -67,6 +67,8 @@ export interface GroundPatch {
   c: THREE.Vector3
   f: Frame
   colliders: RAPIER.Collider[]
+  /** The hidden cave's slot cut in it (only when the body is at its mouth or in it). */
+  slot: boolean
 }
 
 /** What a patch is made of: its centre, heights and rocks (x, y, z, diameter). Computed here or in a worker. */
@@ -74,6 +76,7 @@ export interface PatchData {
   c: [number, number, number]
   heights: Float32Array
   rocks: Float32Array
+  slot: boolean
 }
 
 /** Computes a patch's data (heights, rocks) — the expensive part: done in a worker in the app. */
@@ -88,7 +91,8 @@ export function patchData(p: P3, rocks = true): PatchData {
     if (Math.abs(v.dot(f.east)) > half || Math.abs(v.dot(f.south)) > half) continue
     list.push(r.x, r.y, r.z, r.d)
   }
-  return { c: [c.x, c.y, c.z], heights: patchHeights(f), rocks: new Float32Array(list) }
+  const slot = caveSlotWanted(p.x, p.y, p.z)
+  return { c: [c.x, c.y, c.z], heights: patchHeights(f, PATCH_SIZE, PATCH_CELLS, slot), rocks: new Float32Array(list), slot }
 }
 
 /** Turns patch data into colliders (cheap). */
@@ -108,7 +112,7 @@ export function makeGroundPatch(rapier: typeof RAPIER, world: RAPIER.World, d: P
       .setFriction(0.8)
     colliders.push(world.createCollider(rd))
   }
-  return { c, f, colliders }
+  return { c, f, colliders, slot: d.slot }
 }
 
 /** Builds the patch (heightfield + rock colliders) under world point p, right away. */
@@ -162,10 +166,12 @@ export class GroundTracker {
   }
   /** `vel`: the body's velocity, to centre the next patch where it's heading. */
   update(p: P3, vel: P3 = { x: 0, y: 0, z: 0 }) {
-    const off = this.offset(p)
+    let off = this.offset(p)
+    // At the hidden cave's mouth or down in it, the ground needs its slot; anywhere else it mustn't have it.
+    if (this.patch && this.patch.slot !== caveSlotWanted(p.x, p.y, p.z)) off = Infinity
     // Too close to the edge (or nothing yet): build now — unless the next one is on its way and there is
     // still ground under the rover (the patch reaches 48 m out).
-    if (off >= PATCH_MOVE && !(this.pending && off < PATCH_SIZE / 2 - 6)) {
+    if (off >= PATCH_MOVE && !(this.pending && off < PATCH_SIZE / 2 - 6 && off !== Infinity)) {
       if (this.patch) removeGroundPatch(this.world, this.patch)
       this.patch = timed('patchSync', () => buildGroundPatch(this.rapier, this.world, p, this.rocks))
       this.pending = null

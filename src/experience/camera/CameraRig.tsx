@@ -1,3 +1,4 @@
+import { story } from '../world/story'
 import { cinema } from '../world/cinema'
 import { useEffect, useMemo, useRef } from 'react'
 import { speedFx } from './speedFx'
@@ -86,6 +87,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
   const v = useMemo(
     () => ({
       focus: new THREE.Vector3(),
+      q0: new THREE.Quaternion(),
       dir: new THREE.Vector3(),
       want: new THREE.Vector3(),
       aim: new THREE.Vector3(),
@@ -306,7 +308,8 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     s.fast += (fast - s.fast) * (1 - Math.exp(-dt * 2.5))
     speedFx.amount = s.fast * s.fast
     // Where the orbit puts the camera.
-    const fov = aiming ? 48 : 62 + 11 * s.fast
+    // (the story's directed moments narrow or widen the lens: world/story.ts)
+    const fov = THREE.MathUtils.lerp(aiming ? 48 : 62 + 11 * s.fast, story.look.fov, story.look.w)
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 10))
       cam.updateProjectionMatrix()
@@ -415,6 +418,13 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     v.a.addScaledVector(f.up, -aimUp)
     s.target.addScaledVector(v.a, 1 - Math.exp(-dt * 14)).addScaledVector(f.up, aimUp * (1 - Math.exp(-dt * (aiming || foot ? 14 : 4.5))))
     camera.lookAt(s.target)
+    // The story draws the eye (world/story.ts): the view turns toward its subject — the mothership, the
+    // ship crossing the sky, what stands in the cave — as strongly as it asks, and lets go.
+    if (story.look.w > 0.001) {
+      v.q0.copy(camera.quaternion)
+      camera.lookAt(story.look.at)
+      camera.quaternion.copy(v.q0.slerp(camera.quaternion, Math.min(1, story.look.w)))
+    }
   })
   return null
 }

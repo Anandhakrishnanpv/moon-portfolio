@@ -24,7 +24,7 @@
  */
 
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
-import { CAVE_UP, caveShape } from '../world/cavePlace'
+import { CAVE_UP, caveShape, localOf, MOUTH, nearestOnTube } from '../world/cavePlace'
 
 export const MOON_RADIUS = 1737.4e3
 /** The little moon: 1.2 km round (3 km until 2026-11-11, then 1.5 km until 2026-11-20). Its centre is (0, −PLANET_R, 0): the landing point is on top. */
@@ -246,7 +246,8 @@ export function surfaceAt(x: number, z: number, minFeature = 1, rays = true): { 
             const sd = c.x * 12.9898 + c.z * 78.233
             const lobe = (k: number, p: number, e: number) => Math.pow(0.5 + 0.5 * Math.sin(th * k + p), e)
             const ray = lobe(7, sd % 6.28, 14) + lobe(11, (sd * 1.7) % 6.28, 20) + 0.7 * lobe(19, (sd * 2.3) % 6.28, 26)
-            const rf = Math.pow(1 - c.age, 3) * 0.9 * Math.min(1, ray) * (0.75 + 0.25 * Math.sin(r * 2.3 + sd)) * smooth(1.0, 1.5, r) * (1 - smooth(2.2, 5.5, r))
+            const rf =
+              Math.pow(1 - c.age, 3) * 0.9 * Math.min(1, ray) * (0.75 + 0.25 * Math.sin(r * 2.3 + sd)) * smooth(1.0, 1.5, r) * (1 - smooth(2.2, 5.5, r))
             if (rf > f) f = rf
           }
           if (f > fresh) fresh = f
@@ -319,7 +320,7 @@ export function dirFromFace(f: number, u: number, v: number, out: number[] = [0,
 const dir3: number[] = [0, 0, 0]
 /** Height (m) above the datum sphere along the unit direction (dx, dy, dz): the cratered ground, levelled
  * under the stations (a pad each, blended into the ground around). */
-export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.25): number {
+export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.25, carve = true): number {
   let h = groundAtDir(dx, dy, dz, minFeature)
   // Every pad in reach blends in, one after another (where two overlap — a station and its lander — taking
   // only the first left a step of up to ~1.2 m in the ground where the second's reach began).
@@ -330,11 +331,32 @@ export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.2
     const w = 1 - smooth(p.r, p.r + 9, dist)
     h += (p.h - h) * w
   }
-  // The hidden crater, its cave and the alien ship's pad (world/cavePlace.ts).
-  if (caveH0 === null) caveH0 = groundAtDir(CAVE_UP[0], CAVE_UP[1], CAVE_UP[2], 0.25)
-  return caveShape(dx, dy, dz, h, caveH0)
+  // The hidden crater, its cave and the alien ship's pad (world/cavePlace.ts). The cave's slot is cut only
+  // where the ground is drawn fine enough to show it (near): far off, the lid over it stands for the ground.
+  return caveShape(dx, dy, dz, h, caveBase(), carve && minFeature <= 1)
 }
 let caveH0: number | null = null
+/**
+ * Whether the physics ground under world point (x, y, z) should have the cave's slot cut: near the mouth,
+ * or down in the passage. Anywhere else it is the solid ground over it (the hill the lid draws), so a
+ * rover crossing above the cave drives on ground, not into the slot (physics/groundPatch.ts).
+ */
+export function caveSlotWanted(x: number, y: number, z: number) {
+  const r = Math.hypot(x, y + PLANET_R, z)
+  const dx = x / r,
+    dy = (y + PLANET_R) / r,
+    dz = z / r
+  const l = localOf(dx, dy, dz)
+  if (!l) return false
+  const n = nearestOnTube(l[0], l[1])
+  if (n.i < MOUTH + 0.7 && n.d < n.w + 14) return true
+  return n.d < n.w + 0.8 && r - PLANET_R < caveBase() + n.floor + n.h
+}
+/** The plain's natural level at the hidden crater's centre (m above the datum). */
+export function caveBase() {
+  if (caveH0 === null) caveH0 = groundAtDir(CAVE_UP[0], CAVE_UP[1], CAVE_UP[2], 0.25)
+  return caveH0
+}
 
 function groundAtDir(dx: number, dy: number, dz: number, minFeature: number): number {
   dir3[0] = dx

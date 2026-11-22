@@ -1,5 +1,5 @@
-// The hidden crater, its cave and the alien ship (dev server). Teleports the rover along the cave and
-// shoots from the game's own camera; lands the ship at once (__alien.land()).
+// The hidden crater, its cave, the encounter (dev server). Lands the ship at once (__alien.land()), places
+// the rover along the cave and shoots from the game's own camera; then plays the encounter through.
 // Usage: QA_SIZE=1600,900 node scripts/qa.mjs "http://localhost:5213/?x=skipstart" scripts/qa/cave.js shots/cv
 for (let i = 0; i < 900; i++) {
   if (document.querySelector('.loader.is-done')) break
@@ -16,7 +16,7 @@ try {
   const THREE = await import('/node_modules/.vite/deps/three.js')
   const C = await import('/src/experience/world/cavePlace.ts')
   const PL = await import('/src/experience/world/planet.ts')
-  const { cinema } = await import('/src/experience/world/cinema.ts')
+  const { story } = await import('/src/experience/world/story.ts')
   const b = window.__rover.sim.current.body
   const local = (e, s, lift = 0.9) => {
     const d = new THREE.Vector3(...C.dirOfLocal(e, s))
@@ -34,39 +34,63 @@ try {
     b.setAngvel({ x: 0, y: 0, z: 0 }, true)
   }
   window.__alien.land()
-  // Overview of the crater from above the rim.
-  place(30, 25, 0, -10)
-  await sleep(5000)
   const W = window.__cam
-  const ov = local(25, 45, 40),
-    tg = local(5, -20, 0)
-  W.set(ov.toArray(), tg.toArray())
+  const T = C.TUBE
+  const log = []
+  // Overview of the crater from above the south rim; the mouth from the crater floor.
+  place(5, 20, 0, -10)
+  await sleep(5000)
+  W.set(local(10, 48, 38).toArray(), local(0, -12, 0).toArray())
   await sleep(1500)
   await shot('overview')
-  const sv = local(95, -10, 12),
-    st = local(60, -35, 2)
-  W.set(sv.toArray(), st.toArray())
-  await sleep(2500)
+  W.set(local(4, 2, 2.2).toArray(), local(0, -19, 2).toArray())
+  await sleep(1500)
+  await shot('mouth')
+  W.set(local(72, 30, 14).toArray(), local(45, 0, 2).toArray())
+  await sleep(1500)
   await shot('ship')
   W.release()
-  // At the mouth, then inside, then at the chamber, then the cutting.
-  const T = C.TUBE
-  const stops = [
-    ['mouth', [0, 2], 0],
-    ['in', [1, 2], 0.45],
-    ['chamber', [2, 3], 0.5],
-    ['bend', [3, 4], 0.2],
-    ['out', [6, 7], 0.6],
-  ]
-  for (const [n, [i, j], f] of stops) {
-    const e = T[i][0] + (T[j][0] - T[i][0]) * f,
-      s = T[i][1] + (T[j][1] - T[i][1]) * f
-    if (n === 'mouth') place(T[0][0] + 2, T[0][1] + 14, T[0][0], T[0][1])
-    else place(e, s, T[j][0], T[j][1])
-    await sleep(4500)
+  // Driving in: the game's camera at points along the passage.
+  for (const [n, i, f] of [
+    ['enter', 1, 0.3],
+    ['deep', 2, 0.6],
+    ['squeeze', 3, 0.3],
+  ]) {
+    const e = T[i][0] + (T[i + 1][0] - T[i][0]) * f,
+      s = T[i][1] + (T[i + 1][1] - T[i][1]) * f
+    place(e, s, T[i + 1][0], T[i + 1][1])
+    await sleep(4000)
     await shot(n)
+    log.push([n, story.phase, Math.round(PL.altitude(new THREE.Vector3(b.translation().x, b.translation().y, b.translation().z)) * 100) / 100])
   }
-  return { cave: cinema.cave, bars: cinema.bars }
+  // The encounter: face the creature from the chamber's mouth and wait.
+  // (approach from the passage: first the eyes in the dark, then the light finds it)
+  place(T[3][0], T[3][1], T[4][0], T[4][1])
+  await sleep(3000)
+  await shot('eyes')
+  const e = T[4][0] + (T[5][0] - T[4][0]) * 0.55,
+    s = T[4][1] + (T[5][1] - T[4][1]) * 0.55
+  place(e, s, C.CREATURE_AT[0], C.CREATURE_AT[1])
+  for (let k = 0; k < 40 && story.phase !== 'encounter'; k++) await sleep(100)
+  log.push(['phase', story.phase])
+  await sleep(1200)
+  await shot('encounter')
+  for (let k = 0; k < 40 && story.phase !== 'trip'; k++) await sleep(100)
+  await sleep(2200)
+  await shot('trip1')
+  await sleep(3000)
+  await shot('trip2')
+  for (let k = 0; k < 60 && story.phase !== 'wake'; k++) await sleep(100)
+  await sleep(2500)
+  await shot('wake')
+  log.push(['after', story.phase])
+  for (let k = 0; k < 60 && story.phase !== 'depart'; k++) await sleep(250)
+  await sleep(4000)
+  await shot('depart')
+  await sleep(8000)
+  await shot('depart2')
+  log.push(['end', story.phase])
+  return log
 } catch (e) {
   return String((e && e.stack) || e)
 }
