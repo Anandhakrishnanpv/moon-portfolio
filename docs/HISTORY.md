@@ -838,6 +838,26 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
 - **The walker** casts at knee and chest height and slides along anything solid.
 - **Play-test:** nothing stuck, no long frames. QA: `under.js` (driving at the UFO and under the starship).
 
+## 2026-11-22 — The research hall
+
+- **The owner's request:** the cave was too small; they wanted a big one that looks like a research facility.
+- **The layout** (`cavePlace.ts`): past the squeeze, the passage now runs down ~13° into a hall ~32 m across, 11 m high and ~32 m long. There's at least ~3.7 m of rock over its roof everywhere (measured against the natural ground), and the lid and the slot take its shape. The creature waits at the far end, under the mural.
+- **The fittings** (`world/caveFacility.ts`):
+  - a deck of dark alien metal with faint seams of their light;
+  - ribs over the vault, each with a light strip;
+  - a raised dais at the side where the great hologram Earth (now 2.4×) turns, ringed by seven slanted consoles running glyphs and Earth's data;
+  - six glass specimen tubes along the walls, each holding something of ours: a satellite, a helmet, a glove, an Earth rock, a flag's scrap, a camera;
+  - a great telescope on a fork mount aimed up through the rock at Earth;
+  - cables, floating holo panels, walkway lights.
+  - The phase mural (now 1.9×) spans the end wall, and the captured probe lies on the deck.
+- **Collision:**
+  - fitted hulls on the solid furniture;
+  - cylinder colliders for the glass tubes (see-through, so not fitted) and the ribs' feet;
+  - the telescope tube is solid.
+  - Collision audit: nothing open but the creature's eyes.
+- **No light of its own:** every material in the scene pays for every light, even one under the far side of the moon, so the hall is lit by its glow and the headlamp.
+- QA: `cave.js` shoots the descent, the hall whole, the dais and the tubes, and plays the encounter there. Play-test: nothing stuck. Its frame times matched master's under the machine's load at the time.
+
 ## Open
 
 

@@ -22,7 +22,7 @@ const scene = window.__scene
 scene.updateMatrixWorld(true)
 const skip = (o) => {
   for (let p = o; p; p = p.parent) {
-    if (p.name === 'rover' || p.name === 'terrain' || p.userData?.noCollideAudit) return true
+    if (p.name === 'rover' || p.name === 'terrain' || p.userData?.noCollideAudit || p.userData?.noCollide) return true
   }
   return false
 }

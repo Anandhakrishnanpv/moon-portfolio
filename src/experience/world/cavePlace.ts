@@ -54,8 +54,9 @@ export function dirOfLocal(e: number, s: number): V3 {
 
 /**
  * The passage: e, s (m), floor (m relative to the plain at the crater's centre), half-width and height
- * (m). [0] is the approach on the crater floor (graded, open), [1] the mouth; the last is the chamber's
- * end wall. Winding a little, pinching once, dropping ~3 m.
+ * (m). [0] is the approach on the crater floor (graded, open), [1] the mouth; the last is the hall's end
+ * wall. Winding a little, pinching once, then down a steeper passage (~13°) into the research hall — a vault
+ * ~32 m across and 11 m high, ~4 m of rock over it at its thinnest (world/caveFacility.ts fits it out).
  */
 export const TUBE: [number, number, number, number, number][] = [
   [0, -14.5, -6.9, 3.2, 4.2],
@@ -63,12 +64,18 @@ export const TUBE: [number, number, number, number, number][] = [
   [-1.6, -25.5, -7.2, 3.3, 4.5],
   [0.2, -32, -7.9, 2.9, 4.0], // (the squeeze)
   [4.2, -38.5, -8.6, 3.6, 4.6],
-  [6.2, -45, -9.3, 6.0, 6.2], // (the chamber)
-  [5.4, -51.5, -9.6, 6.4, 6.6],
+  [5.5, -45, -9.4, 3.8, 4.8],
+  [7, -52, -11.2, 4.2, 5.4], // (down into the hall)
+  [8.5, -60, -13, 9, 8], // (it opens out)
+  [9.5, -72, -13.6, 16, 11], // (the hall's middle)
+  [9.5, -86, -13.6, 15, 10.5],
+  [9, -92, -13.4, 8, 7], // (its end wall)
 ]
+/** The research hall: from where the passage opens out to its end (fractional path indices). */
+export const HALL = { i0: 7.15, i1: 9.75 }
 export const MOUTH = 1
-/** Where the creature waits: near the chamber's end wall (local e, s), facing back down the passage. */
-export const CREATURE_AT: [number, number] = [5.6, -49.4]
+/** Where the creature waits: at the hall's far end under the mural (local e, s), facing back down the hall. */
+export const CREATURE_AT: [number, number] = [9.3, -87]
 /** The alien ship's pad (local e, s), radius: outside the east rim, ~50 m round from the mouth. */
 export const PAD = { e: 50, s: 6, r: 10 }
 

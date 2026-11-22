@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
-import { BallCollider, ConvexHullCollider, RigidBody, TrimeshCollider, type RapierRigidBody } from '@react-three/rapier'
+import { BallCollider, ConvexHullCollider, CylinderCollider, RigidBody, TrimeshCollider, type RapierRigidBody } from '@react-three/rapier'
 import { AutoColliders } from '../physics/AutoColliders'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CENTRE, PLANET_R } from './planet'
 import { caveBase, heightAtDir, surfaceAtDir } from '../terrain/heightfield'
 import { createTerrainMaterial } from '../terrain/terrainMaterial'
 import { SUN_DIR } from './constants'
-import { CREATURE_AT, dirOfLocal, localOf, MOUTH, nearestOnTube, TUBE } from './cavePlace'
+import { buildFacility } from './caveFacility'
+import { CREATURE_AT, HALL, dirOfLocal, localOf, MOUTH, nearestOnTube, TUBE } from './cavePlace'
 import { ALIEN_GLOW, cinema } from './cinema'
 import { setPhase, story } from './story'
 import { roverControl } from '../rover/roverControl'
@@ -189,7 +190,7 @@ function buildCave() {
     tube.push(arch(f, 1, 1, 0))
     if (last) alongM += last.distanceTo(f.p)
     last = f.p
-    const band = THREE.MathUtils.smoothstep(i, 2.5, 2.9) * (1 - THREE.MathUtils.smoothstep(i, 4.7, 5.0))
+    const band = THREE.MathUtils.smoothstep(i, 2.5, 2.9) * (1 - THREE.MathUtils.smoothstep(i, 6.5, 6.9)) // (on down the passage to the hall)
     for (let j = 0; j <= SEG; j++) {
       const th = -0.28 + (j / SEG) * (Math.PI + 0.56)
       const y = f.q.h * Math.max(0, Math.sin(th)) ** 0.75
@@ -379,8 +380,16 @@ function buildCave() {
   }
   // (the hologram to one side of the chamber: in its middle it stood between the passage and what waits at
   // the end, and its glow hid it)
-  const evidence = { chamber: place(5.05, -3.4), end: place(LAST, 0), endDepth: fEnd.q.w * 0.42, probe: place(5.45, 3.1) }
-  return { tubeG, shellG, lidG, rubble, hulls, mouth: fM, evidence }
+  // The research hall's fittings (world/caveFacility.ts), along the hall's own frame; the dais at its left
+  // side, off the line from the hall's entrance to what waits at its end.
+  const hallFrame = (i: number) => {
+    const f = frameAt(i)
+    return { p: f.p, up: f.up, along: f.along, side: f.side, w: f.q.w, h: f.q.h }
+  }
+  const facility = buildFacility(hallFrame, place, HALL.i0, HALL.i1, { i: 8.15, across: -7.5 })
+  // The hologram on the dais (great now: 2.4×); the mural across the end wall; the probe on the deck.
+  const evidence = { chamber: facility.dais, end: place(LAST, 0), endDepth: fEnd.q.w * 0.42, probe: place(8.55, 9.5) }
+  return { tubeG, shellG, lidG, rubble, hulls, mouth: fM, evidence, facility }
 }
 
 /** Dust motes hanging in the passage's air, seen only where the headlamp falls. */
@@ -445,11 +454,13 @@ export function Cave({ pose }: { pose: React.RefObject<RoverPose> }) {
   const earthMap = useLoader(THREE.TextureLoader, '/textures/sky/earth-day-2k.jpg')
   const evidence = useMemo(() => {
     const e = built.evidence
-    return buildEvidence(e.chamber, e.end, e.endDepth, e.probe, earthMap)
+    return buildEvidence(e.chamber, e.end, e.endDepth, e.probe, earthMap, 2.4, 0, 1.9)
   }, [built, earthMap])
   useEffect(() => () => evidence.dispose(), [evidence])
   const creatureBody = useRef<RapierRigidBody>(null)
   const evidenceRoot = useMemo(() => ({ current: evidence.root as THREE.Object3D | null }), [evidence])
+  const facilityRoot = useMemo(() => ({ current: built.facility.root as THREE.Object3D | null }), [built])
+  useEffect(() => () => built.facility.dispose(), [built])
   const rock = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ color: 0x5a5852, roughness: 0.95, metalness: 0, side: THREE.DoubleSide })
     m.onBeforeCompile = (sh) => {
@@ -566,6 +577,7 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
     const t = clock.elapsedTime
     caveT.value = t
     evidence.update(t)
+    built.facility.update(t)
     const P = pose.current
     // How deep in the cave the rover is: on the passage, past the mouth, faded in over the first metres.
     let inside = 0,
@@ -690,6 +702,22 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
       <primitive object={evidence.root} />
       {/* The research furniture solid where it's drawn (physics/AutoColliders.tsx). */}
       <AutoColliders root={evidenceRoot} delay={800} />
+      <primitive object={built.facility.root} />
+      <AutoColliders root={facilityRoot} delay={900} />
+      {/* The specimen tubes' glass (see-through, so not fitted automatically). */}
+      <RigidBody type="fixed" colliders={false}>
+        {built.facility.solids.map((s, i) => (
+          <CylinderCollider
+            key={i}
+            args={[s.h / 2, s.r]}
+            position={s.p
+              .clone()
+              .addScaledVector(s.up, s.h / 2)
+              .toArray()}
+            quaternion={new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), s.up).toArray() as [number, number, number, number]}
+          />
+        ))}
+      </RigidBody>
       <mesh ref={beam} geometry={beamGeo} material={beamMat} renderOrder={21} frustumCulled={false} scale={1e-6} />
       <primitive object={lampTarget} />
       <spotLight ref={lamp} target={lampTarget} color="#ffd39a" intensity={0} distance={42} angle={0.5} penumbra={0.55} decay={1.6} />

@@ -57,11 +57,26 @@ try {
   await sleep(1500)
   await shot('ship')
   W.release()
+  // The hall seen whole, from high at its entrance and from over the dais (a free camera: what the
+  // headlamp doesn't reach is dark, as it should be — these show its glow and shapes).
+  const hp = (e, s, up) => local(e, s, up).toArray()
+  W.set(hp(8.6, -61, 6), hp(9.5, -80, 2))
+  await sleep(1500)
+  await shot('hall-wide')
+  W.set(hp(2, -66, 4.5), hp(2.5, -74, 2.5))
+  await sleep(1200)
+  await shot('hall-dais')
+  W.set(hp(17, -70, 3), hp(22, -80, 2))
+  await sleep(1200)
+  await shot('hall-tubes')
+  W.release()
   // Driving in: the game's camera at points along the passage.
   for (const [n, i, f] of [
     ['enter', 1, 0.3],
-    ['deep', 2, 0.6],
     ['squeeze', 3, 0.3],
+    ['descent', 6, 0.3],
+    ['hall', 7, 0.35],
+    ['hall2', 8, 0.15],
   ]) {
     const e = T[i][0] + (T[i + 1][0] - T[i][0]) * f,
       s = T[i][1] + (T[i + 1][1] - T[i][1]) * f
@@ -70,13 +85,12 @@ try {
     await shot(n)
     log.push([n, story.phase, Math.round(PL.altitude(new THREE.Vector3(b.translation().x, b.translation().y, b.translation().z)) * 100) / 100])
   }
-  // The encounter: face the creature from the chamber's mouth and wait.
-  // (approach from the passage: first the eyes in the dark, then the light finds it)
-  place(T[3][0], T[3][1], T[4][0], T[4][1])
+  // The encounter: from the hall's entrance (the eyes far off in the dark), then nearer, facing it.
+  place(T[7][0], T[7][1], C.CREATURE_AT[0], C.CREATURE_AT[1])
   await sleep(3000)
   await shot('eyes')
-  const e = T[4][0] + (T[5][0] - T[4][0]) * 0.55,
-    s = T[4][1] + (T[5][1] - T[4][1]) * 0.55
+  const e = T[8][0] + (T[9][0] - T[8][0]) * 0.45,
+    s = T[8][1] + (T[9][1] - T[8][1]) * 0.45
   place(e, s, C.CREATURE_AT[0], C.CREATURE_AT[1])
   for (let k = 0; k < 40 && story.phase !== 'encounter'; k++) await sleep(100)
   log.push(['phase', story.phase])

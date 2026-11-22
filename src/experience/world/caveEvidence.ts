@@ -19,7 +19,16 @@ const AG = ALIEN_GLOW
 const basis = (f: Place) =>
   new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.side, f.up, new THREE.Vector3().crossVectors(f.side, f.up)))
 
-export function buildEvidence(chamber: Place, end: Place, endDepth: number, probe: Place, earthMap: THREE.Texture) {
+export function buildEvidence(
+  chamber: Place,
+  end: Place,
+  endDepth: number,
+  probe: Place,
+  earthMap: THREE.Texture,
+  holoScale = 1,
+  holoSide = -2.9,
+  muralScale = 1,
+) {
   const root = new THREE.Group()
   const geos: THREE.BufferGeometry[] = []
   const mats: THREE.Material[] = []
@@ -29,8 +38,9 @@ export function buildEvidence(chamber: Place, end: Place, endDepth: number, prob
 
   // ── The obelisk and the hologram over it (against the chamber's left wall, clear of the way through) ──
   const holo = new THREE.Group()
-  holo.position.copy(chamber.p).addScaledVector(chamber.side, -2.9)
+  holo.position.copy(chamber.p).addScaledVector(chamber.side, holoSide)
   holo.quaternion.copy(basis(chamber))
+  holo.scale.setScalar(holoScale)
   root.add(holo)
   const basalt = keepM(new THREE.MeshStandardMaterial({ color: 0x07090a, roughness: 0.18, metalness: 0.4 }))
   const ob = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.16, 0.34, 1.25, 4, 1)), basalt)
@@ -142,7 +152,11 @@ void main() {
       }),
     ),
   )
-  mural.position.copy(end.p).addScaledVector(end.up, 2.35).addScaledVector(end.along, endDepth)
+  mural.position
+    .copy(end.p)
+    .addScaledVector(end.up, 2.35 * muralScale)
+    .addScaledVector(end.along, endDepth)
+  mural.scale.setScalar(muralScale)
   mural.quaternion.copy(basis(end)) // (facing back down the passage)
   root.add(mural)
 
