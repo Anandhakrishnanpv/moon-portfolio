@@ -274,7 +274,9 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
       // wheel that only dropped vertically was left hanging beside it, detached (fixed 2026-11-22).
       const arm = rig.arms[i]
       if (arm) {
-        travel = THREE.MathUtils.clamp(travel, -0.7 * arm.lever, 0.7 * arm.lever)
+        // Its stops: a real rocker-bogie's arms droop only ~18° below level (and lift ~35°) — past that
+        // the wheel looked torn off, hanging splayed under the chassis on a jump (owner's report).
+        travel = THREE.MathUtils.clamp(travel, -0.3 * arm.lever, 0.58 * arm.lever)
         const ang = Math.asin(travel / arm.lever)
         arm.pivot.quaternion.setFromAxisAngle(arm.axis, -ang)
         // The arm's direction (chassis end → wheel), along the ground: axis × up.

@@ -770,6 +770,12 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   - **The story's moments:** the horn, the scare, the hallucination's bending choir, the rush into white and a shimmer on waking.
 - QA: `scripts/qa/cave.js` (the crater, mouth, passage, the encounter through to departure) and `scripts/qa/launch.js` (the launch as seen from the start).
 
+## 2026-11-22 — Wheels no longer hang off on jumps
+
+- **The bug:** in the air, the drawn wheels could drop on their arms as far as 70% of the arm's length (~44°), so they hung splayed under the chassis and looked torn off (the owner's screenshot).
+- **The fix:** the arms now stop where a real rocker-bogie's do, ~18° of droop and ~35° of lift (`RoverVehicle.tsx`).
+- QA: `scripts/qa/wheels.js` shoots the wheels at rest and at full droop, from behind and the side.
+
 ## Open
 
 
