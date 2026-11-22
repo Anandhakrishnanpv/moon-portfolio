@@ -262,51 +262,99 @@ function buildCave() {
 
   // ── The lid: the ground over the passage as it was (terrain material), from where the outcrop sinks
   // in to past the end wall ──
-  const lidRings: Ring[] = []
-  const shade: number[] = []
-  const ACROSS = 22
+  // A regular grid in the crater's own frame (0.6 m cells) over the passage's footprint past where the
+  // outcrop sinks in — wherever the ground's slot is cut — each vertex on the ground as it was, 5 cm under
+  // it (so wherever the terrain is drawn uncut, far off, the terrain wins and no seam shows). (Built before as
+  // strips across the path: on the hall's bends the 36 m-wide strips folded over themselves and their
+  // sunk edges drew pale slabs and lines over the hill.)
   const lid0 = Math.max(MOUTH, shellEnd - 0.35)
-  const main = Math.ceil((LAST - lid0) * 30)
-  for (let k = 0; k <= main + 12; k++) {
-    const i = Math.min(LAST, lid0 + (Math.min(k, main) / main) * (LAST - lid0))
-    const extra = k > main ? ((k - main) / 12) * (fEnd.q.w + 2.5) : 0
-    const f = frameAt(i)
-    const W = f.q.w + 2.2
-    const ring: Ring = []
-    for (let j = 0; j <= ACROSS; j++) {
-      const x = -W + (2 * W * j) / ACROSS
-      const pp = f.p.clone().addScaledVector(f.side, x).addScaledVector(f.along, extra)
-      const d = pp.clone().sub(CENTRE).normalize()
-      const l = localOf(d.x, d.y, d.z)!
-      const edge = Math.abs(x) > f.q.w + 1.4 ? -0.12 : 0.02
-      const hN = naturalAt(l[0], l[1])
-      ring.push(
-        d
-          .clone()
-          .multiplyScalar(PLANET_R + hN + edge)
-          .add(CENTRE),
-      )
-      shade.push(sunVisibility(d.x, d.y, d.z, hN), surfaceAtDir(d.x, d.y, d.z, 1, true).fresh)
-    }
-    lidRings.push(ring)
+  const CELL = 0.6
+  let e0 = Infinity,
+    e1 = -Infinity,
+    s0 = Infinity,
+    s1 = -Infinity
+  for (const t of TUBE) {
+    e0 = Math.min(e0, t[0] - t[3] - 3)
+    e1 = Math.max(e1, t[0] + t[3] + 3)
+    s0 = Math.min(s0, t[1] - t[3] - 3)
+    s1 = Math.max(s1, t[1] + t[3] + 3)
   }
-  const lidG = stripGeometry(lidRings)
-  lidG.setAttribute('aShade', new THREE.Float32BufferAttribute(shade, 2))
-  // (its normals must face up: the strip's winding is the arch's; flip it if it came out down)
-  {
-    const nrm = lidG.attributes.normal as THREE.BufferAttribute
-    const mid = Math.floor(nrm.count / 2)
-    const pMid = new THREE.Vector3()
-      .fromBufferAttribute(lidG.attributes.position as THREE.BufferAttribute, mid)
-      .sub(CENTRE)
-      .normalize()
-    if (new THREE.Vector3().fromBufferAttribute(nrm, mid).dot(pMid) < 0) {
-      const ix = lidG.index!.array as Uint32Array | Uint16Array
-      for (let k = 0; k < ix.length; k += 3) {
-        const tq = ix[k + 1]
-        ix[k + 1] = ix[k + 2]
-        ix[k + 2] = tq
+  const nx = Math.ceil((e1 - e0) / CELL),
+    ns = Math.ceil((s1 - s0) / CELL)
+  const covered = (e: number, s: number) => {
+    const n = nearestOnTube(e, s)
+    return n.i >= lid0 && n.d < n.w + 1.8
+  }
+  const vIndex = new Map<number, number>()
+  const lidPos: number[] = [],
+    shade: number[] = [],
+    idx: number[] = []
+  const vert = (ix: number, is: number) => {
+    const key = ix * 100000 + is
+    let k = vIndex.get(key)
+    if (k !== undefined) return k
+    const e = e0 + ix * CELL,
+      s = s0 + is * CELL
+    const [dx, dy, dz] = dirOfLocal(e, s)
+    const hN = heightAtDir(dx, dy, dz, 0.25, false)
+    const r = PLANET_R + hN - 0.05
+    lidPos.push(dx * r + CENTRE.x, dy * r + CENTRE.y, dz * r + CENTRE.z)
+    // (the Sun's baked visibility only every other vertex: it varies slowly; interpolated by the raster)
+    shade.push(ix % 2 === 0 && is % 2 === 0 ? sunVisibility(dx, dy, dz, hN) : -1, surfaceAtDir(dx, dy, dz, 1, true).fresh)
+    k = lidPos.length / 3 - 1
+    vIndex.set(key, k)
+    return k
+  }
+  for (let ix = 0; ix < nx; ix++)
+    for (let is = 0; is < ns; is++) {
+      if (!covered(e0 + (ix + 0.5) * CELL, s0 + (is + 0.5) * CELL)) continue
+      const a = vert(ix, is),
+        b = vert(ix + 1, is),
+        c = vert(ix, is + 1),
+        d = vert(ix + 1, is + 1)
+      idx.push(a, c, b, b, c, d)
+    }
+  // (fill the skipped Sun samples from their neighbours)
+  for (const [key, k] of vIndex) {
+    if (shade[k * 2] >= 0) continue
+    const ix = Math.floor(key / 100000),
+      is = key % 100000
+    let sum = 0,
+      cnt = 0
+    for (const [ax, as] of [
+      [ix - 1, is],
+      [ix + 1, is],
+      [ix, is - 1],
+      [ix, is + 1],
+      [ix - 1, is - 1],
+      [ix + 1, is + 1],
+      [ix - 1, is + 1],
+      [ix + 1, is - 1],
+    ]) {
+      const j = vIndex.get(ax * 100000 + as)
+      if (j !== undefined && shade[j * 2] >= 0) {
+        sum += shade[j * 2]
+        cnt++
       }
+    }
+    shade[k * 2] = cnt ? sum / cnt : 1
+  }
+  const lidG = new THREE.BufferGeometry()
+  lidG.setAttribute('position', new THREE.Float32BufferAttribute(lidPos, 3))
+  lidG.setAttribute('aShade', new THREE.Float32BufferAttribute(shade, 2))
+  lidG.setIndex(idx)
+  lidG.computeVertexNormals()
+  {
+    // (normals up: flip the winding if they came out down)
+    const nrm = lidG.attributes.normal as THREE.BufferAttribute
+    const pMid = new THREE.Vector3().fromBufferAttribute(lidG.attributes.position as THREE.BufferAttribute, 0).sub(CENTRE).normalize()
+    if (new THREE.Vector3().fromBufferAttribute(nrm, 0).dot(pMid) < 0) {
+      for (let k = 0; k < idx.length; k += 3) {
+        const t = idx[k + 1]
+        idx[k + 1] = idx[k + 2]
+        idx[k + 2] = t
+      }
+      lidG.setIndex(idx)
       lidG.computeVertexNormals()
     }
   }
@@ -588,7 +636,11 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
       if (l) {
         const n = nearestOnTube(l[0], l[1])
         along = n.i
-        if (n.d < n.w + 0.6) inside = THREE.MathUtils.clamp((n.i - MOUTH + 0.1) / 0.7, 0, 1)
+        // In it only when under its roof: on the passage's footprint AND down at its floor. (Without the
+        // height check the hill over the hall — 32 m wide — counted as inside: the world went dark, the
+        // headlamp came on and the bars came in, out in the open.)
+        const above = P.position.distanceTo(CENTRE) - PLANET_R - (caveBase() + n.floor)
+        if (n.d < n.w + 0.6 && above < n.h + 0.5) inside = THREE.MathUtils.clamp((n.i - MOUTH + 0.1) / 0.7, 0, 1) * (1 - THREE.MathUtils.smoothstep(above, n.h - 0.5, n.h + 0.5))
       }
     }
     cinema.cave += (inside - cinema.cave) * (1 - Math.exp(-dt * 1.2))
