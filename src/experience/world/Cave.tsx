@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
-import { RigidBody, TrimeshCollider } from '@react-three/rapier'
+import { BallCollider, ConvexHullCollider, RigidBody, TrimeshCollider, type RapierRigidBody } from '@react-three/rapier'
+import { AutoColliders } from '../physics/AutoColliders'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CENTRE, PLANET_R } from './planet'
 import { caveBase, heightAtDir, surfaceAtDir } from '../terrain/heightfield'
@@ -362,6 +363,8 @@ function buildCave() {
       .addScaledVector(f.up, f.q.h + OUT_H * 0.9)
     boulder(p, f.up, 0.6 + rnd() * 1.1, 40 + k)
   }
+  // (each boulder solid: its own hull — they were driven through)
+  const hulls = rocks.map((g) => new Float32Array(g.attributes.position.array))
   const rubble = mergeGeometries(rocks)!
   for (const r of rocks) r.dispose()
   // Where the evidence stands: the chamber's middle, its end wall, a spot on its floor for the probe.
@@ -377,7 +380,7 @@ function buildCave() {
   // (the hologram to one side of the chamber: in its middle it stood between the passage and what waits at
   // the end, and its glow hid it)
   const evidence = { chamber: place(5.05, -3.4), end: place(LAST, 0), endDepth: fEnd.q.w * 0.42, probe: place(5.45, 3.1) }
-  return { tubeG, shellG, lidG, rubble, mouth: fM, evidence }
+  return { tubeG, shellG, lidG, rubble, hulls, mouth: fM, evidence }
 }
 
 /** Dust motes hanging in the passage's air, seen only where the headlamp falls. */
@@ -445,6 +448,8 @@ export function Cave({ pose }: { pose: React.RefObject<RoverPose> }) {
     return buildEvidence(e.chamber, e.end, e.endDepth, e.probe, earthMap)
   }, [built, earthMap])
   useEffect(() => () => evidence.dispose(), [evidence])
+  const creatureBody = useRef<RapierRigidBody>(null)
+  const evidenceRoot = useMemo(() => ({ current: evidence.root as THREE.Object3D | null }), [evidence])
   const rock = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ color: 0x5a5852, roughness: 0.95, metalness: 0, side: THREE.DoubleSide })
     m.onBeforeCompile = (sh) => {
@@ -499,7 +504,7 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
       if (ni !== g) ni.dispose()
       return [v, i] as [Float32Array, Uint32Array]
     }
-    return { lid: tri(built.lidG), shell: tri(built.shellG) }
+    return { lid: tri(built.lidG), shell: tri(built.shellG), tube: tri(built.tubeG) }
   }, [built])
   useEffect(
     () => () => {
@@ -639,6 +644,7 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
     const fade = s.phase === 'trip' ? Math.max(0, 1 - Math.max(0, s.t - 2.5) / 2.2) : present ? 1 : 0
     watcher.u.uFade.value = fade
     g.visible = fade > 0.001
+    creatureBody.current?.setEnabled(fade > 0.5)
     g.position.copy(spot.p)
     g.quaternion.copy(spot.q)
     // Its motion (world/creature.ts): the slow breath, the head's sudden turns toward the light, the fingers.
@@ -666,10 +672,24 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
       <RigidBody type="fixed" colliders={false}>
         <TrimeshCollider args={colliders.lid} />
         <TrimeshCollider args={colliders.shell} />
+        {/* The passage's own rock: its walls exact (the ground's slot was only roughly the passage's width),
+            and the camera kept inside them. */}
+        <TrimeshCollider args={colliders.tube} />
+        {built.hulls.map((h, i) => (
+          <ConvexHullCollider key={i} args={[h]} />
+        ))}
       </RigidBody>
       <primitive object={motes} />
       <primitive object={watcher.root} />
+      {/* Its body: you can't drive through it while it's there. */}
+      <RigidBody ref={creatureBody} type="fixed" colliders={false} position={spot.p.toArray()}>
+        <BallCollider args={[0.5]} position={spot.up.clone().multiplyScalar(0.6).toArray()} />
+        <BallCollider args={[0.45]} position={spot.up.clone().multiplyScalar(1.6).toArray()} />
+        <BallCollider args={[0.35]} position={spot.up.clone().multiplyScalar(2.4).toArray()} />
+      </RigidBody>
       <primitive object={evidence.root} />
+      {/* The research furniture solid where it's drawn (physics/AutoColliders.tsx). */}
+      <AutoColliders root={evidenceRoot} delay={800} />
       <mesh ref={beam} geometry={beamGeo} material={beamMat} renderOrder={21} frustumCulled={false} scale={1e-6} />
       <primitive object={lampTarget} />
       <spotLight ref={lamp} target={lampTarget} color="#ffd39a" intensity={0} distance={42} angle={0.5} penumbra={0.55} decay={1.6} />

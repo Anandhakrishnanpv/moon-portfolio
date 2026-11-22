@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { AutoColliders } from '../physics/AutoColliders'
+import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
@@ -60,6 +61,7 @@ export function Ramps() {
       })),
     [],
   )
+  const root = useRef<THREE.Group>(null)
   // The run-in lights blink together, half a second on, half off.
   const lights = useMemo(() => new Set<THREE.Mesh>(), [])
   useFrame(({ clock }) => {
@@ -67,49 +69,53 @@ export function Ramps() {
     for (const l of lights) l.visible = on
   })
   return (
-    <group name="ramps">
-      {placed.map((r) => (
-        <group key={r.id} position={r.pos} quaternion={r.q}>
-          <group position={[0, RISE / 2 - SINK, 0]} rotation={[0, 0, ANGLE]}>
-            <mesh material={parts.deck} castShadow receiveShadow>
-              <boxGeometry args={[DECK, 0.14, W]} />
-            </mesh>
-            <mesh material={parts.hazard} position={[DECK / 2 - 0.35, 0.075, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 2]}>
-              <planeGeometry args={[W, 0.6]} />
-            </mesh>
-            {[-1, 1].map((s) => (
-              <mesh key={s} material={parts.rail} position={[0, 0.16, s * (W / 2 - 0.06)]} castShadow>
-                <boxGeometry args={[DECK, 0.18, 0.1]} />
+    <>
+      {/* The supports solid too (physics/AutoColliders.tsx). */}
+      <AutoColliders root={root} />
+      <group name="ramps" ref={root}>
+        {placed.map((r) => (
+          <group key={r.id} position={r.pos} quaternion={r.q}>
+            <group position={[0, RISE / 2 - SINK, 0]} rotation={[0, 0, ANGLE]}>
+              <mesh material={parts.deck} castShadow receiveShadow>
+                <boxGeometry args={[DECK, 0.14, W]} />
               </mesh>
+              <mesh material={parts.hazard} position={[DECK / 2 - 0.35, 0.075, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 2]}>
+                <planeGeometry args={[W, 0.6]} />
+              </mesh>
+              {[-1, 1].map((s) => (
+                <mesh key={s} material={parts.rail} position={[0, 0.16, s * (W / 2 - 0.06)]} castShadow>
+                  <boxGeometry args={[DECK, 0.18, 0.1]} />
+                </mesh>
+              ))}
+            </group>
+            <RigidBody type="fixed" colliders={false}>
+              <CuboidCollider args={[DECK / 2, 0.07, W / 2]} position={[0, RISE / 2 - SINK, 0]} rotation={[0, 0, ANGLE]} />
+            </RigidBody>
+            {/* Legs under the high end. */}
+            {[-1, 1].map((s) =>
+              [0.6, 2.4].map((x) => {
+                const h = ((x + L / 2) / L) * RISE
+                return (
+                  <mesh key={`${s}${x}`} material={parts.leg} position={[x, h / 2 - SINK, s * (W / 2 - 0.3)]} castShadow>
+                    <boxGeometry args={[0.16, h, 0.16]} />
+                  </mesh>
+                )
+              }),
+            )}
+            {/* The run-in's amber lights. */}
+            {[-1, 1].map((s) => (
+              <group key={s} position={[-L / 2 - 0.6, 0, s * (W / 2 + 0.5)]}>
+                <mesh material={parts.leg} position={[0, 0.45, 0]}>
+                  <cylinderGeometry args={[0.05, 0.07, 0.9, 8]} />
+                </mesh>
+                <mesh ref={(m) => void (m && lights.add(m))} material={parts.light} position={[0, 0.95, 0]}>
+                  <sphereGeometry args={[0.09, 12, 8]} />
+                </mesh>
+              </group>
             ))}
           </group>
-          <RigidBody type="fixed" colliders={false}>
-            <CuboidCollider args={[DECK / 2, 0.07, W / 2]} position={[0, RISE / 2 - SINK, 0]} rotation={[0, 0, ANGLE]} />
-          </RigidBody>
-          {/* Legs under the high end. */}
-          {[-1, 1].map((s) =>
-            [0.6, 2.4].map((x) => {
-              const h = ((x + L / 2) / L) * RISE
-              return (
-                <mesh key={`${s}${x}`} material={parts.leg} position={[x, h / 2 - SINK, s * (W / 2 - 0.3)]} castShadow>
-                  <boxGeometry args={[0.16, h, 0.16]} />
-                </mesh>
-              )
-            }),
-          )}
-          {/* The run-in's amber lights. */}
-          {[-1, 1].map((s) => (
-            <group key={s} position={[-L / 2 - 0.6, 0, s * (W / 2 + 0.5)]}>
-              <mesh material={parts.leg} position={[0, 0.45, 0]}>
-                <cylinderGeometry args={[0.05, 0.07, 0.9, 8]} />
-              </mesh>
-              <mesh ref={(m) => void (m && lights.add(m))} material={parts.light} position={[0, 0.95, 0]}>
-                <sphereGeometry args={[0.09, 12, 8]} />
-              </mesh>
-            </group>
-          ))}
-        </group>
-      ))}
-    </group>
+        ))}
+      </group>
+    </>
   )
 }

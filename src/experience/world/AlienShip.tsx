@@ -1,7 +1,8 @@
+import { AutoColliders } from '../physics/AutoColliders'
+import { CylinderCollider, RigidBody } from '@react-three/rapier'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { CylinderCollider, RigidBody } from '@react-three/rapier'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CENTRE, PLANET_R } from './planet'
 import { heightAtDir } from '../terrain/heightfield'
@@ -336,6 +337,7 @@ void main() {
     ready: -1,
     path: null as null | { dirA: THREE.Vector3; radA: number; dirB: THREE.Vector3; radB: number; dirD: THREE.Vector3; radD: number },
     landedAt: -1,
+    leftPad: false,
     walk: 0,
     up: null as null | { from: THREE.Vector3; to: THREE.Vector3 },
     prev: new THREE.Vector3(),
@@ -451,6 +453,10 @@ void main() {
     if (S.phase === 'wake' && S.t >= WAKE_TO_DEPART) setPhase('depart')
     // ── 3. It leaves: straight up off its jets, then away and up toward the mothership, gone. ──
     if (S.phase === 'depart') {
+      if (!s.leftPad) {
+        s.leftPad = true
+        setLanded(false) // (its colliders go with it)
+      }
       visible = true
       const e = S.t
       if (!s.up) s.up = { from: site.ground.clone(), to: camera.position.clone().addScaledVector(mDir, 1450) }
@@ -594,9 +600,14 @@ void main() {
       <primitive object={beacon} />
       <primitive object={prints.mesh} />
       <primitive object={dust.p} />
-      {landed && story.phase !== 'depart' && story.phase !== 'done' && (
+      {/* Landed: solid where it's drawn — the disc, its hub, the bridge, each leg (physics/AutoColliders.tsx;
+          hand-placed cylinders before missed the legs and let a rover under the hull). Gone when it leaves. */}
+      {landed && <AutoColliders root={ship} delay={400} />}
+      {/* …and under the disc, a skirt down to the ground: the fitted hull only meets the ground at the hub,
+          so a rover drove in under the rim and its mast and dish (not solid) went up through the hull. */}
+      {landed && (
         <RigidBody type="fixed" colliders={false} position={site.ground.toArray()} quaternion={site.q.toArray() as [number, number, number, number]}>
-          <CylinderCollider args={[1.3, 9.2]} position={[0, LIFT + 0.2, 0]} />
+          <CylinderCollider args={[1.2, 8.2]} position={[0, 2.1, 0]} />
         </RigidBody>
       )}
     </>

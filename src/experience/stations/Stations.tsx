@@ -1,3 +1,4 @@
+import { AutoColliders } from '../physics/AutoColliders'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
@@ -23,13 +24,18 @@ import { buildStationGeometry, createStationMaterials, STATION_FINISHES } from '
  */
 export function Stations() {
   const beaconMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.85, 1).multiplyScalar(3), toneMapped: false }), [])
+  const root = useRef<THREE.Group>(null)
   return (
-    <group name="stations">
-      <StationModels />
-      {STATIONS.map((s, i) => (
-        <Station key={s.id} def={s} index={i} beaconMat={beaconMat} />
-      ))}
-    </group>
+    <>
+      {/* Every prop solid where it's drawn: the sites, the landers (physics/AutoColliders.tsx). */}
+      <AutoColliders root={root} delay={1500} />
+      <group name="stations" ref={root}>
+        <StationModels />
+        {STATIONS.map((s, i) => (
+          <Station key={s.id} def={s} index={i} beaconMat={beaconMat} />
+        ))}
+      </group>
+    </>
   )
 }
 

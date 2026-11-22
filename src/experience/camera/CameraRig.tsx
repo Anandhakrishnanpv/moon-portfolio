@@ -1,3 +1,4 @@
+import { firstHit } from '../physics/physicsQuery'
 import { story } from '../world/story'
 import { cinema } from '../world/cinema'
 import { useEffect, useMemo, useRef } from 'react'
@@ -81,6 +82,8 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     target: new THREE.Vector3(),
     frozen: false,
     holo: 0, // 0…1: how far into the station framing (a panel is open)
+    under: 0, // 0…1: under an overhang (the lens dropped low beneath it)
+    allow: 1e9, // m: how far the lens may be from the subject (something solid nearer pulls it in)
     holoT: 0, // s the framing has been held (its slow drift)
     inTour: false, // "View the Work" has the camera (systems/tour/tour.ts)
   })
@@ -411,6 +414,30 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     }
     keepOut(camera.position)
     keepAbove(camera.position, 0.4)
+    // Never inside or behind a model: a ray from the subject to the lens; anything solid across it (the
+    // starship, the UFO, a station's buildings, the cave's rock, a rover) pulls the lens in in front of it
+    // at once, letting it back out smoothly. Under an overhang (a ceiling in the way: driving under the
+    // UFO or the starship's belly) the lens drops to a low chase angle beneath it instead of climbing into it.
+    {
+      v.a.copy(v.focus).addScaledVector(f.up, foot ? 0.5 : 0.7)
+      let hit = firstHit(v.a, camera.position)
+      const ceiling = !!hit && hit.normal.dot(f.up) < -0.35
+      s.under += ((ceiling ? 1 : 0) - s.under) * (1 - Math.exp(-dt * (ceiling ? 6 : 1.5)))
+      if (s.under > 0.01) {
+        // The low angle: close behind, just above the rover's top.
+        headingDir(f, s.yaw, v.b)
+        v.b
+          .multiplyScalar(-Math.min(dist, 5.5))
+          .add(v.focus)
+          .addScaledVector(f.up, foot ? 0.9 : 1.6)
+        camera.position.lerp(v.b, s.under)
+        hit = firstHit(v.a, camera.position)
+      }
+      v.b.copy(camera.position).sub(v.a)
+      const len = v.b.length()
+      s.allow = Math.min(hit ? Math.max(0.5, hit.toi - 0.35) : 1e9, s.allow + dt * 5)
+      if (len > s.allow) camera.position.copy(v.a).addScaledVector(v.b, s.allow / len)
+    }
     // The ground shivering (world/MoonEvents.tsx): the lens shakes with it.
     if (cinema.shake > 0) camera.position.add(v.b.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(cinema.shake * 2))
     cam.up.copy(f.up)

@@ -31,6 +31,7 @@ import { markSince } from '../../utils/perfMarks'
 
 import type { RoverPose } from './pose'
 import { roverControl } from './roverControl'
+import { physicsQuery } from '../physics/physicsQuery'
 export type { RoverPose }
 
 /**
@@ -92,6 +93,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   const wheelState = useMemo(() => ({ prev: new Float32Array(18), cur: new Float32Array(18), n: 0, primed: false, acc: 0, settle: new Float32Array(6) }), [])
   // The story can set the rover down elsewhere (world/story.ts: waking outside the cave).
   useEffect(() => {
+    physicsQuery.rover = body.current
     roverControl.teleport = (p, q) => {
       const b = body.current
       if (!b) return

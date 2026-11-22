@@ -1,3 +1,4 @@
+import { firstHit } from '../physics/physicsQuery'
 import { useEffect, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { buildAstroGeometry, createAstronaut, type AstroGeometry } from './astroModel'
@@ -59,6 +60,9 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
       fwd: new THREE.Vector3(),
       right: new THREE.Vector3(),
       move: new THREE.Vector3(),
+      c0: new THREE.Vector3(),
+      c1: new THREE.Vector3(),
+      step: new THREE.Vector3(),
       q: new THREE.Quaternion(),
       qy: new THREE.Quaternion(),
       Y: new THREE.Vector3(0, 1, 0),
@@ -146,6 +150,28 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
     const rv = rover.current.position
     push(rv.x, rv.y, rv.z, 1.9)
     for (const r of s.rocks) push(r.x, r.y, r.z, r.d * 0.5 + 0.28)
+    // Everything else solid (station buildings and props, the UFO, the starship's legs and ramp, the cave's
+    // rock, other rovers): cast at knee and chest height along the step; a hit stops the step into it and
+    // lets it slide along the surface (physics/physicsQuery.ts).
+    for (const h of [0.45, 1.25]) {
+      v.c0.copy(p.position).addScaledVector(f.up, h)
+      v.c1.copy(v.a).addScaledVector(f.up, h)
+      v.step.copy(v.c1).sub(v.c0)
+      const len = v.step.length()
+      if (len < 1e-5) continue
+      v.c1.addScaledVector(v.step, 0.38 / len)
+      const hit = firstHit(v.c0, v.c1, false)
+      if (!hit) continue
+      hit.normal.addScaledVector(f.up, -hit.normal.dot(f.up))
+      if (hit.normal.lengthSq() < 1e-6) continue
+      hit.normal.normalize()
+      v.step.copy(v.a).sub(p.position)
+      const into = v.step.dot(hit.normal)
+      if (into < 0) v.step.addScaledVector(hit.normal, -into)
+      const gap = hit.toi - 0.38
+      if (gap < 0) v.step.addScaledVector(hit.normal, -gap)
+      v.a.copy(p.position).add(v.step)
+    }
     groundPoint(v.a, p.position)
     frameAt(p.position, p.frame)
 

@@ -821,6 +821,23 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   - `audit.js` and `playtest.js` read the current HUD.
 - **Play-test after:** nothing stuck, no long frames, 82–102 FPS in every phase.
 
+## 2026-11-22 — No more pass-through
+
+- **The audit** (`scripts/qa/collide.js`): every solid-looking mesh sampled at rover and astronaut height and checked against the physics. Found open:
+  - most station-site props, the start lander's legs, and the ramps' supports;
+  - the cave's boulders and research props;
+  - the UFO's legs and its underside: a rover drove in under the rim, with its mast through the hull;
+  - the creature;
+  - the tunnel's exact walls.
+- **The fixes:**
+  - `physics/AutoColliders.tsx` fits a convex hull to every static prop where it's drawn: stations, sites, landers, ramps, cave furniture, and the landed UFO. The UFO also gets a skirt under its disc, and its colliders now leave when it does (before, they stayed behind).
+  - Hull colliders for each boulder, a trimesh for the tunnel's rock, and a body for the creature while it's there.
+  - The starship's ramp is solid.
+- **Re-audit:** nothing left open but the creature's eyes, which sit just outside its head's ball.
+- **The camera** (`CameraRig.tsx` with `physics/physicsQuery.tsx`): a ray from the subject to the lens. Anything solid across it pulls the lens in front of it at once and lets it back out smoothly. Under an overhang (the UFO, the starship's belly), the lens drops to a low chase angle beneath it.
+- **The walker** casts at knee and chest height and slides along anything solid.
+- **Play-test:** nothing stuck, no long frames. QA: `under.js` (driving at the UFO and under the starship).
+
 ## Open
 
 

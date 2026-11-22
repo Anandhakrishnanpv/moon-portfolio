@@ -1,3 +1,4 @@
+import { PhysicsQuery } from './physics/physicsQuery'
 import { MoonEvents } from './world/MoonEvents'
 import { WorldAudio } from './world/WorldAudio'
 import { Cave } from './world/Cave'
@@ -76,6 +77,7 @@ export function Experience() {
         {!flag('norover') && (
           <Physics gravity={[0, 0, 0]} timeStep={PHYSICS_STEP} interpolate paused={photo}>
             <RoverVehicle start={START} heading={START_HEADING} pose={pose} />
+            <PhysicsQuery />
             {!flag('nostations') && <Stations />}
             <Ramps />
             {/* The twins: two Perseverance-class rovers on their own survey, with a story (npc/NpcRover.tsx). */}

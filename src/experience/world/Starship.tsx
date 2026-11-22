@@ -554,6 +554,7 @@ export function Starship() {
       parts: k.merged(),
       feet,
       rampLights,
+      ramp: { mid, len, ang },
       dish: { yoke: ship.dish.yoke.merged(), bowl: ship.dish.bowl.merged(), at: ship.dish.at },
       wings: ship.wings.map((w) => ({ s: w.s, parts: w.kit.merged(), at: w.at })),
       bells: ship.bells.map((b) => ({ parts: b.kit.merged(), at: b.at })),
@@ -774,6 +775,12 @@ export function Starship() {
         {built.feet.map((f, i) => (
           <CuboidCollider key={i} args={[1.5, 2, 1.5]} position={[f.x, BELLY + f.y + 1.5, f.z]} />
         ))}
+        {/* The ramp: solid (it was driven and walked through), a slope up to the hold. */}
+        <CuboidCollider
+          args={[built.ramp.len / 2, 0.15, 1.4]}
+          position={[built.ramp.mid.x, BELLY + built.ramp.mid.y, built.ramp.mid.z]}
+          rotation={[0, 0, -built.ramp.ang]}
+        />
       </RigidBody>
     </>
   )
