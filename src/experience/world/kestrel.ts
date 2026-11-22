@@ -250,7 +250,10 @@ export function createKestrel(): Kestrel {
     [6.9, -3.1],
     [0, -3.9],
   ]
-  const wingGeo = { 1: slab(WING, 0.36, 0.08), [-1]: slab(WING.map(([x, y]) => [-x, y] as [number, number]).reverse(), 0.36, 0.08) } as Record<number, THREE.BufferGeometry>
+  const wingGeo = { 1: slab(WING, 0.36, 0.08), [-1]: slab(WING.map(([x, y]) => [-x, y] as [number, number]).reverse(), 0.36, 0.08) } as Record<
+    number,
+    THREE.BufferGeometry
+  >
   for (const s of [1, -1]) {
     add(wingGeo[s], mat.red, s * 1.4, -2.75, -0.22)
     for (let i = 0; i < 5; i++) add(rbox(0.13, 1.7, 0.1, 0.04), mat.cream, s * (2.9 + i * 0.3), -4.55 - i * 0.07, 0.0)

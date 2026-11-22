@@ -14,6 +14,7 @@ import { useReveal } from '../stores/reveal'
 import { STUNT_JUMPS } from '../content/stunts'
 import { COURSES, medalFor } from '../content/trials'
 import { useTrials } from '../systems/trials/trials'
+const SHOW_TRIALS = false
 import { useStunts } from '../systems/stunts/stunts'
 import { PATCHES } from '../content/patches'
 import { usePatches } from '../systems/collect/patches'
@@ -322,34 +323,36 @@ export function PauseMap() {
       })
       // Time-trial starts: a cyan ring with the course's name (a medal's colour once one is won).
       const tb = useTrials.getState().best
-      COURSES.forEach((c) => {
-        const [sx, sy] = toScreen(c.gates[0][0], c.gates[0][1])
-        const b = tb[c.id]
-        const m = b ? medalFor(c, b.time) : null
-        const col = m === 'gold' ? '#ffcf6b' : m === 'silver' ? '#d6dbe2' : m === 'bronze' ? '#d08b54' : '#52e0ff'
-        g.lineWidth = 3
-        g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
-        g.beginPath()
-        g.arc(sx, sy, 8, 0, Math.PI * 2)
-        g.stroke()
-        g.strokeStyle = col
-        g.lineWidth = 2.5
-        g.beginPath()
-        g.arc(sx, sy, 8, 0, Math.PI * 2)
-        g.stroke()
-        g.beginPath()
-        g.moveTo(sx, sy)
-        g.lineTo(sx, sy - 5)
-        g.stroke()
-        if (st.scale > 1.2) {
-          g.font = "600 11px ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
+      // (the time trials are off for now: 2026-11-22)
+      if (SHOW_TRIALS)
+        COURSES.forEach((c) => {
+          const [sx, sy] = toScreen(c.gates[0][0], c.gates[0][1])
+          const b = tb[c.id]
+          const m = b ? medalFor(c, b.time) : null
+          const col = m === 'gold' ? '#ffcf6b' : m === 'silver' ? '#d6dbe2' : m === 'bronze' ? '#d08b54' : '#52e0ff'
           g.lineWidth = 3
           g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
-          g.strokeText(c.name, sx + 12, sy - 10)
-          g.fillStyle = col
-          g.fillText(c.name, sx + 12, sy - 10)
-        }
-      })
+          g.beginPath()
+          g.arc(sx, sy, 8, 0, Math.PI * 2)
+          g.stroke()
+          g.strokeStyle = col
+          g.lineWidth = 2.5
+          g.beginPath()
+          g.arc(sx, sy, 8, 0, Math.PI * 2)
+          g.stroke()
+          g.beginPath()
+          g.moveTo(sx, sy)
+          g.lineTo(sx, sy - 5)
+          g.stroke()
+          if (st.scale > 1.2) {
+            g.font = "600 11px ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
+            g.lineWidth = 3
+            g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
+            g.strokeText(c.name, sx + 12, sy - 10)
+            g.fillStyle = col
+            g.fillText(c.name, sx + 12, sy - 10)
+          }
+        })
       // The map waypoint.
       const w = useCustomWaypoint.getState().point
       if (w) {
@@ -459,9 +462,6 @@ export function PauseMap() {
         </li>
         <li>
           <i className="pmap__dot pmap__dot--jump" /> Stunt jump
-        </li>
-        <li>
-          <i className="pmap__dot pmap__dot--trial" /> Time trial
         </li>
       </ul>
       <footer className="pmap__keys">

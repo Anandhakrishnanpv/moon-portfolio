@@ -23,7 +23,6 @@ import { useMap } from '../systems/map/pauseMap'
 import { PauseMap } from '../components/PauseMap'
 import { CollectToast } from '../components/CollectToast'
 import { PhotoMode, RadioToast } from '../components/PhotoMode'
-import { TrialHud } from '../components/TrialHud'
 import { Garage, RewardDirector } from '../components/Garage'
 import { useInteraction } from '../systems/interaction/interaction'
 import { WorldBoundary } from './fallback'
@@ -125,7 +124,6 @@ export default function Game() {
         <PauseMap />
         <CollectToast />
         <PhotoMode />
-        <TrialHud />
         <Garage />
         <RewardDirector />
         <RadioToast />

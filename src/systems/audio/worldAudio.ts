@@ -536,7 +536,7 @@ export function updateWorldAudio(dt: number, camera: THREE.Camera) {
 
   // Story beats.
   if (S.phase !== st.phase) {
-    if (S.phase === 'launch') oneShot(SOUNDS.braam, 0, 0.7, 1)
+    if (S.phase === 'launch') oneShot(SOUNDS.braam, 0, 0.9, 0.3) // (far off, low: something happening, not a cue)
     if (S.phase === 'encounter') oneShot(SOUNDS.scare, 0, 1.2, 1)
     if (S.phase === 'wake') oneShot(SOUNDS.wake, 0, 1.2, 1)
     if (S.phase === 'depart') oneShot(SOUNDS.braam, 0, 0.9, 0.6)

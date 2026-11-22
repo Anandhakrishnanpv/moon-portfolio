@@ -644,7 +644,8 @@ diffuseColor.rgb *= (0.55 + 0.6 * vnoise3(vRockP * 2.3)) * (0.85 + 0.2 * band);`
     const lit = lampK * THREE.MathUtils.smoothstep(tmp.w.dot(P.forward), 0.75, 0.95) * (1 - THREE.MathUtils.smoothstep(dist, 7, 18))
     s.creature.dist = dist
     s.creature.lit = lit
-    const present = s.phase !== 'trip' && s.phase !== 'wake' && s.phase !== 'depart' && s.phase !== 'done'
+    // It is only here once the ship has come (before, the chamber is empty: only what they left).
+    const present = s.phase === 'landed' || s.phase === 'encounter'
     // Its eyes show from the dark first, far down the passage; when the light finds it, it is there.
     if (present && s.phase !== 'encounter' && along > MOUTH + 2.4 && dist < 11 && lit > 0.35) setPhase('encounter')
     if (s.phase === 'encounter' && s.t > 2.6) setPhase('trip')
@@ -683,7 +684,7 @@ diffuseColor.rgb *= (0.55 + 0.6 * vnoise3(vRockP * 2.3)) * (0.85 + 0.2 * band);`
     enc.current.blink -= dt
     if (enc.current.blink < -0.15) enc.current.blink = 2.5 + Math.random() * 3
     const open = enc.current.blink < 0 ? Math.abs(Math.cos((enc.current.blink / 0.15) * Math.PI)) : 1
-    const eyeK = (along > MOUTH + 1.2 ? 1.2 : 0) * (s.phase === 'encounter' ? 2.2 : 1) * fade
+    const eyeK = (along > MOUTH + 1.2 && present ? 1.2 : 0) * (s.phase === 'encounter' ? 2.2 : 1) * fade
     for (const m of eyeMats) {
       m.uniforms.uOpen.value = open
       m.uniforms.uK.value = eyeK

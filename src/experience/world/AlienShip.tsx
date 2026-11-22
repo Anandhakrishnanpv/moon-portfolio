@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { CuboidCollider, RigidBody } from '@react-three/rapier'
+import { CylinderCollider, RigidBody } from '@react-three/rapier'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CENTRE, PLANET_R } from './planet'
 import { heightAtDir } from '../terrain/heightfield'
 import { dirOfLocal, PAD, TUBE } from './cavePlace'
-import { ALIEN_GLOW, cinema } from './cinema'
+import { ALIEN_GLOW } from './cinema'
 import { setPhase, story } from './story'
 import { skyFrame } from './skyFrame'
 import { MOTHERSHIP_DIR } from '../sky/Mothership'
@@ -17,17 +17,16 @@ import type { RoverPose } from '../rover/pose'
  * the far side of the moon beside the hidden crater (world/cavePlace.ts). When it has landed, footprints
  * appear one by one from its ramp to the cave — something unseen, walking in.
  *
- * Its design (original): a manta — a flattened, bone-pale lifting body that swells into crescent wings
- * swept back and down, a dark glass blister forward, a spine fin, two engine pods slung under the wing
- * roots and four belly lift jets. Bone and graphite with no markings; its only colour the alien
- * chartreuse of its engines and running lights (world/cinema.ts).
- *
- * Timeline (world/story.ts): a minute into free roaming the camera's eye is drawn to the mothership and a
- * light leaves it (`__alien.launch()` in dev); ~32 s in flight, a hover, a 9 s descent on its belly jets
+ * Its design: the saucer of a thousand sightings — a wide gunmetal disc, a domed bridge ringed with
+ * windows, warm lamps running round its rim, a lit hub beneath with a beam of the alien chartreuse
+ * (world/cinema.ts). It turns slowly as it flies. *
+ * Timeline (world/story.ts): a minute or two into free roaming — no cutscene, it just happens, seen or
+ * not — a light leaves the mothership (`__alien.launch()` in dev); ~32 s in flight, a hover, a 9 s descent on its belly jets
  * with legs out and dust blown flat, then the walk. After the encounter in the cave, it lifts off and climbs
  * back to the mothership.
  */
-const LAUNCH_AFTER = 60 // s of free roaming before the ship leaves the mothership
+/** When the ship leaves the mothership: a while into free roaming, never the same (it's not a cutscene). */
+const LAUNCH_AFTER = 50 + Math.random() * 60
 const WAKE_TO_DEPART = 6 // s after waking outside the cave before it lifts off
 const FLIGHT = 34
 const LEG1 = 12 // s: out of the mothership to over the player
@@ -36,111 +35,135 @@ const HOVER = 3
 const DESCENT = 9
 const HOVER_H = 38
 
-type Kind = 'hull' | 'dark' | 'glass' | 'glow'
-/** Mirror a (non-indexed) geometry in x, keeping its triangles facing out. */
-function flipX(g: THREE.BufferGeometry) {
-  g.scale(-1, 1, 1)
-  for (const a of Object.values(g.attributes) as THREE.BufferAttribute[]) {
-    const arr = a.array as Float32Array,
-      n = a.itemSize
-    for (let i = 0; i < a.count; i += 3)
-      for (let c = 0; c < n; c++) {
-        const t = arr[(i + 1) * n + c]
-        arr[(i + 1) * n + c] = arr[(i + 2) * n + c]
-        arr[(i + 2) * n + c] = t
-      }
-  }
-}
+type Kind = 'hull' | 'dark' | 'glass' | 'glow' | 'lamp'
+/** The saucer's lowest point under its hull (m below its centre plane), and how far its legs reach. */
+const LIFT = 3.55
+
+/**
+ * The saucer: a wide disc of gunmetal (convex above, shallower below) with a lipped rim, a domed bridge
+ * with a band of windows, a hub underneath; rings of warm lamps round the rim, the upper slope and the hub.
+ * ~18.5 m across. Built about its centre plane (y up).
+ */
 function buildShip() {
-  const parts: Record<Kind, THREE.BufferGeometry[]> = { hull: [], dark: [], glass: [], glow: [] }
+  const parts: Record<Kind, THREE.BufferGeometry[]> = { hull: [], dark: [], glass: [], glow: [], lamp: [] }
   const add = (k: Kind, g: THREE.BufferGeometry, m?: THREE.Matrix4) => {
     let geo = g.index ? g.toNonIndexed() : g
     if (geo === g) geo = g.clone()
     g.dispose()
-    geo.deleteAttribute('uv')
+    for (const a of Object.keys(geo.attributes)) if (a !== 'position' && a !== 'normal') geo.deleteAttribute(a)
     if (m) geo.applyMatrix4(m)
     parts[k].push(geo)
   }
   const M = (p: [number, number, number], r: [number, number, number] = [0, 0, 0], s: [number, number, number] = [1, 1, 1]) =>
     new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...s))
+  const ring = (n: number, r: number, y: number, fn: (a: number, p: THREE.Vector3) => void) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2
+      fn(a, new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r))
+    }
+  }
 
-  // The body: a lathe along z (nose +z), flattened; a teardrop, blunt nose, long taper aft.
-  const prof: THREE.Vector2[] = []
-  for (let i = 0; i <= 48; i++) {
-    const t = i / 48
-    prof.push(new THREE.Vector2(Math.pow(Math.sin(Math.PI * Math.pow(1 - t, 0.62)), 0.75) * 1.7 + 0.001, (t - 0.5) * 13)) // (fattest forward, long taper aft)
-  }
-  const body = new THREE.LatheGeometry(prof, 96)
-  body.rotateX(Math.PI / 2) // (y → z: the nose at +z… lathe y runs aft→fore)
-  add('hull', body, M([0, 0, 0], [0, 0, 0], [1.35, 0.62, 1]))
-  // The canopy: a dark glass blister on the nose's back.
-  add('glass', new THREE.SphereGeometry(1.1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), M([0, 0.55, 3.0], [0, 0, 0], [0.9, 0.55, 1.7]))
-  // The wings: crescents, swept back, swelling from the body and turning down at the tips.
-  const wingShape = new THREE.Shape()
-  wingShape.moveTo(0, 2.5)
-  wingShape.bezierCurveTo(3.5, 1.2, 6.5, -1.5, 7.6, -5.4)
-  wingShape.bezierCurveTo(6.4, -4.4, 5.0, -4.1, 3.6, -4.6)
-  wingShape.bezierCurveTo(2.4, -3.6, 1.2, -3.6, 0, -4.2)
-  wingShape.lineTo(0, 2.5)
-  for (const s of [-1, 1]) {
-    const w = new THREE.ExtrudeGeometry(wingShape, {
-      depth: 0.22,
-      bevelEnabled: true,
-      bevelThickness: 0.12,
-      bevelSize: 0.16,
-      bevelSegments: 4,
-      curveSegments: 40,
-    })
-    // (the shape's x out along the span, its y along z; laid flat, mirrored, a little anhedral)
-    w.rotateX(Math.PI / 2)
-    if (s < 0) flipX(w)
-    add('hull', w, M([s * 0.8, -0.15, 0], [0, 0, s * -0.16]))
-    // Wingtip: a downturned blade, and a running light on it.
-    add('dark', new THREE.BoxGeometry(0.16, 1.3, 1.6), M([s * 8.0, -1.65, -5.0], [0.25, 0, s * 0.3]))
-    add('glow', new THREE.SphereGeometry(0.12, 12, 8), M([s * 8.2, -1.0, -4.3]))
-    // Engine pods under the wing roots: capsules, an intake ring forward, the exhaust aft.
-    add('dark', new THREE.CapsuleGeometry(0.62, 3.2, 8, 32), M([s * 2.35, -0.75, -1.8], [Math.PI / 2, 0, 0]))
-    add('hull', new THREE.TorusGeometry(0.6, 0.12, 10, 32), M([s * 2.35, -0.75, 0.15]))
-    add('glow', new THREE.CircleGeometry(0.45, 24), M([s * 2.35, -0.75, -3.95], [0, Math.PI, 0]))
-  }
-  // The spine fin, swept.
-  const fin = new THREE.Shape()
-  fin.moveTo(0, 0)
-  fin.bezierCurveTo(0.6, 1.2, 1.8, 2.2, 3.4, 2.5)
-  fin.lineTo(2.6, 0)
-  fin.lineTo(0, 0)
-  const finG = new THREE.ExtrudeGeometry(fin, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2, curveSegments: 20 })
-  finG.rotateY(Math.PI / 2) // (its tip aft)
-  add('hull', finG, M([0.06, 0.7, -1.0]))
-  // Belly: the lift jets' grilles (glowing when they fire) and a ramp hatch outline aft.
-  for (const [x, z] of [
-    [-1.1, 2.2],
-    [1.1, 2.2],
-    [-1.3, -2.6],
-    [1.3, -2.6],
+  // The disc: a smooth profile from the underside's centre round the rim to the top's.
+  const key = [
+    [0.01, -1.2],
+    [2.6, -1.2],
+    [4.4, -1.0],
+    [6.5, -0.7],
+    [8.2, -0.36],
+    [9.0, -0.12],
+    [9.25, 0.05],
+    [9.12, 0.22],
+    [8.3, 0.46],
+    [6.6, 0.86],
+    [4.9, 1.27],
+    [3.6, 1.5],
+    [0.01, 1.58],
+  ].map(([r, y]) => new THREE.Vector2(r, y))
+  const prof = new THREE.SplineCurve(key).getPoints(120)
+  add('hull', new THREE.LatheGeometry(prof, 192))
+  // The rim's lip, and raised rings on the top (panel ridges).
+  add('dark', new THREE.TorusGeometry(9.14, 0.16, 16, 192), M([0, 0.05, 0], [Math.PI / 2, 0, 0]))
+  for (const [r, y] of [
+    [5.5, 1.06],
+    [7.45, 0.66],
   ])
-    add('glow', new THREE.CircleGeometry(0.38, 20), M([x, -1.02, z], [Math.PI / 2, 0, 0]))
-  add('dark', new THREE.BoxGeometry(1.6, 0.06, 2.6), M([0, -1.0, -4.4]))
-  // Seams: dark rings round the body.
-  for (const z of [-3, 0.5, 3.8]) add('dark', new THREE.TorusGeometry(1, 0.035, 6, 64), M([0, 0, z], [0, 0, 0], [1.35 * 1.6, 0.62 * 1.6, 1]))
+    add('dark', new THREE.TorusGeometry(r, 0.05, 8, 160), M([0, y, 0], [Math.PI / 2, 0, 0]))
+  // Hatches and vents round the top slope.
+  ring(12, 6.4, 0.9, (a, p) => add('dark', new THREE.BoxGeometry(1.1, 0.12, 0.6), M([p.x, p.y, p.z], [0, -a, 0.43])))
+  ring(24, 8.6, 0.33, (a, p) => add('dark', new THREE.BoxGeometry(0.35, 0.1, 0.18), M([p.x, p.y, p.z], [0, -a, 0.3])))
+  // The bridge: a low dome, a band of windows round it, a mast on top.
+  add('hull', new THREE.SphereGeometry(3.25, 96, 32, 0, Math.PI * 2, 0, Math.PI / 2), M([0, 1.42, 0], [0, 0, 0], [1, 0.6, 1]))
+  ring(18, 2.98, 1.86, (a, p) => add('glass', new THREE.BoxGeometry(0.85, 0.32, 0.12), M([p.x, p.y, p.z], [0, -a + Math.PI / 2, 0])))
+  add('dark', new THREE.CylinderGeometry(0.05, 0.09, 0.9, 10), M([0, 3.75, 0]))
+  add('lamp', new THREE.SphereGeometry(0.1, 12, 8), M([0, 4.22, 0]))
+  // Underneath: the hub, its dome, the beam's lens.
+  add('dark', new THREE.CylinderGeometry(3.0, 2.5, 0.5, 96), M([0, -1.42, 0]))
+  add('hull', new THREE.SphereGeometry(2.1, 64, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M([0, -1.62, 0], [0, 0, 0], [1, 0.45, 1]))
+  add('glow', new THREE.CircleGeometry(0.75, 48), M([0, -2.58, 0], [Math.PI / 2, 0, 0]))
+  // The lamps: round the rim, round the upper slope, round the hub.
+  ring(64, 9.28, 0.05, (a, p) => add('lamp', new THREE.BoxGeometry(0.24, 0.12, 0.08), M([p.x, p.y, p.z], [0, -a + Math.PI / 2, 0])))
+  ring(36, 7.9, 0.54, (a, p) => add('lamp', new THREE.BoxGeometry(0.2, 0.06, 0.12), M([p.x, p.y, p.z], [0, -a + Math.PI / 2, 0.42])))
+  ring(20, 2.75, -1.68, (_a, p) => add('lamp', new THREE.SphereGeometry(0.1, 10, 6), M([p.x, p.y, p.z])))
 
   const out: Partial<Record<Kind, THREE.BufferGeometry>> = {}
   for (const k of Object.keys(parts) as Kind[]) {
-    for (const g of parts[k]) for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal') g.deleteAttribute(a)
     out[k] = mergeGeometries(parts[k])!
     for (const g of parts[k]) g.dispose()
   }
   return out
 }
-/** A landing leg (its hip at the origin, extending down -y when deployed). */
+/** A landing leg (its hip at the origin, extending down when deployed): a strut and a pad. */
 function buildLeg() {
-  const a = new THREE.CylinderGeometry(0.09, 0.12, 1.5, 12).translate(0, -0.75, 0)
-  const pad = new THREE.CylinderGeometry(0.34, 0.4, 0.1, 20).translate(0, -1.55, 0)
-  const g = mergeGeometries([a.toNonIndexed(), pad.toNonIndexed()])!
-  a.dispose()
-  pad.dispose()
+  const a = new THREE.CylinderGeometry(0.11, 0.15, 2.3, 12).translate(0, -1.15, 0)
+  const b = new THREE.CylinderGeometry(0.2, 0.2, 0.5, 12).translate(0, -0.2, 0)
+  const pad = new THREE.CylinderGeometry(0.45, 0.55, 0.12, 24).translate(0, -2.3, 0)
+  const parts = [a, b, pad].map((g) => g.toNonIndexed())
+  const g = mergeGeometries(parts)!
+  for (const p of [a, b, pad, ...parts]) p.dispose()
   return g
 }
+
+/**
+ * The hull: gunmetal, satin, its plates parted by fine seams — rings round the centre and spokes out from
+ * it — each plate a shade apart.
+ */
+function alienHull() {
+  const m = new THREE.MeshStandardMaterial({ color: 0x8a9099, roughness: 0.3, metalness: 0.85 })
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSP = position;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSP;').replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+float rr = length(vSP.xz);
+float ang = atan(vSP.z, vSP.x) / 6.2831853;
+float ringSeam = smoothstep(0.04, 0.0, abs(fract(rr * 0.85) - 0.5) - 0.455);
+float spoke = smoothstep(0.012, 0.0, abs(fract(ang * 24.0) - 0.5) - 0.488) * step(2.0, rr);
+diffuseColor.rgb *= 1.0 - 0.5 * max(ringSeam, spoke);
+float cell = fract(sin(dot(floor(vec2(rr * 0.85, ang * 24.0)), vec2(12.9898, 78.233))) * 43758.5453);
+diffuseColor.rgb *= 0.86 + 0.22 * cell;`,
+    )
+  }
+  m.customProgramCacheKey = () => 'saucer-hull'
+  return m
+}
+/** The lamps: warm, running in a slow chase round the disc. */
+function lampMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uT: veinT },
+    vertexShader: `varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uT; varying vec3 vP;
+void main() {
+  float a = atan(vP.z, vP.x) / 6.2831853;
+  float chase = pow(0.5 + 0.5 * sin((a * 4.0 - uT * 0.35) * 6.2831853), 6.0);
+  gl_FragColor = vec4(vec3(1.0, 0.72, 0.38) * (1.4 + 2.6 * chase), 1.0);
+}`,
+    toneMapped: false,
+  })
+}
+const veinT = { value: 0 }
+
 
 /** The footprints: three-toed and narrow, one stride apart, from the ramp to the cave and in. */
 function footprintPath(rampFoot: { e: number; s: number }) {
@@ -170,41 +193,6 @@ function footprintPath(rampFoot: { e: number; s: number }) {
   return steps
 }
 
-/**
- * The hull: pale bone gone grey with age, satin, its plates parted by fine seams; through it run faint
- * veins of the alien light, pulsing slowly (the ship is not a machine as we make them).
- */
-function alienHull() {
-  const m = new THREE.MeshStandardMaterial({ color: 0xa8a294, roughness: 0.42, metalness: 0.4 })
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uVeinT = veinT
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSP = position;')
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSP; uniform float uVeinT;')
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-float seamZ = smoothstep(0.035, 0.0, abs(fract(vSP.z * 0.55) - 0.5) - 0.465);
-float seamX = smoothstep(0.035, 0.0, abs(fract(vSP.x * 0.42 + 0.25) - 0.5) - 0.468) * step(1.4, abs(vSP.x));
-diffuseColor.rgb *= 1.0 - 0.55 * max(seamZ, seamX);
-diffuseColor.rgb *= 0.86 + 0.14 * sin(vSP.x * 1.7 + vSP.z * 0.9) * sin(vSP.z * 2.3);`,
-      )
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-float vein = smoothstep(0.975, 1.0, sin(vSP.x * 2.6 + sin(vSP.z * 1.3) * 2.2 + sin(vSP.z * 3.7) * 0.6)) * step(1.2, abs(vSP.x));
-totalEmissiveRadiance += ALIEN_RGB * vein * (0.25 + 0.2 * sin(uVeinT * 1.1 - vSP.z * 0.8));`.replace(
-          'ALIEN_RGB',
-          `vec3(${ALIEN_GLOW.r.toFixed(3)}, ${ALIEN_GLOW.g.toFixed(3)}, ${ALIEN_GLOW.b.toFixed(3)})`,
-        ),
-      )
-  }
-  m.customProgramCacheKey = () => 'alien-hull'
-  return m
-}
-const veinT = { value: 0 }
 
 export function AlienShip({ pose }: { pose: React.RefObject<RoverPose> }) {
   const geo = useMemo(buildShip, [])
@@ -221,6 +209,7 @@ export function AlienShip({ pose }: { pose: React.RefObject<RoverPose> }) {
         emissiveIntensity: 0.6,
       }),
       glow: new THREE.MeshBasicMaterial({ color: ALIEN_GLOW.clone(), toneMapped: false }),
+      lamp: lampMaterial(),
     }),
     [],
   )
@@ -240,7 +229,7 @@ export function AlienShip({ pose }: { pose: React.RefObject<RoverPose> }) {
     // The ramp's foot: behind the ship (its hatch is aft).
     const east = new THREE.Vector3(...dirOfLocal(PAD.e + 1, PAD.s)).sub(up).normalize()
     const south = new THREE.Vector3(...dirOfLocal(PAD.e, PAD.s + 1)).sub(up).normalize()
-    const back = toCave.clone().multiplyScalar(-6.5)
+    const back = toCave.clone().multiplyScalar(-10.5) // (out from under the rim, aft)
     const rampFoot = { e: PAD.e + back.dot(east), s: PAD.s + back.dot(south) }
     return { up, ground, q, rampFoot }
   }, [])
@@ -342,6 +331,7 @@ void main() {
   const ship = useRef<THREE.Group>(null)
   const legs = useRef<(THREE.Group | null)[]>([])
   const jets = useRef<THREE.Group>(null)
+  const spin = useRef<THREE.Group>(null)
   const beam = useRef<THREE.Mesh>(null)
   const [landed, setLanded] = useState(false)
   const st = useRef({
@@ -387,10 +377,7 @@ void main() {
     if (P.ready && s.ready < 0) s.ready = t
     if (S.phase === 'quiet' && s.ready >= 0 && t - s.ready > LAUNCH_AFTER) setPhase('launch')
     if (S.phase === 'launch') {
-      S.look.at.copy(camera.position).addScaledVector(mDir, 1500)
-      S.look.w = Math.min(0.9, S.t / 1.6)
-      S.look.fov = 30
-      if (S.t > 2.6) {
+      {
         // Out of the mothership (just in front of it), down to hang over the player a moment, then on round
         // the moon to above the pad.
         const start = camera.position.clone().addScaledVector(mDir, 1380).sub(CENTRE)
@@ -438,14 +425,8 @@ void main() {
         faceAlong(o, tmp.a.sub(o.position), dt)
         jet = e > LEG1 - 1.5 && e < LEG1 + OVERHEAD + 1 ? 0.7 : 0.3
         // The eye follows it down out of the sky and holds on it overhead, then lets it go.
-        S.look.at.copy(o.position)
-        const hold = LEG1 + OVERHEAD + 1.5
-        S.look.w = e < hold ? 0.9 : Math.max(0, 0.9 - (e - hold) / 2.5)
-        S.look.fov = 30 + Math.min(1, e / LEG1) * 26
-        cinema.wants.landing = e < hold ? 1 : 0
       } else {
         // Hover, turn to face the crater, then down on the belly jets, legs out.
-        S.look.w = 0
         const d = e - FLIGHT
         const u = d < HOVER ? 0 : Math.min(1, (d - HOVER) / DESCENT)
         const h = HOVER_H * Math.pow(1 - u, 2.4)
@@ -454,9 +435,7 @@ void main() {
         jet = 0.6 + 0.4 * (1 - u)
         legOut = Math.min(1, d / (HOVER + DESCENT * 0.6))
         if (h < 14) blowDust(Math.round((1 - h / 14) * 10))
-        cinema.wants.landing = P.ready && P.position.distanceTo(site.ground) < 90 ? 1 : 0
         if (u >= 1) {
-          cinema.wants.landing = 0
           setPhase('landed')
         }
       }
@@ -493,10 +472,6 @@ void main() {
         jet = 0.5
         if (u >= 1) setPhase('done')
       }
-      S.look.at.copy(o.position)
-      S.look.w = e < 1 ? e * 0.8 : e > 15 ? Math.max(0, 0.8 - (e - 15) / 2.5) : 0.8
-      S.look.fov = 40
-      if ((S.phase as string) === 'done') S.look.w = 0
     }
     o.scale.setScalar(visible ? 1 : 1e-6)
     // The walk: a print every 0.62 s from the ramp to the cave, from 4 s after landing.
@@ -521,6 +496,8 @@ void main() {
       beam.current.scale.setScalar(jet > 0.5 && visible ? 1 : 1e-6)
       ;(beam.current.material as THREE.ShaderMaterial).uniforms.uK.value = jet
     }
+    // It turns slowly in flight, settling still once down.
+    if (spin.current) spin.current.rotation.y += dt * (s.landedAt > 0 && S.phase !== 'depart' ? 0.04 : 0.5)
     mats.glow.color.copy(ALIEN_GLOW).multiplyScalar((0.6 + jet) * (s.landedAt > 0 && jet < 0.1 ? 0.55 + 0.25 * Math.sin(t * 0.9) : 1))
     legs.current.forEach((l) => l && (l.scale.y = Math.max(0.05, legOut)))
     stepDust(dt)
@@ -580,38 +557,35 @@ void main() {
   const beamGeo = useMemo(() => new THREE.ConeGeometry(7, 40, 32, 1, true).translate(0, -20, 0), [])
   useEffect(() => () => (beamMat.dispose(), beamGeo.dispose()), [beamMat, beamGeo])
 
-  const LEGS: [number, number, number][] = [
-    [0, -0.6, 3.6],
-    [-2.4, -0.7, -2.6],
-    [2.4, -0.7, -2.6],
-  ]
   return (
     <>
       <group ref={ship} scale={1e-6}>
         {/* (lifted so the legs' pads, fully out, stand on the ground) */}
-        <group position={[0, 2.25, 0]}>
-          <mesh geometry={geo.hull} material={mats.hull} castShadow receiveShadow />
-          <mesh geometry={geo.dark} material={mats.dark} castShadow receiveShadow />
-          <mesh geometry={geo.glass} material={mats.glass} />
+        <group position={[0, LIFT, 0]}>
+          <group ref={spin}>
+            <mesh geometry={geo.hull} material={mats.hull} castShadow receiveShadow />
+            <mesh geometry={geo.dark} material={mats.dark} castShadow receiveShadow />
+            <mesh geometry={geo.glass} material={mats.glass} />
+            <mesh geometry={geo.lamp} material={mats.lamp} />
+          </group>
           <mesh geometry={geo.glow} material={mats.glow} />
-          {LEGS.map((p, i) => (
-            <group key={i} ref={(o) => void (legs.current[i] = o)} position={p}>
-              <mesh geometry={legGeo} material={mats.dark} castShadow />
-            </group>
-          ))}
+          {[0, 1, 2].map((i) => {
+            const a = (i / 3) * Math.PI * 2 + Math.PI / 6
+            return (
+              <group key={i} ref={(o) => void (legs.current[i] = o)} position={[Math.cos(a) * 4.6, -1.15, Math.sin(a) * 4.6]} rotation={[Math.sin(a) * 0.18, 0, -Math.cos(a) * 0.18]}>
+                <mesh geometry={legGeo} material={mats.dark} castShadow />
+              </group>
+            )
+          })}
           <group ref={jets}>
-            {[
-              [-1.1, 2.2],
-              [1.1, 2.2],
-              [-1.3, -2.6],
-              [1.3, -2.6],
-            ].map(([x, z], i) => (
-              <mesh key={i} position={[x, -2.0, z]} material={beamMat}>
-                <coneGeometry args={[0.7, 2.0, 16, 1, true]} />
+            {/* The lift: soft cones of light out of the hub. */}
+            {[0, 1, 2, 3].map((i) => (
+              <mesh key={i} position={[Math.cos(i * 1.571) * 1.3, -3.3, Math.sin(i * 1.571) * 1.3]} material={beamMat}>
+                <coneGeometry args={[0.9, 2.4, 16, 1, true]} />
               </mesh>
             ))}
           </group>
-          <mesh ref={beam} geometry={beamGeo} material={beamMat} position={[0, -1.1, 0]} />
+          <mesh ref={beam} geometry={beamGeo} material={beamMat} position={[0, -2.6, 0]} />
         </group>
       </group>
       <primitive object={beacon} />
@@ -619,8 +593,7 @@ void main() {
       <primitive object={dust.p} />
       {landed && story.phase !== 'depart' && story.phase !== 'done' && (
         <RigidBody type="fixed" colliders={false} position={site.ground.toArray()} quaternion={site.q.toArray() as [number, number, number, number]}>
-          <CuboidCollider args={[3, 1.2, 6.5]} position={[0, 2.6, 0]} />
-          <CuboidCollider args={[8, 0.25, 2.5]} position={[0, 2.3, -2.5]} />
+          <CylinderCollider args={[1.3, 9.2]} position={[0, LIFT + 0.2, 0]} />
         </RigidBody>
       )}
     </>
