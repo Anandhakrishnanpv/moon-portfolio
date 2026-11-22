@@ -31,6 +31,7 @@ import { markSince } from '../../utils/perfMarks'
 
 import type { RoverPose } from './pose'
 import { roverControl } from './roverControl'
+import { view } from '../../systems/interaction/view'
 import { physicsQuery } from '../physics/physicsQuery'
 export type { RoverPose }
 
@@ -304,6 +305,8 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     pose.current.forward.copy(fwd).addScaledVector(fr.up, -fwd.dot(fr.up)).normalize()
     pose.current.speed = s.vc.currentVehicleSpeed()
     pose.current.ready = true
+    view.roverPos.copy(pose.current.position)
+    view.roverFwd.copy(pose.current.forward)
     setSpeed(pose.current.speed, controls.turbo() && !useOnFoot.getState().onFoot)
     updateRoverAudio(dt)
     updateHaptics(dt, !controls.locked() && !useOnFoot.getState().onFoot)

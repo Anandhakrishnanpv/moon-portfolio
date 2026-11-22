@@ -31,8 +31,8 @@ import { altitude } from '../experience/world/planet'
  * 5. Where the GPU's own time is measured (timer queries), the controller aims straight at the resolution
  *    the GPU can afford (its time grows with the pixel count), instead of 5% steps. A frame missed while
  *    the GPU was mostly idle is the CPU's: fewer pixels wouldn't help, so the resolution isn't lowered.
- * 6. The camera's character, in the same final pass (no extra pass): a film grade — a gentle S-curve,
- *    cool shadows and warm highlights, a touch more colour — a soft vignette, fine grain, and the Sun's lens
+ * 6. The camera's character, in the same final pass (no extra pass): a film grade — clean neutral-cool
+ *    balance, true blacks and a filmic S-curve, vibrance on the sky's colours only — a soft vignette, fine grain, and the Sun's lens
  *    flare (a streak and a few ghosts along the line through the centre), only while the Sun is on screen
  *    and not behind the ground (checked on the CPU, a few height samples along the line of sight).
  *    `?x=nograde` turns all of it off.
@@ -68,21 +68,33 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 float ghost(vec2 p, vec2 c, float r) { float d = length((p - c) * vec2(uAspect, 1.0)); return 1.0 - smoothstep(r * 0.55, r, d); }
 // The film grade, on the display-referred picture (0…1, sRGB).
 vec3 grade(vec3 c, vec2 p) {
-  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  // Lunar noir (world/cinema.ts): split toning on the complementary pair — shadows toward teal-indigo,
-  // highlights toward amber — so every frame carries the cold of space against the warmth of the Sun.
-  vec3 tone = mix(vec3(0.90, 0.99, 1.09), vec3(1.06, 1.0, 0.91), smoothstep(0.12, 0.7, l));
-  c *= tone;
-  // Film S-curve (deep blacks, rolled highlights); the blacks lifted a breath toward indigo (night, not void).
-  c = mix(c, c * c * (3.0 - 2.0 * c), 0.3);
-  c = c * 0.975 + vec3(0.006, 0.010, 0.020) * (1.0 - uCave * 0.5);
-  // Saturation held just under natural in the mids, so the few saturated things (lamps, alien light) sing.
-  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.96 + 0.1 * smoothstep(0.55, 0.9, l));
-  // Vignette: an oval lens fall-off, heavier in the dark of the cave.
+  const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
+  float l = dot(c, LUM);
+  // Balance: a clean, slightly cool neutral. The regolith reads true grey, the Sun a white key; only the
+  // deep shadows lean a breath toward blue (space), and nothing is pushed warm — warmth is for lamps.
+  c *= mix(vec3(0.97, 0.997, 1.04), vec3(1.0, 1.0, 1.006), smoothstep(0.08, 0.55, l));
+  // Contrast: a filmic S — the black point set down to true black (a hair under 0.01 goes to 0), open
+  // mid-tones with real density, the highlights rolled into white rather than clipped.
+  // (in the cave the floor is kept: the headlamp's dark has to stay readable)
+  float bp = 0.012 * (1.0 - uCave);
+  c = max(c - bp, 0.0) / (1.0 - bp);
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.42);
+  // The floor: black with a faint blue undertone (deep space, not grey-indigo haze).
+  c += vec3(0.0, 0.0015, 0.005) * (1.0 - uCave * 0.6);
+  // Colour by intent: near-neutrals stay neutral (the ground, the rover's whites), while colours that are
+  // already there (the Milky Way's cobalt and magenta, lamps, the alien's light) gain richness — a
+  // vibrance, strongest on the cool blues and violets of the sky, eased off in the brightest highlights.
+  float l2 = dot(c, LUM);
+  float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+  float chroma = (mx - mn) / max(mx, 1e-3);
+  float cool = smoothstep(0.0, 0.08, c.b - c.r) + 0.6 * smoothstep(0.0, 0.08, min(c.b, c.r) - c.g);
+  float vib = smoothstep(0.06, 0.22, chroma) * (1.0 - smoothstep(0.75, 1.0, l2)) * (0.22 + 0.22 * min(cool, 1.0));
+  c = max(mix(vec3(l2), c, 1.0 + vib), 0.0);
+  // Vignette: a gentle oval lens fall-off (the corners settle, the centre stays clean), heavier in the cave.
   vec2 q = (p - 0.5) * vec2(uAspect, 1.0);
-  c *= 1.0 - (0.34 + 0.3 * uCave) * smoothstep(0.3, 1.1, length(q * vec2(0.85, 1.0)));
-  // Fine grain, strongest in the mid-tones (not in pure black or white).
-  c += (hash(p * 1013.0 + fract(uTime * 7.13)) - 0.5) * (0.026 + 0.02 * uCave) * (1.0 - abs(l * 2.0 - 1.0));
+  c *= 1.0 - (0.24 + 0.4 * uCave) * smoothstep(0.35, 1.15, length(q * vec2(0.85, 1.0)));
+  // Fine grain, strongest in the mid-tones (not in pure black or white): texture, never haze.
+  c += (hash(p * 1013.0 + fract(uTime * 7.13)) - 0.5) * (0.012 + 0.03 * uCave) * (1.0 - abs(l * 2.0 - 1.0));
   // The letterbox: 2.39:1 bars easing in for cinematic moments.
   float bar = 0.5 - 0.5 * min(1.0, uAspect / 2.39) ;
   float b = bar * uBars;
@@ -105,7 +117,7 @@ vec3 flare(vec2 p) {
   float streak = exp(-abs(d.y) * 260.0) * exp(-abs(d.x) * 3.2) * 0.14;
   vec2 axis = vec2(0.5) - uSun;
   float g = ghost(p, uSun + axis * 0.7, 0.03) * 0.05 + ghost(p, uSun + axis * 1.4, 0.055) * 0.035 + ghost(p, uSun + axis * 1.9, 0.08) * 0.02;
-  return (vec3(1.0, 0.93, 0.82) * (glow + burst + streak) + vec3(0.95, 0.9, 0.85) * g) * uFlare;
+  return (vec3(1.0, 0.965, 0.92) * (glow + burst + streak) + vec3(0.94, 0.95, 0.97) * g) * uFlare;
 }
 vec3 RRTAndODTFit(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
 vec3 aces(vec3 c) { // three.js's ACESFilmicToneMapping
@@ -398,9 +410,10 @@ void main() {
     u.uTex.value = rt.texture
     u.uScale.value.set(w / W, h / H)
     u.uTexel.value.set(1 / W, 1 / H)
-    // Sharpen in proportion to how far below native we are; at (near) native, none (one texture read).
-    // (Off on integrated graphics: its five reads of the full-size buffer cost ~2.5 ms there.)
-    u.uSharp.value = !sharpen || pipeline.scale >= 0.95 ? 0 : THREE.MathUtils.clamp(0.3 + (1 - pipeline.scale) * 1.4, 0, 1)
+    // Sharpen in proportion to how far below native we are; at (near) native, a light touch only — the
+    // grade's micro-contrast, so every pebble and crater rim reads. (Off on integrated graphics: its five
+    // reads of the full-size buffer cost ~2.5 ms there; on a dedicated GPU, a fraction of a millisecond.)
+    u.uSharp.value = !sharpen || flag('nograde') ? 0 : pipeline.scale >= 0.95 ? 0.01 : THREE.MathUtils.clamp(0.3 + (1 - pipeline.scale) * 1.4, 0, 1)
     // The camera's character (6): the time for the grain, and the Sun's flare.
     u.uTime.value += rawDt
     u.uAspect.value = W / H
