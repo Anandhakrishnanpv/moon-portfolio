@@ -13,7 +13,14 @@ await sleep(60)
 key('keyup', 'Space')
 await sleep(3000)
 try {
-  const THREE = await import('/node_modules/.vite/deps/three.js')
+  // (three's classes from objects in the scene: a second dev server can leave the optimised-deps path stale)
+  const P0 = window.__rover.pose.current
+  const THREE = { Vector3: P0.position.constructor, Quaternion: window.__rover.body.current.rotation().constructor === Object ? null : null, Matrix4: null }
+  {
+    const cam = window.__rover.rig?.wheels?.[0]?.pivot
+    THREE.Quaternion = cam.quaternion.constructor
+    THREE.Matrix4 = cam.matrix.constructor
+  }
   const C = await import('/src/experience/world/cavePlace.ts')
   const PL = await import('/src/experience/world/planet.ts')
   const { story } = await import('/src/experience/world/story.ts')

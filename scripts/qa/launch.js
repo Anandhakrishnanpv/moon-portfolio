@@ -1,6 +1,6 @@
 // The ship leaving the mothership, as the player sees it (dev server): launch, shoot as the camera's eye
 // is drawn up and follows it. Usage: node scripts/qa.mjs "http://localhost:5213/?x=skipstart" scripts/qa/launch.js shots/ln
-for (let i = 0; i < 900; i++) {
+for (let i = 0; i < 1800; i++) {
   if (document.querySelector('.loader.is-done')) break
   await sleep(100)
 }

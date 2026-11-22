@@ -1,6 +1,6 @@
 // The mothership in the sky (dev server): the default view at the start, then views aimed at it from the
 // ground. Usage: QA_SIZE=1600,900 node scripts/qa.mjs "http://localhost:5213/?x=skipstart" scripts/qa/mother.js shots/ms
-for (let i = 0; i < 900; i++) {
+for (let i = 0; i < 1800; i++) {
   if (document.querySelector('.loader.is-done')) break
   await sleep(100)
 }

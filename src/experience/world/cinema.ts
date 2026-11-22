@@ -26,6 +26,8 @@ export const ALIEN_GLOW = new THREE.Color(0.75, 1.6, 0.28)
 export const cinema = {
   cave: 0,
   bars: 0,
+  /** A shake of the camera (m), for the ground's tremors (world/MoonEvents.tsx). */
+  shake: 0,
   /** Who wants the letterbox this frame: each sets its own wish; the strongest wins. */
   wants: { cave: 0, eyes: 0, landing: 0 } as Record<string, number>,
 }

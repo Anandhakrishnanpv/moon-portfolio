@@ -555,7 +555,7 @@ void main() {
 
 function buildCloud(toCam: THREE.Vector3, up: THREE.Vector3) {
   const side = new THREE.Vector3().crossVectors(up, toCam).normalize()
-  const n = HI ? 30 : 18
+  const n = HI ? 72 : 40
   const centre: number[] = [],
     corner: number[] = [],
     size: number[] = [],
@@ -570,7 +570,8 @@ function buildCloud(toCam: THREE.Vector3, up: THREE.Vector3) {
       .addScaledVector(side, bank || Math.abs(lat) > 1700 ? lat : lat + Math.sign(lat || 1) * 1700)
       .addScaledVector(up, bank ? -900 - rnd() * 1200 : (rnd() - 0.45) * 3200)
       .addScaledVector(toCam, bank ? (rnd() - 0.2) * 2600 : -600 - rnd() * 2400)
-    const s = bank ? 1500 + rnd() * 1600 : 900 + rnd() * 1100
+    // (many smaller puffs, stacked in depth, rather than a few big sheets: the gas has body)
+    const s = bank ? 750 + rnd() * 1000 : 420 + rnd() * 700
     const r = rnd() * 100
     for (const [cx, cy] of [
       [-1, -1],
@@ -596,15 +597,20 @@ function buildCloud(toCam: THREE.Vector3, up: THREE.Vector3) {
     uniforms: { uT: msTime, uRevealSky: revealUniforms.uRevealSky, uSun: { value: new THREE.Vector3(0, 1, 0) } },
     vertexShader: /* glsl */ `
 attribute vec2 aCorner; attribute float aSize; attribute float aSeed; uniform float uT;
-varying vec2 vUv; varying float vSeed; varying float vFade; varying vec3 vWorldDir;
+varying vec2 vUv; varying float vSeed; varying float vFade; varying vec3 vWorldDir; varying vec2 vToShip; varying float vShipNear;
 void main() {
   float sc = length(modelMatrix[0].xyz);
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  // The ship (the model's origin) on this puff's plane: which way its light comes from, how near it is.
+  vec4 sv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  vec2 toS = sv.xy - mv.xy;
+  vShipNear = exp(-length(toS) / (2600.0 * sc));
   // Slow drift sideways and a slow turn, each cloud its own.
   float a = uT * 0.004 * (fract(aSeed * 7.1) - 0.5) + aSeed;
   mat2 R = mat2(cos(a), -sin(a), sin(a), cos(a));
   mv.xy += (R * aCorner) * aSize * sc;
   mv.x += sin(uT * 0.01 + aSeed) * 60.0 * sc;
+  vToShip = normalize(toS + 1e-4);
   vUv = aCorner; vSeed = aSeed;
   vFade = smoothstep(40.0, 400.0, -mv.z); // (never a sheet across the lens)
   vWorldDir = (vec4(mv.xyz, 0.0) * viewMatrix).xyz; // (the view matrix's rotation, transposed: back to world)
@@ -612,7 +618,7 @@ void main() {
 }`,
     fragmentShader: /* glsl */ `
 uniform float uT; uniform float uRevealSky; uniform vec3 uSun;
-varying vec2 vUv; varying float vSeed; varying float vFade; varying vec3 vWorldDir;
+varying vec2 vUv; varying float vSeed; varying float vFade; varying vec3 vWorldDir; varying vec2 vToShip; varying float vShipNear;
 ${NOISE_GLSL}
 float fbm(vec3 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vnoise3(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
 void main() {
@@ -623,13 +629,21 @@ void main() {
   float d = fbm(q * 1.1 + warp * 1.6);
   float dens = smoothstep(0.42, 0.82, d) * pow(1.0 - r * r, 1.6);
   if (dens < 0.004) discard;
-  // Light: the edges toward the Sun catch it warm; the depths stay a cold blue-grey; faint violet in the thin.
-  float toward = dot(normalize(vWorldDir), uSun);
-  vec3 deep = vec3(0.025, 0.032, 0.055);
-  vec3 lit = vec3(0.36, 0.36, 0.40) * (0.45 + 0.55 * max(toward, 0.0)) + vec3(0.12, 0.07, 0.02) * max(toward, 0.0);
-  vec3 c = mix(lit, deep, smoothstep(0.5, 0.9, d));
-  c += vec3(0.05, 0.04, 0.10) * (1.0 - dens);
-  gl_FragColor = vec4(c * uRevealSky, dens * 0.72 * vFade * uRevealSky);
+  // Self-shadowing: step toward the light (the ship's, and the Sun's way) — gas thicker that way shades
+  // this point. Dense cores go dark; thin edges facing the light glow silver.
+  vec2 lu = normalize(vToShip + vec2(0.0, 0.35));
+  float dl = fbm(vec3(q.xy + lu * 0.22, q.z) * 1.1 + warp * 1.6);
+  float shade = clamp(1.0 - (dl - d) * 4.0, 0.15, 1.6);
+  float edge = 1.0 - smoothstep(0.2, 0.75, dens);
+  float toward = max(dot(normalize(vWorldDir), uSun), 0.0);
+  vec3 deep = vec3(0.012, 0.016, 0.03);
+  vec3 lit = vec3(0.30, 0.32, 0.38) * (0.4 + 0.6 * toward);
+  vec3 c = mix(deep, lit, clamp(shade * 0.55 * (0.35 + 0.65 * edge), 0.0, 1.0));
+  c += vec3(0.75, 0.78, 0.85) * edge * smoothstep(0.9, 1.4, shade) * 0.18; // (the silver lining)
+  // Near the ship the gas holds its light: warm from its windows, cold blue from its engines and belt.
+  c += (vec3(0.55, 0.34, 0.14) * 0.55 + vec3(0.12, 0.2, 0.4) * 0.35) * vShipNear * (0.4 + 0.6 * edge) * shade * 0.35;
+  c += vec3(0.04, 0.03, 0.09) * (1.0 - dens);
+  gl_FragColor = vec4(c * uRevealSky, dens * 0.8 * vFade * uRevealSky);
 }`,
     transparent: true,
     depthWrite: false,

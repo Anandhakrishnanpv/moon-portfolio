@@ -458,6 +458,127 @@ const SOUNDS = {
   },
 }
 
+/** The moon's hidden events (world/MoonEvents.tsx). */
+const EVENT_SOUNDS = {
+  /** A whisper on the radio: breath shaped into vowels that are not words, under static. */
+  whisper(c: AudioContext, out: AudioNode, at: number) {
+    const n = noiseSrc(c, at, 2.8)
+    const e = c.createGain()
+    for (const [f, q] of [
+      [600, 9],
+      [1150, 10],
+      [2400, 8],
+    ]) {
+      const bp = c.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.Q.value = q
+      bp.frequency.setValueAtTime(f, at)
+      for (let k = 1; k < 8; k++) bp.frequency.linearRampToValueAtTime(f * (0.75 + Math.random() * 0.5), at + k * 0.33)
+      n.connect(bp).connect(e)
+    }
+    const am = c.createGain()
+    am.gain.setValueAtTime(0, at)
+    for (let k = 0; k < 9; k++) am.gain.linearRampToValueAtTime(Math.random() < 0.35 ? 0 : 0.35 + Math.random() * 0.65, at + 0.1 + k * 0.3)
+    am.gain.linearRampToValueAtTime(0, at + 2.8)
+    e.connect(am).connect(out)
+    e.gain.value = 0.5
+    const st2 = noiseSrc(c, at, 2.8)
+    const hp = c.createBiquadFilter()
+    hp.type = 'highpass'
+    hp.frequency.value = 3500
+    const se = c.createGain()
+    st2.connect(hp).connect(se).connect(out)
+    env(se, at, 0.1, 0.03, 2.6)
+    return 3
+  },
+  /** The ground shivering: a deep rumble swelling and gone. */
+  tremor(c: AudioContext, out: AudioNode, at: number) {
+    const s = c.createBufferSource()
+    s.buffer = g!.brown
+    s.start(at, Math.random())
+    s.stop(at + 3.4)
+    const lp = c.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 70
+    const e = c.createGain()
+    s.connect(lp).connect(e).connect(out)
+    e.gain.setValueAtTime(0.0001, at)
+    e.gain.exponentialRampToValueAtTime(1.6, at + 1.2)
+    e.gain.exponentialRampToValueAtTime(0.0001, at + 3.3)
+    return 3.6
+  },
+  /** Lights over the horizon: two high tones beating slowly against each other. */
+  lights(c: AudioContext, out: AudioNode, at: number) {
+    for (const f of [1760, 1763.5, 2637]) {
+      const o = c.createOscillator(),
+        e = c.createGain()
+      o.frequency.value = f
+      o.connect(e).connect(out)
+      env(e, at, 2.5, f > 2000 ? 0.006 : 0.014, 9)
+      o.start(at)
+      o.stop(at + 12)
+    }
+    return 12
+  },
+  /** A saucer crossing the sky: a hiss sweeping past. */
+  streak(c: AudioContext, out: AudioNode, at: number) {
+    const n = noiseSrc(c, at, 3.4)
+    const bp = c.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.Q.value = 2
+    bp.frequency.setValueAtTime(400, at)
+    bp.frequency.exponentialRampToValueAtTime(2200, at + 1.6)
+    bp.frequency.exponentialRampToValueAtTime(300, at + 3.2)
+    const e = c.createGain()
+    n.connect(bp).connect(e).connect(out)
+    env(e, at, 1.5, 0.12, 1.8)
+    return 3.6
+  },
+  /** Something is near: a low, uneasy chord swelling up and away. */
+  presence(c: AudioContext, out: AudioNode, at: number) {
+    const lp = c.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 500
+    const e = c.createGain()
+    lp.connect(e).connect(out)
+    env(e, at, 2.5, 0.08, 4)
+    for (const f of [73.4, 77.8, 110, 116.5]) {
+      const o = c.createOscillator()
+      o.type = 'triangle'
+      o.frequency.value = f
+      o.connect(lp)
+      o.start(at)
+      o.stop(at + 7)
+    }
+    return 7
+  },
+  /** It's gone: a breath sucked backward, a high ring. */
+  vanish(c: AudioContext, out: AudioNode, at: number) {
+    const n = noiseSrc(c, at, 1.3)
+    const bp = c.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(5000, at)
+    bp.frequency.exponentialRampToValueAtTime(400, at + 1.2)
+    const e = c.createGain()
+    n.connect(bp).connect(e).connect(out)
+    e.gain.setValueAtTime(0.0001, at)
+    e.gain.exponentialRampToValueAtTime(0.2, at + 1.15)
+    e.gain.linearRampToValueAtTime(0, at + 1.2)
+    const o = c.createOscillator(),
+      oe = c.createGain()
+    o.frequency.value = 2093
+    o.connect(oe).connect(out)
+    env(oe, at + 1.2, 0.01, 0.04, 3)
+    o.start(at + 1.2)
+    o.stop(at + 4.5)
+    return 4.6
+  },
+}
+/** Plays one of the moon's hidden events' sounds (panned a little, set back in the reverb). */
+export function worldEvent(kind: keyof typeof EVENT_SOUNDS) {
+  oneShot(EVENT_SOUNDS[kind], Math.random() * 1.2 - 0.6, 1.1, kind === 'tremor' ? 0.9 : 0.8)
+}
+
 const st = { next: 3, caveNext: 2, groanNext: 9, heartNext: 0, phase: 'quiet' as Phase, flashSent: false }
 const tmp = { v: new THREE.Vector3(), r: new THREE.Vector3() }
 
