@@ -3,6 +3,7 @@ import { dirFromFace, faceCoords, faceOf, hash2, heightAtDir, PLANET_R, surfaceA
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
 import { roadDistance } from '../../content/orbit'
 import { STATION_POS, stationLocal } from '../stations/stationPlace'
+import { CAVE_CLEARINGS, dirOfLocal } from '../world/cavePlace'
 
 /**
  * Where the rocks lie: the cobbles and boulders that litter the regolith, thickest on the ejecta of young
@@ -50,6 +51,12 @@ export const CLEARINGS: [number, number, number, number][] = [
     if (!st.landmark) return []
     const p = stationLocal(i, st.landmark.offset[0], 0, st.landmark.offset[1])
     return [[p.x, p.y, p.z, st.landmark.height * 1.2] as [number, number, number, number]]
+  }),
+  // The cave's passage and the alien ship's pad (world/cavePlace.ts).
+  ...CAVE_CLEARINGS.map(([e, s, r]) => {
+    const [dx, dy, dz] = dirOfLocal(e, s)
+    const k = PLANET_R + heightAtDir(dx, dy, dz, 0.45)
+    return [dx * k, dy * k - PLANET_R, dz * k, r] as [number, number, number, number]
   }),
 ]
 

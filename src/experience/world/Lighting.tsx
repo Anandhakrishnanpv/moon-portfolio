@@ -7,6 +7,7 @@ import { EARTH_DIR, SKY, SUN_DIR } from './constants'
 import { LOOK } from './look'
 import { skyFrame, updateSkyFrame } from './skyFrame'
 import { revealUniforms } from '../reveal/reveal'
+import { cinema } from './cinema'
 import { useTour } from '../../systems/tour/tour'
 import { tourFocus } from '../camera/tourCamera'
 
@@ -94,6 +95,13 @@ void main() {
     scene.environmentRotation.setFromQuaternion(skyFrame.q)
     hemi.current?.position.copy(skyFrame.frame.up)
     earthLight.current?.position.copy(skyFrame.earth).multiplyScalar(100)
+    // In the cave the open sky's fill is gone: the reflections' and the fill lights' share falls to a
+    // trace, and the rover's headlamp (world/Cave.tsx) is the light.
+    const dark = 1 - 0.94 * cinema.cave
+    scene.environmentIntensity = dark
+    if (hemi.current) hemi.current.intensity = LOOK.fill * dark
+    if (earthLight.current) earthLight.current.intensity = SUN_INTENSITY * EARTHSHINE * dark
+    l.intensity = SUN_INTENSITY * (1 - 0.85 * cinema.cave)
     l.shadow.camera.up.copy(skyFrame.frame.up) // (never parallel to the low Sun)
     // Shadows come up at the end of the opening (reveal/reveal.ts).
     l.shadow.intensity = revealUniforms.uRevealShadow.value

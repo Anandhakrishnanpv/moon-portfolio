@@ -1,3 +1,5 @@
+import { Cave } from './world/Cave'
+import { AlienShip } from './world/AlienShip'
 import { Suspense, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
@@ -79,6 +81,9 @@ export function Experience() {
             {!flag('nonpc') && <NpcRovers />}
             {/* The one starship, landed beside the Skills station (world/Starship.tsx). */}
             {!flag('nolife') && <Starship />}
+            {/* The hidden crater's cave, and the visitor that lands beside it (world/Cave.tsx, AlienShip.tsx). */}
+            {!flag('nocave') && <Cave pose={pose} />}
+            {!flag('nocave') && <AlienShip pose={pose} />}
           </Physics>
         )}
         {!flag('nostations') && <StationHologram />}

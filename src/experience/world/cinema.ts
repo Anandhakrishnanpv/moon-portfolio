@@ -1,0 +1,35 @@
+import * as THREE from 'three'
+
+/**
+ * The art direction — "lunar noir" — and the cinematic state the scene shares with the final pass.
+ *
+ * Colour, by theory, not taste:
+ *  - Complementary pair for the world: cold teal-indigo for space, shadow and the unknown; warm amber for
+ *    the Sun and everything human (the rover, its lamps, the starship's windows, the UI's accent). The grade
+ *    pushes shadows toward the first and highlights toward the second, so every frame carries the contrast.
+ *  - One accent outside that axis for what is alien: chartreuse. It sits a third of the wheel from both,
+ *    so the eye reads it at once as "not ours": the alien ship's engines, the eyes in the cave, the glow
+ *    in their footprints and the moss of their chamber. Nothing else in the game uses it.
+ *  - Values low and blacks lifted a touch toward indigo (night, not void), the brightest light kept rare.
+ */
+export const PALETTE = {
+  void: new THREE.Color('#05070d'),
+  shadow: new THREE.Color('#0f2a33'),
+  nebula: new THREE.Color('#1b2140'),
+  amber: new THREE.Color('#ffb35c'),
+  alien: new THREE.Color('#b6ff4a'),
+}
+/** The alien accent as emitted light (HDR, for bloom). */
+export const ALIEN_GLOW = new THREE.Color(0.75, 1.6, 0.28)
+
+/** Shared each frame: how deep inside the cave the player is (0…1), and the letterbox (0…1). */
+export const cinema = {
+  cave: 0,
+  bars: 0,
+  /** Who wants the letterbox this frame: each sets its own wish; the strongest wins. */
+  wants: { cave: 0, eyes: 0, landing: 0 } as Record<string, number>,
+}
+export function updateBars(dt: number) {
+  const want = Math.max(...Object.values(cinema.wants))
+  cinema.bars += (want - cinema.bars) * (1 - Math.exp(-dt * 1.6))
+}

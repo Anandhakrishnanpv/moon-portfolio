@@ -24,6 +24,7 @@
  */
 
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
+import { CAVE_UP, caveShape } from '../world/cavePlace'
 
 export const MOON_RADIUS = 1737.4e3
 /** The little moon: 1.2 km round (3 km until 2026-11-11, then 1.5 km until 2026-11-20). Its centre is (0, −PLANET_R, 0): the landing point is on top. */
@@ -329,8 +330,11 @@ export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.2
     const w = 1 - smooth(p.r, p.r + 9, dist)
     h += (p.h - h) * w
   }
-  return h
+  // The hidden crater, its cave and the alien ship's pad (world/cavePlace.ts).
+  if (caveH0 === null) caveH0 = groundAtDir(CAVE_UP[0], CAVE_UP[1], CAVE_UP[2], 0.25)
+  return caveShape(dx, dy, dz, h, caveH0)
 }
+let caveH0: number | null = null
 
 function groundAtDir(dx: number, dy: number, dz: number, minFeature: number): number {
   dir3[0] = dx

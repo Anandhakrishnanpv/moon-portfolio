@@ -174,6 +174,8 @@ const PLACEMENT = (() => {
   const up = up0.clone().applyQuaternion(inv)
   return { pos, q, toCam, up, side: Math.sign(toCam.z) || 1 }
 })()
+/** The mothership's direction in the sky's own frame (Sky.tsx turns it with skyFrame.q). */
+export const MOTHERSHIP_DIR = PLACEMENT.pos.clone().normalize()
 const HS = PLACEMENT.side // (the hangar's flank: the one facing us)
 
 function buildMothership() {
@@ -465,7 +467,10 @@ totalEmissiveRadiance += vec3(1.0, 0.66, 0.32) * w * 2.2;`,
           '#include <dithering_fragment>',
           `#include <dithering_fragment>
 // Seen through the nebula's thin gas: a cold veil over the hull (lights burn through it).
-gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.04, 0.05, 0.08), 0.16);
+// Aerial depth: the farther parts sink further into the nebula's teal-indigo (lunar noir, world/cinema.ts),
+// so the ship sits in the sky instead of on it; the lit windows burn through.
+float hz = 0.2 + 0.32 * smoothstep(1350.0, 1800.0, length(vViewPosition));
+gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.03, 0.045, 0.08), hz * (1.0 - 0.6 * w));
 gl_FragColor.rgb *= uRevealSky;`,
         )
     }
@@ -482,6 +487,72 @@ gl_FragColor.rgb *= uRevealSky;`,
 const msTime = { value: 0 }
 
 /** The cloud: soft billboards of churning noise, a bank below and in front of the ship and wisps round it. */
+/**
+ * The nebula behind it: a few very large, faint billboards of glowing gas (added light), teal into indigo
+ * with a violet edge, so the ship stands silhouetted against a glow as in the reference paintings.
+ */
+function buildGlow(toCam: THREE.Vector3, up: THREE.Vector3) {
+  const side = new THREE.Vector3().crossVectors(up, toCam).normalize()
+  const centre: number[] = [],
+    corner: number[] = [],
+    size: number[] = [],
+    sd: number[] = [],
+    idx: number[] = []
+  const N = 6
+  for (let i = 0; i < N; i++) {
+    const p = new THREE.Vector3()
+      .addScaledVector(side, (rnd() - 0.5) * 4000)
+      .addScaledVector(up, (rnd() - 0.35) * 2600)
+      .addScaledVector(toCam, -3500 - rnd() * 2500)
+    const sz = 3200 + rnd() * 2600
+    const r = rnd() * 100
+    for (const [cx, cy] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]) {
+      centre.push(p.x, p.y, p.z)
+      corner.push(cx, cy)
+      size.push(sz)
+      sd.push(r)
+    }
+    const b = i * 4
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(centre, 3))
+  g.setAttribute('aCorner', new THREE.Float32BufferAttribute(corner, 2))
+  g.setAttribute('aSize', new THREE.Float32BufferAttribute(size, 1))
+  g.setAttribute('aSeed', new THREE.Float32BufferAttribute(sd, 1))
+  g.setIndex(idx)
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uT: msTime, uRevealSky: revealUniforms.uRevealSky },
+    vertexShader: /* glsl */ `attribute vec2 aCorner; attribute float aSize; attribute float aSeed; varying vec2 vUv; varying float vSeed;
+void main() { float sc = length(modelMatrix[0].xyz); vec4 mv = modelViewMatrix * vec4(position, 1.0); mv.xy += aCorner * aSize * sc; vUv = aCorner; vSeed = aSeed; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: /* glsl */ `uniform float uT; uniform float uRevealSky; varying vec2 vUv; varying float vSeed;
+${NOISE_GLSL}
+float fbm(vec3 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vnoise3(p); p = p * 2.07 + 5.3; a *= 0.5; } return s; }
+void main() {
+  float r = length(vUv);
+  if (r > 1.0) discard;
+  vec3 q = vec3(vUv * 1.3 + vSeed, vSeed + uT * 0.004);
+  float d = fbm(q + fbm(q * 1.7) * 1.4);
+  float gas = smoothstep(0.35, 0.85, d) * pow(1.0 - r * r, 2.0);
+  vec3 c = mix(vec3(0.05, 0.16, 0.20), vec3(0.10, 0.10, 0.26), smoothstep(0.4, 0.8, d));
+  c = mix(c, vec3(0.22, 0.09, 0.26), smoothstep(0.7, 0.95, d) * 0.6);
+  gl_FragColor = vec4(c * gas * 0.55 * uRevealSky, 1.0);
+}`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+  const mesh = new THREE.Mesh(g, m)
+  mesh.frustumCulled = false
+  mesh.renderOrder = 899
+  return mesh
+}
+
 function buildCloud(toCam: THREE.Vector3, up: THREE.Vector3) {
   const side = new THREE.Vector3().crossVectors(up, toCam).normalize()
   const n = HI ? 30 : 18
@@ -607,6 +678,10 @@ export function Mothership() {
   const beamGeo = useMemo(() => new THREE.ConeGeometry(320, 2400, 48, 1, true).translate(0, -1200, 0), [])
 
   const place = PLACEMENT
+  const glow = useMemo(() => {
+    seed = 41
+    return buildGlow(PLACEMENT.toCam, PLACEMENT.up)
+  }, [])
   const cloud = useMemo(() => {
     seed = 99
     return buildCloud(place.toCam, place.up)
@@ -647,10 +722,12 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
       lightMat.dispose()
       beamMat.dispose()
       beamGeo.dispose()
+      glow.geometry.dispose()
+      ;(glow.material as THREE.Material).dispose()
       cloud.geometry.dispose()
       ;(cloud.material as THREE.Material).dispose()
     },
-    [built, mats, lights, lightMat, beamMat, beamGeo, cloud, shuttleGeo],
+    [built, mats, lights, lightMat, beamMat, beamGeo, cloud, glow, shuttleGeo],
   )
 
   const ringRef = useRef<THREE.Group>(null)
@@ -737,6 +814,7 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
           {shuttleGeo.warm && <mesh geometry={shuttleGeo.warm} material={mats.warm} />}
         </group>
       ))}
+      <primitive object={glow} />
       <primitive object={cloud} />
     </group>
   )

@@ -725,6 +725,25 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   - **Shuttles:** four come and go from the hangar on arcing runs.
 - Flag `?x=nomother` hides it. `scripts/qa/mother.js` shoots it from the ground (wide, tele, close, with Earth).
 
+## 2026-11-22 — Lunar noir: the hidden cave, the visitor, a cinematic grade
+
+- **Art direction** (`world/cinema.ts`): a complementary pair, cold teal-indigo (space, the unknown) against warm amber (the Sun, all things human). Chartreuse is kept for the alien alone, so anything alien reads at once.
+  - **Grade:** a stronger split tone, a film S-curve, blacks lifted toward indigo and an oval vignette.
+  - **Streak:** a cold-blue anamorphic streak on bright lights.
+  - **Letterbox:** 2.39:1 bars that ease in for cinematic moments (the cave, the eyes, the landing).
+  - **UI:** the background moves to the indigo void, and `--teal` and `--alien` tokens are added.
+- **Mothership blended into the sky.** Its far parts sink into the nebula's teal-indigo, and a faint emission nebula behind it (teal into indigo, a violet edge) silhouettes it.
+- **The hidden crater and cave** (`world/cavePlace.ts`, `world/Cave.tsx`). The crater is 60 m across and 8 m deep, on the far side at chart (300, −60).
+  - A lava tube opens at the foot of its north wall. The terrain cuts the tube's trench, so the rover drives on real ground. You go in under the wall and the rim, through a chamber, and out up an open cutting.
+  - The tube's walls and roof are a mesh: basalt with bump relief, rubble at the mouths, and faint alien moss in the chamber.
+  - Inside, the fill light falls away (`Lighting.tsx`), the camera tucks in low (`CameraRig.tsx`), and the rover's headlamp comes on with a beam in the dust.
+  - At the chamber's far wall, three pairs of chartreuse eyes open, stare and blink. When the light gets close they narrow and sink back into the rock.
+- **The visitor** (`world/AlienShip.tsx`), an original design: a bone-grey manta with crescent wings, a dark glass blister and pod engines. Faint chartreuse veins pulse in its hull.
+  - 50 s into the game it leaves the mothership (from where the player sees it), arcs over the moon on a great circle, and hovers over a pad 40 m from the cave's cutting.
+  - It then descends on belly jets with its legs out, blowing dust flat.
+  - Once it has landed, glowing three-toed footprints appear one by one from its ramp to the cave and into it.
+- Flags `?x=nocave`. QA: `scripts/qa/cave.js` (crater, ship, cave interior) and `scripts/qa/alienflight.js` (the flight stays high, lands, leaves prints).
+
 ## Open
 
 

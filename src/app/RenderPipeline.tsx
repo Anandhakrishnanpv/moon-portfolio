@@ -1,3 +1,4 @@
+import { cinema, updateBars } from '../experience/world/cinema'
 import { useEffect, useMemo, useRef } from 'react'
 import { speedFx } from '../experience/camera/speedFx'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -54,6 +55,9 @@ uniform float uTime, uAspect;
 uniform vec2 uSun; // the Sun on screen (0…1)
 uniform float uFlare; // the flare's strength now (0: the Sun off screen or hidden)
 uniform sampler2D uBloom; uniform float uBloomK; // bloom (quarter resolution, blurred): added before the tone curve
+uniform float uBars; // the letterbox (0…1): cinematic moments (world/cinema.ts)
+uniform float uCave; // 0…1, deep in the cave: a heavier vignette, a colder dark
+uniform float uStreak; // the anamorphic streak's strength
 uniform float uBlur; // speed: radial motion blur and colour fringe toward the edges (camera/speedFx.ts)
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -62,17 +66,24 @@ float ghost(vec2 p, vec2 c, float r) { float d = length((p - c) * vec2(uAspect, 
 // The film grade, on the display-referred picture (0…1, sRGB).
 vec3 grade(vec3 c, vec2 p) {
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  // Split toning: shadows a little cool, highlights a little warm (the low Sun's colour).
-  vec3 tone = mix(vec3(0.965, 0.995, 1.05), vec3(1.035, 1.0, 0.955), smoothstep(0.15, 0.75, l));
+  // Lunar noir (world/cinema.ts): split toning on the complementary pair — shadows toward teal-indigo,
+  // highlights toward amber — so every frame carries the cold of space against the warmth of the Sun.
+  vec3 tone = mix(vec3(0.90, 0.99, 1.09), vec3(1.06, 1.0, 0.91), smoothstep(0.12, 0.7, l));
   c *= tone;
-  // A gentle S-curve (deeper blacks, rounder highlights) and a touch more saturation.
-  c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
-  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.06);
-  // Vignette: the frame's edges a little darker, as through a lens.
+  // Film S-curve (deep blacks, rolled highlights); the blacks lifted a breath toward indigo (night, not void).
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.3);
+  c = c * 0.975 + vec3(0.006, 0.010, 0.020) * (1.0 - uCave * 0.5);
+  // Saturation held just under natural in the mids, so the few saturated things (lamps, alien light) sing.
+  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.96 + 0.1 * smoothstep(0.55, 0.9, l));
+  // Vignette: an oval lens fall-off, heavier in the dark of the cave.
   vec2 q = (p - 0.5) * vec2(uAspect, 1.0);
-  c *= 1.0 - 0.28 * smoothstep(0.35, 1.15, length(q));
+  c *= 1.0 - (0.34 + 0.3 * uCave) * smoothstep(0.3, 1.1, length(q * vec2(0.85, 1.0)));
   // Fine grain, strongest in the mid-tones (not in pure black or white).
-  c += (hash(p * 1013.0 + fract(uTime * 7.13)) - 0.5) * 0.022 * (1.0 - abs(l * 2.0 - 1.0));
+  c += (hash(p * 1013.0 + fract(uTime * 7.13)) - 0.5) * (0.026 + 0.02 * uCave) * (1.0 - abs(l * 2.0 - 1.0));
+  // The letterbox: 2.39:1 bars easing in for cinematic moments.
+  float bar = 0.5 - 0.5 * min(1.0, uAspect / 2.39) ;
+  float b = bar * uBars;
+  c *= smoothstep(b, b + 0.002, p.y) * smoothstep(b, b + 0.002, 1.0 - p.y);
   return clamp(c, 0.0, 1.0);
 }
 // The Sun's lens flare, added in light (before tone mapping): a horizontal streak through the Sun and
@@ -131,6 +142,16 @@ void main() {
     c.b = mix(c.b, tap(uv - ca).b, 0.35);
   }
   c += texture2D(uBloom, vUv).rgb * uBloomK;
+  // Anamorphic streak: bright lights drawn out sideways in a cold blue line, as through a cinema lens.
+  if (uStreak > 0.0) {
+    vec3 st = vec3(0.0);
+    for (int i = 1; i <= 7; i++) {
+      float o = float(i) * 0.022;
+      float w = exp(-float(i) * 0.38);
+      st += (texture2D(uBloom, vUv + vec2(o, 0.0)).rgb + texture2D(uBloom, vUv - vec2(o, 0.0)).rgb) * w;
+    }
+    c += st * vec3(0.35, 0.55, 1.0) * uStreak;
+  }
   if (uGrade > 0.5) c += flare(vUv);
   vec3 o = srgb(aces(c));
   if (uGrade > 0.5) o = grade(o, vUv);
@@ -153,6 +174,9 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
         uSun: { value: new THREE.Vector2(-1, -1) },
         uFlare: { value: 0 },
         uBlur: { value: 0 },
+        uBars: { value: 0 },
+        uCave: { value: 0 },
+        uStreak: { value: 0 },
         uBloom: { value: null },
         uBloomK: { value: 0 },
       },
@@ -354,6 +378,10 @@ void main() {
     u.uSun.value.copy(fl.at)
     u.uFlare.value = fl.strength
     u.uBlur.value = flag('nograde') ? 0 : speedFx.amount
+    updateBars(rawDt)
+    u.uBars.value = flag('nograde') ? 0 : cinema.bars
+    u.uCave.value = flag('nograde') ? 0 : cinema.cave
+    u.uStreak.value = flag('nograde') || flag('nobloom') ? 0 : 0.09
     const tb = gpuBegin(ctx, 'blit')
     gl.render(blit.scene, blit.cam)
     gpuEnd(tb)
