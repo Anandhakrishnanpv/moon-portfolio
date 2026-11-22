@@ -10,8 +10,11 @@ import { noiseUniforms, TNOISE_GLSL } from '../../shaders/noiseTextures'
  * In the sky's own frame (the frame the sky group is in: world/constants SKY), so the galactic plane is
  * where it really is — from here it runs along and below the horizon. The nebulae are invented (our own
  * sky's character, not a catalogue) and set where they're seen, up the sky clear of the Sun and Earth: a
- * crimson hydrogen cloud with a teal heart, a blue reflection nebula with dark globules, and a ring of
- * filaments (an old supernova's shell) near the zenith; a faint veil of gas spans the whole sky.
+ * crimson hydrogen cloud with a teal heart, a blue reflection nebula with dark globules, a ring of filaments
+ * (an old supernova's shell) near the zenith, a rose-and-gold emission nebula carved by dark pillars, a
+ * planetary nebula's ring, a dark nebula against a violet glow; galaxies — a great tilted spiral, an edge-on
+ * streak, a small smudge, and a scatter of far ones; a faint veil of gas spans the whole sky, and a second,
+ * finer layer of dust breaks everything up at two scales (depth).
  *
  * Stored as 8-bit colour, square-rooted (the content is dim and smooth: 8 bits after the root shows no
  * banding with the dithering in SkyDome), at 1024² a face on dedicated GPUs (≈0.09° a texel: the sky's
@@ -19,10 +22,10 @@ import { noiseUniforms, TNOISE_GLSL } from '../../shaders/noiseTextures'
  */
 
 /** Brightness the cube's stored 0…1 stands for (SkyDome squares it and multiplies by this). */
-export const DEEP_SKY_SCALE = 0.035 // (as a camera exposed for sunlit ground sees it: faint)
+export const DEEP_SKY_SCALE = 0.046 // (as a camera exposed for sunlit ground sees it: faint)
 
 const BAKE_FS = /* glsl */ `
-uniform vec3 uPole, uCentre, uN1, uN2, uN3, uG1;
+uniform vec3 uPole, uCentre, uN1, uN2, uN3, uG1, uM1, uM2, uM3, uM4, uM5;
 varying vec3 vD;
 ${TNOISE_GLSL}
 float fbm(vec3 p, int oct) {
@@ -130,6 +133,79 @@ void main() {
   vcol = mix(vcol, vec3(0.25, 0.6, 0.7), smoothstep(0.55, 0.75, fbm(d * 2.0 + 80.0, 3)));
   neb += vcol * veil * 0.16;
 
+  // ── Nebula 4: an emission nebula in rose and gold, carved by tall dark pillars of dust lit at their tips.
+  vec3 m1 = uM1;
+  if (dot(d, m1) > cos(0.5)) {
+    vec3 q = d * 10.0 + vec3(fbm(d * 8.0 + 101.0, 5), fbm(d * 8.0 + 107.0, 5), fbm(d * 8.0 + 113.0, 5)) * 1.5;
+    float glow = blob(d, m1, 0.2) * smoothstep(0.2, 0.85, fbm(q, 7));
+    // Pillars: ridged noise stretched along the nebula's up (toward the pole), dark against the glow.
+    vec3 ax = normalize(uPole - m1 * dot(uPole, m1));
+    float along = dot(d - m1, ax), across = dot(d - m1, cross(m1, ax));
+    float pil = smoothstep(0.55, 0.8, ridged(vec3(across * 60.0, along * 14.0, 3.0) + q * 0.3, 5)) * smoothstep(0.08, -0.04, along) * blob(d, m1, 0.14);
+    float rim = smoothstep(0.5, 0.62, ridged(vec3(across * 60.0, along * 14.0 + 0.4, 3.0) + q * 0.3, 5)) * (1.0 - pil);
+    neb += (vec3(1.0, 0.35, 0.42) * glow * 1.3 + vec3(1.0, 0.72, 0.38) * pow(glow, 2.5) * 0.9) * (1.0 - 0.92 * pil) + vec3(1.0, 0.8, 0.55) * rim * blob(d, m1, 0.12) * 0.35;
+  }
+
+  // ── A great spiral galaxy, tilted, its arms of blue star clouds and pink knots, a warm core, dust lanes.
+  vec3 m2 = uM2;
+  float a2 = acos(clamp(dot(d, m2), -1.0, 1.0));
+  if (a2 < 0.22) {
+    vec3 gx2 = normalize(cross(m2, uPole));
+    vec3 gy2 = cross(m2, gx2);
+    float u = dot(d - m2, gx2), v = dot(d - m2, gy2) / 0.42; // (tilted: squashed across)
+    float r = length(vec2(u, v)) / 0.14;
+    float th = atan(v, u);
+    float arm = pow(0.5 + 0.5 * cos(2.0 * th - 7.5 * log(r + 0.05)), 3.0);
+    float disc = exp(-r * 3.2);
+    float clumps = smoothstep(0.35, 0.8, fbm(vec3(u, v, 0.0) * 120.0 + 7.0, 5));
+    float lane = smoothstep(0.55, 0.75, fbm(vec3(u, v, 0.0) * 90.0 + 3.0, 5)) * pow(0.5 + 0.5 * cos(2.0 * th - 7.5 * log(r + 0.05) + 1.1), 6.0);
+    float core = exp(-pow(r / 0.12, 2.0));
+    vec3 g = vec3(1.0, 0.86, 0.66) * core * 2.4 + vec3(0.75, 0.82, 1.0) * disc * (0.35 + 1.4 * arm * (0.5 + clumps)) + vec3(1.0, 0.45, 0.6) * disc * arm * clumps * 0.6;
+    neb += g * (1.0 - 0.75 * lane * disc) * smoothstep(0.22, 0.16, a2);
+  }
+
+  // ── A planetary nebula: a small glowing ring, teal inside, red at its rim, with a faint outer halo.
+  vec3 m3 = uM3;
+  float a3b = acos(clamp(dot(d, m3), -1.0, 1.0));
+  if (a3b < 0.09) {
+    float ring = exp(-pow((a3b - 0.03) / 0.008, 2.0));
+    float inner = exp(-pow(a3b / 0.025, 2.0));
+    float tex = 0.7 + 0.6 * fbm(d * 400.0, 4);
+    neb += (vec3(1.0, 0.3, 0.35) * ring * 1.6 + vec3(0.3, 0.95, 0.85) * inner * 0.9 + vec3(0.6, 0.4, 0.8) * exp(-pow(a3b / 0.06, 2.0)) * 0.15) * tex;
+  }
+
+  // ── A dark nebula: a cloud of dust blotting out a faint blue-violet glow behind it, its edge lit.
+  vec3 m4 = uM4;
+  if (dot(d, m4) > cos(0.4)) {
+    vec3 q = d * 8.0 + vec3(fbm(d * 6.0 + 201.0, 4), fbm(d * 6.0 + 207.0, 4), fbm(d * 6.0 + 213.0, 4)) * 1.4;
+    float back = blob(d, m4, 0.25) * (0.4 + 0.6 * fbm(q * 0.7, 5));
+    float dark = smoothstep(0.45, 0.65, fbm(q * 1.3 + 5.0, 6)) * blob(d, m4, 0.16);
+    float edge = smoothstep(0.38, 0.46, fbm(q * 1.3 + 5.0, 6)) * (1.0 - smoothstep(0.46, 0.55, fbm(q * 1.3 + 5.0, 6))) * blob(d, m4, 0.16);
+    neb = neb * (1.0 - 0.9 * dark);
+    col *= 1.0 - 0.9 * dark;
+    neb += vec3(0.45, 0.4, 0.95) * back * 0.55 * (1.0 - dark) + vec3(1.0, 0.6, 0.45) * edge * 0.5;
+  }
+
+  // ── An edge-on galaxy: a thin bright streak with a dust lane down its middle.
+  vec3 m5 = uM5;
+  if (dot(d, m5) > cos(0.08)) {
+    vec3 ex = normalize(cross(m5, uPole + vec3(0.3, 0.0, 0.0)));
+    float u = dot(d - m5, ex), v = dot(d - m5, cross(m5, ex));
+    float streak = exp(-pow(u / 0.05, 2.0)) * exp(-pow(v / 0.006, 2.0));
+    float bulge5 = exp(-(u * u + v * v) / 0.00008);
+    float lane5 = exp(-pow(v / 0.0015, 2.0)) * exp(-pow(u / 0.04, 2.0));
+    neb += (vec3(0.9, 0.85, 0.8) * streak * 1.4 + vec3(1.0, 0.85, 0.65) * bulge5 * 1.2) * (1.0 - 0.8 * lane5);
+  }
+
+  // ── Depth: a second, finer layer of dust in front of everything, so the glow is broken up at two scales,
+  // and a faint scatter of unresolved far galaxies (soft smudges) across the whole sky.
+  vec3 qd = d * 6.0 + vec3(fbm(d * 5.0 + 300.0, 3), fbm(d * 5.0 + 310.0, 3), fbm(d * 5.0 + 320.0, 3)) * 0.9;
+  float fine = smoothstep(0.55, 0.8, fbm(qd * 2.6, 6));
+  col *= 1.0 - 0.35 * fine;
+  neb *= 1.0 - 0.4 * fine;
+  float far = smoothstep(0.86, 0.95, fbm(d * 70.0 + 400.0, 3));
+  neb += vec3(0.9, 0.85, 0.8) * far * 0.12;
+
   col += neb;
   // Stored square-rooted (more steps for the faint end), at 1/scale.
   gl_FragColor = vec4(sqrt(clamp(col, 0.0, 1.0)), 1.0);
@@ -141,6 +217,8 @@ export interface DeepSkyPlaces {
   centre: THREE.Vector3 // galactic centre
   nebulae: [THREE.Vector3, THREE.Vector3, THREE.Vector3] // the crimson cloud, the blue nebula, the shell
   galaxy: THREE.Vector3
+  /** The rest: an emission nebula with pillars, a great spiral, a planetary nebula, a dark nebula, an edge-on galaxy. */
+  more: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
 }
 
 /**
@@ -166,6 +244,7 @@ export function createDeepSky(gl: THREE.WebGLRenderer, at: DeepSkyPlaces, size: 
       uN2: { value: at.nebulae[1].clone().normalize() },
       uN3: { value: at.nebulae[2].clone().normalize() },
       uG1: { value: at.galaxy.clone().normalize() },
+      ...Object.fromEntries(at.more.map((v, i) => [`uM${i + 1}`, { value: v.clone().normalize() }])),
     },
     vertexShader: `varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: BAKE_FS,

@@ -17,6 +17,7 @@ import { STATIONS } from '../../content/stations'
 import { STATION_POS, stationLocal } from '../stations/stationPlace'
 import { scatter, type Rock } from '../terrain/rockScatter'
 import { hapticEvents } from '../../systems/input/haptics'
+import { SHIP_KEEP_OUT } from '../world/shipPlace'
 
 /**
  * The astronaut on foot. F (D-pad up, the touch button) gets out of the rover — the astronaut steps down on
@@ -136,6 +137,7 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
     }
     for (const c of STATION_POS) push(c.x, c.y, c.z, 1.15)
     for (const l of LANDERS) push(l.c.x, l.c.y, l.c.z, l.r)
+    for (const k of SHIP_KEEP_OUT) push(k.c.x, k.c.y, k.c.z, k.r * 0.8) // (the starship)
     const rv = rover.current.position
     push(rv.x, rv.y, rv.z, 1.9)
     for (const r of s.rocks) push(r.x, r.y, r.z, r.d * 0.5 + 0.28)

@@ -27,7 +27,7 @@ import { WheelTracks } from './vfx/WheelTracks'
 import { RevealDirector } from './reveal/RevealDirector'
 import { Stations } from './stations/Stations'
 import { NpcRovers } from './npc/NpcRover'
-import { StationPreview } from './stations/StationPreview'
+import { Starship } from './world/Starship'
 import { StationHologram } from './stations/StationHologram'
 import { Astronaut } from './astronaut/Astronaut'
 import { useOnFoot } from '../systems/player/onFoot'
@@ -77,10 +77,11 @@ export function Experience() {
             <Ramps />
             {/* The twins: two Perseverance-class rovers on their own survey, with a story (npc/NpcRover.tsx). */}
             {!flag('nonpc') && <NpcRovers />}
+            {/* The one starship, landed beside the Skills station (world/Starship.tsx). */}
+            {!flag('nolife') && <Starship />}
           </Physics>
         )}
         {!flag('nostations') && <StationHologram />}
-        {!flag('nostations') && <StationPreview />}
         {!flag('norover') && !flag('nodust') && <WheelDust />}
         {!flag('norover') && !flag('notracks') && <WheelTracks pose={pose} />}
       </Suspense>

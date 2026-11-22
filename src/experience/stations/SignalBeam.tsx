@@ -18,7 +18,7 @@ import { stationGlow } from './stationGlow'
  *  - a scale of ticks up its foot, like a survey pole;
  *  - a label at the beam's head, set like the page: the station's number in mono and its name in the
  *    display serif's italic ("Undiscovered" until it has been found), facing the camera, a constant size
- *    on screen, handing over to the station's preview card within ~40 m (StationPreview.tsx), and fading far away.
+ *    on screen, fading out up close (the hologram guide takes over there) and far away.
  * Earthlight blue (guidance); the next station on the route in sunlight. Both step aside for "View the
  * Work" and fade as the rover arrives (stationGlow.beam).
  *
@@ -188,7 +188,7 @@ export function SignalBeam({ id, index }: { id: string; index: number }) {
     const fade = (stationGlow.beam[index] ?? 1) * mat.userData.tourK
     u.uFade.value = fade
     // The label: a constant size on screen; out up close (the hologram's) and beyond ~260 m.
-    const near = THREE.MathUtils.smoothstep(d, 30, 42) // (closer, the station's preview card takes over: StationPreview.tsx)
+    const near = THREE.MathUtils.smoothstep(d, 12, 22) // (out up close: the hologram guide takes over)
     const far = 1 - THREE.MathUtils.smoothstep(d, 200, 280)
     tag.spriteMat.opacity = fade * near * far
     // (without size attenuation a sprite's scale is in view units: ~0.06 is ~5% of the view's height)

@@ -34,6 +34,8 @@ export class RigAnimator {
     if (hd.lengthSq() < 1e-6) hd.set(1, 0, 0)
     this.tiltAxis = hd.normalize().cross(this.up).normalize()
     this.dish = new DishBrain(this.dishRest)
+    this.dish.minEl = clearanceTable(rig, this.dishRest, this.tiltAxis, this.up)
+    if (import.meta.env.DEV) Object.assign(window, { __dish: this.dish }) // (QA: scripts/qa/dish.js)
     this.headM = rig.mast.head.clone().multiplyScalar(scale)
   }
 
@@ -79,5 +81,51 @@ export class RigAnimator {
       out.push({ key: b.key, at: frame.worldToLocal(b.at.clone()).sub(this.headM) })
     }
     return out
+  }
+}
+
+/**
+ * The dish's keep-out: for each azimuth (2° bins), the lowest elevation at which no point of the bowl comes
+ * within 2 cm of the seated astronaut or the seat (boxes measured from the model: helmet, part 41; seat,
+ * parts 3, 56, 58). The bowl is sampled from its own geometry and turned exactly as update() turns it.
+ */
+function clearanceTable(rig: RoverRig, rest: { az: number; el: number }, tiltAxis: THREE.Vector3, up: THREE.Vector3) {
+  const KEEP = new THREE.Box3(new THREE.Vector3(-0.154, 0.15, -0.075), new THREE.Vector3(-0.012, 0.365, 0.072)).expandByScalar(0.02)
+  // (the yaw pivot's position in model units; the tilt pivot sits at the same point within it)
+  const pivot = rig.dish.yaw.position.clone()
+  const pts: THREE.Vector3[] = []
+  rig.dish.tilt.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (!m.isMesh || !m.geometry) return
+    const pos = m.geometry.attributes.position
+    const step = Math.max(1, Math.floor(pos.count / 160))
+    m.updateMatrix()
+    for (let i = 0; i < pos.count; i += step) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrix))
+  })
+  const qy = new THREE.Quaternion(),
+    qt = new THREE.Quaternion(),
+    p = new THREE.Vector3()
+  const hits = (az: number, el: number) => {
+    qy.setFromAxisAngle(up, az - rest.az)
+    qt.setFromAxisAngle(tiltAxis, el - rest.el)
+    for (const v of pts) {
+      p.copy(v).applyQuaternion(qt).applyQuaternion(qy).add(pivot)
+      if (KEEP.containsPoint(p)) return true
+    }
+    return false
+  }
+  const N = 180
+  const table = new Float32Array(N)
+  for (let i = 0; i < N; i++) {
+    const az = (i / N) * Math.PI * 2
+    let el = THREE.MathUtils.degToRad(8)
+    while (el < THREE.MathUtils.degToRad(85) && hits(az, el)) el += THREE.MathUtils.degToRad(2)
+    table[i] = el
+  }
+  return (az: number) => {
+    const a = ((az % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
+    const i = Math.round((a / (Math.PI * 2)) * N) % N
+    // (the worse of the two neighbouring bins: a margin between them)
+    return Math.max(table[i], table[(i + 1) % N], table[(i + N - 1) % N])
   }
 }

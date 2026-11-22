@@ -37,6 +37,13 @@ export class DishBrain {
   private stopped = 0
   private sweeps = 0
   private t = 0
+  /**
+   * The lowest elevation the bowl may have at an azimuth without striking the seated astronaut or the seat
+   * (RigAnimator.ts works it out from the bowl's own geometry). The dish never aims lower there, and on the
+   * way between two aims it first rises clear of everything it would pass over, then turns, then settles —
+   * as a real antenna's controller keeps out of its keep-out zones.
+   */
+  minEl: (az: number) => number = () => deg(8)
   constructor(
     rest: Aim,
     private rng: Rng = Math.random,
@@ -52,7 +59,7 @@ export class DishBrain {
     const moving = Math.abs(speed) > 0.3
     this.stopped = moving ? 0 : this.stopped + dt
     const e = toAim(earth)
-    const earthUsable = e.el > deg(8) // below that the deck and the astronaut are in the way
+    const earthUsable = e.el > Math.max(deg(8), this.minEl(e.az)) // (lower, the deck and the astronaut are in the way)
 
     if (moving && this.mode !== 'search') {
       this.mode = 'search'
@@ -84,8 +91,16 @@ export class DishBrain {
       }
       if (this.mode === 'acquire' && this.az.settled(this.target.az, deg(0.5)) && this.el.settled(this.target.el, deg(0.5))) this.mode = 'track'
     }
-    this.target.el = THREE.MathUtils.clamp(this.target.el, deg(8), deg(85))
-    return { az: this.az.update(this.target.az, dt), el: this.el.update(this.target.el, dt) }
+    this.target.el = THREE.MathUtils.clamp(Math.max(this.target.el, this.minEl(this.target.az)), deg(8), deg(85))
+    // The way there: the clearance needed over every azimuth it will sweep through.
+    const span = angleTo(this.az.value, this.target.az)
+    let need = 0
+    for (let i = 0; i <= 12; i++) need = Math.max(need, this.minEl(this.az.value + (span * i) / 12))
+    if (this.el.value < need - deg(1)) {
+      // Too low to pass: hold the azimuth and rise first.
+      return { az: this.az.update(this.az.value, dt), el: this.el.update(Math.min(deg(85), Math.max(this.target.el, need)), dt) }
+    }
+    return { az: this.az.update(this.target.az, dt), el: this.el.update(Math.max(this.target.el, need * (Math.abs(span) > deg(2) ? 1 : 0)), dt) }
   }
 }
 

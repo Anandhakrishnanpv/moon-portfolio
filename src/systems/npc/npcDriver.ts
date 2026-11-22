@@ -3,6 +3,7 @@ import { STATIONS } from '../../content/stations'
 import { CENTRE, groundPoint } from '../../experience/world/planet'
 import { plan, type Route } from '../route/route'
 import { stationLocal } from '../../experience/stations/stationPlace'
+import { SHIP_KEEP_OUT } from '../../experience/world/shipPlace'
 
 /**
  * The NPC rovers' driver: Perseverance-class science rovers going about their own survey, like an
@@ -91,6 +92,7 @@ export function setSiteOffsets(offsets: (i: number) => [number, number] | undefi
     const lm = STATIONS[i].landmark
     if (lm) obstacles.push({ p: stationLocal(i, lm.offset[0], 0, lm.offset[1]), r: 6.5 })
   }
+  for (const k of SHIP_KEEP_OUT) obstacles.push({ p: k.c, r: k.r }) // (the starship: world/shipPlace.ts)
 }
 function parking(i: number, out: THREE.Vector3) {
   const [x, z] = sites.get(i) ?? [-15, 0]

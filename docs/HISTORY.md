@@ -661,6 +661,25 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   player on foot, and — drawn in light, built from the feet up — every station's hologram guide (idle,
   waving as the rover arrives, arms open while the panel is up). Small skin seams at the waist remain.
 
+- **Sky, starship, fixes** (2026-11-22): the station preview cards, rocket launches and micrometeorite
+  impacts are gone (owner's request), and the orbiting ships with them. The rover's dish has a keep-out:
+  from its own bowl's geometry, for every azimuth, the lowest elevation that clears the seated astronaut
+  and the seat; it never aims lower there, and between aims it rises clear first, then turns, then settles
+  (`rig/behaviours.ts`, `rig/RigAnimator.ts`, QA `scripts/qa/dish.js`). Wheels on big jumps: the drawn
+  wheel now rides the end of its swinging arm on the arc (it dropped straight down, so at full droop the
+  arm's end came in ~half an arm-length and the tyre hung beside it, detached); droop limited to 0.7 lever
+  (QA `scripts/qa/jump.js`). The sky: all 88 constellations (`sky/constellationsMore.ts`), their stick
+  figures as faint lines; field stars to magnitude 7.2 (16,000; 7,000 on integrated GPUs) with a visible
+  floor for the faint ones, and a cluster of 700 round the P; five more deep-sky objects (a rose-and-gold
+  emission nebula with dark pillars, a great tilted spiral galaxy, a planetary nebula, a dark nebula on a
+  violet glow, an edge-on galaxy), a second finer dust layer and far galaxies for depth; deep sky 30%
+  brighter (QA `scripts/qa/sky.js`). KESTREL HEAVY (`world/Starship.tsx`, `world/shipPlace.ts`): one 64 m
+  surface lander landed beside the Skills station on six legs reaching the ground each, with bevelled
+  fuselage and command deck, lit bridge windows and portholes, fuel sponsons, dorsal spine with domes,
+  masts and dish, ribbed radiator wings, three main bells and four verniers, RCS quads, heat-shield belly,
+  several hundred details, a lit cargo ramp and work light, nav lights and strobes; panelled, weathered
+  hull shader; colliders; kept out of by the NPC rovers and the astronaut (QA `scripts/qa/ship.js`).
+
 ## Open
 
 

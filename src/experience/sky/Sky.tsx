@@ -12,6 +12,7 @@ import { revealUniforms } from '../reveal/reveal'
 import { LOOK } from '../world/look'
 import { skyFrame } from '../world/skyFrame'
 import { FIGURES, P_FIGURE } from './constellations'
+import { MORE_FIGURES } from './constellationsMore'
 
 /**
  * The lunar sky at the epoch (world/constants.ts), every body where it really was (sky/ephemeris.ts):
@@ -73,8 +74,9 @@ function StarsAndPlanets() {
     const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
     const pole = new THREE.Vector3(...GALACTIC_POLE)
     const lo = Math.pow(10, 0.45 * 2.2),
-      hi = Math.pow(10, 0.45 * 6.5)
-    while (items.length < (GPU.dedicated ? 6000 : 3000)) {
+      hi = Math.pow(10, 0.45 * 7.2)
+    // (to magnitude 7.2: about what a dark site shows a dark-adapted eye; on the airless Moon, more)
+    while (items.length < (GPU.dedicated ? 16000 : 7000)) {
       const u = rnd() * 2 - 1,
         a = rnd() * Math.PI * 2,
         s = Math.sqrt(1 - u * u)
@@ -84,6 +86,22 @@ function StarsAndPlanets() {
       const mag = Math.log10(lo + rnd() * (hi - lo)) / 0.45
       const bv = Math.min(1.9, Math.max(-0.3, 0.6 + (rnd() + rnd() + rnd() - 1.5) * 0.7))
       items.push({ dir: local(eq.toArray() as Vec3), mag, col: starColour(bv) })
+    }
+    // The P's surroundings: a loose cluster of faint stars round the figure, so it sits in a rich patch of
+    // sky rather than on empty black (a little open cluster of our own).
+    {
+      const earthAz = Math.atan2(EARTH_DIR.x, -EARTH_DIR.z)
+      const deg = Math.PI / 180
+      const c = skyDir(26 * deg, earthAz + (P_FIGURE.azimuthFromEarth + 4) * deg)
+      const e1 = new THREE.Vector3().crossVectors(c, new THREE.Vector3(0, 1, 0)).normalize()
+      const e2 = new THREE.Vector3().crossVectors(e1, c)
+      for (let i = 0; i < (GPU.dedicated ? 700 : 300); i++) {
+        const r = Math.pow(rnd(), 0.7) * 0.26,
+          a = rnd() * Math.PI * 2
+        const dir = c.clone().addScaledVector(e1, Math.cos(a) * r).addScaledVector(e2, Math.sin(a) * r).normalize()
+        const mag = 4.6 + rnd() * 2.6
+        items.push({ dir, mag, col: starColour(-0.1 + rnd() * 0.9) })
+      }
     }
     for (const p of SKY.planets) items.push({ dir: new THREE.Vector3(...p.dir), mag: p.magnitude, col: PLANET_COLOUR[p.name] })
     const n = items.length
@@ -100,9 +118,11 @@ function StarsAndPlanets() {
         i * 3,
       )
       // Bright points saturate and spread a little (as on a sensor); faint ones dim.
-      const k = Math.min(I, 1.6)
+      // (a floor for the faint ones: a camera exposed for the sunlit ground would lose them, but the sky
+      // reads as a sky only with them — a fine dust of stars at every magnitude down to 7)
+      const k = Math.min(Math.max(I, 0.16 + 0.22 * Math.max(0, 7.2 - it.mag) / 4), 1.6)
       col.set([it.col[0] * k, it.col[1] * k, it.col[2] * k], i * 3)
-      size[i] = 1.5 * Math.min(3.2, Math.max(1, Math.pow(I, 0.25)))
+      size[i] = (it.mag > 5.5 ? 1.7 : 2.0) * Math.min(3.2, Math.max(1, Math.pow(I, 0.25)))
     })
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
@@ -203,7 +223,7 @@ function SkyDome() {
     const at = (el: number, daz: number) => skyDir((el * Math.PI) / 180, earthAz + (daz * Math.PI) / 180)
     const sky = createDeepSky(
       gl,
-      { pole: local(GALACTIC_POLE), centre: local(GALACTIC_CENTRE), nebulae: [at(34, 75), at(52, -70), at(74, 170)], galaxy: at(26, -135) },
+      { pole: local(GALACTIC_POLE), centre: local(GALACTIC_CENTRE), nebulae: [at(34, 75), at(52, -70), at(74, 170)], galaxy: at(26, -135), more: [at(18, 120), at(44, 20), at(30, -100), at(62, -150), at(40, 155)] },
       GPU.dedicated ? 1024 : 512,
     )
     deepCache.set(gl, sky)
@@ -258,11 +278,12 @@ void main() {
 }
 
 /**
- * Constellation stars (sky/constellations.ts): each figure's stars, a touch brighter than the field so
- * the shapes read on their own (no lines drawn); and the P, our own figure beside Earth, in warm gold.
+ * Constellations: all 88 figures' stars (sky/constellations.ts, constellationsMore.ts), a touch brighter than
+ * the field, and their stick figures as faint lines stopped short of the stars; and the P, our own figure
+ * beside Earth, in warm gold.
  */
 function Constellations() {
-  const { points, pointMat } = useMemo(() => {
+  const { points, pointMat, lines, lineMat } = useMemo(() => {
     const pts: number[] = [],
       ptCol: number[] = [],
       ptSize: number[] = []
@@ -278,8 +299,15 @@ function Constellations() {
         ptSize.push(col === gold ? 6 : 2.5 + 2.5 * Math.min(1, b))
       })
     }
-    for (const f of FIGURES) {
+    const linePts: number[] = []
+    for (const f of [...FIGURES, ...MORE_FIGURES]) {
       const dirs = f.stars.map(([, ra, dec]) => local(radec(ra, dec)).normalize())
+      // The figure: faint lines, stopped short of each star so the stars stand clear of them.
+      for (const [a, b] of f.lines) {
+        const A = dirs[a].clone().lerp(dirs[b], 0.12).normalize().multiplyScalar(R * 1.001)
+        const B = dirs[b].clone().lerp(dirs[a], 0.12).normalize().multiplyScalar(R * 1.001)
+        linePts.push(A.x, A.y, A.z, B.x, B.y, B.z)
+      }
       add(
         dirs,
         f.stars.map((st) => st[3]),
@@ -311,15 +339,24 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
-    return { points: pg, pointMat }
+    const lg = new THREE.BufferGeometry()
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(linePts, 3))
+    const lineMat = new THREE.LineBasicMaterial({ color: new THREE.Color(0.32, 0.45, 0.75), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+    return { points: pg, pointMat, lines: lg, lineMat }
   }, [])
   useFrame(({ gl }) => {
     // Come up with the sky in the opening; points sized for the screen's pixel ratio.
     const k = revealUniforms.uRevealSky.value
     pointMat.uniforms.uFade.value = k
+    lineMat.opacity = 0.26 * k
     pointMat.uniforms.uPx.value = gl.getPixelRatio()
   })
-  return <points geometry={points} material={pointMat} renderOrder={902} frustumCulled={false} />
+  return (
+    <>
+      <lineSegments geometry={lines} material={lineMat} renderOrder={901} frustumCulled={false} />
+      <points geometry={points} material={pointMat} renderOrder={902} frustumCulled={false} />
+    </>
+  )
 }
 
 let glare: THREE.Texture | null = null

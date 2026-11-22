@@ -167,6 +167,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   // chassis is drawn interpolated between steps (<Physics interpolate>); the wheels must be too, or at any
   // frame rate other than exactly 60 they advance in uneven jumps (0, 1 or 2 steps a frame) against a
   // smoothly moving body: the wheel jitter.
+  const [armDir, armUp] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(0, 1, 0)], [])
   const [wc, wa, wb, wDown, wFwd] = useMemo(
     () => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const,
     [],
@@ -253,14 +254,20 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
         ws.settle[i] += (gap - ws.settle[i]) * ease
         travel -= ws.settle[i] / ROVER_SCALE
       }
-      w.pivot.position.y = w.base.y + travel
-      // The arm swings about its chassis end so its outer end stays with the wheel.
+      w.pivot.position.copy(w.base)
+      w.pivot.position.y += travel
+      // The arm swings about its chassis end and the wheel rides on its outer end — on the arc, not straight
+      // up and down: at full droop on a jump the end of a swinging arm comes in toward the chassis, and a
+      // wheel that only dropped vertically was left hanging beside it, detached (fixed 2026-11-22).
       const arm = rig.arms[i]
       if (arm) {
-        // The wheel never travels further than its arm can swing: it stays on the arm's end.
-        travel = THREE.MathUtils.clamp(travel, -0.85 * arm.lever, 0.85 * arm.lever)
-        w.pivot.position.y = w.base.y + travel
-        arm.pivot.quaternion.setFromAxisAngle(arm.axis, -Math.asin(travel / arm.lever))
+        travel = THREE.MathUtils.clamp(travel, -0.7 * arm.lever, 0.7 * arm.lever)
+        const ang = Math.asin(travel / arm.lever)
+        arm.pivot.quaternion.setFromAxisAngle(arm.axis, -ang)
+        // The arm's direction (chassis end → wheel), along the ground: axis × up.
+        armDir.crossVectors(arm.axis, armUp)
+        const inward = arm.lever * (1 - Math.cos(ang))
+        w.pivot.position.set(w.base.x - armDir.x * inward, w.base.y + travel, w.base.z - armDir.z * inward)
       }
       w.pivot.rotation.y = lerp(i * 3 + 2)
       w.pivot.rotation.z = -lerp(i * 3 + 1)
