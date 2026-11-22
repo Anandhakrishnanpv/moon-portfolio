@@ -268,7 +268,7 @@ void main() {
   vec3 c = mix(uHaze, zenith, smoothstep(-0.02, 0.35, e));
   float s = max(dot(d, uSun), 0.0);
   float low = 1.0 - smoothstep(0.0, 0.5, e);
-  c += vec3(0.02, 0.014, 0.008) * pow(s, 12.0) * low + vec3(0.12, 0.09, 0.055) * pow(s, 90.0);
+  c += vec3(0.02, 0.017, 0.014) * pow(s, 12.0) * low + vec3(0.12, 0.105, 0.088) * pow(s, 90.0);
 #ifdef DEEP
   // The deep sky (one read of the baked cube), washed out towards the horizon haze and near the Sun's glare.
   vec3 ds = textureCube(uDeep, d).rgb;

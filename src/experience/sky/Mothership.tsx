@@ -637,7 +637,9 @@ void main() {
   float edge = 1.0 - smoothstep(0.2, 0.75, dens);
   float toward = max(dot(normalize(vWorldDir), uSun), 0.0);
   vec3 deep = vec3(0.012, 0.016, 0.03);
-  vec3 lit = vec3(0.30, 0.32, 0.38) * (0.4 + 0.6 * toward);
+  // Lit gas drifting between cold cobalt and a dusty magenta-pink across the cloud (by its own warp: no
+  // extra noise), as in a long exposure of an emission nebula.
+  vec3 lit = mix(vec3(0.22, 0.29, 0.47), vec3(0.42, 0.23, 0.37), smoothstep(0.38, 0.62, warp)) * (0.4 + 0.6 * toward);
   vec3 c = mix(deep, lit, clamp(shade * 0.55 * (0.35 + 0.65 * edge), 0.0, 1.0));
   c += vec3(0.75, 0.78, 0.85) * edge * smoothstep(0.9, 1.4, shade) * 0.18; // (the silver lining)
   // Near the ship the gas holds its light: warm from its windows, cold blue from its engines and belt.

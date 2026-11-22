@@ -838,6 +838,44 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
 - **The walker** casts at knee and chest height and slides along anything solid.
 - **Play-test:** nothing stuck, no long frames. QA: `under.js` (driving at the UFO and under the starship).
 
+## 2026-11-22 — The grade: premium sci-fi key art
+
+- **Intent** (the owner's reference frame): deep, near-black space with a faint blue undertone and crisp stars; a vivid cobalt Milky Way with cyan cores, magenta-pink and violet gas and dark dust lanes; a true neutral-to-cool grey regolith with strong micro-contrast; clean whites; high, filmic contrast. Cool and crisp, never hazy. Warmth is kept for human lights (lamps, windows) and chartreuse for the alien.
+- **Diagnosis of "lunar noir":**
+  - the sunlit regolith read beige (B−R −20 on sunlit ground);
+  - the blacks were lifted toward indigo, and with the grain they looked hazy;
+  - the mid-tones were flat;
+  - saturation was held under natural, so the Milky Way was a dim grey band and the mothership's gas a lavender grey.
+- **The grade** (`RenderPipeline.tsx` `grade()`), in order:
+  - **Balance:** the amber/teal split tone is gone. Only a faint cool lean remains in the deep shadows.
+  - **Contrast:** the black point is set to true black (in the cave it is left alone), with a stronger S-curve and a faint blue floor.
+  - **Colour:** a chroma-gated vibrance. Near-neutrals (ground, the rover's whites) are untouched; existing colour gains, most on the blues and violets, and less in the highlights.
+  - **Finishing:** the vignette is lighter (0.34 → 0.24) and the grain is halved. The flare is near-white.
+  - **Micro-contrast:** on dedicated GPUs, a light CAS sharpen also at native resolution. There is no cost on integrated GPUs, where it stays off.
+- **The light:**
+  - `look.ts` and `Lighting.tsx`: the key is a clean white, the ground bounce and the environment's ground are grey, and the Sun's lobe in reflections is white.
+- **The sky:**
+  - `deepSky.ts`: the Milky Way is recoloured to cobalt with cyan cores and a rose-white centre, with interwoven magenta-pink and violet gas, cold dust and a richer veil. A hue-preserving soft shoulder stops cores clipping, and `DEEP_SKY_SCALE` goes from 0.046 to 0.085.
+  - `Sky.tsx`: the Sun's glow on the dome is neutral.
+  - `Mothership.tsx`: the gas drifts between cobalt and dusty magenta-pink.
+- **Results** (shots `shots/grade-before-*` and `shots/grade-after-*`; QA script `scripts/qa/grade.js`):
+  - sunlit ground (100,100,102);
+  - Milky Way (30,36,73), up from (24,26,32);
+  - empty sky (0,0,2).
+  - The cave and the hallucination were checked (`shots/grade-after-cave-*`), and so was `?x=nograde` (`shots/grade-after-nograde-start.png`).
+  - The white-out's code is unchanged, but it has not been shot on its own.
+
+## 2026-11-22 — The radar
+
+- **The radar** (`components/Minimap.tsx`), in the manner of an open-world game's:
+  - **The map:** a dark, cooled relief behind a heavy bezel, with a rim vignette and a black N disc on the rim.
+  - **Station blips:** every station has its own white pictogram (flag, person, bolt, tiles, briefcase, mortarboard, medal, envelope), dimmed until found.
+  - **The goal:** gold, with a pulsing ring, pinned to the rim when it's out of range. The route to it is a thick gold line cased dark; a map pin is violet.
+  - **Vehicles:** the rover shows as a vehicle blip (pinned to the rim if far) while you walk, and the twins as vehicles in their colours.
+  - **You:** a white arrow.
+- **Data and styling:** the rover's position is published for it (`view.roverPos` and `view.roverFwd`), and the radar draws its own bezel (`hud.css`). QA: `scripts/qa/radar.js`.
+- **The colorist:** a project agent, `.claude/agents/moon-colorist.md` (a senior colorist with 20 years' experience), which graded the game (the entry above).
+
 ## Open
 
 

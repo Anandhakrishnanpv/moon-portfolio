@@ -22,7 +22,7 @@ import { noiseUniforms, TNOISE_GLSL } from '../../shaders/noiseTextures'
  */
 
 /** Brightness the cube's stored 0…1 stands for (SkyDome squares it and multiplies by this). */
-export const DEEP_SKY_SCALE = 0.046 // (as a camera exposed for sunlit ground sees it: faint)
+export const DEEP_SKY_SCALE = 0.085 // (a long exposure's sky over the sunlit ground: rich, still below the regolith)
 
 const BAKE_FS = /* glsl */ `
 uniform vec3 uPole, uCentre, uN1, uN2, uN3, uG1, uM1, uM2, uM3, uM4, uM5;
@@ -81,11 +81,17 @@ void main() {
     float lanePath = exp(-pow((b - 0.03 * sin(l * 3.0) - 0.04 * (laneN - 0.5)) / (0.035 + 0.03 * bulge), 2.0));
     float dust = smoothstep(0.38, 0.7, laneN) * lanePath + smoothstep(0.55, 0.8, fbm(w * 5.0 + 2.0, 6)) * band * 0.6;
     star *= 1.0 - 0.85 * clamp(dust, 0.0, 1.0);
-    vec3 warm = vec3(1.0, 0.82, 0.62), cool = vec3(0.72, 0.8, 1.0);
-    col = mix(cool, warm, clamp(core * 1.6 + bulge * 0.35, 0.0, 1.0)) * star * 0.55;
-    // Dust glows faintly brown where starlight catches it; a faint red glow of gas along the plane.
-    col += vec3(0.32, 0.2, 0.12) * dust * band * 0.08;
-    col += vec3(0.6, 0.2, 0.3) * band * smoothstep(0.45, 0.85, fbm(w * 1.4 + 31.0, 5)) * 0.25;
+    // As a long exposure shows it: the star clouds a deep cobalt, their dense hearts burning cyan-blue,
+    // the centre a softer rose-white; between them, dark lanes of dust.
+    vec3 cobalt = vec3(0.18, 0.4, 1.0), cyan = vec3(0.45, 0.9, 1.0), heart = vec3(1.0, 0.8, 0.88);
+    vec3 sc = mix(cobalt, cyan, smoothstep(0.35, 1.3, clouds));
+    col = mix(sc, heart, clamp(core * 1.4 + bulge * 0.15, 0.0, 0.85)) * star * 0.95;
+    // Interwoven with the stars: clouds of glowing gas, dusty magenta-pink and violet, broken by the dust.
+    float gas = smoothstep(0.38, 0.78, fbm(w * 1.4 + 31.0, 5));
+    vec3 gcol = mix(vec3(1.0, 0.24, 0.58), vec3(0.58, 0.24, 1.0), smoothstep(0.35, 0.7, fbm(w * 0.9 + 47.0, 4)));
+    col += gcol * (band + halo * 1.5) * gas * 1.0 * (1.0 - 0.6 * clamp(dust, 0.0, 1.0));
+    // Dust lit at its edges, faintly (cold, not brown).
+    col += vec3(0.16, 0.14, 0.24) * dust * band * 0.08;
   }
   vec3 neb = vec3(0.0);
 
@@ -129,9 +135,9 @@ void main() {
   // rose to teal, so no patch of the sky is quite empty.
   vec3 qv = d * 2.2 + vec3(fbm(d * 3.0 + 40.0, 3), fbm(d * 3.0 + 50.0, 3), fbm(d * 3.0 + 60.0, 3)) * 1.2;
   float veil = smoothstep(0.42, 0.9, fbm(qv, 6));
-  vec3 vcol = mix(vec3(0.45, 0.3, 0.75), vec3(0.75, 0.3, 0.45), fbm(d * 1.5 + 70.0, 3));
-  vcol = mix(vcol, vec3(0.25, 0.6, 0.7), smoothstep(0.55, 0.75, fbm(d * 2.0 + 80.0, 3)));
-  neb += vcol * veil * 0.16;
+  vec3 vcol = mix(vec3(0.4, 0.28, 0.9), vec3(0.85, 0.25, 0.6), fbm(d * 1.5 + 70.0, 3));
+  vcol = mix(vcol, vec3(0.2, 0.45, 1.0), smoothstep(0.55, 0.75, fbm(d * 2.0 + 80.0, 3)));
+  neb += vcol * veil * 0.18;
 
   // ── Nebula 4: an emission nebula in rose and gold, carved by tall dark pillars of dust lit at their tips.
   vec3 m1 = uM1;
@@ -207,6 +213,9 @@ void main() {
   neb += vec3(0.9, 0.85, 0.8) * far * 0.12;
 
   col += neb;
+  // A soft shoulder on the brightest cores, by their brightest channel (hue kept: no clipping to white).
+  float pk = max(col.r, max(col.g, col.b));
+  if (pk > 0.6) col *= (0.6 + 0.4 * (1.0 - exp(-(pk - 0.6) / 0.4))) / pk;
   // Stored square-rooted (more steps for the faint end), at 1/scale.
   gl_FragColor = vec4(sqrt(clamp(col, 0.0, 1.0)), 1.0);
 }`

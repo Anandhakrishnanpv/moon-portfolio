@@ -45,11 +45,11 @@ void main() {
   // (the back-scattering regolith) — and the black sky above.
   float below = smoothstep(0.02, -0.04, d.y);
   float side = 0.6 + 0.4 * max(dot(normalize(vec3(uSun.x, 0.0, uSun.z)), normalize(vec3(d.x, 0.0, d.z))), 0.0);
-  vec3 ground = vec3(0.13, 0.12, 0.11) * side;
-  // The sky the metal reflects: the horizon glow fading to deep blue overhead, warm toward the Sun.
+  vec3 ground = vec3(0.12, 0.12, 0.122) * side;
+  // The sky the metal reflects: the horizon glow fading to deep blue overhead, white toward the Sun.
   float up = max(d.y, 0.0);
   vec3 sky = mix(vec3(0.09, 0.11, 0.17), vec3(0.012, 0.016, 0.03), smoothstep(0.0, 0.6, up));
-  sky += vec3(0.5, 0.35, 0.2) * pow(max(dot(d, uSun), 0.0), 12.0) * 0.3;
+  sky += vec3(0.5, 0.46, 0.4) * pow(max(dot(d, uSun), 0.0), 12.0) * 0.3;
   // Earth: a small bright spot high in the sky.
   float earth = smoothstep(0.9995, 0.9999, dot(d, uEarth)) * 2.0;
   gl_FragColor = vec4(mix(sky, ground, below) + vec3(0.35, 0.5, 0.8) * earth, 1.0);
