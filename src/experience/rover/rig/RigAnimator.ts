@@ -11,11 +11,6 @@ const POI_MIN = 1.0 // m: big enough to be worth a look
  * Drives the rover's mechanisms from their behaviours (behaviours.ts): the dish, the camera mast and the
  * astronaut's hands. Everything is computed in the rover's own frame (`frame`: +x forward, metres).
  */
-/** The driver's inputs as the hands feel them (smoothed), for the seated astronaut (SeatedAstronaut.tsx). */
-export const driver = { steer: 0, throttle: 0, speed: 0 }
-const HAND_YAW = (11 * Math.PI) / 180 // (behaviours.ts HandsBrain: yaw = steer · 11°)
-const HAND_PITCH = (8 * Math.PI) / 180 // (pitch = −throttle · 8° + idle)
-
 export class RigAnimator {
   readonly dish: DishBrain
   readonly mast = new MastBrain()
@@ -66,12 +61,6 @@ export class RigAnimator {
     // Hands.
     const h = this.hands.update(dt, steer, throttle)
     for (const w of [this.rig.hands.left, this.rig.hands.right]) w.rotation.set(h.roll, h.yaw, h.pitch)
-    // The hand controller: rolled as the driver steers (a yoke: turning left drops its left end), tipped
-    // forward as they push on and back as they brake. The driver's hands follow it (SeatedAstronaut.tsx).
-    driver.steer = h.yaw / HAND_YAW
-    driver.throttle = -h.pitch / HAND_PITCH
-    driver.speed = speed
-    this.rig.yoke.pivot.rotation.set(-driver.steer * 0.42, 0, -driver.throttle * 0.1)
   }
 
   /** Big boulders within reach of the camera, relative to its head, in the rover frame. */

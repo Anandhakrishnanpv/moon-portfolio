@@ -776,15 +776,6 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
 - **The fix:** the arms now stop where a real rocker-bogie's do, ~18° of droop and ~35° of lift (`RoverVehicle.tsx`).
 - QA: `scripts/qa/wheels.js` shoots the wheels at rest and at full droop, from behind and the side.
 
-## 2026-11-22 — The driver holds the controls
-
-- **The bug:** the modelled crew's hands floated near the hand controller without touching it. Their forearms were part of the rover model, so steering could only twitch the gloves (the owner's recording).
-- **The rigged driver** (`rover/SeatedAstronaut.tsx`): the rigged astronaut you walk as now sits in the seat in place of the modelled crew, sized and placed to it, and gets out as the walker.
-- **The controller:** the black bar (part 49) is a yoke on its own pivot. It rolls with the steering (turning left drops its left end) and tips with the throttle (`RigAnimator.ts`).
-- **The hands:** each arm is solved by two-bone IK every frame to a grip on the yoke, with the elbow hanging down and out, and the wrist turned so the glove wraps the bar. The arms follow the yoke as it turns.
-- **The body:** the driver settles in the seat until both hands reach, leaning in only as far as needed with the head kept level. It leans into turns, braces on the brakes and breathes. The helmet turns into the turn, and looks about when stopped.
-- QA: `scripts/qa/cockpit.js` (side and front, straight and steering hard each way).
-
 ## Open
 
 

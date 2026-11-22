@@ -156,8 +156,6 @@ export const CAMERA_HEAD = { pan: [28, 40], tilt: [40], axis: [0.247, 0.0001] as
 export const SUSPENSION: Record<string, number> = { FR: 70, FL: 71, RL: 36, RR: 51, ML: 78, MR: 76 }
 
 export const HANDS = { left: [95, 65, 90], right: [69] }
-/** The hand controller the driver grips: the black bar across in front of the seat. */
-export const CONSOLE = 49
 
 /** The rover's length as drawn (metres): the model is 0.98 units long. (2.8 m, the LRV's length, until
  * 2026-11-03; drawn 30% bigger since, to suit the little moon.) */

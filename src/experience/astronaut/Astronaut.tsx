@@ -35,10 +35,6 @@ import { SHIP_KEEP_OUT } from '../world/shipPlace'
 export const ASTRO_URL = '/models/astronaut/astronaut.glb'
 let sharedGeo: AstroGeometry | null = null
 let sharedMats: ReturnType<typeof makeAstroFinishes> | null = null
-/** The astronaut's geometry and finishes, shared by every instance (the walker, the driver). */
-export function astroShared(scene: THREE.Object3D) {
-  return { geo: (sharedGeo ??= buildAstroGeometry(scene)), mats: (sharedMats ??= makeAstroFinishes()) }
-}
 useGLTF.preload(ASTRO_URL)
 const WALK = 1.5 // m/s
 const RUN = 3.1 // m/s
