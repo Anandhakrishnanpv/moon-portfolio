@@ -13,10 +13,11 @@ import { ALIEN_GLOW } from './cinema'
  * as if to see you better; its fingers curl and uncurl. Built from parts (the head, arms and fingers are
  * their own groups) so it can be animated; `uFade` dissolves it.
  */
-export const creatureU = { uFade: { value: 1 }, uT: { value: 0 }, uEye: { value: 0 } }
+/** One creature's uniforms: dissolve (1 whole … 0 gone), time, and its eyes' glow. */
+export type CreatureU = { uFade: { value: number }; uT: { value: number }; uEye: { value: number } }
 
-function skinMaterial() {
-  const m = new THREE.MeshStandardMaterial({ color: 0x111613, roughness: 0.26, metalness: 0.05 })
+function skinMaterial(creatureU: CreatureU) {
+  const m = new THREE.MeshStandardMaterial({ color: 0x232b26, roughness: 0.28, metalness: 0.05 })
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uFade = creatureU.uFade
     sh.uniforms.uT = creatureU.uT
@@ -25,7 +26,10 @@ function skinMaterial() {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCP = (modelMatrix * vec4(position, 1.0)).xyz;')
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCP; uniform float uFade; uniform float uT;\n' + NOISE_GLSL)
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfloat dn = vnoise3(vCP * 9.0 + vec3(0.0, uT * 0.4, 0.0));\nif (dn > uFade) discard;')
+      .replace(
+        '#include <clipping_planes_fragment>',
+        '#include <clipping_planes_fragment>\nfloat dn = vnoise3(vCP * 9.0 + vec3(0.0, uT * 0.4, 0.0));\nif (dn > uFade) discard;',
+      )
       .replace(
         '#include <color_fragment>',
         // Mottled, darker in the creases; a sickly sheen.
@@ -39,15 +43,15 @@ float vn = vnoise3(vCP * 6.0 + vec3(uT * 0.05));
 float vein = smoothstep(0.47, 0.5, vn) * smoothstep(0.53, 0.5, vn);
 float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 3.0);
 vec3 ag = vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed(2)}, ${ALIEN_GLOW.b.toFixed(2)});
-totalEmissiveRadiance += ag * (vein * (0.18 + 0.12 * sin(uT * 1.3)) + rim * 0.06 + smoothstep(uFade - 0.06, uFade, dn) * step(uFade, 0.99) * 1.4);`,
+totalEmissiveRadiance += ag * (vein * (0.05 + 0.04 * sin(uT * 1.3)) + rim * 0.09 + smoothstep(uFade - 0.06, uFade, dn) * step(uFade, 0.99) * 1.4);`,
       )
   }
   m.customProgramCacheKey = () => 'watcher-skin'
   return m
 }
-function eyeMaterial() {
+function eyeMaterial(creatureU: CreatureU) {
   // Black glass, a faint glow deep in it (brighter in the dark, uEye).
-  const m = new THREE.MeshStandardMaterial({ color: 0x020302, roughness: 0.04, metalness: 0.6, emissive: ALIEN_GLOW.clone().multiplyScalar(0.25) })
+  const m = new THREE.MeshStandardMaterial({ color: 0x020302, roughness: 0.04, metalness: 0.6, emissive: ALIEN_GLOW.clone().multiplyScalar(0.7) })
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uEye = creatureU.uEye
     sh.uniforms.uFade = creatureU.uFade
@@ -90,6 +94,7 @@ function ellipsoid(r: number, s: [number, number, number], p: [number, number, n
 }
 
 export type Watcher = {
+  u: CreatureU
   root: THREE.Group
   head: THREE.Group
   arms: THREE.Group[]
@@ -102,8 +107,9 @@ export type Watcher = {
 }
 
 export function createWatcher(): Watcher {
-  const skin = skinMaterial()
-  const eye = eyeMaterial()
+  const u: CreatureU = { uFade: { value: 1 }, uT: { value: 0 }, uEye: { value: 0 } }
+  const skin = skinMaterial(u)
+  const eye = eyeMaterial(u)
   const geos: THREE.BufferGeometry[] = []
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material = skin) => {
     geos.push(g)
@@ -138,7 +144,13 @@ export function createWatcher(): Watcher {
     if (rib && i % 2 === 0) {
       const t = new THREE.TorusGeometry(w * 0.98, 0.009, 6, 28, Math.PI * 1.4)
       t.deleteAttribute('uv')
-      t.applyMatrix4(new THREE.Matrix4().compose(V(p.x, p.y, p.z + 0.01), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2 + 0.25 * u, 0, -Math.PI * 0.2)), V(1, 0.72, 1)))
+      t.applyMatrix4(
+        new THREE.Matrix4().compose(
+          V(p.x, p.y, p.z + 0.01),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2 + 0.25 * u, 0, -Math.PI * 0.2)),
+          V(1, 0.72, 1),
+        ),
+      )
       torsoParts.push(t.toNonIndexed())
       t.dispose()
     }
@@ -194,6 +206,7 @@ export function createWatcher(): Watcher {
   const tmp = new THREE.Vector3(),
     inv = new THREE.Quaternion()
   const update = (t: number, dt: number, look: THREE.Vector3 | null, intent: number) => {
+    u.uT.value = t
     torso.scale.set(1 + 0.025 * Math.sin(t * 1.1), 1, 1 + 0.035 * Math.sin(t * 1.1))
     st.next -= dt
     if (st.next <= 0) {
@@ -221,9 +234,12 @@ export function createWatcher(): Watcher {
       a.rotation.z = (i ? -1 : 1) * (0.04 + 0.02 * Math.sin(t * 0.5 + i))
     })
     fingers.forEach((f, i) => (f.rotation.x = -0.25 - 0.35 * (0.5 + 0.5 * Math.sin(t * (0.6 + (i % 4) * 0.13) + i * 1.7))))
-    root.rotation.z = 0.01 * Math.sin(t * 0.37)
+    // (no sway on the root: its orientation is set by whoever places it — writing one Euler angle over
+    // an arbitrary orientation laid it flat on the ground)
+    torso.rotation.z = 0.012 * Math.sin(t * 0.37)
   }
   return {
+    u,
     root,
     head,
     arms,

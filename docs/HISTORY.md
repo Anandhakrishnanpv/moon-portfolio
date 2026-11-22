@@ -776,6 +776,40 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
 - **The fix:** the arms now stop where a real rocker-bogie's do, ~18° of droop and ~35° of lift (`RoverVehicle.tsx`).
 - QA: `scripts/qa/wheels.js` shoots the wheels at rest and at full droop, from behind and the side.
 
+## 2026-11-22 — The watchers: a UFO, the evidence, hidden events, a vacuum, a quieter rover
+
+- **Time trials off** for now (unmounted; their map markers hidden). The rover paint that needed a medal now unlocks with 6 stunt jumps.
+- **The ship's arrival is no cutscene.** A minute or two into roaming, at a random moment, a light leaves the mothership, passes over, hangs overhead and lands by the hidden crater. The camera is never taken. Seen or not, it just happens.
+- **A classic UFO** (`AlienShip.tsx`) replaces the manta:
+  - an ~18.5 m gunmetal disc with panel seams and a lipped rim;
+  - a domed bridge with a band of windows;
+  - warm lamps running round the rim in a slow chase;
+  - a lit hub beneath with a chartreuse beam, and three landing legs.
+  - It turns slowly as it flies.
+- **The creature** (`creature.ts`) is only in the cave once the UFO has landed. It's gaunt, ~2.7 m and hunched:
+  - a long neck carrying a swept-back skull with two great black eyes and no mouth;
+  - ribs under wet dark skin with faint veins of light;
+  - backward-bending legs, and arms past its knees ending in four curled fingers.
+  - Its head moves in small sudden jerks and holds, tilting; it breathes and curls its fingers. It dissolves in the hallucination.
+- **The evidence** (`caveEvidence.ts`; the theme is the myth that something watches Earth from the Moon), there from the first visit:
+  - glyphs cut and faintly glowing along the deeper passage's walls, a pulse running along them;
+  - a hologram of Earth turning over a black obelisk in the chamber (continents in the alien light, scan lines, rings, a small Moon going round it);
+  - a mural of Earth's eight phases cut into the end wall;
+  - a captured Earth probe on the floor (crumpled foil, a bent dish, a snapped-off panel).
+- **Hidden events** (`MoonEvents.tsx`), every ~70–160 s, never in the cave:
+  - **Lights:** green-white lights hang low over the horizon, then go out.
+  - **A streak:** a small saucer crosses the sky with a hiss.
+  - **A watcher:** a tall figure stands some way off, watching. Go toward it and it dissolves, and the world bends for a moment.
+  - **A whisper:** a voice on the radio.
+  - **A tremor:** the ground shivers (camera shake, a deep rumble).
+- **Vacuum:** the rover's dust no longer billows; there's no air to hold it up. It flies in clean arcs and falls.
+- **The mothership's gas:** it's the only gas in the sky, and it now has body. Many smaller puffs are stacked in depth and self-shadowed toward the ship's light: dense dark cores, silver edges, and a warm glow where it wraps the ship.
+- **The rover sound:** the grating sawtooth whine is gone.
+  - The motor is now a soft electric hum (a sine, a quiet octave, a faint gear tone, low-passed).
+  - The gravel rumble is a gentle low-passed one.
+  - The rattles are a quarter as frequent and much quieter, the turbo is an airy hint, and the brakes are softer.
+- QA: `scripts/qa/chamber.js` (the evidence, then the creature) and `scripts/qa/events.js` (the watcher, lights, streak).
+
 ## Open
 
 

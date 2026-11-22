@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RigidBody, TrimeshCollider } from '@react-three/rapier'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -13,6 +13,8 @@ import { setPhase, story } from './story'
 import { roverControl } from '../rover/roverControl'
 import type { RoverPose } from '../rover/pose'
 import { NOISE_GLSL, PERTURB_GLSL } from '../../shaders/common'
+import { createWatcher } from './creature'
+import { buildEvidence } from './caveEvidence'
 
 /**
  * The cave (world/cavePlace.ts lays it out). From outside: a dark mouth low in the crater's north wall
@@ -175,14 +177,35 @@ function buildCave() {
     }
     return ring
   }
-  for (let k = 0; k <= steps; k++) tube.push(arch(frameAt(MOUTH + ((LAST - MOUTH) * k) / steps), 1, 1, 0))
+  // Glyphs cut into the walls along the deeper passage (their own coordinates: metres along, height;
+  // and where they are: rock shader below).
+  const glyph: number[] = []
+  let alongM = 0
+  let last: THREE.Vector3 | null = null
+  for (let k = 0; k <= steps; k++) {
+    const i = MOUTH + ((LAST - MOUTH) * k) / steps
+    const f = frameAt(i)
+    tube.push(arch(f, 1, 1, 0))
+    if (last) alongM += last.distanceTo(f.p)
+    last = f.p
+    const band = THREE.MathUtils.smoothstep(i, 2.5, 2.9) * (1 - THREE.MathUtils.smoothstep(i, 4.7, 5.0))
+    for (let j = 0; j <= SEG; j++) {
+      const th = -0.28 + (j / SEG) * (Math.PI + 0.56)
+      const y = f.q.h * Math.max(0, Math.sin(th)) ** 0.75
+      const wall = Math.abs(Math.cos(th)) > 0.5 ? 1 : 0
+      const inBand = THREE.MathUtils.smoothstep(y, 0.85, 1.0) * (1 - THREE.MathUtils.smoothstep(y, 2.5, 2.65))
+      glyph.push(alongM * (Math.cos(th) > 0 ? 1 : -1), y, band * wall * inBand)
+    }
+  }
   // (the end: the arch drawn in and forward, a rounded wall)
   const fEnd = frameAt(LAST)
   for (let k = 1; k <= 8; k++) {
     const a = (k / 8) * (Math.PI / 2)
     tube.push(arch(fEnd, Math.cos(a) * 0.98 + 0.02, Math.cos(a) * 0.9 + 0.1, Math.sin(a) * fEnd.q.w * 0.75))
+    for (let j = 0; j <= SEG; j++) glyph.push(0, 0, 0)
   }
   const tubeG = stripGeometry(tube)
+  tubeG.setAttribute('aGlyph', new THREE.Float32BufferAttribute(glyph, 3))
 
   // ── The outcrop over the mouth: a thick lip of rock that the passage's arch runs back into the slope,
   // its face closing round the mouth, its back sinking under the ground where the cover is deep enough ──
@@ -341,108 +364,18 @@ function buildCave() {
   }
   const rubble = mergeGeometries(rocks)!
   for (const r of rocks) r.dispose()
-  return { tubeG, shellG, lidG, rubble, mouth: fM }
-}
-
-/** The creature: tall, thin, long-skulled; built about its feet (y up, facing +z). */
-function buildCreature() {
-  const parts: THREE.BufferGeometry[] = []
-  const head: THREE.BufferGeometry[] = []
-  const put = (list: THREE.BufferGeometry[], g: THREE.BufferGeometry, m: THREE.Matrix4) => {
-    g.deleteAttribute('uv')
-    g.applyMatrix4(m)
-    list.push(g.index ? g.toNonIndexed() : g)
+  // Where the evidence stands: the chamber's middle, its end wall, a spot on its floor for the probe.
+  const place = (i: number, across: number) => {
+    const f = frameAt(i)
+    const d = f.p.clone().addScaledVector(f.side, across).sub(CENTRE).normalize()
+    const p = d
+      .clone()
+      .multiplyScalar(PLANET_R + heightAtDir(d.x, d.y, d.z, 0.25))
+      .add(CENTRE)
+    return { p, up: d, along: f.along, side: f.side }
   }
-  const add = (
-    list: THREE.BufferGeometry[],
-    g: THREE.BufferGeometry,
-    p: [number, number, number],
-    r: [number, number, number] = [0, 0, 0],
-    s: [number, number, number] = [1, 1, 1],
-  ) => put(list, g, new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...s)))
-  const limb = (list: THREE.BufferGeometry[], a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number) => {
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())
-    put(list, new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), 12, 4), new THREE.Matrix4().compose(a.clone().lerp(b, 0.5), q, new THREE.Vector3(1, 1, 1)))
-    put(list, new THREE.SphereGeometry(r0 * 1.15, 12, 8), new THREE.Matrix4().makeTranslation(a.x, a.y, a.z))
-  }
-  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
-  // Legs: long, the knees a little back (it stands like a heron).
-  for (const s of [-1, 1]) {
-    limb(parts, V(s * 0.12, 1.32, 0), V(s * 0.14, 0.72, -0.08), 0.075, 0.06)
-    limb(parts, V(s * 0.14, 0.72, -0.08), V(s * 0.13, 0.08, 0.02), 0.06, 0.04)
-    add(parts, new THREE.CapsuleGeometry(0.04, 0.22, 4, 8), [s * 0.13, 0.04, 0.12], [Math.PI / 2, 0, 0])
-  }
-  // Body: a narrow lathe from the hips to the shoulders, the ribcage a little proud.
-  const prof: THREE.Vector2[] = []
-  for (let i = 0; i <= 20; i++) {
-    const t = i / 20
-    prof.push(new THREE.Vector2(0.11 + 0.07 * Math.sin(Math.PI * Math.pow(t, 0.8)) + (t > 0.55 ? 0.02 * Math.sin(t * 40) : 0), 1.3 + t * 0.78))
-  }
-  add(parts, new THREE.LatheGeometry(prof, 24), [0, 0, 0], [0, 0, 0], [1, 1, 0.72])
-  limb(parts, V(0, 2.06, 0), V(0, 2.3, 0.04), 0.05, 0.045) // (the neck)
-  // Arms: down to the knees, three long fingers.
-  for (const s of [-1, 1]) {
-    limb(parts, V(s * 0.2, 2.02, 0), V(s * 0.27, 1.5, 0.02), 0.045, 0.035)
-    limb(parts, V(s * 0.27, 1.5, 0.02), V(s * 0.3, 0.98, 0.1), 0.035, 0.028)
-    for (let f = -1; f <= 1; f++) limb(parts, V(s * 0.3, 0.98, 0.1), V(s * (0.31 + f * 0.02), 0.7, 0.13 + f * 0.035), 0.012, 0.006)
-  }
-  // Head (its own group, it turns): a long skull swept back, a narrow face.
-  add(head, new THREE.SphereGeometry(0.2, 32, 24), [0, 0.12, -0.12], [-0.5, 0, 0], [0.85, 1.0, 1.7])
-  add(head, new THREE.SphereGeometry(0.12, 24, 16), [0, 0.0, 0.1], [0.2, 0, 0], [0.9, 1.2, 1.0])
-  const body = mergeGeometries(parts)!
-  const skull = mergeGeometries(head)!
-  for (const g of [...parts, ...head]) g.dispose()
-  return { body, skull }
-}
-
-const creatureU = { uFade: { value: 1 }, uT: { value: 0 } }
-function makeSkin() {
-  const m = new THREE.MeshStandardMaterial({ color: 0x141a17, roughness: 0.32, metalness: 0.08 })
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uFade = creatureU.uFade
-    sh.uniforms.uT = creatureU.uT
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCP = position;')
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCP; uniform float uFade; uniform float uT;\n' + NOISE_GLSL)
-      // Dissolving: gone in a drift of noise, its edges burning in the alien light.
-      .replace(
-        '#include <clipping_planes_fragment>',
-        '#include <clipping_planes_fragment>\nfloat dn = vnoise3(vCP * 9.0 + vec3(0.0, uT * 0.4, 0.0));\nif (dn > uFade) discard;',
-      )
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-// A wet rim of light where the skin turns away, faintly the alien colour; the dissolving edge burning.
-float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 3.0);
-totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed(2)}, ${ALIEN_GLOW.b.toFixed(2)}) * (rim * 0.08 + smoothstep(uFade - 0.06, uFade, dn) * step(uFade, 0.99) * 1.4);`,
-      )
-  }
-  m.customProgramCacheKey = () => 'creature-skin'
-  return m
-}
-
-/** An eye: an almond of light with a slit pupil; `uOpen` lids it, `uK` its brightness. */
-function makeEyeMaterial() {
-  return new THREE.ShaderMaterial({
-    uniforms: { uOpen: { value: 1 }, uK: { value: 0 }, uCol: { value: ALIEN_GLOW.clone() }, uT: { value: 0 } },
-    vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: /* glsl */ `uniform float uOpen; uniform float uK; uniform vec3 uCol; uniform float uT; varying vec2 vUv;
-void main() {
-  vec2 p = vUv;
-  float lid = max(uOpen, 0.02) * 0.42;
-  float inside = smoothstep(0.03, -0.03, abs(p.y) - lid * (1.0 - p.x * p.x));
-  float iris = inside * (0.55 + 0.45 * (1.0 - length(p * vec2(1.0, 2.2))));
-  float slit = smoothstep(0.08 + 0.03 * sin(uT * 1.7), 0.03, abs(p.x)) * inside;
-  float halo = exp(-dot(p * vec2(0.8, 2.0), p * vec2(0.8, 2.0)) * 2.5) * 0.3 * max(uOpen, 0.15);
-  gl_FragColor = vec4(uCol * (iris * (1.0 - slit * 0.95) + halo) * uK, 1.0);
-}`,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
-  })
+  const evidence = { chamber: place(5, 0), end: place(LAST, 0), endDepth: fEnd.q.w * 0.42, probe: place(5.45, 3.1) }
+  return { tubeG, shellG, lidG, rubble, mouth: fM, evidence }
 }
 
 /** Dust motes hanging in the passage's air, seen only where the headlamp falls. */
@@ -482,17 +415,46 @@ void main() {
   return p
 }
 
+const caveT = { value: 0 }
+/** Glyphs in rows of cells along the walls: strokes (bars, crossbars, rings, slashes) chosen per cell, with gaps between words. */
+const GLYPH_GLSL = /* glsl */ `
+float glyphAt(vec3 g) {
+  if (g.z < 0.01) return 0.0;
+  // Small, as cut by a hand: 11 cm cells, two rows to a line, lines 0.3 m apart.
+  vec2 q = vec2(g.x / 0.11, (g.y - 1.2) / 0.15);
+  vec2 c = floor(q), f = fract(q);
+  if (mod(c.y, 3.0) > 1.5 || g.y < 1.2 || g.y > 2.1) return 0.0;
+  float w = 0.09;
+  float st = step(abs(f.x - 0.5), w) * step(0.12, f.y) * step(f.y, 0.88) * step(0.45, hash12(c + 1.3));
+  st = max(st, step(abs(f.y - (0.25 + 0.5 * hash12(c + 2.1))), w) * step(0.18, f.x) * step(f.x, 0.82) * step(0.35, hash12(c + 3.7)));
+  st = max(st, step(abs(length(f - 0.5) - 0.26), w * 0.8) * step(0.72, hash12(c + 5.9)));
+  st = max(st, step(abs(f.x - f.y), w * 1.3) * step(0.18, f.x) * step(f.x, 0.82) * step(0.8, hash12(c + 7.1)));
+  st = max(st, step(length(f - vec2(0.5, 0.8)), 0.09) * step(0.85, hash12(c + 8.3)));
+  st *= step(0.22, hash12(vec2(floor(q.x / 6.0), c.y) + 9.0));
+  return st * g.z;
+}`
+
 export function Cave({ pose }: { pose: React.RefObject<RoverPose> }) {
   const built = useMemo(buildCave, [])
-  const creature = useMemo(buildCreature, [])
+  const watcher = useMemo(createWatcher, [])
+  const earthMap = useLoader(THREE.TextureLoader, '/textures/sky/earth-day-2k.jpg')
+  const evidence = useMemo(() => {
+    const e = built.evidence
+    return buildEvidence(e.chamber, e.end, e.endDepth, e.probe, earthMap)
+  }, [built, earthMap])
+  useEffect(() => () => evidence.dispose(), [evidence])
   const rock = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ color: 0x5a5852, roughness: 0.95, metalness: 0, side: THREE.DoubleSide })
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vRockP;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRockP = (modelMatrix * vec4(position, 1.0)).xyz;')
+        .replace('#include <common>', '#include <common>\nattribute vec3 aGlyph; varying vec3 vRockP; varying vec3 vGlyph;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRockP = (modelMatrix * vec4(position, 1.0)).xyz; vGlyph = aGlyph;')
+      sh.uniforms.uCaveT = caveT
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vRockP;\n' + NOISE_GLSL + PERTURB_GLSL)
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec3 vRockP; varying vec3 vGlyph; uniform float uCaveT;\n' + NOISE_GLSL + PERTURB_GLSL + GLYPH_GLSL,
+        )
         // Rock: knobbly at a hand's breadth, gritty finer, as a bump; banded faintly (old flows); the dents dark.
         .replace(
           '#include <normal_fragment_maps>',
@@ -504,10 +466,18 @@ normal = perturbNormalH(-vViewPosition, normal, vec2(dFdx(rh), dFdy(rh)), faceDi
           '#include <color_fragment>',
           `#include <color_fragment>
 float band = 0.5 + 0.5 * sin(dot(vRockP, vec3(0.31, 2.1, 0.27)) + vnoise3(vRockP * 0.7) * 4.0);
-diffuseColor.rgb *= (0.55 + 0.6 * vnoise3(vRockP * 2.3)) * (0.85 + 0.2 * band);`,
+diffuseColor.rgb *= (0.55 + 0.6 * vnoise3(vRockP * 2.3)) * (0.85 + 0.2 * band);
+float gl = glyphAt(vGlyph);
+diffuseColor.rgb *= 1.0 - 0.7 * gl; // (cut into the rock: dark)`,
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+// The glyphs glow faintly, a slow pulse running along the lines as if something were read out.
+totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed(2)}, ${ALIEN_GLOW.b.toFixed(2)}) * gl * (0.035 + 0.16 * pow(0.5 + 0.5 * sin(vGlyph.x * 0.5 - uCaveT * 1.1), 8.0));`,
         )
     }
-    m.customProgramCacheKey = () => 'cave-rock-2'
+    m.customProgramCacheKey = () => 'cave-rock-3'
     return m
   }, [])
   const lidMat = useMemo(() => {
@@ -518,9 +488,6 @@ diffuseColor.rgb *= (0.55 + 0.6 * vnoise3(vRockP * 2.3)) * (0.85 + 0.2 * band);`
     m.polygonOffsetUnits = 4
     return m
   }, [])
-  const skin = useMemo(makeSkin, [])
-  const eyeMats = useMemo(() => [makeEyeMaterial(), makeEyeMaterial()], [])
-  const eyeGeo = useMemo(() => new THREE.PlaneGeometry(1, 1), [])
   const motes = useMemo(makeMotes, [])
   const colliders = useMemo(() => {
     const tri = (g: THREE.BufferGeometry) => {
@@ -534,10 +501,11 @@ diffuseColor.rgb *= (0.55 + 0.6 * vnoise3(vRockP * 2.3)) * (0.85 + 0.2 * band);`
   }, [built])
   useEffect(
     () => () => {
-      for (const g of [built.tubeG, built.shellG, built.lidG, built.rubble, creature.body, creature.skull, eyeGeo, motes.geometry]) g.dispose()
-      for (const m of [rock, lidMat, skin, ...eyeMats, motes.material as THREE.Material]) m.dispose()
+      for (const g of [built.tubeG, built.shellG, built.lidG, built.rubble, motes.geometry]) g.dispose()
+      for (const m of [rock, lidMat, motes.material as THREE.Material]) m.dispose()
+      watcher.dispose()
     },
-    [built, creature, rock, lidMat, skin, eyeMats, eyeGeo, motes],
+    [built, watcher, rock, lidMat, motes],
   )
 
   // Where the creature stands (on the chamber floor, facing back down the passage), and where you wake.
@@ -561,8 +529,6 @@ diffuseColor.rgb *= (0.55 + 0.6 * vnoise3(vRockP * 2.3)) * (0.85 + 0.2 * band);`
 
   const lamp = useRef<THREE.SpotLight>(null)
   const lampTarget = useMemo(() => new THREE.Object3D(), [])
-  const fig = useRef<THREE.Group>(null)
-  const headRef = useRef<THREE.Group>(null)
   const beam = useRef<THREE.Mesh>(null)
   const beamMat = useMemo(
     () =>
@@ -591,7 +557,8 @@ diffuseColor.rgb *= (0.55 + 0.6 * vnoise3(vRockP * 2.3)) * (0.85 + 0.2 * band);`
   useFrame(({ clock, camera }, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
     const t = clock.elapsedTime
-    creatureU.uT.value = t
+    caveT.value = t
+    evidence.update(t)
     const P = pose.current
     // How deep in the cave the rover is: on the passage, past the mouth, faded in over the first metres.
     let inside = 0,
@@ -631,9 +598,7 @@ diffuseColor.rgb *= (0.55 + 0.6 * vnoise3(vRockP * 2.3)) * (0.85 + 0.2 * band);`
     }
 
     // ── The encounter ──
-    const g = fig.current,
-      hd = headRef.current
-    if (!g || !hd) return
+    const g = watcher.root
     const s = story
     const dist = P.ready ? P.position.distanceTo(spot.p) : 99
     tmp.w
@@ -670,26 +635,18 @@ diffuseColor.rgb *= (0.55 + 0.6 * vnoise3(vRockP * 2.3)) * (0.85 + 0.2 * band);`
     }
     // The figure: breathing, its head turning to the light, then (in the trip) dissolving.
     const fade = s.phase === 'trip' ? Math.max(0, 1 - Math.max(0, s.t - 2.5) / 2.2) : present ? 1 : 0
-    creatureU.uFade.value = fade
+    watcher.u.uFade.value = fade
     g.visible = fade > 0.001
     g.position.copy(spot.p)
     g.quaternion.copy(spot.q)
-    g.scale.set(1.15, 1.15 * (1 + 0.008 * Math.sin(t * 1.3)), 1.15)
-    tmp.v.copy(camera.position).sub(g.position).applyQuaternion(tmp.q.copy(spot.q).invert())
-    const yawTo = Math.atan2(tmp.v.x, tmp.v.z)
-    const watch = s.phase === 'encounter' || s.phase === 'trip' ? 1 : 0.35
-    hd.rotation.y += (THREE.MathUtils.clamp(yawTo, -1, 1) * watch - hd.rotation.y) * (1 - Math.exp(-dt * 1.6))
-    hd.rotation.z = (s.phase === 'encounter' ? 0.22 : 0.08) * Math.sin(t * 0.4)
+    // Its motion (world/creature.ts): the slow breath, the head's sudden turns toward the light, the fingers.
+    if (g.visible) watcher.update(t, dt, camera.position, s.phase === 'encounter' || s.phase === 'trip' ? 1 : lit)
     // Eyes: seen in the dark from far down the passage (dim), flaring in the encounter; blinking.
     enc.current.blink -= dt
     if (enc.current.blink < -0.15) enc.current.blink = 2.5 + Math.random() * 3
     const open = enc.current.blink < 0 ? Math.abs(Math.cos((enc.current.blink / 0.15) * Math.PI)) : 1
     const eyeK = (along > MOUTH + 1.2 && present ? 1.2 : 0) * (s.phase === 'encounter' ? 2.2 : 1) * fade
-    for (const m of eyeMats) {
-      m.uniforms.uOpen.value = open
-      m.uniforms.uK.value = eyeK
-      m.uniforms.uT.value = t
-    }
+    watcher.u.uEye.value = eyeK * open
     // The eye is drawn to it while it is there.
     if (s.phase === 'encounter') {
       s.look.at.copy(spot.p).addScaledVector(spot.up, 2.2)
@@ -709,23 +666,8 @@ diffuseColor.rgb *= (0.55 + 0.6 * vnoise3(vRockP * 2.3)) * (0.85 + 0.2 * band);`
         <TrimeshCollider args={colliders.shell} />
       </RigidBody>
       <primitive object={motes} />
-      <group ref={fig}>
-        <mesh geometry={creature.body} material={skin} castShadow />
-        <group ref={headRef} position={[0, 2.32, 0.04]}>
-          <mesh geometry={creature.skull} material={skin} castShadow />
-          {[-1, 1].map((sg) => (
-            <mesh
-              key={sg}
-              geometry={eyeGeo}
-              material={eyeMats[sg < 0 ? 0 : 1]}
-              position={[sg * 0.075, 0.03, 0.205]}
-              rotation={[0, sg * 0.25, sg * -0.35]}
-              scale={[0.11, 0.05, 1]}
-              renderOrder={20}
-            />
-          ))}
-        </group>
-      </group>
+      <primitive object={watcher.root} />
+      <primitive object={evidence.root} />
       <mesh ref={beam} geometry={beamGeo} material={beamMat} renderOrder={21} frustumCulled={false} scale={1e-6} />
       <primitive object={lampTarget} />
       <spotLight ref={lamp} target={lampTarget} color="#ffd39a" intensity={0} distance={42} angle={0.5} penumbra={0.55} decay={1.6} />

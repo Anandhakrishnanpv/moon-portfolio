@@ -1,3 +1,4 @@
+import { MoonEvents } from './world/MoonEvents'
 import { WorldAudio } from './world/WorldAudio'
 import { Cave } from './world/Cave'
 import { AlienShip } from './world/AlienShip'
@@ -102,6 +103,8 @@ export function Experience() {
       <CameraRig pose={player} />
       {/* The world's sound: ambience, the cave, the story (systems/audio/worldAudio.ts). */}
       <WorldAudio />
+      {/* The moon's hidden events: lights, a streak, a watcher, a whisper, a tremor (world/MoonEvents.tsx). */}
+      {!flag('nocave') && <MoonEvents pose={pose} />}
       <RevealDirector pose={pose} />
       <InteractionSystem pose={player} />
     </>

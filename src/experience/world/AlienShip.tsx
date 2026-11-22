@@ -164,7 +164,6 @@ void main() {
 }
 const veinT = { value: 0 }
 
-
 /** The footprints: three-toed and narrow, one stride apart, from the ramp to the cave and in. */
 function footprintPath(rampFoot: { e: number; s: number }) {
   // Round the ship, over the crater's east rim, down its wall, across the floor to the mouth, and in.
@@ -192,7 +191,6 @@ function footprintPath(rampFoot: { e: number; s: number }) {
   }
   return steps
 }
-
 
 export function AlienShip({ pose }: { pose: React.RefObject<RoverPose> }) {
   const geo = useMemo(buildShip, [])
@@ -572,7 +570,12 @@ void main() {
           {[0, 1, 2].map((i) => {
             const a = (i / 3) * Math.PI * 2 + Math.PI / 6
             return (
-              <group key={i} ref={(o) => void (legs.current[i] = o)} position={[Math.cos(a) * 4.6, -1.15, Math.sin(a) * 4.6]} rotation={[Math.sin(a) * 0.18, 0, -Math.cos(a) * 0.18]}>
+              <group
+                key={i}
+                ref={(o) => void (legs.current[i] = o)}
+                position={[Math.cos(a) * 4.6, -1.15, Math.sin(a) * 4.6]}
+                rotation={[Math.sin(a) * 0.18, 0, -Math.cos(a) * 0.18]}
+              >
                 <mesh geometry={legGeo} material={mats.dark} castShadow />
               </group>
             )

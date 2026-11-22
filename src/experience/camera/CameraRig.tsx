@@ -411,6 +411,8 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     }
     keepOut(camera.position)
     keepAbove(camera.position, 0.4)
+    // The ground shivering (world/MoonEvents.tsx): the lens shakes with it.
+    if (cinema.shake > 0) camera.position.add(v.b.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(cinema.shake * 2))
     cam.up.copy(f.up)
     // The aim: along the ground at once, its height eased (the rover's bounce doesn't nod the view).
     v.a.copy(v.aim).sub(s.target)

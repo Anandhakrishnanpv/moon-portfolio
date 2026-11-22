@@ -11,8 +11,9 @@ import { skyFrame } from '../world/skyFrame'
 
 // A light, standard kick-up (the user asked for less): a thin fan off each wheel, more when slipping.
 const RATE = 8 // grains per second per wheel, per m/s of speed (at the high preset)
-const PLUME_RATE = 4.5 // rooster-tail sprites per second per wheel, per m/s
-const CLOUD_RATE = 0.8 // dust-cloud puffs per second per wheel, per m/s
+const PLUME_RATE = 5.5 // rooster-tail sprites per second per wheel, per m/s
+// No billowing clouds: there's no air to hold dust up (owner, 2026-11-22: only the mothership has gas).
+const CLOUD_RATE = 0
 const deg = THREE.MathUtils.degToRad
 
 /**
@@ -23,9 +24,9 @@ const deg = THREE.MathUtils.degToRad
  *  - Braking: the soil is shoved forward, ahead of the wheel.
  *  - Turning: the wheels push soil out of the turn, a sideways spray.
  * How hard is measured by the share of the wheel's grip in use, so a slipping wheel throws the most.
- * Three layers: billowing clouds of dust that hang behind the rover and drift apart (dustCloud.ts — the
- * open-world-game look), the rooster-tail sheet of fine dust off the treads (dustPlume.ts, soft streaks)
- * and coarse grains and clods (dust.ts, specks).
+ * Two layers, both true to a vacuum — every particle flies a clean parabola and drops back, nothing hangs or
+ * billows: the rooster-tail sheet of fine dust off the treads (dustPlume.ts, soft streaks) and coarse
+ * grains and clods (dust.ts, specks). (The billowing cloud layer, dustCloud.ts, is off: CLOUD_RATE 0.)
  */
 export function WheelDust() {
   const quality = useSettings((s) => s.quality)
@@ -135,7 +136,6 @@ export function WheelDust() {
 
   return (
     <>
-      <primitive object={cloud.mesh} />
       <primitive object={plume.mesh} />
       <primitive object={dust.points} />
     </>

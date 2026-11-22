@@ -2,8 +2,8 @@
  * The rover's sounds, synthesised live (Web Audio) from what the physics is doing, so every sound follows
  * the drive exactly. The game's licence: there's no air on the Moon, but this is what you'd hear through
  * the rover's frame and your seat.
- *  - Motor: the electric drive's whine (two detuned oscillators and a gear harmonic) rising with wheel
- *    speed, louder under load; a higher layer under turbo.
+ *  - Motor: a soft electric hum (a sine, a quiet octave, a faint gear tone, low-passed) rising gently with
+ *    wheel speed, a little fuller under load; an airy high tone under turbo.
  *  - Ground: a rumble (filtered noise) with speed, rougher as the springs work.
  *  - Brakes: a squeal and a gritty scrape while braking at speed.
  *  - Big hits: a thump and a short spring creak when a spring is struck hard or the rover lands a jump.
@@ -13,7 +13,7 @@
 import { useMusic, whenSoundAllowed } from './music'
 import { roverInput, wheelContacts } from '../../experience/rover/telemetry'
 
-const MASTER = 0.55
+const MASTER = 0.45
 
 type Graph = {
   ctx: AudioContext
@@ -66,29 +66,30 @@ function build(): Graph | null {
     return o
   }
 
-  // Motor whine.
+  // Motor: a soft electric hum — a pure fundamental, a quiet octave and a faint gear tone, low-passed
+  // (2026-11-22: the old sawtooth whine grated; this sits under everything).
   const motorFilter = ctx.createBiquadFilter()
   motorFilter.type = 'lowpass'
-  motorFilter.frequency.value = 900
-  motorFilter.Q.value = 2
+  motorFilter.frequency.value = 400
+  motorFilter.Q.value = 0.5
   const motorGain = ctx.createGain()
   motorGain.gain.value = 0
   motorFilter.connect(motorGain).connect(master)
-  const a = osc('sawtooth', 80, 0.35, motorFilter)
-  const b = osc('triangle', 81.5, 0.5, motorFilter)
-  const gear = osc('sine', 240, 0.25, motorFilter)
-  // Turbo layer.
+  const a = osc('sine', 55, 0.6, motorFilter)
+  const b = osc('triangle', 110, 0.12, motorFilter)
+  const gear = osc('sine', 192, 0.05, motorFilter)
+  // Turbo: an airy high tone, barely there.
   const turboGain = ctx.createGain()
   turboGain.gain.value = 0
   turboGain.connect(master)
-  const turbo = osc('square', 400, 0.03, turboGain)
+  const turbo = osc('sine', 600, 0.012, turboGain)
 
   // Ground rumble: brown noise, band-passed.
   const noise = noiseBuffer(ctx, 2, false)
   const rumbleFilter = ctx.createBiquadFilter()
-  rumbleFilter.type = 'bandpass'
-  rumbleFilter.frequency.value = 160
-  rumbleFilter.Q.value = 0.7
+  rumbleFilter.type = 'lowpass'
+  rumbleFilter.frequency.value = 110
+  rumbleFilter.Q.value = 0.5
   const rumbleGain = ctx.createGain()
   rumbleGain.gain.value = 0
   loop(ctx, noiseBuffer(ctx, 3, true))
@@ -100,18 +101,18 @@ function build(): Graph | null {
   const sq = ctx.createGain()
   sq.gain.value = 0
   sq.connect(master)
-  const squeal = osc('sine', 2300, 0.5, sq)
+  const squeal = osc('sine', 1150, 0.08, sq)
   const vib = ctx.createOscillator()
   vib.frequency.value = 7
   const vibDepth = ctx.createGain()
-  vibDepth.gain.value = 40
+  vibDepth.gain.value = 12
   vib.connect(vibDepth).connect(squeal.frequency)
   vib.start()
   const scrape = ctx.createGain()
   scrape.gain.value = 0
   const hp = ctx.createBiquadFilter()
   hp.type = 'highpass'
-  hp.frequency.value = 1800
+  hp.frequency.value = 900
   loop(ctx, noise).connect(hp).connect(scrape).connect(master)
 
   return {
@@ -162,12 +163,12 @@ function creak(strength: number) {
   src.buffer = g.noise
   const f = ctx.createBiquadFilter()
   f.type = 'bandpass'
-  f.Q.value = 18
+  f.Q.value = 8
   f.frequency.setValueAtTime(900 + 500 * Math.random(), t)
   f.frequency.exponentialRampToValueAtTime(500, t + 0.18)
   const gg = ctx.createGain()
   gg.gain.setValueAtTime(0.0001, t)
-  gg.gain.exponentialRampToValueAtTime(0.9 * strength + 0.001, t + 0.02)
+  gg.gain.exponentialRampToValueAtTime(0.35 * strength + 0.001, t + 0.02)
   gg.gain.exponentialRampToValueAtTime(0.0001, t + 0.2)
   src.connect(f).connect(gg).connect(master)
   src.start(t, Math.random())
@@ -222,19 +223,19 @@ export function updateRoverAudio(dt: number) {
   const k = 0.06 // smoothing (s)
 
   // Motor: pitch with wheel speed, louder under load.
-  const f = 70 + v * 38
+  const f = 55 + v * 16
   g.motor.a.frequency.setTargetAtTime(f, t, k)
-  g.motor.b.frequency.setTargetAtTime(f * 1.02, t, k)
-  g.motor.gear.frequency.setTargetAtTime(f * 3.1, t, k)
-  g.motor.filter.frequency.setTargetAtTime(500 + v * 180 + load * 600, t, k)
-  g.motor.gain.gain.setTargetAtTime(Math.min(0.2, 0.015 + v * 0.012 + load * 0.08), t, k)
-  g.turbo.o.frequency.setTargetAtTime(380 + v * 60, t, k)
-  g.turbo.gain.gain.setTargetAtTime(roverInput.turbo && roverInput.throttle > 0 ? 0.5 : 0, t, 0.15)
+  g.motor.b.frequency.setTargetAtTime(f * 2.004, t, k)
+  g.motor.gear.frequency.setTargetAtTime(f * 3.5, t, k)
+  g.motor.filter.frequency.setTargetAtTime(300 + v * 60 + load * 220, t, k)
+  g.motor.gain.gain.setTargetAtTime(Math.min(0.09, 0.006 + v * 0.007 + load * 0.04), t, 0.12)
+  g.turbo.o.frequency.setTargetAtTime(560 + v * 25, t, k)
+  g.turbo.gain.gain.setTargetAtTime(roverInput.turbo && roverInput.throttle > 0 ? 0.35 : 0, t, 0.3)
 
   // Ground rumble: speed and roughness; silent in the air.
   const rough = Math.min(1, work / 6)
-  g.rumble.gain.gain.setTargetAtTime(on ? Math.min(0.5, v * 0.05 + rough * 0.25) : 0, t, 0.08)
-  g.rumble.filter.frequency.setTargetAtTime(110 + v * 25 + rough * 200, t, k)
+  g.rumble.gain.gain.setTargetAtTime(on ? Math.min(0.3, v * 0.035 + rough * 0.15) : 0, t, 0.15)
+  g.rumble.filter.frequency.setTargetAtTime(90 + v * 14 + rough * 80, t, 0.15)
 
   // Brakes: braking (or throttle against the motion) at speed.
   const braking = (roverInput.brake || roverInput.throttle * Math.sign(wheelContacts[0].speed) < 0) && v > 0.6 && on > 0
@@ -250,9 +251,9 @@ export function updateRoverAudio(dt: number) {
   lastOn = on
 
   // Loose parts: clicks and rattles, more often over rough ground and at speed.
-  rattleOwed += dt * (rough * 14 + (v > 0.5 ? v * 0.4 : 0))
+  rattleOwed += dt * (rough * 3 + (v > 0.5 ? v * 0.08 : 0))
   while (rattleOwed >= 1) {
     rattleOwed -= 1 + Math.random() * 0.5
-    burst(0.02 + rough * 0.06 * Math.random(), 2200 + Math.random() * 3000, 0.02 + Math.random() * 0.04)
+    burst(0.008 + rough * 0.02 * Math.random(), 1200 + Math.random() * 1400, 0.02 + Math.random() * 0.03)
   }
 }
