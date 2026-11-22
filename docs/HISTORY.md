@@ -692,6 +692,24 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   their first frame and could shove it round, so the drive off the start went into the lander (now created
   where they are); the ship's own body is given its world place directly.
 
+## 2026-11-22 — The starship comes alive
+
+- **Animated assemblies.** The comms dish, both radiator wings, the three main engine bells and a radar on the aft dome are now separate parts, each built about its own pivot.
+  - The dish tracks Earth like a servo: it is spring-damped and rate-limited, with a slow conical scan, and every 40 s it sweeps the sky.
+  - The wings trim slowly toward the Sun.
+  - Every 30 s each engine bell runs a gimbal check in turn, and the throats glow as they cool.
+  - The radar turns at 6 rpm.
+- **Life on board.** Cabin portholes light and go dark as the crew moves about, with an occasional flicker; the bridge stays lit.
+  - The ramp's edge lights run a chase toward the ground.
+  - The mast carries a red beacon, alongside the nav lights and strobes.
+- **Venting.** The tanks' boil-off stacks breathe out soft plumes, and now and then an RCS quad fires a short test burst. In vacuum the gas leaves fast and is gone within a second or two.
+- **Detail.** The model now has 280×128 fuselage sections and 120×72 spine sections, with denser primitives throughout.
+  - The roof carries ~520 seated greebles: valves, vents, hatches and blisters.
+  - Conduits with clamps run along both flanks, and gimbal actuators sit on the thrust plate.
+  - The ramp has rails, and the leg pads have ribs.
+  - The scene is about 1.6–1.9 M triangles in view, at ~100 FPS on the GTX 1650.
+- QA: `scripts/qa/shipmotion.js` shoots the spine at intervals to show the motion.
+
 ## Open
 
 
