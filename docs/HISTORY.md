@@ -680,6 +680,18 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   several hundred details, a lit cargo ramp and work light, nav lights and strobes; panelled, weathered
   hull shader; colliders; kept out of by the NPC rovers and the astronaut (QA `scripts/qa/ship.js`).
 
+- **The starship rebuilt as a solid** (2026-11-22): the first KESTREL HEAVY was stacked boxes and extrusions
+  with floating panels, a pasted-on nose cap, a protruding tile slab and gaps (owner's screenshot). Now
+  (`world/Starship.tsx`) the fuselage is one closed loft of superellipse sections (flat belly, raised command
+  deck, the nose closing to a wedge, flat-capped tail), the spine a second closed loft sunk into the roof,
+  the tanks capsules sunk into the flanks; every attached part is seated in its surface using the same
+  section functions (legs' hips buried in the tanks and hull, ramp from inside the hold, engine throats
+  through the tail plate, details half-buried). Livery, bridge windows, portholes, the lit hold, panel seams
+  and the belly's heat-shield tiles are painted by the hull's shader in ship coordinates. Fixed on the way:
+  the twin rovers' kinematic bodies were created at the world origin — where the player's rover spawns — for
+  their first frame and could shove it round, so the drive off the start went into the lander (now created
+  where they are); the ship's own body is given its world place directly.
+
 ## Open
 
 

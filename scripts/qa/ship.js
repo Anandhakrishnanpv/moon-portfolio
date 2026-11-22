@@ -23,6 +23,9 @@ for (const [n, eye, tgt] of [
   ['engines', at(18, 7, -55), at(0, 8, -25)],
   ['ramp', at(24, 2.2, 8), at(8, 4, 2)],
   ['nose', at(-10, 3, 44), at(0, 9, 22)],
+  ['port', at(-40, 7, 6), at(0, 7, 0)],
+  ['low', at(16, -1.5, 30), at(4, 4, 14)],
+  ['top', at(18, 28, -4), at(0, 10, -4)],
 ]) {
   C.set(eye, tgt)
   await sleep(1200)

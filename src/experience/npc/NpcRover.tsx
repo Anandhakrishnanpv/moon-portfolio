@@ -399,7 +399,9 @@ function RoverRig({ who, geo }: { who: Who; geo: ReturnType<typeof buildGeometry
         <sphereGeometry args={[0.08, 12, 8]} />
         <meshBasicMaterial color={new THREE.Color(6, 0.5, 0.25)} transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </mesh>
-      <RigidBody ref={body} type="kinematicPosition" colliders={false}>
+      {/* (created where the rover is: left at the world's origin for its first frame it sat on the player's
+          rover — it spawns there — and shoved it round, so the drive off the start went into the lander) */}
+      <RigidBody ref={body} type="kinematicPosition" colliders={false} position={n.pos.clone().addScaledVector(n.up, 0.75).toArray()}>
         <CuboidCollider args={[1.3, 0.65, 1.45]} />
       </RigidBody>
     </>
