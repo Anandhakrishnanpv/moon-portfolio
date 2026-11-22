@@ -3,10 +3,10 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { ANTENNA, CAMERA_HEAD, CONCENTRIC, FINISH, MIRRORED_HUB, HANDS, ROVER_LENGTH_M, SUSPENSION, WHEELS, type Finish } from './roverParts'
+import { ANTENNA, CAMERA_HEAD, CONCENTRIC, CONSOLE, FINISH, MIRRORED_HUB, HANDS, ROVER_LENGTH_M, SUSPENSION, WHEELS, type Finish } from './roverParts'
 import { createRoverMaterials } from './roverMaterials'
 import { GPU } from '../../app/gpu'
-import { useOnFoot } from '../../systems/player/onFoot'
+import { SeatedAstronaut } from './SeatedAstronaut'
 
 // Full detail (226k triangles) on a dedicated GPU; a lighter build (126k, 1 cm error — the same at the
 // game camera's distance) on integrated graphics, where the rover was the second-largest cost.
@@ -35,6 +35,10 @@ export interface RoverRig {
   mast: { pan: THREE.Group; tilt: THREE.Group; head: THREE.Vector3 }
   /** The astronaut's wrists. */
   hands: { left: THREE.Group; right: THREE.Group }
+  /** The hand controller (a yoke): its pivot at the bar's middle, its half-length across (model units). */
+  yoke: { pivot: THREE.Group; half: number; thick: number }
+  /** The seated crew as modelled (model space): all of it, and the helmet — where the rigged driver sits. */
+  crew: { box: THREE.Box3; helmet: THREE.Box3 }
 }
 
 /**
@@ -66,10 +70,8 @@ export function Rover({ onRig }: { onRig?: (rig: RoverRig) => void }) {
         if (m.isMesh && crewFinish(Number(m.name.replace(/\D+/g, '')))) m.visible = !away && GPU.dedicated
       })
     }
-    apply(useOnFoot.getState().onFoot)
-    return useOnFoot.subscribe((s, prev) => {
-      if (s.onFoot !== prev.onFoot) apply(s.onFoot)
-    })
+    // (always away now: the rigged driver sits in its place — SeatedAstronaut.tsx — and gets out as the walker)
+    apply(true)
   }, [model, caster, materials])
 
   useLayoutEffect(() => {
@@ -223,11 +225,21 @@ export function Rover({ onRig }: { onRig?: (rig: RoverRig) => void }) {
     const right = pivotAt('hand-right', model, new THREE.Vector3(rb.min.x, (rb.min.y + rb.max.y) / 2, (rb.min.z + rb.max.z) / 2), HANDS.right)
     for (const h of [left, right]) h.rotation.order = 'YXZ'
 
+    // The hand controller: a bar across in front of the seat, gripped at both ends; it rolls as the driver
+    // steers and tips as they push (rig/RigAnimator.ts). And where the modelled crew sits, for the rigged
+    // driver who takes its place (SeatedAstronaut.tsx).
+    const barBox = boxOf([CONSOLE])
+    const yokePivot = pivotAt('yoke', model, barBox.getCenter(new THREE.Vector3()), [CONSOLE])
+    yokePivot.rotation.order = 'XZY'
+    const crewIds = [...parts.keys()].filter((n) => ['suit', 'helmet', 'glove'].includes(FINISH[n] ?? ''))
+    const crew = { box: boxOf(crewIds), helmet: boxOf(crewIds.filter((n) => FINISH[n] === 'helmet')) }
+    const yoke = { pivot: yokePivot, half: (barBox.max.z - barBox.min.z) / 2, thick: barBox.max.y - barBox.min.y }
+
     // Everything that doesn't move (still a direct child of the model) is merged: one mesh per finish for
     // the visible rover, one for its shadow copy — ~190 draw calls down to ~60.
     mergeStatic(model)
     mergeStatic(caster)
-    const rig: RoverRig = { wheels, arms, dish: { yaw: yawPivot, tilt: tiltPivot, boresight }, mast: { pan, tilt, head }, hands: { left, right } }
+    const rig: RoverRig = { wheels, arms, dish: { yaw: yawPivot, tilt: tiltPivot, boresight }, mast: { pan, tilt, head }, hands: { left, right }, yoke, crew }
     model.userData.rig = rig
     onRig?.(rig)
   }, [model, caster, materials, onRig])
@@ -237,6 +249,7 @@ export function Rover({ onRig }: { onRig?: (rig: RoverRig) => void }) {
       <primitive object={model} />
       <primitive object={caster} />
       <RoverLights />
+      <SeatedAstronaut model={model} />
     </group>
   )
 }
