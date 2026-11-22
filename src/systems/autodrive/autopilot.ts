@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { ORBIT_RADIUS, ringAngle, ringPoint } from '../../content/orbit'
 import type { DriveInput } from '../../experience/rover/vehicle'
 import { scatter } from '../../experience/terrain/rockScatter'
+import { SHIP_KEEP_OUT } from '../../experience/world/shipPlace'
 import { frameAt, groundPoint, headingAt, headingDir, newFrame, PLANET_R, type Frame } from '../../experience/world/planet'
 
 /**
@@ -113,6 +114,7 @@ function plan(p: THREE.Vector3, f: Frame, dir: number) {
   const rocks = scatter(p, [], 0.35)
     .flat()
     .filter((r) => r.d >= 0.35 && Math.hypot(r.x - p.x, r.y - p.y, r.z - p.z) < 24)
+  const ships = SHIP_KEEP_OUT.filter((k) => k.c.distanceTo(p) < k.r + 30)
   let best = 0,
     bestCost = Infinity
   let rough = false
@@ -121,6 +123,7 @@ function plan(p: THREE.Vector3, f: Frame, dir: number) {
     headingDir(f, dir + off, dirV)
     side.crossVectors(dirV, f.up) // (the rover's right)
     let cost = Math.abs(off) * 1.2
+    const k0 = k === 0
     let h0 = rise(p, f, p)
     for (let d = 3; d <= 21; d += 3) {
       q.copy(p).addScaledVector(dirV, d)
@@ -133,6 +136,17 @@ function plan(p: THREE.Vector3, f: Frame, dir: number) {
       const tilt = Math.abs(hl - hr) / 3
       cost += Math.max(0, tilt - 0.25) * 60 * (d <= 9 ? 2 : 1)
       h0 = h
+    }
+    // The starship and its legs: never through them (world/shipPlace.ts).
+    for (const k of ships) {
+      for (let d = 2; d <= 22; d += 2) {
+        q.copy(p).addScaledVector(dirV, d)
+        if (q.distanceTo(k.c) < k.r + 1.8) {
+          cost += 60 * (1.5 - d / 40)
+          if (k0 && d < 12) rough = true
+          break
+        }
+      }
     }
     for (const r of rocks) {
       q.set(r.x - p.x, r.y - p.y, r.z - p.z)

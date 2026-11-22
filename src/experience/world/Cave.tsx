@@ -374,7 +374,9 @@ function buildCave() {
       .add(CENTRE)
     return { p, up: d, along: f.along, side: f.side }
   }
-  const evidence = { chamber: place(5, 0), end: place(LAST, 0), endDepth: fEnd.q.w * 0.42, probe: place(5.45, 3.1) }
+  // (the hologram to one side of the chamber: in its middle it stood between the passage and what waits at
+  // the end, and its glow hid it)
+  const evidence = { chamber: place(5.05, -3.4), end: place(LAST, 0), endDepth: fEnd.q.w * 0.42, probe: place(5.45, 3.1) }
   return { tubeG, shellG, lidG, rubble, mouth: fM, evidence }
 }
 

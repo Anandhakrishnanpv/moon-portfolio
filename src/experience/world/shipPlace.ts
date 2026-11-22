@@ -23,5 +23,9 @@ export const SHIP_FWD = new THREE.Vector3().crossVectors(SHIP_UP, away).normaliz
 export const SHIP_RIGHT = new THREE.Vector3().crossVectors(SHIP_UP, SHIP_FWD).normalize()
 export const SHIP_QUAT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(SHIP_RIGHT, SHIP_UP, SHIP_FWD))
 
-/** Circles (on the ground) covering the hull: for walkers and the NPC rovers to keep out of. */
-export const SHIP_KEEP_OUT = [-24, -8, 8, 24].map((z) => ({ c: SHIP_AT.clone().addScaledVector(SHIP_FWD, z), r: 11 }))
+/**
+ * Circles (on the ground) covering the ship and its legs: for the NPC rovers and the autopilot to keep out
+ * of. (11 m until 2026-11-22: the feet stand 11.6 m out from the keel and their pads reach ~13 m — the
+ * autodrive ran into a leg and stalled there.)
+ */
+export const SHIP_KEEP_OUT = [-24, -8, 8, 24].map((z) => ({ c: SHIP_AT.clone().addScaledVector(SHIP_FWD, z), r: 14.5 }))

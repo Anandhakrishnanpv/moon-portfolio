@@ -810,6 +810,17 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   - The rattles are a quarter as frequent and much quieter, the turbo is an airy hint, and the brakes are softer.
 - QA: `scripts/qa/chamber.js` (the evidence, then the creature) and `scripts/qa/events.js` (the watcher, lights, streak).
 
+## 2026-11-22 — Tester's audit, and its fixes
+
+- **Fixes** (`docs/AUDIT-2026-11-22.md` lists everything checked):
+  - The starship's keep-out now covers its legs, and the autopilot plans round it. Autodrive and the play-test's runs no longer stall under the ship.
+  - No more 660 ms freeze on getting out: the walker is precompiled.
+  - The route guide is hidden in the cave.
+  - The cave's hologram Earth stands aside, so the creature is seen.
+  - The cave camera sits higher.
+  - `audit.js` and `playtest.js` read the current HUD.
+- **Play-test after:** nothing stuck, no long frames, 82–102 FPS in every phase.
+
 ## Open
 
 

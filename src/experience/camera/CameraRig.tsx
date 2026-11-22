@@ -331,8 +331,8 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       const behind = p.speed < -0.2 ? p.heading + Math.PI : p.heading
       yaw += Math.atan2(Math.sin(behind - yaw), Math.cos(behind - yaw)) * k
       s.yaw += Math.atan2(Math.sin(behind - s.yaw), Math.cos(behind - s.yaw)) * (1 - Math.exp(-dt * 3)) * k
-      pitch += (0.24 - pitch) * k
-      dist += (Math.min(dist, 5.6) - dist) * k
+      pitch += (0.28 - pitch) * k // (over the dish: at 0.24 it filled the middle of the view)
+      dist += (Math.min(dist, 6) - dist) * k
     }
     headingDir(f, yaw, v.dir) // the way the camera looks, along the ground
     v.want

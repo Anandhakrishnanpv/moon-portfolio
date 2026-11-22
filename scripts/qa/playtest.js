@@ -19,7 +19,7 @@ const tap = async (c) => {
 await tap('Space')
 await sleep(6000)
 
-const speed = () => parseFloat(document.querySelector('.speedo')?.textContent ?? '0') || 0
+const speed = () => parseFloat(document.querySelector('.speedo__value b')?.textContent ?? '0') || 0
 let frames = [],
   last = performance.now(),
   phase = 'idle',
@@ -42,7 +42,12 @@ const long = []
 new PerformanceObserver((l) => {
   for (const e of l.getEntries())
     if (e.duration > 150)
-      long.push({ phase, ms: Math.round(e.duration), render: Math.round(e.renderStart ? e.startTime + e.duration - e.renderStart : 0), scripts: e.scripts.map((x) => `${Math.round(x.duration)} ${x.invoker} ${x.sourceFunctionName}@${x.sourceCharPosition}`) })
+      long.push({
+        phase,
+        ms: Math.round(e.duration),
+        render: Math.round(e.renderStart ? e.startTime + e.duration - e.renderStart : 0),
+        scripts: e.scripts.map((x) => `${Math.round(x.duration)} ${x.invoker} ${x.sourceFunctionName}@${x.sourceCharPosition}`),
+      })
 }).observe({ type: 'long-animation-frame', buffered: false })
 const results = {}
 const run = async (name, fn, shotAt) => {

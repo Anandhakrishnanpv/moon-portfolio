@@ -46,7 +46,6 @@ const LANDERS = STATIONS.flatMap((s, i) =>
 )
 
 export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; rover: React.RefObject<RoverPose> }) {
-  const onFoot = useOnFoot((s) => s.onFoot)
   const root = useRef<THREE.Group>(null)
   const body = useRef<THREE.Group>(null)
   // The astronaut (the owner's spacesuit model, rigged: astroModel.ts).
@@ -100,8 +99,14 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
     const g = root.current
     const p = pose.current
     if (!g) return
-    g.visible = useOnFoot.getState().onFoot
-    if (!g.visible) return
+    // Away (driving): shrunk to nothing rather than hidden, so its skinned shaders compile with the world
+    // and stepping out doesn't freeze the game while they do (a 660 ms frame, play-test 2026-11-22).
+    const out = useOnFoot.getState().onFoot
+    g.scale.setScalar(out ? 1 : 1e-6)
+    if (!out) {
+      g.position.copy(p.position)
+      return
+    }
     const s = st.current
     // The way the camera looks, along the ground here (the view's bearing: ° from north through east).
     const f = p.frame
@@ -137,7 +142,7 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
     }
     for (const c of STATION_POS) push(c.x, c.y, c.z, 1.15)
     for (const l of LANDERS) push(l.c.x, l.c.y, l.c.z, l.r)
-    for (const k of SHIP_KEEP_OUT) push(k.c.x, k.c.y, k.c.z, k.r * 0.8) // (the starship)
+    for (const k of SHIP_KEEP_OUT) push(k.c.x, k.c.y, k.c.z, 8.8) // (the starship's hull: walking between its legs is allowed)
     const rv = rover.current.position
     push(rv.x, rv.y, rv.z, 1.9)
     for (const r of s.rocks) push(r.x, r.y, r.z, r.d * 0.5 + 0.28)
@@ -167,7 +172,7 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
   })
 
   return (
-    <group ref={root} visible={onFoot}>
+    <group ref={root}>
       <group ref={body}>
         <primitive object={fig.group} />
       </group>

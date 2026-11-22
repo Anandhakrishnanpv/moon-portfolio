@@ -1,3 +1,4 @@
+import { cinema } from '../world/cinema'
 import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -121,7 +122,8 @@ void main() {
     }
     if (p.ready) updateGuide(p.position, t, Math.min(dt, 0.1))
     // The destination marker's place on screen (components/WaypointMarker.tsx): above the target.
-    const on = p.ready && !!t && useReveal.getState().stage === 'done' && !useCinematic.getState().on
+    // (not in the hidden cave: the line would run through its rock in the dark, and there's nowhere to go but out)
+    const on = p.ready && !!t && useReveal.getState().stage === 'done' && !useCinematic.getState().on && cinema.cave < 0.05
     marker.visible = on && p.position.distanceTo(t!.pos) > 12
     if (marker.visible && t) {
       v.q.copy(t.pos).sub(CENTRE).normalize()
@@ -139,7 +141,14 @@ void main() {
     mat.uniforms.uTime.value = clock.elapsedTime
     const r = guide.route
     const show =
-      p.ready && r && t && guide.goal === t.key && useReveal.getState().stage === 'done' && !useCinematic.getState().on && p.position.distanceTo(t.pos) > 7
+      p.ready &&
+      r &&
+      t &&
+      guide.goal === t.key &&
+      useReveal.getState().stage === 'done' &&
+      !useCinematic.getState().on &&
+      cinema.cave < 0.05 &&
+      p.position.distanceTo(t.pos) > 7
     if (!show) {
       mesh.visible = false
       return
