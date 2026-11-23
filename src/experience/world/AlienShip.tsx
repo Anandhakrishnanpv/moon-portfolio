@@ -239,8 +239,8 @@ export function AlienShip({ pose }: { pose: React.RefObject<RoverPose> }) {
     g.rotateX(-Math.PI / 2)
     const m = new THREE.ShaderMaterial({
       uniforms: { uCol: { value: ALIEN_GLOW.clone() } },
-      vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-      fragmentShader: /* glsl */ `uniform vec3 uCol; varying vec2 vUv;
+      vertexShader: /* glsl */ `varying vec2 vUv; varying float vDist; void main() { vUv = uv; vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: /* glsl */ `uniform vec3 uCol; varying vec2 vUv; varying float vDist;
 // Three long toes and a narrow heel; pressed dark into the dust, a faint glow in the deepest of it.
 float blob(vec2 p, vec2 c, vec2 r) { vec2 d = (p - c) / r; return 1.0 - smoothstep(0.6, 1.0, dot(d, d)); }
 void main() {
@@ -250,7 +250,10 @@ void main() {
   float t1 = blob(p, vec2(-0.42, 0.62), vec2(0.13, 0.34)), t2 = blob(p, vec2(0.0, 0.72), vec2(0.13, 0.36)), t3 = blob(p, vec2(0.42, 0.62), vec2(0.13, 0.34));
   float f = max(max(heel, sole), max(t1, max(t2, t3)));
   if (f < 0.02) discard;
-  gl_FragColor = vec4(uCol * f * f * 0.22, f * 0.8);
+  // (seen close: footprints; from afar they'd read as a long bright dashed line drawn on the moon)
+  float near = 1.0 - smoothstep(18.0, 32.0, vDist);
+  if (near <= 0.0) discard;
+  gl_FragColor = vec4(uCol * f * f * 0.12 * near, f * 0.75 * near);
 }`,
       transparent: true,
       depthWrite: false,

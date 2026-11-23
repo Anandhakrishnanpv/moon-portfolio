@@ -895,6 +895,15 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
 - **Data and styling:** the rover's position is published for it (`view.roverPos` and `view.roverFwd`), and the radar draws its own bezel (`hud.css`). QA: `scripts/qa/radar.js`.
 - **The colorist:** a project agent, `.claude/agents/moon-colorist.md` (a senior colorist with 20 years' experience), which graded the game (the entry above).
 
+## 2026-11-23: the base redesigned as one working outpost; cave and line fixes
+
+- **The station sites rebuilt** (`Sites.tsx`, brief in `docs/LUNAR-BASE.md`) as a real lunar base after NASA's published architecture: crew habitat, fission power station with VSAT solar tower, comms hub, ice drill, ISRU oxygen plant, science station and radio observatory. Each has its job, real textures (MLI foil, solar cells, radiators, regolith sandbags, stencilled labels), an animation and its own site sound (`worldAudio.ts`: hum, life support, servos, drill, grinder, pumps, heard within 35 m).
+- **The networks are visible** (`baseNet.ts`, `BaseNetwork.tsx`): power cables on the ground from the power station to every site, with marker posts, and every site's antenna aimed at the comms tower.
+- **Collisions:** one convex hull per part (not per site), so there are no invisible walls across open ground.
+- **Cave** (`747c170`, verified here): the cave darkness only applies under the roof, so the hill above the hall stays in daylight; the lid over the passage is a fine grid with no slabs.
+- **Long lines on the terrain from the air:** these were the rover's wheel tracks. Their 2 cm rut is bump-mapped (`terrainMaterial.ts`), and once a pixel was wider than the rut it shaded as broken white and black dashes. The rut's relief now fades out with pixel size, and its darkening mostly does too. The alien footprints also fade out beyond about 25 m, and the power cables dither away beyond about 40 m, so neither draws lines from afar.
+- Tests 63/63; tsc and eslint clean.
+
 ## Open
 
 

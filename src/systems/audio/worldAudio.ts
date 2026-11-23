@@ -583,6 +583,119 @@ const st = { next: 3, caveNext: 2, groanNext: 9, heartNext: 0, phase: 'quiet' as
 const tmp = { v: new THREE.Vector3(), r: new THREE.Vector3() }
 
 /** Per frame: follows the world, the cave and the story. `camera` for panning and the ship's distance. */
+// ── The base's machines (stations/Sites.tsx): each site's own sound, heard within ~35 m, panned ──
+export type SiteSoundKind = 'hum' | 'life' | 'servo' | 'drill' | 'grind' | 'pump'
+type SiteSrc = { kind: SiteSoundKind; at: THREE.Object3D; level: () => number; gain?: GainNode; pan?: StereoPannerNode; mod?: OscillatorNode }
+const siteSrc: SiteSrc[] = []
+/** A machine's sound at `at` (follows it if it moves); `level` 0…1 its activity now. */
+export function registerSiteSound(kind: SiteSoundKind, at: THREE.Object3D, level: () => number = () => 1) {
+  if (siteSrc.some((x) => x.at === at && x.kind === kind)) return
+  siteSrc.push({ kind, at, level })
+}
+const SITE_BASE: Record<SiteSoundKind, number> = { hum: 0.22, life: 0.26, servo: 0.1, drill: 0.32, grind: 0.3, pump: 0.14 }
+function buildSiteSound(src: SiteSrc) {
+  if (!g) return
+  const c = g.ctx
+  const gain = c.createGain()
+  gain.gain.value = 0
+  const pan = c.createStereoPanner()
+  gain.connect(pan).connect(g.master)
+  const send = c.createGain()
+  send.gain.value = 0.25
+  pan.connect(send).connect(g.verbIn)
+  const osc = (type: OscillatorType, f: number, lvl: number, to: AudioNode) => {
+    const o = c.createOscillator()
+    o.type = type
+    o.frequency.value = f
+    const l = c.createGain()
+    l.gain.value = lvl
+    o.connect(l).connect(to)
+    o.start()
+    return o
+  }
+  const noise = (buf: AudioBuffer, type: BiquadFilterType, f: number, q: number, lvl: number, to: AudioNode) => {
+    const n = c.createBufferSource()
+    n.buffer = buf
+    n.loop = true
+    n.start(0, Math.random() * 2)
+    const bq = c.createBiquadFilter()
+    bq.type = type
+    bq.frequency.value = f
+    bq.Q.value = q
+    const l = c.createGain()
+    l.gain.value = lvl
+    n.connect(bq).connect(l).connect(to)
+    return l
+  }
+  /** An amplitude-modulated bus: `rate` Hz, `depth` 0…1. */
+  const am = (rate: number, depth: number) => {
+    const bus = c.createGain()
+    bus.gain.value = 1 - depth / 2
+    const lfo = c.createOscillator()
+    lfo.frequency.value = rate
+    const d = c.createGain()
+    d.gain.value = depth / 2
+    lfo.connect(d).connect(bus.gain)
+    lfo.start()
+    bus.connect(gain)
+    return bus
+  }
+  switch (src.kind) {
+    case 'hum': // a transformer's deep hum, a little buzz in it
+      osc('sine', 50, 0.6, gain)
+      osc('sine', 100, 0.3, gain)
+      noise(g.noise, 'bandpass', 120, 4, 0.25, gain)
+      break
+    case 'life': // fans (filtered air noise) and a pump's slow pulse
+      noise(g.noise, 'lowpass', 480, 0.7, 0.35, gain)
+      osc('sine', 55, 0.5, am(0.7, 0.9))
+      break
+    case 'servo': {
+      // a motor's whir, its pitch wandering as it works
+      const f = c.createBiquadFilter()
+      f.type = 'lowpass'
+      f.frequency.value = 1100
+      f.connect(gain)
+      src.mod = osc('triangle', 260, 0.5, f)
+      break
+    }
+    case 'drill': // a grinding rumble: the motor and the bit's chatter
+      osc('sawtooth', 46, 0.35, gain)
+      noise(g.brown, 'lowpass', 300, 0.7, 0.9, gain)
+      noise(g.noise, 'bandpass', 900, 1.2, 0.35, am(14, 0.8))
+      break
+    case 'grind': // the excavator's drums biting regolith
+      noise(g.noise, 'bandpass', 420, 0.8, 0.6, am(7, 0.85))
+      osc('sawtooth', 70, 0.2, gain)
+      break
+    case 'pump':
+      osc('sine', 40, 0.6, am(1.1, 0.9))
+      noise(g.brown, 'lowpass', 200, 0.7, 0.5, gain)
+      break
+  }
+  src.gain = gain
+  src.pan = pan
+}
+const sitePos = new THREE.Vector3(),
+  siteDir = new THREE.Vector3(),
+  siteRight = new THREE.Vector3()
+function updateSiteSounds(camera: THREE.Camera, t: number) {
+  if (!g) return
+  siteRight.set(1, 0, 0).applyQuaternion(camera.quaternion)
+  for (const s of siteSrc) {
+    if (!s.gain) buildSiteSound(s)
+    if (!s.gain || !s.pan) continue
+    s.at.getWorldPosition(sitePos)
+    const d = sitePos.distanceTo(camera.position)
+    const near = Math.max(0, 1 - d / 35)
+    const lvl = near * near * SITE_BASE[s.kind] * THREE.MathUtils.clamp(s.level(), 0, 1) * (1 - cinema.cave)
+    s.gain.gain.setTargetAtTime(lvl, t, 0.25)
+    siteDir.copy(sitePos).sub(camera.position).normalize()
+    s.pan.pan.setTargetAtTime(THREE.MathUtils.clamp(siteDir.dot(siteRight), -1, 1) * 0.85, t, 0.1)
+    if (s.mod) s.mod.frequency.setTargetAtTime(240 + 120 * Math.sin(t * 0.35 + s.at.id) * Math.sin(t * 0.9), t, 0.2)
+  }
+}
+
 export function updateWorldAudio(dt: number, camera: THREE.Camera) {
   if (!g) {
     // Sound only after the visitor has interacted (browsers' rule).
@@ -603,6 +716,7 @@ export function updateWorldAudio(dt: number, camera: THREE.Camera) {
   const cave = cinema.cave
   const S = story
 
+  updateSiteSounds(camera, t)
   // Beds.
   g.bed.gain.setTargetAtTime(0.5 * (1 - cave) * (1 - S.trip * 0.7), t, 0.4)
   g.cave.gain.setTargetAtTime(0.45 * cave * (1 - S.trip * 0.5), t, 0.5)

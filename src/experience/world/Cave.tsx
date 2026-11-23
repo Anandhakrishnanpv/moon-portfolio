@@ -274,16 +274,18 @@ function buildCave() {
     s0 = Infinity,
     s1 = -Infinity
   for (const t of TUBE) {
-    e0 = Math.min(e0, t[0] - t[3] - 3)
-    e1 = Math.max(e1, t[0] + t[3] + 3)
-    s0 = Math.min(s0, t[1] - t[3] - 3)
-    s1 = Math.max(s1, t[1] + t[3] + 3)
+    e0 = Math.min(e0, t[0] - t[3] - 4.5)
+    e1 = Math.max(e1, t[0] + t[3] + 4.5)
+    s0 = Math.min(s0, t[1] - t[3] - 4.5)
+    s1 = Math.max(s1, t[1] + t[3] + 4.5)
   }
   const nx = Math.ceil((e1 - e0) / CELL),
     ns = Math.ceil((s1 - s0) / CELL)
   const covered = (e: number, s: number) => {
     const n = nearestOnTube(e, s)
-    return n.i >= lid0 && n.d < n.w + 1.8
+    // (the slot is cut to w + 0.8, but the terrain's ~1.1 m cells slope down to it from up to a cell and a
+    // half farther out: a lid stopping at w + 1.8 left a dark seam along its edge, seen from the air)
+    return n.i >= lid0 && n.d < n.w + 3.2
   }
   const vIndex = new Map<number, number>()
   const lidPos: number[] = [],
@@ -508,6 +510,10 @@ export function Cave({ pose }: { pose: React.RefObject<RoverPose> }) {
   const creatureBody = useRef<RapierRigidBody>(null)
   const evidenceRoot = useMemo(() => ({ current: evidence.root as THREE.Object3D | null }), [evidence])
   const facilityRoot = useMemo(() => ({ current: built.facility.root as THREE.Object3D | null }), [built])
+  // (the hall's fittings likewise: under the ground, their sunlight shadows fell on the hill outside)
+  useEffect(() => {
+    for (const r of [evidence.root, built.facility.root]) r.traverse((o) => void (o.castShadow = false))
+  }, [evidence, built])
   useEffect(() => () => built.facility.dispose(), [built])
   const rock = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ color: 0x5a5852, roughness: 0.95, metalness: 0, side: THREE.DoubleSide })
@@ -548,10 +554,13 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
   }, [])
   const lidMat = useMemo(() => {
     const m = createTerrainMaterial()
-    // (behind the terrain where both are drawn — far off, where the slot isn't cut — so the terrain wins)
+    // (pulled in front: it lies only 5 cm under the ground, and from afar the depth buffer can't part 5 cm,
+    // so the slot's steep walls pierced it — black dashes on their shadowed side, white on the sunlit side,
+    // outlining the passage across the hill. Where the terrain is drawn uncut too, the two are the same
+    // ground in the same material, so the lid showing there is no change.)
     m.polygonOffset = true
-    m.polygonOffsetFactor = 2
-    m.polygonOffsetUnits = 4
+    m.polygonOffsetFactor = -2
+    m.polygonOffsetUnits = -8
     return m
   }, [])
   const motes = useMemo(makeMotes, [])
@@ -729,7 +738,9 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
 
   return (
     <>
-      <mesh geometry={built.tubeG} material={rock} castShadow receiveShadow />
+      {/* (the passage casts no sunlight shadow: it lies under the ground, which isn't in the Sun's shadow
+          map, so its roof threw a dark strip on the open hill ~10 m beside the hall. Inside, the Sun is out.) */}
+      <mesh geometry={built.tubeG} material={rock} receiveShadow />
       <mesh geometry={built.shellG} material={rock} castShadow receiveShadow />
       <mesh geometry={built.rubble} material={rock} castShadow receiveShadow />
       <mesh geometry={built.lidG} material={lidMat} receiveShadow />

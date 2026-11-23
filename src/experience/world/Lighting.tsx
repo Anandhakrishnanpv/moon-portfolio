@@ -101,7 +101,9 @@ void main() {
     scene.environmentIntensity = dark
     if (hemi.current) hemi.current.intensity = LOOK.fill * dark
     if (earthLight.current) earthLight.current.intensity = SUN_INTENSITY * EARTHSHINE * dark
-    l.intensity = SUN_INTENSITY * (1 - 0.85 * cinema.cave)
+    // (all of it, deep in: the buried passage casts no sunlight shadow — world/Cave.tsx — so the ground
+    // overhead is what keeps the Sun out)
+    l.intensity = SUN_INTENSITY * (1 - cinema.cave)
     l.shadow.camera.up.copy(skyFrame.frame.up) // (never parallel to the low Sun)
     // Shadows come up at the end of the opening (reveal/reveal.ts).
     l.shadow.intensity = revealUniforms.uRevealShadow.value

@@ -31,12 +31,15 @@ export function createTerrainMaterial(): THREE.MeshStandardMaterial {
         `#include <common>
 attribute vec2 aShade;
 varying vec2 vShade;
+varying float vSkirt;
 varying vec3 vWorld;`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-vShade = aShade;
+// (a chunk's skirt carries freshness + 2: terrain/chunk.ts)
+vSkirt = step(1.5, aShade.y);
+vShade = vec2(aShade.x, aShade.y - 2.0 * vSkirt);
 #ifdef USE_BATCHING
 vWorld = (modelMatrix * batchingMatrix * vec4(transformed, 1.0)).xyz;
 #else
@@ -65,6 +68,7 @@ vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
       .replace(
         '#include <common>',
         `#include <common>
+varying float vSkirt;
 varying vec2 vShade;
 varying vec3 vWorld;
 ${NOISE_GLSL}
@@ -178,7 +182,9 @@ vec4 trackAt(vec2 p) {
 // The rut (the wheel sinks ~2 cm into loose regolith, with sloping sides) and the tyre's chevron tread
 // plates pressed into its floor every ~9 cm.
 float trackBump(vec4 tr, vec2 p, float fw) {
-  float k = tr.r * smoothstep(0.0, 0.45, tr.a);
+  // (faded as a pixel grows wider than the rut's sides: from the air, a groove narrower than a pixel
+  // shades as broken bright and black dashes strung across the moon)
+  float k = tr.r * smoothstep(0.0, 0.45, tr.a) * (1.0 - smoothstep(0.03, 0.09, fw));
   if (k < 0.01) return 0.0;
   float across = 1.0 - tr.a;
   vec2 dir = normalize(tr.gb * 2.0 - 1.0 + 1e-4);
@@ -226,7 +232,7 @@ float hbTerrain = regolithBump(vWorld, fw) + trackBump(trk, tp, fw);
   float a = 0.085 * (0.92 + 0.16 * m) * (1.0 + 0.28 * clod) + speck * 0.028 + grit * 0.034;
   a = mix(a, 0.2, vShade.y * 0.85); // immature, bright ejecta around young craters
   a = mix(a, 0.15, clamp(crat.y, 0.0, 1.0) * 0.6); // and round the fresh small ones
-  a *= 1.0 - 0.1 * clamp(trk.r, 0.0, 1.0) * smoothstep(0.0, 0.3, trk.a); // compacted regolith: a little darker
+  a *= 1.0 - 0.1 * clamp(trk.r, 0.0, 1.0) * smoothstep(0.0, 0.3, trk.a) * (1.0 - 0.7 * smoothstep(0.03, 0.12, fw)); // compacted regolith: a little darker (faint from afar)
   a *= 1.0 + clamp(crat.x * 1.4, -0.18, 0.0); // crater floors a little darker
   // Colour: near-neutral grey with the faintest warmth; fresh material a touch cooler.
   vec3 tint = mix(vec3(1.0, 0.975, 0.945), vec3(0.975, 0.98, 1.0), clamp(vShade.y + crat.y * 0.5, 0.0, 1.0));
@@ -236,7 +242,10 @@ float hbTerrain = regolithBump(vWorld, fw) + trackBump(trk, tp, fw);
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-{
+// (not on a chunk's skirt: a strip hanging under the edge, seen nearly edge-on where a finer chunk meets a
+// coarser one; bump-mapped, its few pixels shaded wild — a black or white dashed line round every ring of
+// detail, seen from the air. It takes the ground's own normal and reads as the ground.)
+if (vSkirt < 0.001) {
   normal = perturbNormalH(-vViewPosition, normal, vec2(dFdx(hbTerrain), dFdy(hbTerrain)), faceDirection);
   // The craters' exact slope (world), tilting the normal per pixel: n − (g − n (n·g)).
   // (slopes past ~50° eased: a thin wall seen edge-on would otherwise be a line of black pixels)
@@ -262,6 +271,6 @@ for (int i = 0; i < 8; i++) {
 gl_FragColor = revealGround(gl_FragColor, vWorld, fw);`,
       )
   }
-  mat.customProgramCacheKey = () => 'lunar-regolith-v22' + (GPU.dedicated ? '' : '-lite')
+  mat.customProgramCacheKey = () => 'lunar-regolith-v24' + (GPU.dedicated ? '' : '-lite')
   return mat
 }

@@ -198,7 +198,8 @@ export function buildChunk(q: ChunkRequest): ChunkData {
       if (x > max[c]) max[c] = x
     }
     normals.set(normals.subarray(v * 3, v * 3 + 3), k * 3)
-    shade.set(shade.subarray(v * 2, v * 2 + 2), k * 2)
+    shade[k * 2] = shade[v * 2]
+    shade[k * 2 + 1] = shade[v * 2 + 1] + 2 // (marks the skirt for the material: terrainMaterial.ts)
     k++
   }
   for (let i = 0; i < n; i++) edge(i, 0)

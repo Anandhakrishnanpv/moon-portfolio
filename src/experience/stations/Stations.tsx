@@ -10,6 +10,7 @@ import { STATION_POS, STATION_QUAT, STATION_FRAME, stationLocal } from './statio
 import { HoloAstronaut } from './HoloAstronaut'
 import { SignalBeam } from './SignalBeam'
 import { Site } from './Sites'
+import { BaseNetwork } from './BaseNetwork'
 import { buildStationGeometry, createStationMaterials, STATION_FINISHES } from './stationModel'
 
 /**
@@ -31,6 +32,8 @@ export function Stations() {
       <AutoColliders root={root} delay={1500} />
       <group name="stations" ref={root}>
         <StationModels />
+      {/* The base's power cables and comms links between the sites (docs/LUNAR-BASE.md). */}
+      <BaseNetwork />
         {STATIONS.map((s, i) => (
           <Station key={s.id} def={s} index={i} beaconMat={beaconMat} />
         ))}
