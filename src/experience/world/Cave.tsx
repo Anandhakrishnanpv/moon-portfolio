@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { BallCollider, ConvexHullCollider, CylinderCollider, RigidBody, TrimeshCollider, type RapierRigidBody } from '@react-three/rapier'
 import { AutoColliders } from '../physics/AutoColliders'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { CENTRE, PLANET_R } from './planet'
+import { CENTRE, groundPoint, PLANET_R } from './planet'
 import { caveBase, heightAtDir } from '../terrain/heightfield'
 import { buildFacility } from './caveFacility'
 import { CREATURE_AT, HALL, dirOfLocal, insideOnTube, localOf, MOUTH, nearestOnTube, TUBE, tubeSegments } from './cavePlace'
@@ -586,7 +586,11 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, at.up, back))
     // Out on the approach, facing into the crater (away from the mouth).
     const m = frameAt(0)
-    const wakeAt = m.p.clone().addScaledVector(m.along, -6).addScaledVector(m.up, 0.9)
+    // (on the open floor near the crater's middle, on the ground itself: the path's frame stands at the
+    // passage's floor ~7 m under the plain — the rover woke inside the hill — and just in front of the
+    // mouth the graded approach's edge left it high-centred on a ridge)
+    const wd = new THREE.Vector3(...dirOfLocal(0, -3))
+    const wakeAt = groundPoint(wd.clone().multiplyScalar(PLANET_R).add(CENTRE)).addScaledVector(wd, 0.9)
     const wf = m.along.clone().negate()
     const wq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(wf, m.up, new THREE.Vector3().crossVectors(wf, m.up)))
     return { p: at.p, up: at.up, q, wakeAt, wq }

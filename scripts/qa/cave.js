@@ -105,6 +105,16 @@ try {
   await sleep(2500)
   await shot('wake')
   log.push(['after', story.phase])
+  {
+    // Woken outside: on the ground (not inside the hill), on its wheels.
+    const H = await import('/src/experience/terrain/heightfield.ts')
+    const t = b.translation(), r = b.rotation()
+    const P = new THREE.Vector3(t.x, t.y, t.z)
+    const u = P.clone().sub(PL.CENTRE).normalize()
+    const cu = new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w))
+    const over = P.distanceTo(PL.CENTRE) - PL.PLANET_R - H.heightAtDir(u.x, u.y, u.z, 0.25)
+    log.push(['woke', 'over ground', +over.toFixed(2), 'up', +cu.dot(u).toFixed(2)])
+  }
   for (let k = 0; k < 60 && story.phase !== 'depart'; k++) await sleep(250)
   await sleep(4000)
   await shot('depart')

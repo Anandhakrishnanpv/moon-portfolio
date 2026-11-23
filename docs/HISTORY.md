@@ -924,6 +924,16 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   - **Look:** a lighter blue-grey deck with brighter seams, satin metals, and screens and holo panels in green and cyan.
   - **A crew of eight at work:** five at the consoles round the hologram (hands out over them, tapping, fingers quick), two at specimen tubes (a hand raised to the glass), and one at the telescope. They glance at you when you come close. Each is solid, and they're drawn only near the hall. QA: `scripts/qa/hall.js`.
 
+## 2026-11-23: the guiding wind, waking up on open ground, and the way into the hall
+
+- **The guiding wind** (`vfx/windGuide.ts`, in place of the chevron ribbon). The way to the destination is a stream of glowing moon dust riding along the planned route:
+  - about 140 long, tapered wisps from just past you to about 60 m ahead, 0.3–1.7 m over the ground, weaving, with a few curling eddies;
+  - it blows in gusts that swell and settle;
+  - pale silver, tinted by the speed advice (blue, then amber and red);
+  - hidden by hills, and faded by the camera and toward the end.
+- **Waking from the hallucination:** the rover used to wake up inside the hill. The wake-up spot was built from the passage's floor level, 7 m under the plain. It's now on the ground of the crater's open floor. Every teleport also sets the rover down on the ground the way the reset button does.
+- **No wall at the way into the hall:** each wide hall segment's rounded end reached 8 m back over the 4 m passage and cut its floor down to the hall's, leaving a 1.8 m wall and a 1.35 m step. A segment's rounded end now counts only where no other segment's straight run covers the ground (`cavePlace.ts` `tubeSegments`), so the floor is one smooth ramp from −9.9 m to −13 m. QA: `scripts/qa/drivein.js` (drives from the passage into the hall at 25 km/h).
+
 ## Open
 
 

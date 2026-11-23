@@ -1,5 +1,5 @@
 import { cinema } from '../world/cinema'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { currentTarget, useCustomWaypoint, WAYPOINT_REACHED } from '../../systems/route/target'
@@ -7,20 +7,16 @@ import { useReveal } from '../../stores/reveal'
 import { useOnFoot } from '../../systems/player/onFoot'
 import { guide, marker, updateGuide } from '../../systems/route/guide'
 import { STEP } from '../../systems/route/route'
-import { CENTRE, groundPoint } from '../world/planet'
+import { CENTRE } from '../world/planet'
 import { useCinematic } from '../camera/cinematic'
 import type { RoverPose } from '../rover/RoverVehicle'
+import { createWindGuide } from './windGuide'
 
-const SAMPLES = 64 // route points drawn: ~95 m ahead
-const HALF_W = 1 // m: half the ribbon's width
-const LIFT = 0.1 // m above the ground (at the terrain's finest detail)
+const SAMPLES = 64 // route points looked at for the speed advice: ~95 m ahead
 const A_LAT = 3.2 // m/s²: the sideways grip the advice assumes (comfortable, below the limit)
 const A_BRAKE = 2.6 // m/s²: the braking it assumes
 const V_MAX = 10 // m/s: turbo's top speed
 const V_ARRIVE = 3 // m/s at the station
-
-/** Each route's ribbon edges (world xyz, left then right, per route point), filled in as they come into view. */
-const edgeCache = new WeakMap<object, Float32Array>()
 
 const BLUE = new THREE.Color('#3fa9ff'),
   YELLOW = new THREE.Color('#ffc53d'),
@@ -36,76 +32,10 @@ const BLUE = new THREE.Color('#3fa9ff'),
  * station itself.
  */
 export function WaypointGuide({ player, rover }: { player: React.RefObject<RoverPose>; rover: React.RefObject<RoverPose> }) {
-  const { mesh, geo, mat } = useMemo(() => {
-    const geo = new THREE.BufferGeometry()
-    const n = SAMPLES * 2
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage))
-    geo.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage))
-    geo.setAttribute(
-      'aV',
-      new THREE.BufferAttribute(
-        Float32Array.from({ length: n }, (_, i) => (i % 2 ? 1 : -1)),
-        1,
-      ),
-    )
-    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage))
-    const idx: number[] = []
-    for (let i = 0; i < SAMPLES - 1; i++) {
-      const a = 2 * i
-      idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
-    }
-    geo.setIndex(idx)
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uLen: { value: 1 }, uEnd: { value: 0 } },
-      vertexShader: /* glsl */ `
-attribute float aS; attribute float aV; attribute vec3 color;
-varying float vS; varying float vV; varying vec3 vCol; varying float vNear;
-void main() {
-  vS = aS; vV = aV; vCol = color;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  // Drawn a little toward the camera, so the ground's finest bumps (between the samples) never poke
-  // through it; it's flat on the ground, so this doesn't show.
-  mv.xyz *= max(0.0, 1.0 - 0.45 / max(length(mv.xyz), 0.5));
-  vNear = smoothstep(2.5, 6.0, -mv.z); // (gone right by the lens: it would sweep across the screen)
-  gl_Position = projectionMatrix * mv;
-}`,
-      fragmentShader: /* glsl */ `
-uniform float uTime; uniform float uLen; uniform float uEnd;
-varying float vS; varying float vV; varying vec3 vCol; varying float vNear;
-void main() {
-  float av = abs(vV);
-  // Chevrons pointing along the way (every 2.4 m), gliding forward: a crisp leading edge and a soft glow
-  // trailing behind it, so they read as light on the ground, not as painted stripes.
-  float x = fract(vS / 2.4 + av * 0.42 - uTime * 0.6);
-  float w = fwidth(vS / 2.4) * 2.0 + 0.015;
-  float head = smoothstep(0.0, w + 0.03, x);
-  float tail = 1.0 - smoothstep(0.06, 0.42, x);
-  float chev = head * tail * tail;
-  // (eased away where they'd get finer than a few pixels: no shimmer far ahead)
-  chev *= 1.0 - smoothstep(0.12, 0.35, w);
-  // Arrows strongest down the middle; the sides feathered out (no hard rim).
-  chev *= 1.0 - smoothstep(0.55, 0.95, av);
-  float side = 1.0 - smoothstep(0.55, 1.0, av);
-  float rim = smoothstep(0.7, 0.88, av) * (1.0 - smoothstep(0.88, 1.0, av));
-  // In at the feet, out ahead (or right up to the station when it's in view).
-  float fade = smoothstep(1.5, 8.0, vS) * mix(1.0 - smoothstep(uLen - 35.0, uLen, vS), 1.0, uEnd);
-  // (about half as present as before: a hint on the ground, the ground still showing through)
-  float a = (0.06 + 0.34 * chev + 0.08 * rim) * side * fade * vNear;
-  gl_FragColor = vec4(vCol * (0.8 + 0.3 * chev), a);
-}`,
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-    })
-    const mesh = new THREE.Mesh(geo, mat)
-    mesh.frustumCulled = false
-    mesh.renderOrder = 3
-    return { mesh, geo, mat }
-  }, [])
+  // The guiding wind (vfx/windGuide.ts): the way shown as a stream of moon dust riding toward it.
+  const wind = useMemo(createWindGuide, [])
+  useEffect(() => () => wind.dispose(), [wind])
+  const mesh = wind.mesh
   const v = useMemo(
     () => ({
       t: new THREE.Vector3(),
@@ -145,7 +75,6 @@ void main() {
       marker.kind = t.kind
       marker.pos.copy(t.pos)
     }
-    mat.uniforms.uTime.value = clock.elapsedTime
     const r = guide.route
     const show =
       p.ready &&
@@ -167,9 +96,6 @@ void main() {
       mesh.visible = false
       return
     }
-    const pos = geo.getAttribute('position') as THREE.BufferAttribute
-    const sAttr = geo.getAttribute('aS') as THREE.BufferAttribute
-    const col = geo.getAttribute('color') as THREE.BufferAttribute
     const s0 = r.cum[i0] // (distances from the player's spot on the route)
 
     // Speed advice: how sharp each bend is, the speed it allows, and, working back from the far end,
@@ -196,40 +122,17 @@ void main() {
     const onFoot = useOnFoot.getState().onFoot
     const speed = onFoot ? 0 : Math.max(0, rover.current.speed)
 
-    for (let k = 0; k < count; k++) {
-      const i = i0 + k
-      // The ribbon's two edges on the ground at this point: the same for the route's whole life, so worked
-      // out once (fine ground heights are the costly part) and kept with the route.
-      let edges = edgeCache.get(r)
-      if (!edges) edgeCache.set(r, (edges = new Float32Array(r.points.length * 6).fill(NaN)))
-      if (edges[6 * i] !== edges[6 * i]) {
-        const g = r.points[i]
-        v.up.copy(g).sub(CENTRE).normalize()
-        v.t.copy(r.points[Math.min(r.points.length - 1, i + 1)]).sub(r.points[Math.max(0, i - 1)])
-        v.side.crossVectors(v.t, v.up).normalize()
-        for (let e = 0; e < 2; e++) {
-          v.q.copy(g).addScaledVector(v.side, e ? HALF_W : -HALF_W)
-          groundPoint(v.q, v.q, 0.15).addScaledVector(v.up, LIFT)
-          v.q.toArray(edges, 6 * i + 3 * e)
-        }
-      }
-      for (let e = 0; e < 2; e++) {
-        const o = 6 * i + 3 * e
-        pos.setXYZ(2 * k + e, edges[o], edges[o + 1], edges[o + 2])
-        sAttr.setX(2 * k + e, r.cum[i] - s0)
-      }
-      // Blue → yellow → red as the speed over the advice grows.
+    // The wind, tinted by the advice where each wisp is: blue → yellow → red as the speed over it grows.
+    const colorAt = (d: number, out: THREE.Color) => {
+      const k = Math.min(count - 1, Math.max(0, Math.round(d / STEP)))
       const over = speed - v.vAllow[k]
-      if (over < 0.4) v.c.copy(BLUE)
-      else if (over < 2) v.c.copy(BLUE).lerp(YELLOW, Math.min(1, (over - 0.4) / 0.9))
-      else v.c.copy(YELLOW).lerp(RED, Math.min(1, (over - 2) / 1.2))
-      col.setXYZ(2 * k, v.c.r, v.c.g, v.c.b)
-      col.setXYZ(2 * k + 1, v.c.r, v.c.g, v.c.b)
+      if (over < 0.4) out.copy(BLUE)
+      else if (over < 2) out.copy(BLUE).lerp(YELLOW, Math.min(1, (over - 0.4) / 0.9))
+      else out.copy(YELLOW).lerp(RED, Math.min(1, (over - 2) / 1.2))
     }
-    geo.setDrawRange(0, (count - 1) * 6)
-    pos.needsUpdate = sAttr.needsUpdate = col.needsUpdate = true
-    mat.uniforms.uLen.value = r.cum[i0 + count - 1] - s0
-    mat.uniforms.uEnd.value = reachesEnd ? 1 : 0
+    // (to the destination when it's in reach, else ~60 m ahead)
+    const L = Math.min(60, r.cum[i0 + count - 1] - s0)
+    wind.update(r, i0, L, clock.elapsedTime, Math.min(dt, 0.1), colorAt)
   })
   return <primitive object={mesh} />
 }

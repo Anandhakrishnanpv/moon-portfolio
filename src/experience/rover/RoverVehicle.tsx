@@ -102,6 +102,9 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
       b.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true)
       b.setLinvel({ x: 0, y: 0, z: 0 }, true)
       b.setAngvel({ x: 0, y: 0, z: 0 }, true)
+      // (then set down on the ground itself, as the reset button does: vehicle.ts recover — a point worked
+      // out from the cave's path stood inside the hill, and the rover woke from the hallucination buried)
+      if (sim.current) sim.current.state.reset = true
     }
     return () => void (roverControl.teleport = null)
   }, [])

@@ -82,20 +82,42 @@ export const PAD = { e: 50, s: 6, r: 10 }
 /** Nearest point on the passage's path to (e, s): distance, the fractional index, floor, half-width, height. */
 type OnTube = { d: number; i: number; floor: number; w: number; h: number }
 const SEGS: OnTube[] = Array.from({ length: TUBE.length - 1 }, () => ({ d: 0, i: 0, floor: 0, w: 0, h: 0 }))
-/** Each segment's nearest point to (e, s) — distance, fractional index, floor, half-width, height (reused objects). */
+const RAW_T = new Float64Array(TUBE.length - 1)
+/**
+ * Each segment's nearest point to (e, s) — distance, fractional index, floor, half-width, height (reused
+ * objects). A segment's rounded end (the point past its start or end) counts only where no other segment's
+ * straight run covers the ground: the hall's first segment, 9 m wide, reached its round end back 8 m over
+ * the 4 m passage and cut the floor there down to the hall's — a 1.8 m wall across the way in, the rover
+ * couldn't climb. (Such a point is reported at distance Infinity: out of reach for every use.) The ends
+ * still round off the outside of each bend, where no straight run reaches.
+ */
 export function tubeSegments(e: number, s: number): readonly OnTube[] {
   for (let i = 0; i < TUBE.length - 1; i++) {
     const a = TUBE[i],
       b = TUBE[i + 1]
     const vx = b[0] - a[0],
       vz = b[1] - a[1]
-    const t = Math.max(0, Math.min(1, ((e - a[0]) * vx + (s - a[1]) * vz) / (vx * vx + vz * vz)))
+    const raw = ((e - a[0]) * vx + (s - a[1]) * vz) / (vx * vx + vz * vz)
+    RAW_T[i] = raw
+    const t = Math.max(0, Math.min(1, raw))
     const o = SEGS[i]
     o.d = Math.hypot(e - (a[0] + vx * t), s - (a[1] + vz * t))
     o.i = i + t
     o.floor = a[2] + (b[2] - a[2]) * t
     o.w = a[3] + (b[3] - a[3]) * t
     o.h = a[4] + (b[4] - a[4]) * t
+  }
+  const last = TUBE.length - 2
+  for (let i = 0; i <= last; i++) {
+    const raw = RAW_T[i]
+    // (the passage's open start and closed far end keep their rounded ends: nothing continues past them)
+    const past = (raw < 0 && i > 0) || (raw > 1 && i < last)
+    if (!past) continue
+    for (let j = 0; j <= last; j++)
+      if (j !== i && RAW_T[j] >= 0 && RAW_T[j] <= 1 && SEGS[j].d < SEGS[j].w + 3) {
+        SEGS[i].d = Infinity
+        break
+      }
   }
   return SEGS
 }
