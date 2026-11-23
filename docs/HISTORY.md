@@ -895,6 +895,14 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
 - **Data and styling:** the rover's position is published for it (`view.roverPos` and `view.roverFwd`), and the radar draws its own bezel (`hud.css`). QA: `scripts/qa/radar.js`.
 - **The colorist:** a project agent, `.claude/agents/moon-colorist.md` (a senior colorist with 20 years' experience), which graded the game (the entry above).
 
+## 2026-11-23: cave fixes (darkness over the hall, lines near the cave)
+
+- **Darkness only under the roof:** the cave's darkness, headlamp and letterbox come on only when the rover is inside the passage's width *and* below its roof (a height check). Driving on the hill over the 32 m research hall no longer turns the world dark.
+- **No more slabs and dashed lines near the cave:** the cave's shaping of the ground is now continuous. Every passage segment adds its weight, instead of the nearest one winning, which left steps along the boundaries between segments. The drawn terrain cuts only the mouth (`caveShape` mode `'render'`), so coarse and fine chunks agree. The physics still cuts the full slot.
+- **The lid is a collider only:** a regular 0.6 m grid 5 cm under the original ground, starting past the mouth. It isn't drawn. It used to reach forward over the mouth (a later segment's clamped start counted as "near"), leaving an invisible sloping wall across the entrance; it is now gated on the nearest point of the path and starts about 2 m inside the mouth.
+- **Passage floor:** a fine floor mesh drawn along the passage, replacing the drawn terrain's cut. The approach and the slot hand over with one blended weight, which removes the hump at the mouth.
+- QA: `scripts/qa/mouth.js` (the mouth from the approach, side and above). Known: on this worktree's dev server the terrain workers sometimes never answer their first jobs, so the loader stays at 0%. The committed code does the same, so the cause is the dev environment, not these changes.
+
 ## Open
 
 

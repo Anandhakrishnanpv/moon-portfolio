@@ -80,6 +80,37 @@ export const CREATURE_AT: [number, number] = [9.3, -87]
 export const PAD = { e: 50, s: 6, r: 10 }
 
 /** Nearest point on the passage's path to (e, s): distance, the fractional index, floor, half-width, height. */
+type OnTube = { d: number; i: number; floor: number; w: number; h: number }
+const SEGS: OnTube[] = Array.from({ length: TUBE.length - 1 }, () => ({ d: 0, i: 0, floor: 0, w: 0, h: 0 }))
+/** Each segment's nearest point to (e, s) — distance, fractional index, floor, half-width, height (reused objects). */
+export function tubeSegments(e: number, s: number): readonly OnTube[] {
+  for (let i = 0; i < TUBE.length - 1; i++) {
+    const a = TUBE[i],
+      b = TUBE[i + 1]
+    const vx = b[0] - a[0],
+      vz = b[1] - a[1]
+    const t = Math.max(0, Math.min(1, ((e - a[0]) * vx + (s - a[1]) * vz) / (vx * vx + vz * vz)))
+    const o = SEGS[i]
+    o.d = Math.hypot(e - (a[0] + vx * t), s - (a[1] + vz * t))
+    o.i = i + t
+    o.floor = a[2] + (b[2] - a[2]) * t
+    o.w = a[3] + (b[3] - a[3]) * t
+    o.h = a[4] + (b[4] - a[4]) * t
+  }
+  return SEGS
+}
+/** The segment (e, s) lies deepest inside (the most width to spare): for "am I in the passage?" questions,
+ * which mustn't flip where the nearest segment changes. */
+export function insideOnTube(e: number, s: number): OnTube {
+  let best = SEGS[0]
+  let margin = -Infinity
+  for (const n of tubeSegments(e, s))
+    if (n.w - n.d > margin) {
+      margin = n.w - n.d
+      best = n
+    }
+  return { ...best }
+}
 export function nearestOnTube(e: number, s: number) {
   let best = { d: Infinity, i: 0, floor: 0, w: 0, h: 0 }
   for (let i = 0; i < TUBE.length - 1; i++) {
@@ -137,35 +168,51 @@ function craterGround(e: number, s: number, h: number, h0: number) {
  * the datum) at direction d, h0 the natural height at the crater's centre. `carve` false: the ground as it
  * was before the slot (the lid over the passage takes that shape: world/Cave.tsx).
  */
-export function caveShape(dx: number, dy: number, dz: number, h: number, h0: number, carve = true): number {
+/**
+ * `carve`: true — the slot cut all along (what the rover drives on: the physics patch near it, and where
+ * the game asks how high the ground is); false — the ground as it was (the lid's shape); 'render' — as the
+ * terrain is drawn: the slot cut only at the mouth, where the passage opens under the outcrop. Beyond it
+ * the drawn ground is the hill as it was: from inside the passage it is seen from below and not drawn (its
+ * faces look up), so it can't hide anything — and the drawn terrain has no 14 m-deep cut whose walls each
+ * level of detail samples differently (that drew cracks and pale skirt ribbons along the chunks' seams,
+ * in long lines over the hill).
+ */
+export function caveShape(dx: number, dy: number, dz: number, h: number, h0: number, carve: boolean | 'render' = true): number {
   const l = localOf(dx, dy, dz)
   if (!l) return h
   const [e, s] = l
   h = craterGround(e, s, h, h0)
-  const n = nearestOnTube(e, s)
-  // The bank the mouth opens in: the wall built up round and over it (slumped regolith over rock), a
-  // steep face at the mouth, so the cave is set into the slope and not stood out from it.
-  if (n.i > MOUTH - 1 && n.i < MOUTH + 2.2 && n.d < n.w + 13) {
-    const top = h0 + n.floor + n.h + 1.5 + 0.6 * (vn(e * 0.4, s * 0.4) - 0.5)
+  // Every segment of the passage shapes the ground, and their effects are combined (the highest bank, the
+  // deepest cut) — each fading to nothing at its edges, so the ground is continuous everywhere. (Taking
+  // only the nearest segment's width and floor, the ground jumped where the nearest one changed — 4 m of
+  // passage against 16 m of hall — and drew cracks and ridges in long polygonal lines over the hill.)
+  const segs = tubeSegments(e, s)
+  // The bank the mouth opens in: the wall built up round and over it (slumped regolith over rock), a steep
+  // face at the mouth, so the cave is set into the slope and not stood out from it.
+  let bank = h
+  const noise = 0.6 * (vn(e * 0.4, s * 0.4) - 0.5)
+  for (const n of segs) {
+    if (n.i <= MOUTH - 1 || n.i >= MOUTH + 2.2 || n.d >= n.w + 13) continue
+    const top = h0 + n.floor + n.h + 1.5 + noise
     const wa = Math.pow(smooth(MOUTH - 1, MOUTH + 0.05, n.i), 1.4) * (1 - smooth(MOUTH + 1.2, MOUTH + 2.2, n.i))
     const wl = Math.pow(1 - smooth(n.w + 2.5, n.w + 13, n.d), 1.3)
-    h = Math.max(h, h + (top - h) * wa * wl)
+    bank = Math.max(bank, h + (top - h) * wa * wl)
   }
-  if (n.i < MOUTH + 0.05) {
-    // The approach: graded down to the mouth's floor — wide out on the crater floor, narrowing to the mouth.
+  h = bank
+  // The approach (graded down to the mouth's floor — wide on the crater floor, narrowing to the mouth), and
+  // past the mouth, the slot: straight down to the floor, its walls steep (behind the passage's own rock).
+  let low = h
+  for (const n of segs) {
     const lat = 4 - 3 * smooth(0.5, 1.0, n.i)
-    if (n.d < n.w + lat) {
-      const w = 1 - smooth(n.w - 0.5, n.w + lat, n.d)
-      h += (Math.min(h, h0 + n.floor) - h) * w
-    }
+    const wApp = 1 - smooth(n.w - 0.5, n.w + lat, n.d)
+    const wSlot = carve ? (1 - smooth(n.w + 0.2, n.w + 0.8, n.d)) * (carve === 'render' ? 1 - smooth(MOUTH + 0.3, MOUTH + 0.55, n.i) : 1) : 0
+    // (one weight handed over from the approach's to the slot's at the mouth: two half-weights there left a
+    // hump across the mouth, halfway down)
+    const k = smooth(MOUTH - 0.05, MOUTH + 0.05, n.i)
+    const w = wApp * (1 - k) + wSlot * k
+    if (w > 0) low = Math.min(low, h + (Math.min(h, h0 + n.floor) - h) * w)
   }
-  if (n.i >= MOUTH + 0.05 && carve) {
-    if (n.d < n.w + 1) {
-      // The slot: straight down to the floor, its walls steep (hidden behind the passage's own rock).
-      const w = 1 - smooth(n.w + 0.2, n.w + 0.8, n.d)
-      h += (h0 + n.floor - h) * w
-    }
-  }
+  h = low
   const dp = Math.hypot(e - PAD.e, s - PAD.s)
   if (dp < PAD.r + 8) h += (h0 + 0.4 - h) * (1 - smooth(PAD.r, PAD.r + 8, dp))
   return h

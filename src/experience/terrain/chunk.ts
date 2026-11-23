@@ -55,7 +55,8 @@ export function buildChunk(q: ChunkRequest): ChunkData {
       D[k * 3] = d[0]
       D[k * 3 + 1] = d[1]
       D[k * 3 + 2] = d[2]
-      H[k] = heightAtDir(d[0], d[1], d[2], minFeature)
+      // (as drawn: the hidden cave's slot cut only at its mouth — world/cavePlace.ts caveShape)
+      H[k] = heightAtDir(d[0], d[1], d[2], minFeature, 'render')
     }
   }
   dirFromFace(face, u0 + size / 2, v0 + size / 2, d)
@@ -157,7 +158,7 @@ export function buildChunk(q: ChunkRequest): ChunkData {
         const qx = dx * c + ax * s,
           qy = dy * c + ay * s,
           qz = dz * c + az * s
-        const hs = heightAtDir(qx, qy, qz, Math.max(minFeature, t * 0.08))
+        const hs = heightAtDir(qx, qy, qz, Math.max(minFeature, t * 0.08), 'render')
         const rise = (R + hs) * c - (R + h) - 0.05,
           run = (R + hs) * s
         const margin = rise / run - tanEl // how far the horizon rises over the Sun's centre (tan)

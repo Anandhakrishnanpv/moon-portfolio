@@ -1,3 +1,4 @@
+import { createTerrainMaterial } from '../terrain/terrainMaterial'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -5,11 +6,9 @@ import { BallCollider, ConvexHullCollider, CylinderCollider, RigidBody, TrimeshC
 import { AutoColliders } from '../physics/AutoColliders'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CENTRE, PLANET_R } from './planet'
-import { caveBase, heightAtDir, surfaceAtDir } from '../terrain/heightfield'
-import { createTerrainMaterial } from '../terrain/terrainMaterial'
-import { SUN_DIR } from './constants'
+import { caveBase, heightAtDir } from '../terrain/heightfield'
 import { buildFacility } from './caveFacility'
-import { CREATURE_AT, HALL, dirOfLocal, localOf, MOUTH, nearestOnTube, TUBE } from './cavePlace'
+import { CREATURE_AT, HALL, dirOfLocal, insideOnTube, localOf, MOUTH, nearestOnTube, TUBE, tubeSegments } from './cavePlace'
 import { ALIEN_GLOW, cinema } from './cinema'
 import { setPhase, story } from './story'
 import { roverControl } from '../rover/roverControl'
@@ -21,7 +20,7 @@ import { buildEvidence } from './caveEvidence'
 /**
  * The cave (world/cavePlace.ts lays it out). From outside: a dark mouth low in the crater's north wall
  * under a lip of rock, boulders fallen round it — nothing else; the passage runs under the ground, whose
- * surface over it is a lid shaped as the ground was (drawn with the terrain's own material). Inside: a
+ * surface over it is drawn uncut (the terrain cuts its slot only at the mouth: world/cavePlace.ts). Inside: a
  * lava tube's rock, winding down, pinching once, opening into a chamber where it ends.
  *
  * In the dark the headlamp comes on (one spot light, always in the scene so turning it on compiles
@@ -120,41 +119,6 @@ function stripGeometry(rings: Ring[]) {
   g.setIndex(idx)
   g.computeVertexNormals()
   return g
-}
-/**
- * Sun visibility at a ground point, baked as the terrain bakes it (terrain/chunk.ts): march toward the
- * Sun over the ground; the horizon rising over its disc puts the point in shadow. The lid must match the
- * ground round it (in the crater's shadow, or not).
- */
-function sunVisibility(dx: number, dy: number, dz: number, h: number) {
-  const [sx, sy, sz] = [SUN_DIR.x, SUN_DIR.y, SUN_DIR.z]
-  const sh = Math.hypot(sx, sz) || 1
-  const tanEl = sy / sh
-  const disc = 0.0093
-  let ex = -dy,
-    ey = dx
-  const ez = 0
-  const el = Math.hypot(ex, ey) || 1
-  ex /= el
-  ey /= el
-  const tx = ey * dz - ez * dy,
-    ty = ez * dx - ex * dz,
-    tz = ex * dy - ey * dx
-  const ax = (ex * sx + tx * sz) / sh,
-    ay = (ey * sx + ty * sz) / sh,
-    az = (ez * sx + tz * sz) / sh
-  const R = PLANET_R
-  let vis = 1
-  for (let t = 0.4; t < 260; t *= 1.3) {
-    const ang = t / R,
-      c = Math.cos(ang),
-      s = Math.sin(ang)
-    const hs = heightAtDir(dx * c + ax * s, dy * c + ay * s, dz * c + az * s, Math.max(0.45, t * 0.08), false)
-    const margin = ((R + hs) * c - (R + h) - 0.05) / ((R + hs) * s) - tanEl
-    vis = Math.min(vis, 1 - Math.min(1, Math.max(0, (margin + disc) / (2 * disc))))
-    if (vis <= 0) break
-  }
-  return vis
 }
 const rockDisp = (p: THREE.Vector3, k: number) =>
   (fbm(p.x * 0.35, p.y * 0.35, p.z * 0.35) - 0.5) * 1.3 * k + (fbm(p.x * 1.7, p.y * 1.7, p.z * 1.7) - 0.5) * 0.35 * k
@@ -260,13 +224,10 @@ function buildCave() {
   sB.dispose()
   shellG.computeVertexNormals()
 
-  // ── The lid: the ground over the passage as it was (terrain material), from where the outcrop sinks
-  // in to past the end wall ──
-  // A regular grid in the crater's own frame (0.6 m cells) over the passage's footprint past where the
-  // outcrop sinks in — wherever the ground's slot is cut — each vertex on the ground as it was, 5 cm under
-  // it (so wherever the terrain is drawn uncut, far off, the terrain wins and no seam shows). (Built before as
-  // strips across the path: on the hall's bends the 36 m-wide strips folded over themselves and their
-  // sunk edges drew pale slabs and lines over the hill.)
+  // ── The lid: a collider only — the ground over the passage as it was, a regular 0.6 m grid in the
+  // crater's frame, 5 cm under it, past where the outcrop sinks in. The physics cuts the passage's slot
+  // all along near it, so this is what a rover driving over the hill stands on. (It isn't drawn: the drawn
+  // terrain no longer cuts the slot beyond the mouth, so the hill is simply there.)
   const lid0 = Math.max(MOUTH, shellEnd - 0.35)
   const CELL = 0.6
   let e0 = Infinity,
@@ -282,12 +243,18 @@ function buildCave() {
   const nx = Math.ceil((e1 - e0) / CELL),
     ns = Math.ceil((s1 - s0) / CELL)
   const covered = (e: number, s: number) => {
-    const n = nearestOnTube(e, s)
-    return n.i >= lid0 && n.d < n.w + 1.8
+    // (any segment: wide enough to cover the cut as the coarser chunks draw it, smeared past its steep walls)
+    // (and only once the hill has closed over the passage: at the mouth it would stand across the way in, an
+    // invisible wall that stopped the rover and pulled the camera in)
+    // (gated on the nearest point of the path: a later segment's clamped start, wide plus the margin, reached
+    // forward over the mouth)
+    const from = Math.max(lid0, MOUTH + 0.3)
+    if (nearestOnTube(e, s).i < from) return false
+    for (const n of tubeSegments(e, s)) if (n.i >= from && n.d < n.w + 4) return true
+    return false
   }
   const vIndex = new Map<number, number>()
   const lidPos: number[] = [],
-    shade: number[] = [],
     idx: number[] = []
   const vert = (ix: number, is: number) => {
     const key = ix * 100000 + is
@@ -300,7 +267,6 @@ function buildCave() {
     const r = PLANET_R + hN - 0.05
     lidPos.push(dx * r + CENTRE.x, dy * r + CENTRE.y, dz * r + CENTRE.z)
     // (the Sun's baked visibility only every other vertex: it varies slowly; interpolated by the raster)
-    shade.push(ix % 2 === 0 && is % 2 === 0 ? sunVisibility(dx, dy, dz, hN) : -1, surfaceAtDir(dx, dy, dz, 1, true).fresh)
     k = lidPos.length / 3 - 1
     vIndex.set(key, k)
     return k
@@ -314,34 +280,9 @@ function buildCave() {
         d = vert(ix + 1, is + 1)
       idx.push(a, c, b, b, c, d)
     }
-  // (fill the skipped Sun samples from their neighbours)
-  for (const [key, k] of vIndex) {
-    if (shade[k * 2] >= 0) continue
-    const ix = Math.floor(key / 100000),
-      is = key % 100000
-    let sum = 0,
-      cnt = 0
-    for (const [ax, as] of [
-      [ix - 1, is],
-      [ix + 1, is],
-      [ix, is - 1],
-      [ix, is + 1],
-      [ix - 1, is - 1],
-      [ix + 1, is + 1],
-      [ix - 1, is + 1],
-      [ix + 1, is - 1],
-    ]) {
-      const j = vIndex.get(ax * 100000 + as)
-      if (j !== undefined && shade[j * 2] >= 0) {
-        sum += shade[j * 2]
-        cnt++
-      }
-    }
-    shade[k * 2] = cnt ? sum / cnt : 1
-  }
+  let lidFlipped = false
   const lidG = new THREE.BufferGeometry()
   lidG.setAttribute('position', new THREE.Float32BufferAttribute(lidPos, 3))
-  lidG.setAttribute('aShade', new THREE.Float32BufferAttribute(shade, 2))
   lidG.setIndex(idx)
   lidG.computeVertexNormals()
   {
@@ -349,6 +290,7 @@ function buildCave() {
     const nrm = lidG.attributes.normal as THREE.BufferAttribute
     const pMid = new THREE.Vector3().fromBufferAttribute(lidG.attributes.position as THREE.BufferAttribute, 0).sub(CENTRE).normalize()
     if (new THREE.Vector3().fromBufferAttribute(nrm, 0).dot(pMid) < 0) {
+      lidFlipped = true
       for (let k = 0; k < idx.length; k += 3) {
         const t = idx[k + 1]
         idx[k + 1] = idx[k + 2]
@@ -358,6 +300,46 @@ function buildCave() {
       lidG.computeVertexNormals()
     }
   }
+
+  // ── The passage's floor: the regolith it was cut down to, drawn here (the drawn terrain cuts the slot only
+  // at the mouth: beyond it the floor would be missing). The same grid, at the cut floor's height, out to
+  // under the walls; the terrain's own material, in the shadow it is always in, so it meets the mouth's
+  // ground without a seam. ──
+  const fIndex = new Map<number, number>()
+  const floorPos: number[] = [],
+    floorShade: number[] = [],
+    fIdx: number[] = []
+  const fVert = (ix: number, is: number) => {
+    const key = ix * 100000 + is
+    let k = fIndex.get(key)
+    if (k !== undefined) return k
+    const [dx, dy, dz] = dirOfLocal(e0 + ix * CELL, s0 + is * CELL)
+    const r = PLANET_R + heightAtDir(dx, dy, dz, 0.25, true) + 0.02
+    floorPos.push(dx * r + CENTRE.x, dy * r + CENTRE.y, dz * r + CENTRE.z)
+    floorShade.push(0, 0.25)
+    k = floorPos.length / 3 - 1
+    fIndex.set(key, k)
+    return k
+  }
+  const onFloor = (e: number, s: number) => {
+    for (const n of tubeSegments(e, s)) if (n.i >= MOUTH + 0.2 && n.d < n.w + 0.15) return true
+    return false
+  }
+  for (let ix = 0; ix < nx; ix++)
+    for (let is = 0; is < ns; is++) {
+      if (!onFloor(e0 + (ix + 0.5) * CELL, s0 + (is + 0.5) * CELL)) continue
+      const a = fVert(ix, is),
+        b = fVert(ix + 1, is),
+        c = fVert(ix, is + 1),
+        d = fVert(ix + 1, is + 1)
+      // (the same winding as the lid's, flipped the same way if that came out facing down)
+      fIdx.push(...(lidFlipped ? [a, b, c, b, d, c] : [a, c, b, b, c, d]))
+    }
+  const floorG = new THREE.BufferGeometry()
+  floorG.setAttribute('position', new THREE.Float32BufferAttribute(floorPos, 3))
+  floorG.setAttribute('aShade', new THREE.Float32BufferAttribute(floorShade, 2))
+  floorG.setIndex(fIdx)
+  floorG.computeVertexNormals()
 
   // ── Boulders: fallen from the lip round the mouth and scattered down the approach ──
   const rocks: THREE.BufferGeometry[] = []
@@ -437,7 +419,7 @@ function buildCave() {
   const facility = buildFacility(hallFrame, place, HALL.i0, HALL.i1, { i: 8.15, across: -7.5 })
   // The hologram on the dais (great now: 2.4×); the mural across the end wall; the probe on the deck.
   const evidence = { chamber: facility.dais, end: place(LAST, 0), endDepth: fEnd.q.w * 0.42, probe: place(8.55, 9.5) }
-  return { tubeG, shellG, lidG, rubble, hulls, mouth: fM, evidence, facility }
+  return { tubeG, shellG, lidG, floorG, rubble, hulls, mouth: fM, evidence, facility }
 }
 
 /** Dust motes hanging in the passage's air, seen only where the headlamp falls. */
@@ -546,14 +528,7 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
     m.customProgramCacheKey = () => 'cave-rock-3'
     return m
   }, [])
-  const lidMat = useMemo(() => {
-    const m = createTerrainMaterial()
-    // (behind the terrain where both are drawn — far off, where the slot isn't cut — so the terrain wins)
-    m.polygonOffset = true
-    m.polygonOffsetFactor = 2
-    m.polygonOffsetUnits = 4
-    return m
-  }, [])
+  const floorMat = useMemo(createTerrainMaterial, [])
   const motes = useMemo(makeMotes, [])
   const colliders = useMemo(() => {
     const tri = (g: THREE.BufferGeometry) => {
@@ -567,11 +542,11 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
   }, [built])
   useEffect(
     () => () => {
-      for (const g of [built.tubeG, built.shellG, built.lidG, built.rubble, motes.geometry]) g.dispose()
-      for (const m of [rock, lidMat, motes.material as THREE.Material]) m.dispose()
+      for (const g of [built.tubeG, built.shellG, built.lidG, built.floorG, built.rubble, motes.geometry]) g.dispose()
+      for (const m of [rock, floorMat, motes.material as THREE.Material]) m.dispose()
       watcher.dispose()
     },
-    [built, watcher, rock, lidMat, motes],
+    [built, watcher, rock, floorMat, motes],
   )
 
   // Where the creature stands (on the chamber floor, facing back down the passage), and where you wake.
@@ -634,7 +609,7 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
       const d = tmp.v.copy(P.position).sub(CENTRE).normalize()
       const l = localOf(d.x, d.y, d.z)
       if (l) {
-        const n = nearestOnTube(l[0], l[1])
+        const n = insideOnTube(l[0], l[1])
         along = n.i
         // In it only when under its roof: on the passage's footprint AND down at its floor. (Without the
         // height check the hill over the hall — 32 m wide — counted as inside: the world went dark, the
@@ -731,8 +706,8 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
     <>
       <mesh geometry={built.tubeG} material={rock} castShadow receiveShadow />
       <mesh geometry={built.shellG} material={rock} castShadow receiveShadow />
+      <mesh geometry={built.floorG} material={floorMat} receiveShadow />
       <mesh geometry={built.rubble} material={rock} castShadow receiveShadow />
-      <mesh geometry={built.lidG} material={lidMat} receiveShadow />
       <RigidBody type="fixed" colliders={false}>
         <TrimeshCollider args={colliders.lid} />
         <TrimeshCollider args={colliders.shell} />

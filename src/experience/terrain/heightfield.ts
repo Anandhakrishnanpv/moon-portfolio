@@ -24,7 +24,7 @@
  */
 
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
-import { CAVE_UP, caveShape, localOf, MOUTH, nearestOnTube } from '../world/cavePlace'
+import { CAVE_UP, caveShape, insideOnTube, localOf, MOUTH } from '../world/cavePlace'
 
 export const MOON_RADIUS = 1737.4e3
 /** The little moon: 1.2 km round (3 km until 2026-11-11, then 1.5 km until 2026-11-20). Its centre is (0, −PLANET_R, 0): the landing point is on top. */
@@ -320,7 +320,7 @@ export function dirFromFace(f: number, u: number, v: number, out: number[] = [0,
 const dir3: number[] = [0, 0, 0]
 /** Height (m) above the datum sphere along the unit direction (dx, dy, dz): the cratered ground, levelled
  * under the stations (a pad each, blended into the ground around). */
-export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.25, carve = true): number {
+export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.25, carve: boolean | 'render' = true): number {
   let h = groundAtDir(dx, dy, dz, minFeature)
   // Every pad in reach blends in, one after another (where two overlap — a station and its lander — taking
   // only the first left a step of up to ~1.2 m in the ground where the second's reach began).
@@ -331,9 +331,11 @@ export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.2
     const w = 1 - smooth(p.r, p.r + 9, dist)
     h += (p.h - h) * w
   }
-  // The hidden crater, its cave and the alien ship's pad (world/cavePlace.ts). The cave's slot is cut only
-  // where the ground is drawn fine enough to show it (near): far off, the lid over it stands for the ground.
-  return caveShape(dx, dy, dz, h, caveBase(), carve && minFeature <= 1)
+  // The hidden crater, its cave and the alien ship's pad (world/cavePlace.ts).
+  // (cut at every level of detail alike: cut only on the fine chunks, a fine chunk's edge met a coarse
+  // neighbour's uncut one — cracks along the chunk seams showed the cave's dark through the ground and
+  // drew pale ribbons and dotted lines over the hill; the lid over the passage covers the cut everywhere)
+  return caveShape(dx, dy, dz, h, caveBase(), carve)
 }
 let caveH0: number | null = null
 /**
@@ -348,7 +350,7 @@ export function caveSlotWanted(x: number, y: number, z: number) {
     dz = z / r
   const l = localOf(dx, dy, dz)
   if (!l) return false
-  const n = nearestOnTube(l[0], l[1])
+  const n = insideOnTube(l[0], l[1])
   if (n.i < MOUTH + 0.7 && n.d < n.w + 14) return true
   return n.d < n.w + 0.8 && r - PLANET_R < caveBase() + n.floor + n.h
 }
