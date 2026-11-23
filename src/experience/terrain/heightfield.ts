@@ -24,7 +24,7 @@
  */
 
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
-import { CAVE_UP, caveShape, insideOnTube, localOf, MOUTH } from '../world/cavePlace'
+import { CAVE_UP, caveShape, insideOnTube, localOf, MOUTH, TUBE } from '../world/cavePlace'
 
 export const MOON_RADIUS = 1737.4e3
 /** The little moon: 1.2 km round (3 km until 2026-11-11, then 1.5 km until 2026-11-20). Its centre is (0, −PLANET_R, 0): the landing point is on top. */
@@ -350,6 +350,16 @@ export function caveSlotWanted(x: number, y: number, z: number) {
     dz = z / r
   const l = localOf(dx, dy, dz)
   if (!l) return false
+  // (past the hall's end wall, where the Throat leaves it for the hollow inside (inner/plan.ts), never: the
+  // slot's rounded end there would stand as a wall of the ground across the Throat's corridor)
+  {
+    const a = TUBE[TUBE.length - 2],
+      b = TUBE[TUBE.length - 1]
+    const vx = b[0] - a[0],
+      vz = b[1] - a[1],
+      len = Math.hypot(vx, vz)
+    if (((l[0] - b[0]) * vx + (l[1] - b[1]) * vz) / len > 3) return false
+  }
   const n = insideOnTube(l[0], l[1])
   if (n.i < MOUTH + 0.7 && n.d < n.w + 14) return true
   return n.d < n.w + 0.8 && r - PLANET_R < caveBase() + n.floor + n.h

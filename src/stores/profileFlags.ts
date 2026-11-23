@@ -20,6 +20,7 @@ export const flag = (
     | 'nostars'
     | 'nomother'
     | 'nocave'
+    | 'noinner'
     | 'nosun'
     | 'noearth'
     | 'nodust'

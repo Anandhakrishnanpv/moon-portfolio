@@ -934,6 +934,29 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
 - **Waking from the hallucination:** the rover used to wake up inside the hill. The wake-up spot was built from the passage's floor level, 7 m under the plain. It's now on the ground of the crater's open floor. Every teleport also sets the rover down on the ground the way the reset button does.
 - **No wall at the way into the hall:** each wide hall segment's rounded end reached 8 m back over the 4 m passage and cut its floor down to the hall's, leaving a 1.8 m wall and a 1.35 m step. A segment's rounded end now counts only where no other segment's straight run covers the ground (`cavePlace.ts` `tubeSegments`), so the floor is one smooth ramp from −9.9 m to −13 m. QA: `scripts/qa/drivein.js` (drives from the passage into the hall at 25 km/h).
 
+## 2026-11-23: the Hollow Moon, phase 1–2 (plan, agents, blueprints, the Throat and the inner world's frame)
+
+The moon is hollow (`docs/HOLLOW-MOON.md`). The surface, the cave and every mechanic up there are unchanged. Behind them:
+- **The master plan** (`src/experience/inner/plan.ts`) is the single source of truth:
+  - the radii: surface 191, hall 177, crust underside 157, inner world 110, Heart 62;
+  - the chart: `rho` metres from the Arrival Plaza and `theta` bearings;
+  - the 12 districts, the 20 chambers, the 11 landmarks, the road and transport networks, the 5 progression gates, and the 10-step route.
+  - The blueprint generator's checks report 0 conflicts. The remaining warnings are intentional: tunnels running under chambers, and the optional Undercroft bypass.
+- **Agents** (`.claude/agents/`): `hollow-moon-architect` (the plan and level design), `hollow-moon-chamber-builder` (one chamber at a time, from a shared kit), and `hollow-moon-horror-director` (events, sound, pacing, gates).
+- **The blueprint set:** `docs/hollow-moon/blueprint.html`, built from the plan by `scripts/blueprint.mjs` (`npx vite-node scripts/blueprint.mjs`). It has a master plan, a cross-section, 12 district sheets, 20 chamber cards, a transport map, a progression map and the plan checks.
+- **Playable now** (`inner/InnerWorld.tsx`, `inner/throat.ts`, `inner/zone.ts`):
+  - **The door:** the research hall's end wall opens.
+  - **The Throat:** a short corridor (ribs of dark metal in the rock), then a shaft 51 m across. Its road spirals down the wall past amber lamps, then out of the rock into the Void as a railed bridge on struts round the fluted Axis Pillar, with rings of light. 3.8 turns, grade 0.14, 485 m.
+  - **The Void:** under a ceiling of dark rock with far lights (opened over the shaft).
+  - **The inner world:** a sphere of 110 m, its stone courses and lit joints radiating from the plaza, the Arrival Plaza, and the near side's roads (boulevard, rings, spokes).
+  - **Physics:** a trimesh for the Throat, a sphere collider for the ground.
+  - **Lighting:** the cave's darkness and headlamp carry on inside, with the city's own fill light under the ceiling.
+- **Fixes the hollow needed:**
+  - the camera's keep-above-ground no longer lifts it out through the crust when you're deep underground;
+  - the rover's reset stands it upright where it is when deep inside;
+  - the physics ground's cave cut stops at the hall's end wall.
+- QA: `scripts/qa/inner.js` (the door, the corridor, the shaft, the reveal, the bridge, the plaza, free views). Tests 63/63.
+
 ## Open
 
 

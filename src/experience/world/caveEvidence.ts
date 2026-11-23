@@ -28,6 +28,7 @@ export function buildEvidence(
   holoScale = 1,
   holoSide = -2.9,
   muralScale = 1,
+  muralLift = 0,
 ) {
   const root = new THREE.Group()
   const geos: THREE.BufferGeometry[] = []
@@ -154,7 +155,7 @@ void main() {
   )
   mural.position
     .copy(end.p)
-    .addScaledVector(end.up, 2.35 * muralScale)
+    .addScaledVector(end.up, 2.35 * muralScale + muralLift)
     .addScaledVector(end.along, endDepth)
   mural.scale.setScalar(muralScale)
   mural.quaternion.copy(basis(end)) // (facing back down the passage)

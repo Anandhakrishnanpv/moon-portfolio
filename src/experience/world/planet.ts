@@ -62,7 +62,11 @@ export function altitude(p: THREE.Vector3, minFeature = 0.45) {
 /** Lifts world point p (in place) to at least `clearance` m above the ground. */
 export function keepAbove(p: THREE.Vector3, clearance: number, minFeature = 1) {
   const r = p.distanceTo(CENTRE)
-  const floor = PLANET_R + groundHeight(p, minFeature) + clearance
+  const ground = PLANET_R + groundHeight(p, minFeature)
+  // (far under the surface — the hollow inside the moon, past the cave: docs/HOLLOW-MOON.md — the surface's
+  // ground isn't this point's ground: left alone. Lifted to it, the camera went up through the crust.)
+  if (r < ground - 6) return p
+  const floor = ground + clearance
   if (r < floor)
     p.sub(CENTRE)
       .multiplyScalar(floor / r)

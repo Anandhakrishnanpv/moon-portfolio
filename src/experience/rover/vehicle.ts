@@ -417,6 +417,16 @@ function recover(body: RAPIER.RigidBody, state: DriveState, dt: number) {
   let rx = fy * uz - fz * uy,
     ry = fz * ux - fx * uz,
     rz = fx * uy - fy * ux
+  // Deep inside the hollow moon (inner/plan.ts), the surface's ground means nothing: stood upright where it
+  // is, a little above, to settle onto whatever it lay on.
+  if (l < PLANET_R - 22) {
+    body.setTranslation({ x: p.x + ux * 1.2, y: p.y + uy * 1.2, z: p.z + uz * 1.2 }, true)
+    body.setRotation(quatFromBasis(fx, fy, fz, ux, uy, uz, rx, ry, rz), true)
+    body.setLinvel({ x: 0, y: 0, z: 0 }, true)
+    body.setAngvel({ x: 0, y: 0, z: 0 }, true)
+    state.flipped = 0
+    return
+  }
   // Set down on the ground itself, not just lifted from where the body lay: rolled on a slope or a crater
   // wall, the ground under the wheels stood higher than that, and the rover came back sunk into the hill.
   // The ground is sampled under its footprint; it's laid on the slope's plane (tilted at most 25°) and

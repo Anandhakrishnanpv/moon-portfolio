@@ -172,6 +172,25 @@ function buildCave() {
   }
   const tubeG = stripGeometry(tube)
   tubeG.setAttribute('aGlyph', new THREE.Float32BufferAttribute(glyph, 3))
+  // The door: the end wall opened, 9 m wide and 6 m high, onto the Throat (inner/throat.ts) — the way down
+  // into the hollow (docs/HOLLOW-MOON.md). (The drawn wall and its collider both: they're the same mesh.)
+  {
+    const pa = tubeG.getAttribute('position') as THREE.BufferAttribute
+    const ix = tubeG.index!.array
+    const keep: number[] = []
+    const v = new THREE.Vector3()
+    for (let t = 0; t < ix.length; t += 3) {
+      v.set(0, 0, 0)
+      for (let k = 0; k < 3; k++) v.add(new THREE.Vector3(pa.getX(ix[t + k]), pa.getY(ix[t + k]), pa.getZ(ix[t + k])).multiplyScalar(1 / 3))
+      v.sub(fEnd.p)
+      const fwd = v.dot(fEnd.along),
+        x = v.dot(fEnd.side),
+        y = v.dot(fEnd.up)
+      if (fwd > -0.4 && Math.abs(x) < 5.3 && y < 6.3) continue
+      keep.push(ix[t], ix[t + 1], ix[t + 2])
+    }
+    tubeG.setIndex(keep)
+  }
 
   // ── The outcrop over the mouth: a thick lip of rock that the passage's arch runs back into the slope,
   // its face closing round the mouth, its back sinking under the ground where the cover is deep enough ──
@@ -418,7 +437,8 @@ function buildCave() {
   }
   const facility = buildFacility(hallFrame, place, HALL.i0, HALL.i1, { i: 8.15, across: -7.5 })
   // The hologram on the dais (great now: 2.4×); the mural across the end wall; the probe on the deck.
-  const evidence = { chamber: facility.dais, end: place(LAST, 0), endDepth: fEnd.q.w * 0.42, probe: place(8.55, 9.5) }
+  // (the mural on the end wall's face, over the door to the Throat: a lintel)
+  const evidence = { chamber: facility.dais, end: place(LAST, 0), endDepth: 0.35, probe: place(8.55, 9.5) }
   return { tubeG, shellG, lidG, floorG, rubble, hulls, mouth: fM, evidence, facility }
 }
 
@@ -504,7 +524,7 @@ export function Cave({ pose }: { pose: React.RefObject<RoverPose> }) {
   const earthMap = useLoader(THREE.TextureLoader, '/textures/sky/earth-day-2k.jpg')
   const evidence = useMemo(() => {
     const e = built.evidence
-    return buildEvidence(e.chamber, e.end, e.endDepth, e.probe, earthMap, 2.4, 0, 1.9)
+    return buildEvidence(e.chamber, e.end, e.endDepth, e.probe, earthMap, 2.4, 0, 1.9, 2.2)
   }, [built, earthMap])
   useEffect(() => () => evidence.dispose(), [evidence])
   const creatureBody = useRef<RapierRigidBody>(null)
@@ -646,6 +666,8 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
         if (n.d < n.w + 0.6 && above < n.h + 0.5) inside = THREE.MathUtils.clamp((n.i - MOUTH + 0.1) / 0.7, 0, 1) * (1 - THREE.MathUtils.smoothstep(above, n.h - 0.5, n.h + 0.5))
       }
     }
+    // (and on past the hall's door: the Throat and the hollow inside — inner/zone.ts)
+    inside = Math.max(inside, cinema.inner)
     cinema.cave += (inside - cinema.cave) * (1 - Math.exp(-dt * 1.2))
     // In the research hall: its lab lighting comes up (Lighting.tsx, the grade in RenderPipeline.tsx).
     const lab = inside * THREE.MathUtils.smoothstep(along, HALL.i0 - 0.45, HALL.i0 + 0.15)

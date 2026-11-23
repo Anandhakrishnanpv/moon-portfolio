@@ -37,6 +37,7 @@ import { Astronaut } from './astronaut/Astronaut'
 import { useOnFoot } from '../systems/player/onFoot'
 import { InteractionSystem } from '../systems/interaction/InteractionSystem'
 import { flag } from '../stores/profileFlags'
+import { InnerWorld } from './inner/InnerWorld'
 
 const START: [number, number] = [0, 0]
 const START_HEADING = 0.35
@@ -87,6 +88,8 @@ export function Experience() {
             {/* The hidden crater's cave, and the visitor that lands beside it (world/Cave.tsx, AlienShip.tsx). */}
             {!flag('nocave') && <Cave pose={pose} />}
             {!flag('nocave') && <AlienShip pose={pose} />}
+            {/* The hollow moon: the Throat, the Void and the inner world (inner/InnerWorld.tsx, docs/HOLLOW-MOON.md). */}
+            {!flag('nocave') && !flag('noinner') && <InnerWorld pose={pose} />}
           </Physics>
         )}
         {!flag('nostations') && <StationHologram />}

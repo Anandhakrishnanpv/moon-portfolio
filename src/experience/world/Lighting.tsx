@@ -100,8 +100,9 @@ void main() {
     const dark = 1 - 0.94 * cinema.cave
     // (in the research hall, its own lab lighting: a soft even fill from the ceiling panels — the hemisphere
     // light raised, no new light, which every material in the scene would pay for)
-    scene.environmentIntensity = dark + 0.8 * cinema.lab
-    if (hemi.current) hemi.current.intensity = LOOK.fill * (dark + 6 * cinema.lab)
+    // (and in the hollow: the city's own glow, a cool fill from below and the dark above)
+    scene.environmentIntensity = dark + 0.8 * cinema.lab + 0.25 * cinema.innerOpen
+    if (hemi.current) hemi.current.intensity = LOOK.fill * (dark + 6 * cinema.lab + 4 * cinema.innerOpen + 1.5 * Math.max(0, cinema.inner - cinema.innerOpen))
     if (earthLight.current) earthLight.current.intensity = SUN_INTENSITY * EARTHSHINE * dark
     // (all of it, deep in: the buried passage casts no sunlight shadow — world/Cave.tsx — so the ground
     // overhead is what keeps the Sun out)

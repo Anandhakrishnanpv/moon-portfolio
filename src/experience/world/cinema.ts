@@ -27,6 +27,10 @@ export const cinema = {
   cave: 0,
   /** How far into the research hall (0…1): its own lab light comes up, the cave's dark grade eases. */
   lab: 0,
+  /** The hollow moon (inner/zone.ts): 1 past the research hall's door (the Throat, the Void, the inner world). */
+  inner: 0,
+  /** 1 under the crust's underside (the Void and the inner world): its own light. */
+  innerOpen: 0,
   bars: 0,
   /** A shake of the camera (m), for the ground's tremors (world/MoonEvents.tsx). */
   shake: 0,
