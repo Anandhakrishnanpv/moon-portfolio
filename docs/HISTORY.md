@@ -895,13 +895,23 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
 - **Data and styling:** the rover's position is published for it (`view.roverPos` and `view.roverFwd`), and the radar draws its own bezel (`hud.css`). QA: `scripts/qa/radar.js`.
 - **The colorist:** a project agent, `.claude/agents/moon-colorist.md` (a senior colorist with 20 years' experience), which graded the game (the entry above).
 
-## 2026-11-23: the base redesigned as one working outpost; cave and line fixes
+## 2026-11-23: cave fixes (darkness over the hall, lines near the cave)
+
+- **Darkness only under the roof:** the cave's darkness, headlamp and letterbox come on only when the rover is inside the passage's width *and* below its roof (a height check). Driving on the hill over the 32 m research hall no longer turns the world dark.
+- **No more slabs and dashed lines near the cave:** the cave's shaping of the ground is now continuous. Every passage segment adds its weight, instead of the nearest one winning, which left steps along the boundaries between segments. The drawn terrain cuts only the mouth (`caveShape` mode `'render'`), so coarse and fine chunks agree. The physics still cuts the full slot.
+- **The lid is a collider only:** a regular 0.6 m grid 5 cm under the original ground, starting past the mouth. It isn't drawn. It used to reach forward over the mouth (a later segment's clamped start counted as "near"), leaving an invisible sloping wall across the entrance; it is now gated on the nearest point of the path and starts about 2 m inside the mouth.
+- **Passage floor:** a fine floor mesh drawn along the passage, replacing the drawn terrain's cut. The approach and the slot hand over with one blended weight, which removes the hump at the mouth.
+- QA: `scripts/qa/mouth.js` (the mouth from the approach, side and above). Known: on this worktree's dev server the terrain workers sometimes never answer their first jobs, so the loader stays at 0%. The committed code does the same, so the cause is the dev environment, not these changes.
+
+## 2026-11-23: the base redesigned as one working outpost; lines from the air
 
 - **The station sites rebuilt** (`Sites.tsx`, brief in `docs/LUNAR-BASE.md`) as a real lunar base after NASA's published architecture: crew habitat, fission power station with VSAT solar tower, comms hub, ice drill, ISRU oxygen plant, science station and radio observatory. Each has its job, real textures (MLI foil, solar cells, radiators, regolith sandbags, stencilled labels), an animation and its own site sound (`worldAudio.ts`: hum, life support, servos, drill, grinder, pumps, heard within 35 m).
 - **The networks are visible** (`baseNet.ts`, `BaseNetwork.tsx`): power cables on the ground from the power station to every site, with marker posts, and every site's antenna aimed at the comms tower.
 - **Collisions:** one convex hull per part (not per site), so there are no invisible walls across open ground.
-- **Cave** (`747c170`, verified here): the cave darkness only applies under the roof, so the hill above the hall stays in daylight; the lid over the passage is a fine grid with no slabs.
-- **Long lines on the terrain from the air:** these were the rover's wheel tracks. Their 2 cm rut is bump-mapped (`terrainMaterial.ts`), and once a pixel was wider than the rut it shaded as broken white and black dashes. The rut's relief now fades out with pixel size, and its darkening mostly does too. The alien footprints also fade out beyond about 25 m, and the power cables dither away beyond about 40 m, so neither draws lines from afar.
+- **Lines across the moon from the air** (with the cave fixes below). Each was traced in aerial shots by hiding suspects one at a time and ray-casting the line's pixels:
+  - A **dark strip on the open hill beside the research hall** was the Sun's shadow of the buried passage. The terrain isn't in the shadow map, so the hall's roof, 2.6 m under the ground, cast through the hill onto the ground about 10 m away under the low Sun. The passage and the hall's fittings no longer cast sunlight shadows, and the Sun is fully out deep in the cave (it was at 15%).
+  - The terrain chunks' **skirts** are now marked, and take the ground's own normal: bump-shaded nearly edge-on, they had shaded wildly.
+  - **Thin things** fade with distance: wheel-track ruts, by pixel size; the alien footprints, beyond about 25 m; the power cables, dithered away beyond about 40 m.
 - Tests 63/63; tsc and eslint clean.
 
 ## Open
