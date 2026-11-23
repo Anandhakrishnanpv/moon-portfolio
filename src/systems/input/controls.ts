@@ -7,12 +7,12 @@ import { noteInput } from './device'
  *   W / ↑ forward · S / ↓ reverse · A / ← steer left · D / → steer right
  *   Shift turbo · Space brake · E interact · Esc leave an interaction · Q autodrive · R cinematic camera
  *   F get out of the rover and walk, or back in (systems/player/onFoot.ts) · Tab pause map · N radio · P photo mode
- *   V controller vibration on/off (systems/input/haptics.ts)
+ *   V controller vibration on/off (systems/input/haptics.ts) · O reset the rover: upright on the ground where it is
  *
  * Gamepad (standard mapping: Xbox, PlayStation and most others in the browser):
  *   RT accelerate · LT reverse/brake (both analogue) · left stick steer · right stick look around
  *   RB turbo · X brake · A interact · B back · Y autodrive · View/Share cinematic camera · D-pad up get out / in
- *   Menu pause map · D-pad right radio · right stick click photo mode
+ *   Menu pause map · D-pad right radio · right stick click photo mode · D-pad down reset the rover
  *
  * Touch (phones, tablets: components/TouchControls.tsx): an on-screen stick (analogue drive and steer),
  * held Brake and Turbo buttons, Auto and Open buttons, and dragging elsewhere on the screen to look around.
@@ -23,7 +23,7 @@ import { noteInput } from './device'
  */
 
 export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'turbo' | 'brake'
-export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo' | 'garage'
+export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo' | 'garage' | 'reset'
 
 const HELD: Record<string, HeldAction> = {
   KeyW: 'forward',
@@ -48,6 +48,7 @@ const PRESS: Record<string, PressAction> = {
   KeyN: 'radio',
   KeyP: 'photo',
   KeyG: 'garage',
+  KeyO: 'reset',
 }
 
 const held: Record<HeldAction, boolean> = { forward: false, back: false, left: false, right: false, turbo: false, brake: false }
@@ -67,6 +68,7 @@ const PAD_PRESS: Record<number, PressAction> = {
   15: 'radio',
   11: 'photo',
   4: 'garage',
+  13: 'reset', // (D-pad down)
 }
 /** Touch's state, set by the on-screen controls. */
 const touch = { throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0 }

@@ -74,17 +74,24 @@ uniform float uTime; uniform float uLen; uniform float uEnd;
 varying float vS; varying float vV; varying vec3 vCol; varying float vNear;
 void main() {
   float av = abs(vV);
-  // Chevrons pointing along the way (every 2.4 m), scrolling forward.
-  float x = fract(vS / 2.4 + av * 0.42 - uTime * 0.9);
-  float w = fwidth(vS / 2.4) * 1.5 + 0.01;
-  float chev = smoothstep(0.0, w, x) * (1.0 - smoothstep(0.34 - w, 0.34, x));
-  // Soft sides, a brighter rim.
-  float side = 1.0 - smoothstep(0.78, 1.0, av);
-  float rim = smoothstep(0.72, 0.86, av) * side;
+  // Chevrons pointing along the way (every 2.4 m), gliding forward: a crisp leading edge and a soft glow
+  // trailing behind it, so they read as light on the ground, not as painted stripes.
+  float x = fract(vS / 2.4 + av * 0.42 - uTime * 0.6);
+  float w = fwidth(vS / 2.4) * 2.0 + 0.015;
+  float head = smoothstep(0.0, w + 0.03, x);
+  float tail = 1.0 - smoothstep(0.06, 0.42, x);
+  float chev = head * tail * tail;
+  // (eased away where they'd get finer than a few pixels: no shimmer far ahead)
+  chev *= 1.0 - smoothstep(0.12, 0.35, w);
+  // Arrows strongest down the middle; the sides feathered out (no hard rim).
+  chev *= 1.0 - smoothstep(0.55, 0.95, av);
+  float side = 1.0 - smoothstep(0.55, 1.0, av);
+  float rim = smoothstep(0.7, 0.88, av) * (1.0 - smoothstep(0.88, 1.0, av));
   // In at the feet, out ahead (or right up to the station when it's in view).
-  float fade = smoothstep(1.5, 6.0, vS) * mix(1.0 - smoothstep(uLen - 30.0, uLen, vS), 1.0, uEnd);
-  float a = (0.16 + 0.62 * chev + 0.35 * rim) * side * fade * vNear;
-  gl_FragColor = vec4(vCol * (1.05 + 0.5 * chev), a);
+  float fade = smoothstep(1.5, 8.0, vS) * mix(1.0 - smoothstep(uLen - 35.0, uLen, vS), 1.0, uEnd);
+  // (about half as present as before: a hint on the ground, the ground still showing through)
+  float a = (0.06 + 0.34 * chev + 0.08 * rim) * side * fade * vNear;
+  gl_FragColor = vec4(vCol * (0.8 + 0.3 * chev), a);
 }`,
       transparent: true,
       depthWrite: false,

@@ -481,6 +481,26 @@ float glyphAt(vec3 g) {
 export function Cave({ pose }: { pose: React.RefObject<RoverPose> }) {
   const built = useMemo(buildCave, [])
   const watcher = useMemo(createWatcher, [])
+  // The hall's crew: eight of them at work (caveFacility.ts workstations) — at the consoles round the
+  // hologram, at the specimen tubes, at the telescope. Drawn only when you're near the hall.
+  const crew = useMemo(
+    () =>
+      built.facility.workstations.map((ws, j) => {
+        const w = createWatcher()
+        w.root.traverse((o) => void (o.castShadow = false)) // (the Sun is out down here)
+        w.root.position.copy(ws.p)
+        w.root.quaternion.copy(ws.q)
+        const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(ws.q)
+        // What they look at while working: the console's screen, the tube's specimen, the scope's eyepiece.
+        const at = ws.p
+          .clone()
+          .addScaledVector(fwd, ws.task === 'console' ? 1.0 : 1.9)
+          .addScaledVector(ws.up, ws.task === 'console' ? 1.1 : ws.task === 'inspect' ? 2.1 : 2.4)
+        return { w, ws, at, ph: j * 7.3 }
+      }),
+    [built],
+  )
+  useEffect(() => () => crew.forEach((c) => c.w.dispose()), [crew])
   const earthMap = useLoader(THREE.TextureLoader, '/textures/sky/earth-day-2k.jpg')
   const evidence = useMemo(() => {
     const e = built.evidence
@@ -623,6 +643,36 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
       }
     }
     cinema.cave += (inside - cinema.cave) * (1 - Math.exp(-dt * 1.2))
+    // In the research hall: its lab lighting comes up (Lighting.tsx, the grade in RenderPipeline.tsx).
+    const lab = inside * THREE.MathUtils.smoothstep(along, HALL.i0 - 0.45, HALL.i0 + 0.15)
+    cinema.lab += (lab - cinema.lab) * (1 - Math.exp(-dt * 1.5))
+    // The crew at work.
+    const crewOn = inside > 0.2 && along > HALL.i0 - 1.6
+    for (const c of crew) {
+      c.w.root.visible = crewOn
+      if (!crewOn) continue
+      const tt = t + c.ph
+      // Glancing at you when you come close; otherwise at the work.
+      const near = P.ready && P.position.distanceTo(c.ws.p) < 6
+      c.w.update(tt, dt, near ? camera.position : c.at, near ? 0.7 : 0.55)
+      c.w.u.uEye.value = 0.7
+      const [a0, a1] = c.w.arms
+      if (c.ws.task === 'console') {
+        // Both hands out over the console, tapping in turn; the fingers quick.
+        a0.rotation.x = -0.78 + 0.05 * Math.sin(tt * 1.7) - 0.1 * Math.max(0, Math.sin(tt * 6.3))
+        a1.rotation.x = -0.74 + 0.05 * Math.sin(tt * 1.9 + 1) - 0.1 * Math.max(0, Math.sin(tt * 6.3 + 2.4))
+        c.w.fingers.forEach((f, i) => (f.rotation.x = -0.2 - 0.55 * (0.5 + 0.5 * Math.sin(tt * (7 + (i % 4)) + i * 1.9))))
+      } else if (c.ws.task === 'inspect') {
+        // One hand raised to the glass, the other at its side, slowly tracing.
+        a0.rotation.x = -1.25 + 0.12 * Math.sin(tt * 0.6)
+        a0.rotation.z = 0.18 + 0.1 * Math.sin(tt * 0.45)
+        a1.rotation.x = -0.15
+      } else {
+        // At the scope's controls: both hands at its pier, adjusting.
+        a0.rotation.x = -0.55 + 0.08 * Math.sin(tt * 1.1)
+        a1.rotation.x = -0.6 + 0.08 * Math.sin(tt * 0.9 + 2)
+      }
+    }
     cinema.wants.cave = cinema.cave > 0.3 ? 0.6 : 0
 
     // The headlamp.
@@ -726,6 +776,9 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
       </RigidBody>
       <primitive object={motes} />
       <primitive object={watcher.root} />
+      {crew.map((c, i) => (
+        <primitive key={i} object={c.w.root} />
+      ))}
       {/* Its body: you can't drive through it while it's there. */}
       <RigidBody ref={creatureBody} type="fixed" colliders={false} position={spot.p.toArray()}>
         <BallCollider args={[0.5]} position={spot.up.clone().multiplyScalar(0.6).toArray()} />

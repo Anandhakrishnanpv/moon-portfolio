@@ -423,7 +423,7 @@ void main() {
     u.uBlur.value = flag('nograde') ? 0 : speedFx.amount
     updateBars(rawDt)
     u.uBars.value = flag('nograde') ? 0 : cinema.bars
-    u.uCave.value = flag('nograde') ? 0 : cinema.cave
+    u.uCave.value = flag('nograde') ? 0 : cinema.cave * (1 - 0.75 * cinema.lab) // (the lit lab: the dark grade eased)
     u.uStreak.value = flag('nograde') || flag('nobloom') ? 0 : 0.09
     u.uTrip.value = story.trip
     u.uFlash.value = story.flash

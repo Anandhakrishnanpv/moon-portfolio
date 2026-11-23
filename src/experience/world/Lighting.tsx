@@ -98,8 +98,10 @@ void main() {
     // In the cave the open sky's fill is gone: the reflections' and the fill lights' share falls to a
     // trace, and the rover's headlamp (world/Cave.tsx) is the light.
     const dark = 1 - 0.94 * cinema.cave
-    scene.environmentIntensity = dark
-    if (hemi.current) hemi.current.intensity = LOOK.fill * dark
+    // (in the research hall, its own lab lighting: a soft even fill from the ceiling panels — the hemisphere
+    // light raised, no new light, which every material in the scene would pay for)
+    scene.environmentIntensity = dark + 0.8 * cinema.lab
+    if (hemi.current) hemi.current.intensity = LOOK.fill * (dark + 6 * cinema.lab)
     if (earthLight.current) earthLight.current.intensity = SUN_INTENSITY * EARTHSHINE * dark
     // (all of it, deep in: the buried passage casts no sunlight shadow — world/Cave.tsx — so the ground
     // overhead is what keeps the Sun out)

@@ -216,6 +216,9 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     () =>
       controls.onPress((a) => {
         if (a === 'autodrive' && !controls.locked() && !useOnFoot.getState().onFoot) useAutodrive.getState().set(!useAutodrive.getState().on)
+        // The reset button (O / D-pad down): stuck or rolled, the rover is stood upright on the ground where
+        // it is, facing the way it was going (vehicle.ts recover), on the next physics step.
+        if (a === 'reset' && !controls.locked() && !useOnFoot.getState().onFoot && sim.current) sim.current.state.reset = true
       }),
     [],
   )

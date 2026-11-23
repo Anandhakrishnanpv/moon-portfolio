@@ -23,6 +23,7 @@ export type Action =
   | 'radio'
   | 'photo'
   | 'garage'
+  | 'reset'
 
 const KEYBOARD: Record<Action, string[]> = {
   interact: ['E'],
@@ -40,6 +41,7 @@ const KEYBOARD: Record<Action, string[]> = {
   radio: ['N'],
   photo: ['P'],
   garage: ['G'],
+  reset: ['O'],
 }
 
 type Glyph =
@@ -69,6 +71,7 @@ const PAD: Record<Action, Glyph[]> = {
   radio: [{ kind: 'dpad', dir: 'right' }],
   photo: [{ kind: 'stick', label: 'RS' }],
   garage: [{ kind: 'tab', label: 'LB' }],
+  reset: [{ kind: 'dpad', dir: 'down' }],
 }
 
 function PadGlyph({ g }: { g: Glyph }) {

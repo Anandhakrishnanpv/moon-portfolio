@@ -25,6 +25,8 @@ export const ALIEN_GLOW = new THREE.Color(0.75, 1.6, 0.28)
 /** Shared each frame: how deep inside the cave the player is (0…1), and the letterbox (0…1). */
 export const cinema = {
   cave: 0,
+  /** How far into the research hall (0…1): its own lab light comes up, the cave's dark grade eases. */
+  lab: 0,
   bars: 0,
   /** A shake of the camera (m), for the ground's tremors (world/MoonEvents.tsx). */
   shake: 0,

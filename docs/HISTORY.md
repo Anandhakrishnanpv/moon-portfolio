@@ -914,6 +914,16 @@ The owner asked for the middle wheels to steer like the front ones. Measured fir
   - **Thin things** fade with distance: wheel-track ruts, by pixel size; the alien footprints, beyond about 25 m; the power cables, dithered away beyond about 40 m.
 - Tests 63/63; tsc and eslint clean.
 
+## 2026-11-23: a softer route line, a reset button, respawn on slopes, the hall lit as a working lab
+
+- **Route line** (`WaypointGuide.tsx`): about half as strong, with the ground showing through. Each chevron has a crisp front edge and a soft glow trailing behind it, glides more slowly, and eases away in the distance instead of shimmering. The sides are feathered, with no hard rim, and the colour is less glaring.
+- **Respawn** (`vehicle.ts` `recover`): the rover is set down on the ground itself. It used to be lifted only 1.5 m from where its body lay, so on a slope it came back sunk into the hill. Now the ground under its footprint is sampled, the rover is laid on the slope (tilted at most 25°) just clear of the highest point, and on a steep slope it faces straight up or down it, so it rolls on its wheels instead of toppling sideways.
+- **Reset button: O** (D-pad down on a controller; shown in the HUD hints). Stuck, wedged or rolled, the rover stands up straight on the ground where it is, facing the way it was going, at once. QA: `scripts/qa/reset.js`, `scripts/qa/respawn.js`.
+- **The research hall, lit as a working lab** (`caveFacility.ts`, `Cave.tsx`, `Lighting.tsx`, `cinema.lab`):
+  - **Lighting:** rows of white ceiling panels, white light strips on the ribs, and cyan walkway lights. Inside the hall, the hemisphere fill and environment light come up (no new light, which every material would pay for) and the cave's dark grade eases.
+  - **Look:** a lighter blue-grey deck with brighter seams, satin metals, and screens and holo panels in green and cyan.
+  - **A crew of eight at work:** five at the consoles round the hologram (hands out over them, tapping, fingers quick), two at specimen tubes (a hand raised to the glass), and one at the telescope. They glance at you when you come close. Each is solid, and they're drawn only near the hall. QA: `scripts/qa/hall.js`.
+
 ## Open
 
 

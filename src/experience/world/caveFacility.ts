@@ -40,10 +40,13 @@ export function buildFacility(frame: Frame, place: Place, i0: number, i1: number
   const updates: ((t: number) => void)[] = []
   const noCollide = (o: THREE.Object3D) => ((o.userData.noCollide = true), o)
 
-  const metal = keepM(new THREE.MeshStandardMaterial({ color: 0x1b2023, roughness: 0.34, metalness: 0.85 }))
-  const metalLight = keepM(new THREE.MeshStandardMaterial({ color: 0x5b6266, roughness: 0.3, metalness: 0.9 }))
-  const glow = keepM(new THREE.MeshBasicMaterial({ color: AG.clone().multiplyScalar(0.9), toneMapped: false }))
-  const glowDim = keepM(new THREE.MeshBasicMaterial({ color: AG.clone().multiplyScalar(0.14), toneMapped: false }))
+  // (a working lab, lit: lighter, satin metals — at 0.85 metalness with no light of its own they read black)
+  const metal = keepM(new THREE.MeshStandardMaterial({ color: 0x3a4246, roughness: 0.38, metalness: 0.55 }))
+  const metalLight = keepM(new THREE.MeshStandardMaterial({ color: 0x8c959a, roughness: 0.32, metalness: 0.6 }))
+  const glow = keepM(new THREE.MeshBasicMaterial({ color: AG.clone().multiplyScalar(1.1), toneMapped: false }))
+  // The lab's own light: cool white panels and strips (bright enough to bloom).
+  const labLight = keepM(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 1.05, 1.12).multiplyScalar(1.7), toneMapped: false }))
+  const cyan = keepM(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 0.95, 1.4), toneMapped: false }))
 
   // ── The deck: a grid laid on the floor across the hall, its seams glowing ──
   {
@@ -80,7 +83,7 @@ export function buildFacility(frame: Frame, place: Place, i0: number, i1: number
       g.setIndex(idx.map((_, k) => idx[k - (k % 3) + [0, 2, 1][k % 3]]))
       g.computeVertexNormals()
     }
-    const deckMat = keepM(new THREE.MeshStandardMaterial({ color: 0x14181a, roughness: 0.42, metalness: 0.8 }))
+    const deckMat = keepM(new THREE.MeshStandardMaterial({ color: 0x55606a, roughness: 0.5, metalness: 0.15 }))
     deckMat.onBeforeCompile = (sh) => {
       sh.uniforms.uT = uT
       sh.vertexShader = sh.vertexShader
@@ -101,7 +104,7 @@ vec2 f = fract(vDeck / vec2(2.4, 1.6));
 float seam = max(smoothstep(0.012, 0.0, min(f.x, 1.0 - f.x)), smoothstep(0.018, 0.0, min(f.y, 1.0 - f.y)));
 // Light running along the seams toward the dais, now and then.
 float run = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(vDeck.y * 0.8 - uT * 1.6), 6.0);
-totalEmissiveRadiance += ${agv} * seam * run * 0.12;`,
+totalEmissiveRadiance += ${agv} * seam * run * 0.32;`,
         )
     }
     deckMat.customProgramCacheKey = () => 'hall-deck'
@@ -129,7 +132,7 @@ totalEmissiveRadiance += ${agv} * seam * run * 0.12;`,
     const rib = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.26, 8)), metal)
     rib.castShadow = true
     root.add(noCollide(rib))
-    const strip = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(inner), 96, 0.045, 5)), glowDim)
+    const strip = new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(inner), 96, 0.05, 5)), labLight)
     root.add(noCollide(strip))
     // (its feet stand in from the wall: solid, up to a rover's height)
     for (const sgn of [-1, 1]) {
@@ -180,7 +183,7 @@ void main() {
   float earth = smoothstep(0.13, 0.12, length(c)) * (0.4 + 0.6 * step(0.5, vnoise2(c * 20.0 + vec2(uT * 0.4, 0.0))));
   float frame = max(smoothstep(0.02, 0.0, min(p.x, 1.0 - p.x)), smoothstep(0.03, 0.0, min(p.y, 1.0 - p.y)));
   float k = glyph * (p.y > 0.45 ? 0.9 : 0.25) + wave + earth * 0.8 + frame * 0.6;
-  gl_FragColor = vec4(${agv} * k * 0.4 + vec3(0.01, 0.025, 0.015), 1.0);
+  gl_FragColor = vec4(${agv} * (glyph * (p.y > 0.45 ? 0.9 : 0.25) + earth * 0.8) * 0.75 + vec3(0.25, 0.95, 1.4) * (wave + frame * 0.6) * 0.7 + vec3(0.02, 0.05, 0.06), 1.0);
 }`,
       toneMapped: false,
     }),
@@ -444,7 +447,7 @@ void main() {
   float rows = step(0.6, hash12(vec2(floor(p.y * 22.0 - uT * 2.0), floor(p.x * 6.0)))) * step(0.15, fract(p.y * 22.0 - uT * 2.0));
   float bars = step(p.y, 0.15 + 0.3 * vnoise2(vec2(floor(p.x * 24.0), uT * 0.7))) * step(fract(p.x * 24.0), 0.7) * step(p.y, 0.45);
   float k = frame * 0.8 + rows * 0.25 * step(0.5, p.y) + bars * 0.4;
-  gl_FragColor = vec4(${agv} * k * 0.32, 1.0);
+  gl_FragColor = vec4(mix(${agv}, vec3(0.25, 0.95, 1.4), step(0.5, p.y)) * k * 0.6, 1.0);
 }`,
       transparent: true,
       depthWrite: false,
@@ -479,11 +482,69 @@ void main() {
   for (let i = i0 + 0.1; i < i1 - 0.15; i += 0.09)
     for (const s of [-1, 1]) {
       const g = place(i, s * 2.4)
-      const l = new THREE.Mesh(keep(new THREE.BoxGeometry(0.5, 0.03, 0.12)), glowDim)
+      const l = new THREE.Mesh(keep(new THREE.BoxGeometry(0.5, 0.03, 0.12)), cyan)
       l.position.copy(g.p).addScaledVector(g.up, 0.09)
       l.quaternion.copy(basis(g))
       root.add(noCollide(l))
     }
+
+  // ── Ceiling light panels: three rows down the vault, between the ribs (a lab, lit as one) ──
+  for (let i = i0 + 0.31; i <= i1 - 0.2; i += 0.32) {
+    const f = frame(i)
+    for (const s of [-0.42, 0, 0.42]) {
+      const th = Math.acos(s / 0.86) // where on the arch a point s·w across sits
+      const p = f.p
+        .clone()
+        .addScaledVector(f.side, f.w * 0.84 * Math.cos(th))
+        .addScaledVector(f.up, f.h * 0.84 * Math.pow(Math.sin(th), 0.75) - 0.15)
+      const panel = new THREE.Mesh(keep(new THREE.BoxGeometry(2.6, 0.06, 0.7)), labLight)
+      panel.position.copy(p)
+      panel.quaternion.copy(basis(f))
+      panel.rotateZ(Math.atan2(-Math.cos(th) * 0.9, 1) * 0.6) // (tilted with the vault)
+      root.add(noCollide(panel))
+      const housing = new THREE.Mesh(keep(new THREE.BoxGeometry(2.8, 0.12, 0.9)), metal)
+      housing.position.copy(p).addScaledVector(f.up, 0.08)
+      housing.quaternion.copy(panel.quaternion)
+      root.add(noCollide(housing))
+    }
+  }
+
+  // ── Where the crew works (Cave.tsx stands one of them at each): five at the consoles round the hologram,
+  // two at specimen tubes, one at the telescope's pier. Each: the floor point, facing, and what they do. ──
+  const workstations: { p: THREE.Vector3; q: THREE.Quaternion; up: THREE.Vector3; task: 'console' | 'inspect' | 'scope' }[] = []
+  const stand = (p: THREE.Vector3, up: THREE.Vector3, toward: THREE.Vector3, task: 'console' | 'inspect' | 'scope') => {
+    const fwd = toward.clone().sub(p)
+    fwd.addScaledVector(up, -fwd.dot(up)).normalize()
+    const x = new THREE.Vector3().crossVectors(up, fwd)
+    workstations.push({ p: p.clone(), up: up.clone(), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, fwd)), task })
+    solids.push({ p: p.clone(), up: up.clone(), r: 0.4, h: 2.6 })
+  }
+  for (const k of [0, 1, 3, 4, 6]) {
+    const a = (k / 7) * Math.PI * 2 + 0.3
+    const pl = place(dais.i, dais.across)
+    const p = pl.p
+      .clone()
+      .addScaledVector(pl.side, Math.cos(a) * 6.35)
+      .addScaledVector(pl.along, Math.sin(a) * 6.35)
+    stand(p, pl.up, pl.p, 'console')
+  }
+  for (const [sideSign, t] of [
+    [-1, 0.5],
+    [1, 0.22],
+  ]) {
+    const i = i0 + (i1 - i0) * t
+    const f = frame(i)
+    const tubeAt = place(i, sideSign * (f.w - 3.6))
+    const g = place(i + 0.06, sideSign * (f.w - 3.6) - sideSign * 1.9)
+    stand(g.p, g.up, tubeAt.p, 'inspect')
+  }
+  {
+    const i = i0 + (i1 - i0) * 0.62
+    const f = frame(i)
+    const pier = place(i, f.w * 0.38)
+    const g = place(i - 0.1, f.w * 0.38 - 1.2)
+    stand(g.p, g.up, pier.p, 'scope')
+  }
 
   // (No light of its own: every material in the whole scene pays for every light, even one under the far
   // side of the moon — a play-test lost half its frame rate to it. The hall glows; the headlamp does the rest.)
@@ -491,6 +552,7 @@ void main() {
   return {
     root,
     solids,
+    workstations,
     dais: { p: dp.p.clone().addScaledVector(dp.up, 0.55), up: dp.up.clone(), along: dp.along.clone(), side: dp.side.clone() },
     update(t: number) {
       uT.value = t

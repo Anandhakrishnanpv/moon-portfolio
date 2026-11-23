@@ -111,6 +111,8 @@ export interface DriveInput {
 export interface DriveState {
   steer: number // current corner-wheel angle (rad)
   flipped: number // seconds spent on its side or roof
+  /** Set by the reset button (O / D-pad down): righted on the next step, wherever it is (stuck, rolled). */
+  reset?: boolean
   /** The rocker-bogie linkage (rockerBogie.ts): sets each wheel's reach from the ground under it. */
   rb?: RockerBogie
 }
@@ -376,7 +378,8 @@ function groundForces(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
 
 /**
  * Rolled over: after 2.5 s on its side or roof (and nearly still), the rover is set back on its wheels
- * where it lies, facing the way it was heading — the one concession to playability.
+ * where it lies, facing the way it was heading — the one concession to playability. The reset button
+ * (state.reset) does the same at once, upright or not: stuck in a hole, wedged, slid down a wall.
  */
 function recover(body: RAPIER.RigidBody, state: DriveState, dt: number) {
   const q = body.rotation()
@@ -389,7 +392,8 @@ function recover(body: RAPIER.RigidBody, state: DriveState, dt: number) {
   const up = 2 * (q.x * q.y - q.w * q.z) * ux + (1 - 2 * (q.x * q.x + q.z * q.z)) * uy + 2 * (q.y * q.z + q.w * q.x) * uz
   const lv = body.linvel()
   state.flipped = up < 0.35 && Math.hypot(lv.x, lv.y, lv.z) < 1 ? state.flipped + dt : 0
-  if (state.flipped < 2.5) return
+  if (state.flipped < 2.5 && !state.reset) return
+  state.reset = false
   // Stand it up square to the local vertical, facing the way its forward (+x) points along the ground.
   let fx = 1 - 2 * (q.y * q.y + q.z * q.z),
     fy = 2 * (q.x * q.y + q.w * q.z),
@@ -410,11 +414,94 @@ function recover(body: RAPIER.RigidBody, state: DriveState, dt: number) {
   fy /= fl
   fz /= fl
   // The chassis axes: x forward, y the local vertical, z = x × y.
-  const rx = fy * uz - fz * uy,
+  let rx = fy * uz - fz * uy,
     ry = fz * ux - fx * uz,
     rz = fx * uy - fy * ux
-  const rot = quatFromBasis(fx, fy, fz, ux, uy, uz, rx, ry, rz)
-  body.setTranslation({ x: p.x + ux * 1.5, y: p.y + uy * 1.5, z: p.z + uz * 1.5 }, true)
+  // Set down on the ground itself, not just lifted from where the body lay: rolled on a slope or a crater
+  // wall, the ground under the wheels stood higher than that, and the rover came back sunk into the hill.
+  // The ground is sampled under its footprint; it's laid on the slope's plane (tilted at most 25°) and
+  // placed just clear of the highest sample, to settle onto its wheels.
+  const g = (a: number, b: number) => {
+    const qx = p.x + fx * a + rx * b,
+      qy = p.y + PLANET_R + fy * a + ry * b,
+      qz = p.z + fz * a + rz * b
+    const ql = Math.hypot(qx, qy, qz)
+    const dx = qx / ql,
+      dy = qy / ql,
+      dz = qz / ql
+    // (the higher of the ground as drawn and as the physics may cut it: never set down inside either)
+    const r = PLANET_R + Math.max(heightAtDir(dx, dy, dz, 0.25), heightAtDir(dx, dy, dz, 0.25, 'render'))
+    return [dx * r, dy * r - PLANET_R, dz * r]
+  }
+  const F = g(1.7, 0),
+    B = g(-1.7, 0),
+    L = g(0, -1.4),
+    Rt = g(0, 1.4)
+  // The slope's normal: (front − back) × (right − left), turned to point up.
+  const ax = F[0] - B[0],
+    ay = F[1] - B[1],
+    az = F[2] - B[2]
+  const bx = Rt[0] - L[0],
+    by = Rt[1] - L[1],
+    bz = Rt[2] - L[2]
+  let nx = ay * bz - az * by,
+    ny = az * bx - ax * bz,
+    nz = ax * by - ay * bx
+  let nl = Math.hypot(nx, ny, nz) || 1
+  if (nx * ux + ny * uy + nz * uz < 0) nl = -nl
+  nx /= nl
+  ny /= nl
+  nz /= nl
+  // On a steep slope, turned to face straight up or down it (whichever is nearer its heading): set across
+  // a crater wall it toppled sideways again at once; along it, it rolls down on its wheels.
+  {
+    const un = ux * nx + uy * ny + uz * nz
+    let hx = ux - un * nx,
+      hy = uy - un * ny,
+      hz = uz - un * nz // uphill, in the slope
+    const hl = Math.hypot(hx, hy, hz)
+    if (hl > Math.sin((15 * Math.PI) / 180)) {
+      const sgn = hx * fx + hy * fy + hz * fz >= 0 ? 1 : -1
+      hx *= sgn / hl
+      hy *= sgn / hl
+      hz *= sgn / hl
+      fx = hx
+      fy = hy
+      fz = hz
+    }
+  }
+  const cosMax = Math.cos((25 * Math.PI) / 180)
+  const c = nx * ux + ny * uy + nz * uz
+  if (!(c >= cosMax)) {
+    // (steeper than that, or degenerate: blend toward the vertical until it's 25° off it)
+    const k = c > -0.99 ? Math.min(1, Math.max(0, (cosMax - c) / (1 - c + 1e-6))) : 1
+    nx += (ux - nx) * k
+    ny += (uy - ny) * k
+    nz += (uz - nz) * k
+    const l2 = Math.hypot(nx, ny, nz) || 1
+    nx /= l2
+    ny /= l2
+    nz /= l2
+  }
+  // Forward along the slope, and the side axis again.
+  const fn = fx * nx + fy * ny + fz * nz
+  fx -= fn * nx
+  fy -= fn * ny
+  fz -= fn * nz
+  fl = Math.hypot(fx, fy, fz) || 1
+  fx /= fl
+  fy /= fl
+  fz /= fl
+  rx = fy * nz - fz * ny
+  ry = fz * nx - fx * nz
+  rz = fx * ny - fy * nx
+  // How high over the body's spot the highest ground under the footprint stands (along the new up).
+  let top = -Infinity
+  for (const s of [F, B, L, Rt, g(0, 0), g(1.7, -1.4), g(1.7, 1.4), g(-1.7, -1.4), g(-1.7, 1.4)])
+    top = Math.max(top, (s[0] - p.x) * nx + (s[1] - p.y) * ny + (s[2] - p.z) * nz)
+  const lift = top + 0.9 // (the spawn stands 0.35 over the ground; a little more, to settle onto the wheels)
+  const rot = quatFromBasis(fx, fy, fz, nx, ny, nz, rx, ry, rz)
+  body.setTranslation({ x: p.x + nx * lift, y: p.y + ny * lift, z: p.z + nz * lift }, true)
   body.setRotation(rot, true)
   body.setLinvel({ x: 0, y: 0, z: 0 }, true)
   body.setAngvel({ x: 0, y: 0, z: 0 }, true)
