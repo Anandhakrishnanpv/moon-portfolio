@@ -1761,7 +1761,7 @@ const CODE = (() => {
   const n = (rel, re, what, i = 1) => Number(grab(rel, re, what)[i])
   // Gates.tsx: the seals (chamber doors and road seals), the Undercroft, the triggers, the bridges' build.
   const g = srcText(F_GATES)
-  const doorSeals = [...g.matchAll(/const (\w+) = CHAMBERS\.find\(\(c\) => c\.key === '(\w+)'\)!\s*const (\w+) = chamberFrame\(\1\)\s*out\.push\(\{ gate: '([\w-]+)', o: \3\.origin\.clone\(\)\.addScaledVector\(\3\.z, \1\.r \+ ([\d.]+)\), q: \3\.q, w: (\d+), h: (\d+) \}\)/g)].map((m) => ({ chamber: m[2], gate: m[4], off: +m[5], w: +m[6], h: +m[7] }))
+  const doorSeals = [...g.matchAll(/const (\w+) = CHAMBERS\.find\(\(c\) => c\.key === '(\w+)'\)!\s*const (\w+) = chamberFrame\(\1\)\s*(?:\/\/[^\n]*\s*)*out\.push\(\{ gate: '([\w-]+)', o: \3\.origin\.clone\(\)\.addScaledVector\(\3\.z, \1\.r \+ ([\d.]+)\), q: \3\.q, w: (\d+), h: (\d+) \}\)/g)].map((m) => ({ chamber: m[2], gate: m[4], off: +m[5], w: +m[6], h: +m[7] }))
   if (doorSeals.length < 2) throw new Error('blueprint: chamber door seals not found in ' + F_GATES)
   const loop = grab(F_GATES, /for \(const \[rho, th\] of \[([\s\S]*?)\]\)\s*\{\s*const g = frameOn\(rho, th\)\s*out\.push\(\{ gate: '([\w-]+)', o: g\.o, q: g\.q, w: (\d+), h: (\d+) \}\)/, 'road seals')
   const roadSeals = [...loop[1].matchAll(/\[\s*(RINGS[^,]*?),\s*([\d.]+)\s*\]/g)].map((m) => ({ c: [ringExpr(m[1]), +m[2]], expr: m[1].trim(), gate: loop[2], w: +loop[3], h: +loop[4] }))
@@ -1849,16 +1849,16 @@ const CODE = (() => {
     pillarTop: n(F_THROAT, /r <= rTop \+ (\d+); r \+= 2/, 'pillar top'),
   }
   const set = {
-    cull: n(F_SET, /const on = inside && \(age < \d+ \|\| d < (\d+)\)/, 'chamber cull distance'),
-    near: n(F_SET, /const near = d < (\d+)/, 'chamber near distance'),
+    cull: n(F_SET, /const on = cinema\.innerOpen > 0\.01 && d < (\d+)/, 'chamber cull distance'),
+    near: n(F_SET, /clock\.elapsedTime, dt, d < (\d+)\)/, 'chamber near distance'),
   }
   return {
     doorSeals,
     roadSeals,
     undercroft: { theta: +under[2], w: n(F_GATES, /new THREE\.BoxGeometry\((\d+), 2\.2, span/, 'Undercroft width') },
     pre,
-    discover: n(F_GATES, /distanceTo\(f\.origin\) < c\.r \+ ([\d.]+)/, 'discovery radius'),
-    triggerPad: n(F_GATES, /> g\.trigger\.r \+ ([\d.]+)\) continue/, 'trigger margin'),
+    discover: n(F_GATES, /distanceTo\(at\) < c\.r \+ ([\d.]+)/, 'discovery radius'),
+    triggerPad: n(F_GATES, /r: g\.trigger!\.r \+ ([\d.]+) \}/, 'trigger margin'),
     bridgeExtendS: n(F_GATES, /dt \/ (\d+)\)/, 'bridge extension time'),
     deck: +deck[1],
     housing: { add: +housing[1], h: +housing[2], d: +housing[3] },
@@ -2529,6 +2529,91 @@ function sheetJ() {
   ])
   const side = sheetSide(`<h3>OPTIONAL ROUTES</h3>${kv(optRows, ['id', 'route', 'len m'])}<p class="muted small">Steps 1–3 (the hall, the Throat, the plaza) as on F-01. O6’s viewpoints: the Inner and Middle Rings under the Suspended City, and the skyhook${vps.filter((v) => v.lbl).length > 1 ? 's' : ''} ${vps.filter((v) => v.lbl).map((v) => v.lbl).join(', ')} within ${susp.r + 25} m of it (the lifts go up to it).</p><h3>HORROR ENCOUNTERS</h3>${kv(horror)}<h3>DISCOVERIES (first reached)</h3>${kv(discRows, ['#', 'chamber', 'reached'])}<h3>LEGEND</h3>${legend}`)
   return sheet('j', `<div class="sheet-body two">${svg}${side}</div>` + titleBlock('J-01', 'PLAYER EXPLORATION ROUTES', `1 : ${scaleRatio(pr.S).toLocaleString('en')} along ρ`, 'main route + optional routes, horror zones, discoveries', true, 'plan.ts · Director.tsx · Gates.tsx'))
+}
+
+// ───────────────────────────── sheet K: elevations ──────────────────────────────────────────
+function sheetK() {
+  const W = 1500,
+    ROWH = 165,
+    k = 3.1
+  let d = ''
+  const gap = R_CEIL - R_IN
+  CHAMBERS.forEach((c, i) => {
+    const col = i % 7,
+      row = Math.floor(i / 7)
+    const cx = 115 + col * 212,
+      y = 150 + row * ROWH
+    const w = c.r * 2 * k * 0.62,
+      h = c.h * k
+    d += `<path d="M${f1(cx - 100)} ${y}H${f1(cx + 100)}" stroke="${C.white}" stroke-width="1"/><path d="M${f1(cx - 100)} ${f1(y - gap * k)}H${f1(cx + 100)}" stroke="${C.faint || '#35506e'}" stroke-dasharray="3 4"/>`
+    d += `<path d="M${f1(cx - w / 2)} ${y}V${f1(y - h * 0.6)}Q${f1(cx - w / 2)} ${f1(y - h)} ${f1(cx)} ${f1(y - h)}Q${f1(cx + w / 2)} ${f1(y - h)} ${f1(cx + w / 2)} ${f1(y - h * 0.6)}V${y}Z" fill="#9ad8ff" fill-opacity="0.08" stroke="#9ad8ff" stroke-width="1.3"/>`
+    d += `<rect x="${f1(cx - 9)}" y="${f1(y - 22)}" width="18" height="22" fill="none" stroke="${C.amber}"/>`
+    d += `<text x="${f1(cx)}" y="${y + 13}" text-anchor="middle" font-size="9.5" fill="${C.white}">${c.n} · ${esc(c.name.split(' — ')[0])}</text><text x="${f1(cx)}" y="${y + 25}" text-anchor="middle" font-size="9" fill="#8fb0cf">r ${c.r} · h ${c.h} m</text>`
+  })
+  // the Throat, true to its numbers, beside a skyhook and the Rift
+  const ox = 170,
+    oy = 1010,
+    q = 2.6
+  const Y = (r) => oy - (r - R_IN) * q
+  const r0 = HALL_FLOOR
+  d += `<text x="60" y="715" font-size="12" fill="${C.white}">THE THROAT (shaft r 25.5, road r ${THROAT.helixR}, grade ${THROAT.grade}, pillar r ${THROAT.pillarR})</text>`
+  d += `<path d="M${ox - 25.5 * q} ${f1(Y(R_CEIL))}V${f1(Y(r0 + 13))}H${ox + 25.5 * q}V${f1(Y(R_CEIL))}" fill="none" stroke="${C.white}"/><path d="M60 ${f1(Y(R_CEIL))}H${ox - 25.5 * q}M${ox + 25.5 * q} ${f1(Y(R_CEIL))}H330" stroke="${C.white}"/><path d="M60 ${oy}H330" stroke="${C.white}"/>`
+  d += `<rect x="${ox - THROAT.pillarR * q}" y="${f1(Y(r0 + 13))}" width="${THROAT.pillarR * 2 * q}" height="${f1(oy - Y(r0 + 13))}" fill="#9ad8ff" fill-opacity="0.1" stroke="#9ad8ff"/>`
+  let hx = ''
+  const turns = (r0 - R_IN) / THROAT.grade / (2 * Math.PI * THROAT.helixR)
+  for (let i = 0; i <= 400; i++) {
+    const u = i / 400,
+      a = u * turns * 2 * Math.PI
+    hx += `${i ? 'L' : 'M'}${f1(ox - Math.cos(a) * THROAT.helixR * q)} ${f1(Y(r0 - u * (r0 - R_IN)))}`
+  }
+  d += `<path d="${hx}" fill="none" stroke="${C.amber}" stroke-width="1.6"/><text x="345" y="${f1(Y(r0))}" font-size="10" fill="#8fb0cf">hall floor ${f1(r0)}</text><text x="345" y="${f1(Y(R_CEIL))}" font-size="10" fill="#8fb0cf">ceiling ${f1(R_CEIL)}</text><text x="345" y="${oy}" font-size="10" fill="#8fb0cf">inner ground ${R_IN} · ${f1(turns)} turns</text>`
+  d += `<text x="560" y="715" font-size="12" fill="${C.white}">A SKYHOOK (${SKYHOOKS.length}, at ρ ${SKYHOOKS[0][0]})</text><rect x="650" y="${f1(Y(R_CEIL))}" width="14" height="${f1(oy - Y(R_CEIL))}" fill="none" stroke="#9ad8ff"/><path d="M560 ${oy}H760M560 ${f1(Y(R_CEIL))}H760" stroke="${C.white}"/><rect x="664" y="900" width="12" height="16" fill="none" stroke="${C.amber}"/>`
+  const rx = 900,
+    rq = 7
+  d += `<text x="${rx}" y="715" font-size="12" fill="${C.white}">THE GREAT RIFT (ρ ${RINGS.rift.join('–')}, 14 m deep) AND A BRIDGE</text><path d="M${rx} 820H${rx + 100}V${820 + 14 * rq}H${rx + 100 + 20 * rq}V820H${rx + 340}" fill="none" stroke="${C.white}" stroke-width="1.4"/><rect x="${rx + 86}" y="815" width="${24 * rq}" height="7" fill="none" stroke="${C.amber}"/><text x="${rx + 110}" y="${820 + 14 * rq + 16}" font-size="10" fill="#8fb0cf">floor r ${R_IN - 14} · lips on both rims, open only at the bridges</text>`
+  const svg = `<svg viewBox="0 0 ${W} 1060" width="100%">${d}</svg>`
+  return sheet('k', `<div class="sheet-body">${svg}<p class="foot">Massing elevations from the plan’s r and h (dashed line: the ceiling, ${f1(gap)} m up). All twenty at one scale; the built architecture is in inner/chambers/.</p></div>` + titleBlock('K-01', 'ARCHITECTURAL ELEVATIONS', 'as noted', 'twenty chambers, the Throat, a skyhook, the Rift', false))
+}
+
+// ───────────────────────────── sheet L: lighting and cameras ──────────────────────────────────────────
+function sheetL() {
+  const { pr, pl, base } = mapBase({ show: { skyhooks: true }, mute: 0.45, tint: 0.12 })
+  let draw = ''
+  const cam = (c, to, color, label) => {
+    const [x, y] = pr(c),
+      [tx, ty] = pr(to)
+    const a = Math.atan2(ty - y, tx - x)
+    const e = (s) => `${f1(x + Math.cos(a + s) * 34)} ${f1(y + Math.sin(a + s) * 34)}`
+    draw += `<path d="M${f1(x)} ${f1(y)}L${e(0.3)}A34 34 0 0 0 ${e(-0.3)}Z" fill="${color}" fill-opacity="0.22" stroke="${color}"/><circle cx="${f1(x)}" cy="${f1(y)}" r="7" fill="${C.bg}" stroke="${color}" stroke-width="1.4"/><text x="${f1(x)}" y="${f1(y + 3)}" text-anchor="middle" font-size="8" fill="${color}">${label}</text>`
+    pl.disc(x, y, 9)
+  }
+  const rows = []
+  cam([20, 180], [70, 20], C.amber, 'C1')
+  rows.push([{ t: 'C1', color: C.amber }, '<b>First reveal</b>: the road leaves the shaft; the eye goes down to the city (Director.tsx, 7 s, once)'])
+  cam([22, 130], [0, 0], C.amber, 'C2')
+  rows.push([{ t: 'C2', color: C.amber }, '<b>Vertical reveal</b>: on the plaza; up the Axis Pillar into the dark (Director.tsx, 6 s, once)'])
+  let n = 3
+  for (const lm of LANDMARKS) {
+    if (['void', 'pillar', 'heart', 'cathedral', 'vault'].includes(lm.key)) continue
+    const id = 'C' + n++
+    cam([Math.max(30, lm.rho - lm.r - 22), lm.theta], [lm.rho, lm.theta], '#9ad8ff', id)
+    rows.push([{ t: id, color: '#9ad8ff' }, `Landmark viewpoint: ${esc(lm.name)} (composition mark; not a scripted camera)`])
+  }
+  for (const ch of CHAMBERS.filter((c) => c.key !== 'heart')) {
+    const [x, y] = pr([ch.rho - ch.r - 8, ch.theta])
+    draw += `<circle cx="${f1(x)}" cy="${f1(y)}" r="2.4" fill="${C.white}"/>`
+  }
+  const D = CODE.director
+  const zones = DISTRICTS.map((z) => [{ t: z.id, color: z.light }, `${esc(z.name)}: ${{ E: 'warm window lamps', L: 'dim green lamps and crowns', K: 'red lamps only', G: 'engine and core glow, red lamps', H: 'red warning lamps', I: 'amber work lamps', F: 'amber work lamps', C: 'cool working lamps', D: 'cool working lamps', J: 'cool working lamps' }[z.id] || 'the hollow’s sun and lamps'}`])
+  const states = [
+    ['Normal (Core stalled)', `sun × ${D.lightStalled}`],
+    ['Core restarted', `sun × ${D.lightRestarted}`],
+    ['Failure', `stutter for ${D.flicker} s, floor × ${D.flickerFloor}`],
+    ['The Throat’s shaft', 'no sun: amber wall lamps and the headlamp'],
+  ]
+  const svg = svgOpen(MAP, MAP) + base + draw + mapClose(pr, ['AMBER = SCRIPTED CAMERA · BLUE = COMPOSITION MARK'])
+  const side = sheetSide(`<h3>CAMERAS</h3>${kv(rows, ['id', 'what'])}<p class="muted small">White dots: the entry viewpoint on each chamber’s ramp.</p><h3>LIGHT BY DISTRICT</h3>${kv(zones, ['', 'fixtures'])}<h3>LIGHTING STATES</h3>${kv(states, ['state', 'level'])}`)
+  return sheet('l', `<div class="sheet-body two">${svg}${side}</div>` + titleBlock('L-01', 'LIGHTING & CAMERA PLANS', `1 : ${scaleRatio(pr.S).toLocaleString('en')} along ρ`, 'the hollow’s sun 55° up, from the local east; no neon', true, 'plan.ts · Director.tsx · Lighting.tsx'))
 }
 
 // ───────────────────────────── sheet 0 (cover) and Z (checks) ──────────────────────────────────────────

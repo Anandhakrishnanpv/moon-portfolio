@@ -46,7 +46,7 @@ export const c12: ChamberBuilder = (k) => {
     seam.rotateZ(0.07)
     seam.rotateY(-a)
     seam.translate(Math.cos(a) * R, 0, Math.sin(a) * R)
-    k.add(seam, mat.cyan)
+    k.add(seam, mat.gold)
     // the panel to the next monolith (if that one isn't the door gap)
     const a2 = ((i + 1) / COLS) * Math.PI * 2 + Math.PI / 2
     const off2 = Math.abs(Math.atan2(Math.sin(a2 - Math.PI / 2), Math.cos(a2 - Math.PI / 2)))
@@ -79,7 +79,7 @@ export const c12: ChamberBuilder = (k) => {
   const ocLight = new THREE.TorusGeometry(4.6, 0.08, 6, 64)
   ocLight.rotateX(Math.PI / 2)
   ocLight.translate(0, top - 0.3, 0)
-  k.add(ocLight, mat.cyan)
+  k.add(ocLight, mat.gold)
 
   // ── The dais, its lit rings, the consoles ──
   const dais = new THREE.CylinderGeometry(6, 6.6, 1.2, 64)
@@ -93,7 +93,7 @@ export const c12: ChamberBuilder = (k) => {
     const t = new THREE.TorusGeometry(rr, 0.07, 6, 128)
     t.rotateX(Math.PI / 2)
     t.translate(0, y, 0)
-    k.add(t, rr < 7 ? mat.cyan : mat.cyanDim)
+    k.add(t, mat.dark)
   }
   const screenMat = k.own(
     new THREE.ShaderMaterial({
@@ -106,7 +106,7 @@ void main(){
   float rows = step(0.55, hash12(vec2(floor(p.y * 16.0 - uT * 1.5), floor(p.x * 7.0)))) * step(0.2, fract(p.y * 16.0 - uT * 1.5));
   float graph = smoothstep(0.015, 0.0, abs(p.y - 0.3 - 0.15 * sin(p.x * 14.0 + uT * 0.8)));
   float frame = max(smoothstep(0.02, 0.0, min(p.x, 1.0 - p.x)), smoothstep(0.03, 0.0, min(p.y, 1.0 - p.y)));
-  vec3 c = vec3(0.3, 1.4, 1.9) * (rows * 0.35 * step(0.45, p.y) + graph + frame * 0.6);
+  vec3 c = vec3(0.55, 0.7, 0.75) * (rows * 0.35 * step(0.45, p.y) + graph + frame * 0.6);
   gl_FragColor = vec4(c + vec3(0.01, 0.03, 0.04), 1.0);
 }`,
       toneMapped: false,
@@ -146,8 +146,8 @@ void main(){
         g.translate(Math.cos(a) * rr, 0, Math.sin(a) * rr)
         ;(k.rnd() < 0.22 ? lit : slabs).push(g)
       }
-    for (const g of slabs) k.add(g, mat.cyanDim)
-    for (const g of lit) k.add(g, mat.cyan)
+    for (const g of slabs) k.add(g, mat.hull)
+    for (const g of lit) k.add(g, mat.amberDim)
     const shelf = new THREE.CylinderGeometry(R - 1.6, R - 1.6, 11, 48, 1, true, Math.PI - 0.75, 1.5)
     shelf.translate(0, 6.5, 0)
     k.add(shelf, mat.metal)
@@ -169,7 +169,7 @@ void main(){
   float rim = pow(1.0 - abs(dot(vN, vV)), 2.5);
   float night = smoothstep(0.1, -0.3, dot(d, normalize(vec3(1.0, 0.2, 0.3))));
   float cities = land * night * step(0.86, hash13(floor(d * 60.0))) ;
-  vec3 c = vec3(0.12, 0.55, 0.8) * (0.12 + land * 0.55) + vec3(0.3, 1.2, 1.6) * (grid * 0.25 + rim * 0.9)
+  vec3 c = mix(vec3(0.05, 0.16, 0.34), vec3(0.3, 0.33, 0.2), land) * 0.9 + vec3(0.3, 0.55, 0.8) * (grid * 0.1 + rim * 0.45)
          + vec3(2.0, 1.4, 0.6) * cities * 1.4;
   // the flare: one city burning red, for a heartbeat
   c += vec3(3.0, 0.2, 0.15) * uFlare * smoothstep(0.08, 0.0, length(d - normalize(vec3(0.5, 0.35, -0.8))));
@@ -191,7 +191,7 @@ void main(){
     k.own(
       new THREE.ShaderMaterial({
         vertexShader: `varying float vY; varying vec3 vN; varying vec3 vV; void main(){ vY = position.y; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-        fragmentShader: `varying float vY; varying vec3 vN; varying vec3 vV; void main(){ float c = pow(abs(dot(vN, vV)), 1.5); float f = smoothstep(-4.3, 4.3, vY); gl_FragColor = vec4(vec3(0.2, 0.9, 1.2) * c * (0.06 + 0.06 * f), 1.0); }`,
+        fragmentShader: `varying float vY; varying vec3 vN; varying vec3 vV; void main(){ float c = pow(abs(dot(vN, vV)), 1.5); float f = smoothstep(-4.3, 4.3, vY); gl_FragColor = vec4(vec3(0.5, 0.6, 0.7) * c * (0.04 + 0.03 * f), 1.0); }`,
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
@@ -204,7 +204,7 @@ void main(){
   holo.add(beam)
   const orbits: { m: THREE.Object3D; s: number; tilt: number }[] = []
   for (let i = 0; i < 3; i++) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(6.4 + i * 0.9, 0.025, 4, 128), mat.cyan)
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(6.4 + i * 0.9, 0.04, 6, 128), mat.gold)
     ring.rotation.set(Math.PI / 2 + 0.3 * (i - 1), 0.4 * i, 0)
     holo.add(ring)
     const sat = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), mat.white)

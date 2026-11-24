@@ -18,8 +18,8 @@ alien megastructure inside the moon. Read `docs/HOLLOW-MOON.md` first.
   organic, and the glow family (cyan, green, amber, red, white). Don't create materials per mesh.
   - Static meshes are merged per material by the kit.
   - Animated parts are their own groups (`k.moving(group)`), driven from `k.onUpdate((t, dt) => ...)`.
-- **Light:** use emissive surfaces and bloom. You may add at most one real light per chamber, only if the
-  design needs it, and with a small distance.
+- **Light:** use emissive surfaces and bloom. Never add a real light (showing or hiding one
+  recompiles every material in the game: a 15 s freeze).
 - **Solid:** every wall, pillar and machine the rover could hit is solid. `k.add(mesh, mat, { solid: true })`
   makes a convex hull per part. Floors and ramps the rover drives on are `{ floor: true }` (trimesh). Glow
   strips, holograms and thin cables are neither.

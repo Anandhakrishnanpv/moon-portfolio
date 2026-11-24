@@ -37,7 +37,8 @@ import { Astronaut } from './astronaut/Astronaut'
 import { useOnFoot } from '../systems/player/onFoot'
 import { InteractionSystem } from '../systems/interaction/InteractionSystem'
 import { flag } from '../stores/profileFlags'
-import { InnerWorld } from './inner/InnerWorld'
+import { InnerGate } from './inner/InnerGate'
+import { SurfaceOnly } from './inner/SurfaceOnly'
 
 const START: [number, number] = [0, 0]
 const START_HEADING = 0.35
@@ -71,25 +72,30 @@ export function Experience() {
   return (
     <>
       <Lighting focus={focus} />
-      {!flag('noterrain') && <Terrain />}
-      {!flag('norocks') && <RocksAround pose={player} />}
+      <SurfaceOnly>
+        {!flag('noterrain') && <Terrain />}
+        {!flag('norocks') && <RocksAround pose={player} />}
+      </SurfaceOnly>
       <Suspense fallback={null}>
-        {!flag('nosky') && <Sky />}
+        <SurfaceOnly>{!flag('nosky') && <Sky />}</SurfaceOnly>
         {!flag('norover') && (
           <Physics gravity={[0, 0, 0]} timeStep={PHYSICS_STEP} interpolate paused={photo}>
             <RoverVehicle start={START} heading={START_HEADING} pose={pose} />
             <PhysicsQuery />
-            {!flag('nostations') && <Stations />}
-            <Ramps />
+            <SurfaceOnly>
+              {!flag('nostations') && <Stations />}
+              <Ramps />
+            </SurfaceOnly>
             {/* The twins: two Perseverance-class rovers on their own survey, with a story (npc/NpcRover.tsx). */}
             {!flag('nonpc') && <NpcRovers />}
             {/* The one starship, landed beside the Skills station (world/Starship.tsx). */}
+            {/* (never hidden: its doorway's light counts in every material's shader) */}
             {!flag('nolife') && <Starship />}
             {/* The hidden crater's cave, and the visitor that lands beside it (world/Cave.tsx, AlienShip.tsx). */}
             {!flag('nocave') && <Cave pose={pose} />}
             {!flag('nocave') && <AlienShip pose={pose} />}
-            {/* The hollow moon: the Throat, the Void and the inner world (inner/InnerWorld.tsx, docs/HOLLOW-MOON.md). */}
-            {!flag('nocave') && !flag('noinner') && <InnerWorld pose={pose} />}
+            {/* The hollow moon: the Throat, the Void and the inner world (inner/InnerGate.tsx, docs/HOLLOW-MOON.md). */}
+            {!flag('nocave') && !flag('noinner') && <InnerGate pose={pose} />}
           </Physics>
         )}
         {!flag('nostations') && <StationHologram />}
@@ -104,7 +110,7 @@ export function Experience() {
       <FrameClock />
       <PhotoCapture />
       <Patches player={player} />
-      {!flag('nolife') && <Life player={player} />}
+      <SurfaceOnly>{!flag('nolife') && <Life player={player} />}</SurfaceOnly>
       <CameraRig pose={player} />
       {/* The world's sound: ambience, the cave, the story (systems/audio/worldAudio.ts). */}
       <WorldAudio />

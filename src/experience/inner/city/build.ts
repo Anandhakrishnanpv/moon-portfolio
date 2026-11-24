@@ -444,6 +444,27 @@ export function buildCity(mats: CityMats) {
     hulls.push(hullOf(tw.hull, F))
     towerSpots.push({ rho, th, R, H, F })
   }
+  // slender spires in the gaps between them, and towers out between the chambers of the outer tiers
+  for (const [r0, r1, want, rMin, rMax, hMax] of [
+    [30, 89, 70, 1.7, 2.8, 36],
+    [104, 211, 60, 2.2, 4.2, 26],
+  ])
+    for (let tries = 0, made = 0; tries < 6000 && made < want; tries++) {
+      const rho = r0 + rnd() * (r1 - r0)
+      const th = rnd() * 360
+      const R = rMin + rnd() * (rMax - rMin)
+      const rad = R * 1.3 + 0.8
+      if (!clear(rho, th, rad)) continue
+      if (towerSpots.some((s) => arc(rho, th, s.rho, s.th) < rad + s.R * 1.35 + 1.4)) continue
+      let H = Math.min(hMax, 11 + rnd() * rnd() * (hMax - 8) + R)
+      if (arc(rho, th, SUSP.rho, SUSP.th) < 40) H = Math.min(H, 20)
+      const F = chartFrame(rho, th, 0, (rnd() - 0.5) * 0.5)
+      const tw = tower(rnd, R, H, { warm: 0.1 + rnd() * 0.1, cool: 0.04 + rnd() * 0.05 })
+      addParts(sectorOf(th), tw.parts, F)
+      hulls.push(hullOf(tw.hull, F))
+      towerSpots.push({ rho, th, R, H, F })
+      made++
+    }
   // sky bridges between some neighbours
   {
     const bridged = new Set<number>()

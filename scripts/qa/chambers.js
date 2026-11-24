@@ -13,9 +13,9 @@ const P0 = window.__rover.pose.current
 const V3 = P0.position.constructor
 const pv = window.__rover.rig?.wheels?.[0]?.pivot
 const Q = pv.quaternion.constructor, M4 = pv.matrix.constructor
-const plan = await import('/src/experience/inner/plan.ts')
-const kit = await import('/src/experience/inner/kit.ts')
-const { BUILDERS } = await import('/src/experience/inner/chambers/index.ts')
+window.__loadInner?.()
+for (let i = 0; i < 600; i++) { if (window.__inner?.ready?.()) break; await sleep(100) }
+const { plan, kit, builders: BUILDERS } = window.__inner
 const only = new URLSearchParams(location.search).get('only')
 const keys = only ? only.split(',') : Object.keys(BUILDERS)
 const b = window.__rover.sim.current.body

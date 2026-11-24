@@ -13,11 +13,13 @@ const P0 = window.__rover.pose.current
 const V3 = P0.position.constructor
 const pv = window.__rover.rig?.wheels?.[0]?.pivot
 const Q = pv.quaternion.constructor, M4 = pv.matrix.constructor
+window.__loadInner?.()
+for (let i = 0; i < 600; i++) { if (window.__inner?.ready?.()) break; await sleep(100) }
 const I = window.__inner
 const T = I.throat
 const b = window.__rover.sim.current.body
-const PL = await import('/src/experience/world/planet.ts')
-const { cinema } = await import('/src/experience/world/cinema.ts')
+const PL = { CENTRE: new V3(0, -I.plan.R_SURF, 0) }
+const { cinema } = I
 const HR = 20
 // A point on the road at path distance s (m from the landing's start), and the way along.
 const onRoad = (s, lift = 1.0) => {

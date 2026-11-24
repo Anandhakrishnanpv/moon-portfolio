@@ -107,8 +107,6 @@ export const c19: ChamberBuilder = (k) => {
   ;(inner.geometry as G).computeVertexNormals()
   const core = part(new THREE.IcosahedronGeometry(0.26, 1), mat.white)
   art.add(outer, mid, inner, core)
-  const coreLight = new THREE.PointLight(0xfff0dd, 25, 9, 2)
-  art.add(coreLight)
 
   // ── the machines on their plinths, each with a head ──
   type Mach = { head: THREE.Group; ph: number; x: number; z: number }
@@ -247,7 +245,6 @@ export const c19: ChamberBuilder = (k) => {
     mid.rotation.set(-spin * 0.31, 0, spin * 0.17)
     inner.rotation.set(0, -spin * 0.5, spin * 0.37)
     core.scale.setScalar(1 + 0.08 * Math.sin(t * 5.3))
-    coreLight.intensity = still > 0 ? 40 : 22 + 4 * Math.sin(t * 3.1)
     for (const [i, m] of machs.entries()) {
       const toArt = Math.atan2(-m.x, -m.z)
       const scanYaw = toArt + Math.sin(t * 0.3 + m.ph) * 1.4

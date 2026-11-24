@@ -16,6 +16,7 @@ import { chartToDir, R_IN, type Chamber } from './plan'
  *   k.add(geometry, k.mat.metal, { floor: true })   something to drive on (a trimesh collider)
  *   const g = k.moving(new THREE.Group())            an animated part (not merged), in local coordinates
  *   k.onUpdate((t, dt, near) => { ... })            per frame while drawn (`near` = player within 40 m)
+ * No real lights: each one a chamber shows or hides makes every material in the game recompile (a 15 s freeze).
  *   k.solidGroup(g)                                  hull colliders for a moving group's meshes at build time
  *
  * Materials are shared by every chamber (k.mat.*): never create your own, except a ShaderMaterial for a
@@ -159,6 +160,18 @@ export function chamberFrame(c: Chamber) {
 /** The ground's height (local y) under local (x, z): the sphere falling away from the plinth's top. */
 export const groundY = (x: number, z: number, plinthTop = 0.35) => Math.sqrt(Math.max(0, R_IN * R_IN - x * x - z * z)) - R_IN - plinthTop
 
+/** The distinct points (to 2 cm): a hull needs each corner once. */
+function uniquePoints(a: ArrayLike<number>) {
+  const seen = new Set<string>()
+  const out: number[] = []
+  for (let i = 0; i < a.length; i += 3) {
+    const k = `${Math.round(a[i] * 50)},${Math.round(a[i + 1] * 50)},${Math.round(a[i + 2] * 50)}`
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push(a[i], a[i + 1], a[i + 2])
+  }
+  return new Float32Array(out)
+}
 function mulberry(seed: number) {
   return () => {
     seed |= 0
@@ -240,7 +253,7 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
     const edge = new THREE.TorusGeometry(R - 0.25, 0.06, 6, 120)
     edge.rotateX(Math.PI / 2)
     edge.translate(0, 0.02, 0)
-    k.add(edge, mats.cyanDim)
+    k.add(edge, mats.dark)
     // The ramp from the road (at the door, +z) up onto the plinth: 12 m long, 10 m wide.
     const L = 12,
       W = 10
@@ -252,12 +265,12 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
     ramp.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
     ramp.setIndex([0, 2, 1, 1, 2, 3])
     ramp.computeVertexNormals()
-    k.add(ramp, mats.metal, { floor: true })
+    k.add(ramp, mats.worn, { floor: true })
     for (const s of [-1, 1]) {
       const rail = new THREE.BoxGeometry(0.15, 0.08, Math.hypot(L, y1))
       rail.rotateX(Math.atan2(-y1, L))
       rail.translate((s * W) / 2, y1 / 2 + 0.05, (z0 + z1) / 2)
-      k.add(rail, mats.cyan)
+      k.add(rail, mats.dark)
     }
   }
   builder(k)
@@ -284,7 +297,7 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
   const toWorld = (g: THREE.BufferGeometry) => g.applyMatrix4(root.matrixWorld)
   const hulls = hullsLocal.map((g) => {
     toWorld(g)
-    const a = new Float32Array(g.getAttribute('position').array)
+    const a = uniquePoints(g.getAttribute('position').array as Float32Array)
     g.dispose()
     return a
   })

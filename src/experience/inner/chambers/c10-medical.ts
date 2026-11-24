@@ -61,8 +61,6 @@ export const c10: ChamberBuilder = (k) => {
     const at = (g: G) => onRing(g.rotateY(Math.PI), humanA, 9.2, 0.5)
     k.add(onRing(tf(cyl(1.6, 1.8, 0.5, 28), 0, 0.25, 0), humanA, 9.2), mat.dark, { solid: true })
     pod(k, 0.58, at, mat.amberDim, mat.amber)
-    const lt = k.moving(new THREE.PointLight(0xffb070, 14, 5.5, 2))
-    lt.position.set(Math.cos(humanA) * 9.2, 1.9, Math.sin(humanA) * 9.2)
     k.add(onRing(tf(box(0.3, 0.06, 0.8), 0, 1.75, 0), humanA, 9.2), mat.amber)
   }
 

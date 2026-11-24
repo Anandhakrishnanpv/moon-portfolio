@@ -155,7 +155,7 @@ export function buildThroat() {
           phi = phiAt(s)
         lr.push([axial(phi, h - 0.06, r + 1.12), axial(phi, h + 0.06, r + 1.12)])
       }
-      parts.cyan.push(grid(lr))
+      parts.metal.push(grid(lr))
     }
     rail(ROAD_IN + 0.2, LAND * 0.6, L)
     rail(ROAD_OUT_VOID - 0.2, sVoid, L - 4)

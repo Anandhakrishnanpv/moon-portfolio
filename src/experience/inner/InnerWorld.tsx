@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import { ConvexHullCollider, RigidBody, TrimeshCollider } from '@react-three/rapier'
 import * as THREE from 'three'
 import { NOISE_GLSL } from '../../shaders/common'
@@ -7,10 +7,15 @@ import { createTerrainMaterial } from '../terrain/terrainMaterial'
 import { cinema } from '../world/cinema'
 import { CENTRE } from '../world/planet'
 import type { RoverPose } from '../rover/RoverVehicle'
-import { chartPoint, EAST, NORTH, POLE, R_CEIL, R_IN, RINGS, ROADS, type Road } from './plan'
+import { CHAMBERS, chartPoint, EAST, NORTH, POLE, R_CEIL, R_IN, RINGS, ROADS, type Road } from './plan'
 import { axial, buildThroat, SHAFT_R } from './throat'
 import { hollowZone } from './zone'
+import * as plan from './plan'
+import * as kit from './kit'
+import { useHollow } from './progress'
+import { BUILDERS } from './chambers/index'
 import { buildGround } from './ground'
+import { precompile } from './precompile'
 import { createKitMats } from './kit'
 import { Chambers } from './ChamberSet'
 import { City } from './city/City'
@@ -27,6 +32,7 @@ const C = CENTRE
 const pole = new THREE.Vector3(...POLE),
   north = new THREE.Vector3(...NORTH),
   east = new THREE.Vector3(...EAST)
+const ceilingLit = { value: 0 }
 const chartUniforms = {
   uPole: { value: pole },
   uNorth: { value: north },
@@ -48,12 +54,12 @@ vec2 chartOf(vec3 w) {
 function ceilingMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: 0x5d5b57, roughness: 1, metalness: 0, side: THREE.BackSide })
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, chartUniforms, { uHole: { value: Math.cos((SHAFT_R + 0.5) / R_CEIL) } })
+    Object.assign(sh.uniforms, chartUniforms, { uHole: { value: Math.cos((SHAFT_R + 0.5) / R_CEIL) }, uLit: ceilingLit })
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uHole;\n' + NOISE_GLSL + CHART_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uHole, uLit;\n' + NOISE_GLSL + CHART_GLSL)
       .replace(
         '#include <clipping_planes_fragment>',
         '#include <clipping_planes_fragment>\nif (dot(normalize(vW - uCentre), uPole) > uHole) discard;',
@@ -64,10 +70,12 @@ function ceilingMaterial() {
         `#include <emissivemap_fragment>
 vec3 q = vW * 0.12;
 float pt = step(0.992, hash13(floor(q))) * (1.0 - smoothstep(0.03, 0.2, length(fract(q) - 0.5)));
+// (the rock catches the light of the city and the hollow's sun from below: seen, not black)
+totalEmissiveRadiance += diffuseColor.rgb * vec3(0.95, 0.98, 1.05) * uLit * (0.16 + 0.2 * smoothstep(0.35, 0.75, vnoise3(vW * 0.05)));
 totalEmissiveRadiance += vec3(1.4, 1.35, 1.2) * pt;`,
       )
   }
-  m.customProgramCacheKey = () => 'inner-ceiling-2'
+  m.customProgramCacheKey = () => 'inner-ceiling-3'
   return m
 }
 
@@ -132,7 +140,8 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
   const mats = useMemo(() => {
     // (the surface's own look, inside: lunar rock, white hull plating, dark machinery, small lamps)
     const rock = new THREE.MeshStandardMaterial({ color: 0x77746f, roughness: 0.95, metalness: 0.02, side: THREE.DoubleSide })
-    const deck = createKitMats().hull // (hull plating with panel seams, as the surface's hardware)
+    const deck = createKitMats().hull // (hull plating with panel seams, as the surface's hardware; scuffed grey)
+    deck.color.set(0x84878a)
     const stone = new THREE.MeshStandardMaterial({ color: 0x8a8884, roughness: 0.92, metalness: 0.03 })
     const metal = new THREE.MeshStandardMaterial({ color: 0x9a9c9f, roughness: 0.45, metalness: 0.55 })
     const cyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.35, 1.4), toneMapped: false, side: THREE.DoubleSide })
@@ -226,20 +235,30 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
     [throat, mats, ceilingGeo, groundGeo, land, plaza, roads],
   )
   const root = useRef<THREE.Group>(null)
-  const born = useRef(0)
+  // A piece at a time (the chambers last, one by one), each one's shaders handed to the driver as it comes.
+  const [stage, setStage] = useState(0)
+  const { gl, camera, scene } = useThree()
+  const LAST = 2 + CHAMBERS.length
+  const stageRef = useRef(0)
+  useEffect(() => {
+    stageRef.current = stage
+    if (stage < 3 && root.current) precompile(gl, root.current, camera, scene)
+    if (stage >= LAST) return
+    const t = setTimeout(() => setStage(stage + 1), 420)
+    return () => clearTimeout(t)
+  }, [stage, gl, camera, scene, LAST])
   useEffect(() => {
     if (!import.meta.env.DEV) return
-    ;(window as unknown as { __inner?: unknown }).__inner = { throat, zone: hollowZone, axial }
-  }, [throat])
+    ;(window as unknown as { __inner?: unknown }).__inner = { throat, zone: hollowZone, axial, plan, kit, hollow: useHollow, cinema, builders: BUILDERS, gl, ready: () => stageRef.current >= LAST }
+  }, [throat, LAST, gl])
 
   useFrame((_, dt) => {
-    born.current += dt
     const P = pose.current
     const z = P.ready ? hollowZone(P.position) : { inside: 0, open: 0 }
     cinema.inner = z.inside
+    ceilingLit.value = cinema.innerOpen * cinema.innerLight
     cinema.innerOpen += (z.open - cinema.innerOpen) * (1 - Math.exp(-dt * 1.5))
-    // (drawn for the first frames so its shaders compile behind the loader; then only when inside or near)
-    if (root.current) root.current.visible = born.current < 3 || z.inside > 0 || cinema.cave > 0.02
+    if (root.current) root.current.visible = z.inside > 0 || cinema.cave > 0.02
   })
 
   return (
@@ -248,13 +267,13 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
       <mesh geometry={throat.deck} material={mats.deck} receiveShadow />
       <mesh geometry={throat.stone} material={mats.stone} />
       <mesh geometry={throat.metal} material={mats.metal} />
-      <mesh geometry={throat.cyan} material={mats.cyan} />
+      <mesh geometry={throat.cyan} material={mats.metal} />
       <mesh geometry={throat.amber} material={mats.amber} />
       <mesh geometry={ceilingGeo} material={mats.ceiling} />
       <mesh geometry={groundGeo} material={mats.ground} receiveShadow />
       <mesh geometry={plaza.disc} material={mats.stone} receiveShadow />
       {plaza.rings.map((g, i) => (
-        <mesh key={i} geometry={g} material={mats.cyan} />
+        <mesh key={i} geometry={g} material={mats.metal} />
       ))}
       {roads.map((g, i) => (
         <mesh key={'r' + i} geometry={g} material={mats.road} receiveShadow />
@@ -263,11 +282,11 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
         <TrimeshCollider args={[collider.pos, collider.idx]} />
       </RigidBody>
       {/* The twenty chambers (inner/ChamberSet.tsx, built from inner/chambers/). */}
-      <Chambers />
+      <Chambers count={Math.max(0, stage - 2)} />
       {/* The megacity, the skyhooks, the maglev, the Suspended City, the landmarks (inner/city/). */}
-      <City />
+      {stage >= 1 && <City />}
       {/* Vegetation, water, rock formations, hanging roots, atmosphere (inner/eco/). */}
-      <Eco />
+      {stage >= 2 && <Eco />}
       {/* The gates, the Rift bridges, the seals and what opens them (inner/Gates.tsx). */}
       <Gates pose={pose} />
       {/* The horror director, the hollow's sound and its lighting states (inner/Director.tsx, inner/sound.ts). */}

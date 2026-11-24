@@ -50,7 +50,20 @@ export class TerrainSystem {
     for (let t = 0; t < flipped.length; t += 3) [flipped[t + 1], flipped[t + 2]] = [flipped[t + 2], flipped[t + 1]]
     this.indexFlipped = new THREE.BufferAttribute(flipped, 1)
     this.group.name = 'terrain'
-    for (let i = 0; i < workers; i++) {
+    this.count = workers
+    this.hire()
+  }
+  private count = 1
+  private replied = false // has any worker answered yet
+  private hiredAt = 0
+  private patience = 8000 // ms
+  private hire() {
+    for (const w of this.workers) w.terminate()
+    this.workers = []
+    this.idle = []
+    this.pending.clear()
+    this.hiredAt = 0
+    for (let i = 0; i < this.count; i++) {
       const w = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' })
       w.onmessage = (e: MessageEvent<ChunkData>) => this.onBuilt(w, e.data)
       this.workers.push(w)
@@ -94,6 +107,16 @@ export class TerrainSystem {
       let ready = 0
       for (const n of this.wanted) if (this.meshes.has(n.key)) ready++
       this.progress = ready / Math.max(1, this.wanted.length)
+      // Until the first chunk comes, the workers are watched: now and then their script failed to start (or
+      // sat on its first message), none ever answered and the loader stayed at 0%. Nudged, then replaced.
+      if (!this.replied && this.pending.size) {
+        this.hiredAt ||= now
+        for (const w of this.workers) w.postMessage(null)
+        if (now - this.hiredAt > this.patience) {
+          this.patience *= 2
+          this.hire()
+        }
+      }
     }
     while (this.idle.length && this.queue.length) {
       const job = this.queue.pop()!
@@ -108,6 +131,7 @@ export class TerrainSystem {
   // them all at once (and uploading them to the GPU in the same frame) made a visible hitch.
   private built: { w: Worker; c: ChunkData }[] = []
   private onBuilt(w: Worker, c: ChunkData) {
+    this.replied = true
     this.idle.push(w)
     this.pending.delete(c.key)
     this.built.push({ w, c })

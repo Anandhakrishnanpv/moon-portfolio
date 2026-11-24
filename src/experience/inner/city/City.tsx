@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { ConvexHullCollider, RigidBody } from '@react-three/rapier'
 import { cinema } from '../../world/cinema'
+import { StaticColliders } from '../StaticColliders'
 import { buildCity } from './build'
 import { createCityMats } from './cityKit'
 
@@ -22,13 +22,11 @@ export function City() {
       for (const m of Object.values(mats)) m.dispose()
     }
   }, [city, mats])
-  const age = useRef(0)
   useFrame(({ camera, clock }, dt) => {
-    const a = (age.current += dt)
-    const inside = cinema.inner > 0 || a < 3
+    const inside = cinema.inner > 0
     for (const g of city.groups) {
       const d = camera.position.distanceTo(g.centre)
-      const on = inside && (a < 3 || d - g.radius < 230)
+      const on = inside && d - g.radius < 230
       g.root.visible = on
       if (!on) continue
       const near = d < g.radius + 40
@@ -40,11 +38,7 @@ export function City() {
       {city.groups.map((g) => (
         <primitive key={g.name} object={g.root} />
       ))}
-      <RigidBody type="fixed" colliders={false}>
-        {city.hulls.map((h, i) => (
-          <ConvexHullCollider key={i} args={[h]} />
-        ))}
-      </RigidBody>
+      <StaticColliders hulls={city.hulls} />
     </>
   )
 }

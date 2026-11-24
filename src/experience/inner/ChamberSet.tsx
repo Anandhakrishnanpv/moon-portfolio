@@ -1,58 +1,65 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
-import { ConvexHullCollider, RigidBody, TrimeshCollider } from '@react-three/rapier'
+import { useEffect, useMemo } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import { cinema } from '../world/cinema'
-import { CHAMBERS } from './plan'
-import { buildChamber, createKitMats, type BuiltChamber } from './kit'
+import { CHAMBERS, type Chamber } from './plan'
+import { buildChamber, createKitMats, type KitMats } from './kit'
 import { BUILDERS } from './chambers/index'
+import { precompile } from './precompile'
+import { StaticColliders } from './StaticColliders'
 
-/**
- * The Hollow Moon's chambers (inner/plan.ts CHAMBERS), each built by its builder in inner/chambers/ on the
- * shared kit (inner/kit.ts), stood where the plan puts it. Drawn only while the player is in the hollow,
- * and only those within reach of the camera; their machinery runs while drawn.
- */
-export function Chambers() {
-  const mats = useMemo(createKitMats, [])
-  const uT = useMemo(() => ({ value: 0 }), [])
-  const built = useMemo(() => {
-    const out: BuiltChamber[] = []
-    for (const c of CHAMBERS) {
-      const b = BUILDERS[c.key]
-      if (!b) continue
-      out.push(buildChamber(c, b, mats, uT))
+/** One chamber, stood where the plan puts it: drawn while the player is inside and within reach of it. */
+function ChamberView({ c, mats, uT }: { c: Chamber; mats: KitMats; uT: { value: number } }) {
+  const b = useMemo(() => {
+    const built = buildChamber(c, BUILDERS[c.key]!, mats, uT)
+    built.root.visible = false
+    return built
+  }, [c, mats, uT])
+  const { gl, camera, scene } = useThree()
+  useEffect(() => {
+    const t = setTimeout(() => {
+      precompile(gl, b.root, camera, scene)
+    }, 180)
+    return () => {
+      clearTimeout(t)
+      b.dispose()
     }
-    return out
-  }, [mats, uT])
-  useEffect(
-    () => () => {
-      for (const b of built) b.dispose()
-      for (const m of Object.values(mats)) m.dispose()
-    },
-    [built, mats],
-  )
-  const ageRef = useRef(0)
-  useFrame(({ camera, clock }, dt) => {
-    const age = (ageRef.current += dt)
-    uT.value = clock.elapsedTime
-    const inside = cinema.inner > 0 || age < 3 // (all drawn for the first frames: shaders compile behind the loader)
-    for (const b of built) {
-      const d = camera.position.distanceTo(b.centre)
-      const on = inside && (age < 3 || d < 230)
-      b.root.visible = on
-      if (!on) continue
-      const near = d < 40
-      for (const u of b.updates) u(clock.elapsedTime, dt, near)
-    }
+  }, [b, gl, camera, scene])
+  useFrame(({ camera: cam, clock }, dt) => {
+    const d = cam.position.distanceTo(b.centre)
+    const on = cinema.innerOpen > 0.01 && d < 230
+    b.root.visible = on
+    if (!on) return
+    for (const u of b.updates) u(clock.elapsedTime, dt, d < 40)
   })
   return (
     <>
-      {built.map((b, i) => (
-        <primitive key={i} object={b.root} />
-      ))}
-      <RigidBody type="fixed" colliders={false}>
-        {built.flatMap((b, i) => b.hulls.map((h, j) => <ConvexHullCollider key={`h${i}-${j}`} args={[h]} />))}
-        {built.flatMap((b, i) => b.floors.map((f, j) => <TrimeshCollider key={`f${i}-${j}`} args={[f.pos, f.idx]} />))}
-      </RigidBody>
+      <primitive object={b.root} />
+      <StaticColliders hulls={b.hulls} floors={b.floors} />
+    </>
+  )
+}
+
+/**
+ * The Hollow Moon's chambers (inner/plan.ts CHAMBERS), each built by its builder in inner/chambers/ on the
+ * shared kit (inner/kit.ts) — the first `count` of them (InnerWorld.tsx adds one at a time).
+ */
+export function Chambers({ count }: { count: number }) {
+  const mats = useMemo(createKitMats, [])
+  const uT = useMemo(() => ({ value: 0 }), [])
+  useEffect(
+    () => () => {
+      for (const m of Object.values(mats)) m.dispose()
+    },
+    [mats],
+  )
+  useFrame(({ clock }) => void (uT.value = clock.elapsedTime))
+  return (
+    <>
+      {CHAMBERS.filter((c) => BUILDERS[c.key])
+        .slice(0, count)
+        .map((c) => (
+          <ChamberView key={c.key} c={c} mats={mats} uT={uT} />
+        ))}
     </>
   )
 }

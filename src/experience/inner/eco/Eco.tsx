@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { ConvexHullCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { cinema } from '../../world/cinema'
+import { StaticColliders } from '../StaticColliders'
 import { buildEco } from './build'
 import { ecoU } from './materials'
 
@@ -23,16 +23,14 @@ export function Eco() {
     if (import.meta.env.DEV) (window as unknown as { __eco?: unknown }).__eco = eco
     return () => eco.dispose()
   }, [eco])
-  const age = useRef(0)
   const lake = useRef({ near: 0, next: 0 })
   const size = useMemo(() => new THREE.Vector2(), [])
   useFrame(({ clock }, dt) => {
-    const a = (age.current += dt)
     const t = clock.elapsedTime
     ecoU.uT.value = t
-    const inside = cinema.inner > 0 || a < 3
+    const inside = cinema.inner > 0
     for (const c of eco.cells) {
-      const on = inside && (a < 3 || camera.position.distanceTo(c.centre) - c.radius * 0.5 < FAR)
+      const on = inside && camera.position.distanceTo(c.centre) - c.radius * 0.5 < FAR
       c.group.visible = on
     }
     if (!inside) return
@@ -63,11 +61,7 @@ export function Eco() {
       {eco.cells.map((c, i) => (
         <primitive key={i} object={c.group} />
       ))}
-      <RigidBody type="fixed" colliders={false}>
-        {eco.hulls.map((h, i) => (
-          <ConvexHullCollider key={i} args={[h]} />
-        ))}
-      </RigidBody>
+      <StaticColliders hulls={eco.hulls} />
     </>
   )
 }

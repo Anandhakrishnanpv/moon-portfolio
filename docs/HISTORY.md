@@ -957,6 +957,17 @@ The moon is hollow (`docs/HOLLOW-MOON.md`). The surface, the cave and every mech
   - the physics ground's cave cut stops at the hall's end wall.
 - QA: `scripts/qa/inner.js` (the door, the corridor, the shaft, the reveal, the bridge, the plaza, free views). Tests 63/63.
 
+## 2026-11-24: the Hollow Moon, built
+
+The surface is unchanged. Inside (details, measurements and what is not done: `docs/hollow-moon/PRODUCTION.md`):
+- **The look:** no neon. Lunar rock and regolith, white hull, gold foil, dark machinery, real lamps; the hollow has its own sun, with shadows, and its ceiling is lit.
+- **All 20 chambers** (`inner/chambers/`), the megacity with transit, skyhooks, skywalks, the Suspended City and the landmarks (`inner/city/`), and the ecosystem, water and geology (`inner/eco/`).
+- **The Great Rift** and its four bridges, the ground opened for it and for the Heart's pit, the seals, the five gates, the Undercroft, discoveries, saved progress (`inner/Gates.tsx`).
+- **The horror director**, the two scripted reveals, the lighting states and the district sound (`inner/Director.tsx`, `inner/sound.ts`).
+- **Loading:** the hollow is fetched only near the hidden crater and built a piece at a time (built at load it added about 10 s).
+- **Fixed on the way:** two real lights that froze the game for 15 s; the passage floor's shards along the hall and in the new door; terrain workers that never answered, leaving the loader at 0% (now watched and replaced).
+- **Blueprints:** sheets G to L added (energy, water and ecosystem, security, routes, elevations, lighting and cameras).
+
 ## Open
 
 

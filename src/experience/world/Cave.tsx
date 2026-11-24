@@ -333,7 +333,10 @@ function buildCave() {
     let k = fIndex.get(key)
     if (k !== undefined) return k
     const [dx, dy, dz] = dirOfLocal(e0 + ix * CELL, s0 + is * CELL)
-    const r = PLANET_R + heightAtDir(dx, dy, dz, 0.25, true) + 0.02
+    // (never up the slot's steep sides: at its edge and past the end wall the cut ground climbs to the surface,
+    // and the floor followed it up in shards — along the hall, and across the door to the Throat)
+    const top = caveBase() + insideOnTube(e0 + ix * CELL, s0 + is * CELL).floor + 0.35
+    const r = PLANET_R + Math.min(heightAtDir(dx, dy, dz, 0.25, true), top) + 0.02
     floorPos.push(dx * r + CENTRE.x, dy * r + CENTRE.y, dz * r + CENTRE.z)
     floorShade.push(0, 0.25)
     k = floorPos.length / 3 - 1
@@ -673,7 +676,7 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
     const lab = inside * THREE.MathUtils.smoothstep(along, HALL.i0 - 0.45, HALL.i0 + 0.15)
     cinema.lab += (lab - cinema.lab) * (1 - Math.exp(-dt * 1.5))
     // The crew at work.
-    const crewOn = inside > 0.2 && along > HALL.i0 - 1.6
+    const crewOn = inside > 0.2 && along > HALL.i0 - 1.6 && cinema.innerOpen < 0.5
     for (const c of crew) {
       c.w.root.visible = crewOn
       if (!crewOn) continue

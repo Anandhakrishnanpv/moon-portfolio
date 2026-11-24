@@ -106,7 +106,7 @@ void main() {
     // hollow's own daylight (docs/HOLLOW-MOON.md), its fill and its shadows the surface's)
     const io = cinema.innerOpen * cinema.innerLight
     scene.environmentIntensity = dark + 0.8 * cinema.lab + 0.55 * io
-    if (hemi.current) hemi.current.intensity = LOOK.fill * (dark + 6 * cinema.lab + 1.6 * io + 1.2 * Math.max(0, cinema.inner - io))
+    if (hemi.current) hemi.current.intensity = LOOK.fill * (dark + 6 * cinema.lab + 2.6 * io + 1.2 * Math.max(0, cinema.inner - io))
     if (earthLight.current) earthLight.current.intensity = SUN_INTENSITY * EARTHSHINE * dark
     // (all of it, deep in: the buried passage casts no sunlight shadow — world/Cave.tsx — so the ground
     // overhead is what keeps the Sun out)
