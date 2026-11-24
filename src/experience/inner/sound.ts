@@ -17,7 +17,7 @@ type Bed = { gain: GainNode; tick?: (t: number) => void }
 type State = { beds: Record<string, Bed>; A: WorldAudio } | null
 let S: State = null
 /** How much each bed wants to be heard (0…1), set from the player's position each frame. */
-const want: Record<string, number> = { void: 0, machine: 0, life: 0, deep: 0, signal: 0 }
+const want: Record<string, number> = { draught: 0, swarm: 0, void: 0, machine: 0, life: 0, deep: 0, signal: 0 }
 
 function build(A: WorldAudio) {
   const { ctx } = A
@@ -89,14 +89,52 @@ function build(A: WorldAudio) {
     const os = [41.2, 43.65, 61.7, 65.4].map((f) => osc('triangle', f, 0.12, g))
     beds.deep = { gain: g, tick: (t) => os.forEach((o, i) => o.detune.setTargetAtTime(Math.sin(t * (0.05 + i * 0.03)) * 40, t, 0.5)) }
   }
+  // The nest: a draught drawn through the tunnels, whistling where they are tight, booming where they open out.
+  {
+    const g = bed()
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.Q.value = 5
+    const bp2 = ctx.createBiquadFilter()
+    bp2.type = 'bandpass'
+    bp2.Q.value = 11
+    const g2 = ctx.createGain()
+    g2.gain.value = 0.5
+    src(A.noise).connect(bp).connect(g)
+    src(A.noise).connect(bp2).connect(g2).connect(g)
+    beds.draught = {
+      gain: g,
+      tick: (t) => {
+        const f = nestAir.tight
+        const breath = 0.5 + 0.5 * Math.sin(t * 0.31) * Math.sin(t * 0.13 + 1)
+        bp.frequency.setTargetAtTime(110 + 330 * f + 40 * Math.sin(t * 0.4), t, 0.5)
+        bp2.frequency.setTargetAtTime(260 + 760 * f + 70 * Math.sin(t * 0.9), t, 0.5)
+        g2.gain.setTargetAtTime(0.15 + 0.6 * f * breath, t, 0.4)
+      },
+    }
+  }
+  // Something living in the walls: a fine, dry, uneven ticking, thousands of feet, never near.
+  {
+    const g = bed()
+    const hp = ctx.createBiquadFilter()
+    hp.type = 'bandpass'
+    hp.frequency.value = 3400
+    hp.Q.value = 1.6
+    const am = ctx.createGain()
+    am.gain.value = 0
+    src(A.noise).connect(hp).connect(am).connect(g)
+    beds.swarm = { gain: g, tick: (t) => am.gain.setTargetAtTime(Math.random() < 0.55 ? Math.random() * 0.5 * (0.4 + 0.6 * Math.abs(Math.sin(t * 0.37))) : 0, t, 0.006) }
+  }
   S = { beds, A }
 }
 
+/** What the air does where you are: 0 a great cavern, 1 a tight tunnel; and how near their young. */
+export const nestAir = { tight: 0.5, brood: 0 }
 /** The audio graph, once the hollow's sound is built. */
 export const hollowAudio = () => S?.A ?? null
 
 /** One-shots for the horror director. `pan` −1…1. */
-export function hollowSound(kind: 'steps' | 'groan' | 'door' | 'signal' | 'drip' | 'breath', pan = 0, level = 1) {
+export function hollowSound(kind: 'steps' | 'groan' | 'door' | 'signal' | 'drip' | 'breath' | 'skitter' | 'dig' | 'fall' | 'chirr', pan = 0, level = 1) {
   if (!S) return
   const { ctx, noise } = S.A
   const t = ctx.currentTime
@@ -122,6 +160,65 @@ export function hollowSound(kind: 'steps' | 'groan' | 'door' | 'signal' | 'drip'
     s.start(t)
     s.stop(t + 4)
     return bf
+  }
+  if (kind === 'skitter') {
+    // feet, many, quick, crossing from one side to the other inside the rock
+    p.pan.setValueAtTime(THREE.MathUtils.clamp(pan, -1, 1), t)
+    p.pan.linearRampToValueAtTime(-THREE.MathUtils.clamp(pan, -1, 1), t + 1.6)
+    noiseThrough('bandpass', 2600, 3)
+    let at = t
+    g.gain.setValueAtTime(0, t)
+    for (let i = 0; i < 30; i++) {
+      at += 0.028 + Math.random() * 0.045
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(0.3 * level * Math.sin((i / 30) * Math.PI) * (0.5 + Math.random() * 0.5), at + 0.004)
+      g.gain.linearRampToValueAtTime(0, at + 0.022)
+    }
+    return
+  }
+  if (kind === 'dig') {
+    // something digging, slowly, in the next tunnel
+    noiseThrough('bandpass', 520, 1.2)
+    g.gain.setValueAtTime(0, t)
+    for (let i = 0; i < 4; i++) {
+      const at = t + i * 0.8 + Math.random() * 0.1
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(0.4 * level, at + 0.18)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.5)
+    }
+    return
+  }
+  if (kind === 'fall') {
+    // pebbles off the roof, then a stone
+    noiseThrough('lowpass', 900, 0.8)
+    g.gain.setValueAtTime(0, t)
+    let at = t
+    for (let i = 0; i < 9; i++) {
+      at += 0.05 + Math.random() * 0.13
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime((i === 7 ? 0.6 : 0.1 + Math.random() * 0.15) * level, at + 0.005)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + (i === 7 ? 0.5 : 0.05))
+    }
+    return
+  }
+  if (kind === 'chirr') {
+    // the young: a wet trill
+    const o = ctx.createOscillator()
+    o.type = 'triangle'
+    const l = ctx.createOscillator()
+    l.frequency.value = 27 + Math.random() * 9
+    const lg = ctx.createGain()
+    lg.gain.value = 240
+    l.connect(lg).connect(o.frequency)
+    o.frequency.setValueAtTime(760 + Math.random() * 300, t)
+    o.frequency.linearRampToValueAtTime(520, t + 0.9)
+    o.connect(g)
+    for (const x of [o, l]) {
+      x.start(t)
+      x.stop(t + 1.2)
+    }
+    env(0.08, 0.14, 0.8)
+    return
   }
   if (kind === 'steps') {
     // four slow, heavy steps, far off
@@ -211,7 +308,9 @@ onWorldAudio((A, t) => {
 
 /** Sets the beds' mix from the player's district (called each frame by the director). */
 export function mixHollowBeds(d: DistrictId | null, open: number) {
-  want.void = 0.5 * open + 0.15
+  want.draught = 0.34
+  want.swarm = 0.05 + 0.1 * nestAir.brood
+  want.void = 0.3 * open + 0.1
   want.machine = d === 'C' || d === 'I' || d === 'F' || d === 'H' || d === 'A' ? 0.5 : d === 'J' || d === 'D' ? 0.25 : 0.06
   want.life = d === 'L' ? 0.45 : d === 'E' ? 0.2 : 0
   want.deep = d === 'G' ? 0.35 : d === 'K' ? 0.7 : 0

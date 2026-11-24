@@ -155,6 +155,33 @@ function mulberry(seed: number) {
   }
 }
 
+/**
+ * The rooms are caves now (nest.ts): what a builder puts up as the room's own envelope (walls, piers, ribs, roof,
+ * the portal) is left out, and the rock is there instead; what stands in the room stays.
+ */
+function isShell(g: THREE.BufferGeometry, c: Chamber) {
+  const p = g.getAttribute('position')
+  let r0 = Infinity,
+    r1 = 0,
+    y0 = Infinity,
+    y1 = -Infinity,
+    z0 = Infinity
+  for (let i = 0; i < p.count; i++) {
+    const r = Math.hypot(p.getX(i), p.getZ(i))
+    r0 = Math.min(r0, r)
+    r1 = Math.max(r1, r)
+    y0 = Math.min(y0, p.getY(i))
+    y1 = Math.max(y1, p.getY(i))
+    z0 = Math.min(z0, p.getZ(i))
+  }
+  if (y1 < 0.35) return false // (floors)
+  if (r0 > c.r - 2.75) return true // the wall and what is on it
+  if (y0 > c.h * 0.7) return true // the roof
+  if (y0 > 5 && r1 > c.r - 2.6) return true // ribs, beams to the wall
+  if (y1 - y0 > 9 && r1 > c.r - 1.2 && r0 > c.r * 0.6) return true // piers, buttresses
+  return z0 > c.r * 0.72 && y0 > 5 // the portal's head
+}
+
 export type BuiltChamber = {
   root: THREE.Group // in world space (its matrix = the chamber frame)
   hulls: Float32Array[] // world-space convex hull points
@@ -181,6 +208,7 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
   const updates: BuiltChamber['updates'] = []
   const geos: THREE.BufferGeometry[] = []
   const parts: BuiltChamber['parts'] = []
+  let building = false
   const k: Kit = {
     c,
     r: c.r,
@@ -188,6 +216,7 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
     mat: mats,
     uT,
     add(g, m, o = {}) {
+      if (building && c.key !== 'heart' && isShell(g, c)) return void g.dispose()
       if (o.solid) hullsLocal.push(g.clone())
       if (o.floor) floorsLocal.push(g.clone())
       const list = statics.get(m) ?? []
@@ -246,6 +275,37 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
     ramp.setIndex([0, 2, 1, 1, 2, 3])
     ramp.computeVertexNormals()
     k.add(ramp, mats.worn, { floor: true })
+    // its shoulders and its foot: banked rock, so it can be met from any side
+    {
+      const p: number[] = []
+      const quad = (a: number[], b: number[], c: number[], d: number[]) => p.push(...a, ...b, ...c, ...b, ...d, ...c)
+      const rows = 8
+      const yOf = (z: number) => (y1 * (z - z0)) / (z1 - z0)
+      const g = (x: number, z: number) => [x, groundY(x, z) - 0.7, z]
+      for (let i = 0; i < rows; i++) {
+        const a = z0 + ((z1 - z0) * i) / rows,
+          b = z0 + ((z1 - z0) * (i + 1)) / rows
+        for (const s of [-1, 1]) {
+          const A = [(s * W) / 2, yOf(a) - 0.02, a],
+            B = [(s * W) / 2, yOf(b) - 0.02, b]
+          if (s > 0) quad(A, B, g(W / 2 + 4.5, a), g(W / 2 + 4.5, b))
+          else quad(B, A, g(-W / 2 - 4.5, b), g(-W / 2 - 4.5, a))
+        }
+      }
+      const F = [-W / 2, 0, W / 2]
+      for (let i = 0; i < 2; i++) quad([F[i], y1 - 0.02, z1], [F[i], groundY(F[i], z1 + 4) - 0.7, z1 + 4], [F[i + 1], y1 - 0.02, z1], [F[i + 1], groundY(F[i + 1], z1 + 4) - 0.7, z1 + 4])
+      for (const s of [-1, 1]) {
+        const A = [(s * W) / 2, y1 - 0.02, z1],
+          B = g(s * (W / 2 + 4.5), z1),
+          D = [(s * W) / 2, groundY(W / 2, z1 + 4) - 0.7, z1 + 4]
+        if (s > 0) p.push(...A, ...D, ...B)
+        else p.push(...A, ...B, ...D)
+      }
+      const bank = new THREE.BufferGeometry()
+      bank.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
+      bank.computeVertexNormals()
+      k.add(bank, mats.stone, { floor: true })
+    }
     for (const s of [-1, 1]) {
       const rail = new THREE.BoxGeometry(0.15, 0.08, Math.hypot(L, y1))
       rail.rotateX(Math.atan2(-y1, L))
@@ -253,7 +313,9 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
       k.add(rail, mats.dark)
     }
   }
+  building = true
   builder(k)
+  building = false
   dressChamber(k, f)
   installMachine(k, f)
   dressGroup(root, c.n, false) // (the moving parts)

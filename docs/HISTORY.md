@@ -997,6 +997,16 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
 - A structure's shadow is one merged mesh (`inner/shadowProxy.ts`); colliders are live only near the rover (`inner/StaticColliders.tsx`).
 - 1920x1080, full resolution, GTX 1650, quiet PC, new against old: plaza 80/69, city 87/59, command 83/87, ring 100/80, hangar 81/72, residential 92/72, deep 94/75, lake 102/92, far 101/75 FPS. `scripts/qa/hollowperf.js` measures it.
 
+## 2026-11-25: the Hollow Moon dug out again, as a nest
+
+- The open hollow (megacity, maglev, gardens, Rift) is gone: solid rock with 48 tunnels (3.7 km), junctions and caverns, carved from a distance field (`inner/nest.ts`, `nestMesh.ts`, `nest.worker.ts`, `NestView.tsx`). Routes are found round the chambers, the same every time.
+- The chambers are caves: their built shells are left out (`kit.ts` isShell), the rock is there instead.
+- Gates: the Rift bridges' gate opens four sealed deep tunnels; the Undercroft is a fifth, hidden.
+- Light baked into the rock from pods in the walls; stalactites, roots, crystals, eggs, the Black Pool. No real lights.
+- Sound: a draught by how tight the tunnel is, things in the walls, digging, rockfall, the young.
+- 1920x1080, full resolution: 200-320 draw calls (were about 600), 75-116 FPS in most places.
+- QA: `scripts/nestcheck.mjs`, `scripts/qa/nestdrive.js`, `scripts/qa/nestgallery.js`. **`scripts/blueprint.mjs` still describes the old hollow and no longer runs.**
+
 ## Open
 
 

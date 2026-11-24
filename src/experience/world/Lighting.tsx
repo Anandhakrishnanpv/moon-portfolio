@@ -120,12 +120,12 @@ void main() {
     // (and in the hollow: lit as the surface is — an artificial sun high in the crust's underside, the
     // hollow's own daylight (docs/HOLLOW-MOON.md), its fill and its shadows the surface's)
     const io = cinema.innerOpen * cinema.innerLight
-    scene.environmentIntensity = dark + 0.8 * cinema.lab + 0.55 * io
-    if (hemi.current) hemi.current.intensity = LOOK.fill * (dark + 6 * cinema.lab + 2.6 * io + 1.2 * Math.max(0, cinema.inner - io))
+    scene.environmentIntensity = dark + 0.8 * cinema.lab + 0.2 * io
+    if (hemi.current) hemi.current.intensity = LOOK.fill * (dark + 6 * cinema.lab + 1.15 * io + 1.2 * Math.max(0, cinema.inner - io))
     if (earthLight.current) earthLight.current.intensity = SUN_INTENSITY * EARTHSHINE * dark
     // (all of it, deep in: the buried passage casts no sunlight shadow — world/Cave.tsx — so the ground
     // overhead is what keeps the Sun out)
-    l.intensity = SUN_INTENSITY * (1 - cinema.cave) + SUN_INTENSITY * 0.8 * io
+    l.intensity = SUN_INTENSITY * (1 - cinema.cave) + SUN_INTENSITY * 0.16 * io
     l.shadow.camera.up.copy(skyFrame.frame.up) // (never parallel to the low Sun)
     // Shadows come up at the end of the opening (reveal/reveal.ts).
     l.shadow.intensity = revealUniforms.uRevealShadow.value

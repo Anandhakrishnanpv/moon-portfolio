@@ -28,7 +28,7 @@ gl.render = (s, c) => {
   st.cpu += performance.now() - t
   st.calls += Math.max(0, gl.info.render.calls - (gl.info.autoReset ? 0 : n)); st.tris += gl.info.render.triangles - (gl.info.autoReset ? 0 : tr); st.n++
 }
-const measure = async (ms = 4000) => {
+const measure = async (ms = 2600) => {
   st = { cpu: 0, calls: 0, tris: 0, n: 0 }
   const ft = []; let last = performance.now(); const t0 = last
   await new Promise((res) => { const f = () => { const x = performance.now(); ft.push(x - last); last = x; x - t0 > ms ? res() : requestAnimationFrame(f) }; requestAnimationFrame(f) })
@@ -37,12 +37,14 @@ const measure = async (ms = 4000) => {
   const F = ft.length
   return { fps: Math.round(1000 / mean), med: +ft[F >> 1].toFixed(1), p95: +ft[Math.floor(F * 0.95)].toFixed(1), renderCpu: +(s.cpu / F).toFixed(1), calls: Math.round(s.calls / F), ktris: Math.round(s.tris / F / 1000), scale: +(window.__resScale ?? 1).toFixed(2), gpu: +(window.__gpuMs ?? 0).toFixed?.(1) }
 }
-const places = [['surface', null], ['plaza', [60, 20], [0, 0]], ['city', [62, 100], [95, 140]], ['command', [104, 0], [128, 0]], ['ring', [160, 50], [170, 80]], ['hangar', [100, 320], [128, 320]], ['residential', [106, 240], [128, 250]], ['deep', [246, 90], [278, 90]], ['lake', [250, 268], [280, 270]], ['far', [305, 130], [340, 130]]]
+const CH = (k) => { const c = plan.CHAMBERS.find((x) => x.key === k); return [k, [c.rho - c.r * 0.55, c.theta], [c.rho, c.theta]] }
+const ND = (k) => { const n = window.__nest.nodes.find((x) => x.id === k); return [k, [n.rho - 3, n.th], [n.rho + 5, n.th + 3]] }
+const places = [['surface', null], ['plaza', [14, 60], [0, 0]], ...['hub0', 'hub2', 'forest', 'fallen', 'lake', 'observatory', 'brood'].map(ND), ...plan.CHAMBERS.filter((c) => c.key !== 'heart').map((c) => CH(c.key))]
 const out = {}
 const only = new URLSearchParams(location.search).get('places')?.split(',')
 for (const [n, p, to] of places) {
   if (only && !only.includes(n)) continue
-  if (p) { await park(at(...p), at(...to), 1600); await sleep(2200) }
+  if (p) { await park(at(...p), at(...to), 1200); await sleep(1600) }
   if (new URLSearchParams(location.search).has('cpu')) await profile('start')
   out[n] = await measure()
   if (new URLSearchParams(location.search).has('cpu')) await profile('stop')

@@ -10,7 +10,8 @@ import { roverControl } from '../rover/roverControl'
 import type { RoverPose } from '../rover/RoverVehicle'
 import { cinema } from '../world/cinema'
 import { CENTRE } from '../world/planet'
-import { CHAMBERS, chartPoint, R_IN, RINGS } from './plan'
+import { CHAMBERS, RINGS } from './plan'
+import { at as nodeAt, nestEdges, nodes } from './nest'
 import { chamberFrame, createKitMats } from './kit'
 import { chartFrame, hullOf } from './city/cityKit'
 import { measure, mergeKids, overHorizon, skipWhenHidden } from './horizon'
@@ -31,7 +32,6 @@ import { hollowAudio } from './sound'
  *    once the bridges are out);
  *  - Gravity Wells: they throw you, gently, over the rooftops;
  *  - Sentinels: they keep their rounds above the ring roads; come near and they stop and look you over;
- *  - Arc Pylons: they spark as you pass;
  *  - the voices (voices.ts): as you come in, in each chamber, and at no time you'd expect.
  * Works every machine in reach, the chambers' too (machines.ts), and keeps their sounds.
  */
@@ -52,10 +52,9 @@ export function FieldTech({ pose }: { pose: React.RefObject<RoverPose> }) {
     const cone = new THREE.ShaderMaterial({
       uniforms: { uP: { value: 0 } },
       vertexShader: `varying float vY; void main(){ vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform float uP; varying float vY; void main(){ gl_FragColor = vec4(1.0, 0.86, 0.66, (0.16 * smoothstep(-9.0, 0.0, vY)) * uP); }`,
+      fragmentShader: `uniform float uP; varying float vY; void main(){ gl_FragColor = vec4(1.0, 0.86, 0.66, (0.16 * smoothstep(-4.4, 0.0, vY)) * uP); }`,
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     })
-    const arc = new THREE.LineBasicMaterial({ color: new THREE.Color(1.5, 1.55, 1.8), toneMapped: false })
     const text = glyphMaterial(uT, new V3(0.8, 0.88, 1), 40, 0.12)
     const groups: { g: THREE.Group; at: THREE.Vector3; far: number }[] = []
     const stand = (M: THREE.Matrix4, far: number) => {
@@ -78,7 +77,20 @@ export function FieldTech({ pose }: { pose: React.RefObject<RoverPose> }) {
     const rings: { m: Machine; M: THREE.Matrix4; name: string; deep: boolean; turn: THREE.Object3D[] }[] = []
     for (const { rho, th, name } of fieldSpots().rings) {
       const at = [rho, th]
-      const M = chartFrame(at[0], at[1], 0)
+      // (facing the middle of its cavern)
+      const M0 = chartFrame(at[0], at[1], 0)
+      const here = new V3().setFromMatrixPosition(M0)
+      let mid = here,
+        md = Infinity
+      for (const n of nodes) {
+        const c = nodeAt(n.rho, n.th)
+        if (c.distanceTo(here) < md) {
+          md = c.distanceTo(here)
+          mid = c
+        }
+      }
+      const to = mid.clone().sub(here).applyMatrix3(new THREE.Matrix3().setFromMatrix4(M0).transpose())
+      const M = chartFrame(at[0], at[1], 0, Math.atan2(to.x, to.z))
       const g = stand(M, 190)
       put(g, new THREE.CylinderGeometry(4.6, 5, 0.5, 48), mats.worn, 0, 0.0, 0)
       put(g, new THREE.TorusGeometry(4.5, 0.12, 8, 80).rotateX(Math.PI / 2), mats.gold, 0, 0.26, 0)
@@ -137,33 +149,13 @@ export function FieldTech({ pose }: { pose: React.RefObject<RoverPose> }) {
       const m: Machine = { id: 'well-' + i, label: 'Gravity Well', verb: ['Let it lift you', 'Let it lift you'], pos: new V3().setFromMatrixPosition(M), reach: 4.2, on: true, power: 0.25, hum: { f: 58, type: 'triangle', ratio: 1.26, lfo: 0.8, noise: 0.08, band: 500 } }
       wells.push({ m, rings: hoops, t: 99 })
     })
-    // ── Arc Pylons ──
-    const pylons: { at: THREE.Vector3; l: THREE.Line; next: number; g: THREE.Group }[] = []
-    for (const { rho, th } of fieldSpots().pylons) {
-      const at = [rho, th]
-      const M = chartFrame(at[0], at[1], 0, rho)
-      const g = stand(M, 170)
-      for (const s of [-1, 1]) {
-        put(g, new THREE.CylinderGeometry(0.16, 0.5, 6.4, 6), mats.dark, s * 1.3, 3, 0).rotation.z = s * 0.1
-        for (let j = 0; j < 5; j++) put(g, new THREE.TorusGeometry(0.36 - j * 0.03, 0.07, 6, 20).rotateX(Math.PI / 2), mats.gold, s * (1.26 - j * 0.07), 2.2 + j * 0.75, 0)
-        put(g, new THREE.SphereGeometry(0.24, 16, 12), mats.metal, s * 1.0, 6.3, 0)
-      }
-      put(g, new THREE.CylinderGeometry(2, 2.4, 0.5, 8), mats.stone, 0, 0.1, 0)
-      solid(M, new THREE.BoxGeometry(3.6, 6, 1.1), 0, 3, 0)
-      const geo = new THREE.BufferGeometry()
-      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18 * 3), 3))
-      const l = new THREE.Line(geo, arc)
-      l.frustumCulled = false
-      l.visible = false
-      g.add(l)
-      pylons.push({ at: new V3().setFromMatrixPosition(M), l, next: 2, g })
-    }
     // ── Sentinels ──
-    const sentinels = ([[RINGS.inner, 9, 1], [RINGS.transit, 11, -1], [RINGS.outer, 9, 1], [RINGS.outer, 10, -1], [RINGS.deep, 9, 1]] as const).map(([ring, lift, dir], i) => {
+    const sentinels = ['hub0-hub1', 'hub3-hub4', 'observatory-medical', 'fallen-shield', 'core-cryo', 'hub0-ai'].map((id, i) => {
+      const edge = nestEdges().find((e) => e.id === id)!
       const g = new THREE.Group()
       const body = new THREE.Group()
       g.add(body)
-      put(body, new THREE.SphereGeometry(0.75, 28, 18).scale(1, 0.75, 1), mats.hull)
+      put(body, new THREE.SphereGeometry(0.6, 28, 18).scale(1, 0.75, 1), mats.hull)
       put(body, new THREE.TorusGeometry(1.15, 0.12, 8, 48).rotateX(Math.PI / 2), mats.gold)
       for (let j = 0; j < 3; j++) {
         const a = (j / 3) * TAU
@@ -172,10 +164,10 @@ export function FieldTech({ pose }: { pose: React.RefObject<RoverPose> }) {
       }
       const eye = put(g, new THREE.SphereGeometry(0.3, 18, 12), mats.amber, 0, -0.45, 0.35)
       const cm = cone.clone()
-      const c = put(g, new THREE.CylinderGeometry(0.2, 3.2, 9, 28, 1, true).translate(0, -4.5, 0), cm, 0, -0.4, 0)
+      const c = put(g, new THREE.CylinderGeometry(0.2, 1.9, 4.4, 28, 1, true).translate(0, -2.2, 0), cm, 0, -0.4, 0)
       c.renderOrder = 3
       root.add(g)
-      return { g, body, eye, cm, ring, lift, dir, th: i * 77 + 20, look: 0, wait: 0, seen: 0 }
+      return { g, body, eye, cm, edge, s: i * 9, dir: 1, look: 0, wait: 0, seen: 0, lift: 4.4 }
     })
     for (const s of sentinels) mergeKids(s.body)
     for (const r of rings) r.turn.forEach(mergeKids)
@@ -186,7 +178,7 @@ export function FieldTech({ pose }: { pose: React.RefObject<RoverPose> }) {
     dressGroup(root)
     skipWhenHidden(root)
     const reach = groups.map((q) => measure(q.g, 6))
-    return { root, reach, hulls, rings, wells, pylons, sentinels, groups, mats, uT, owned: [glow, cone, arc, text, ...sentinels.map((s) => s.cm)] as THREE.Material[] }
+    return { root, reach, hulls, rings, wells, sentinels, groups, mats, uT, owned: [glow, cone, text, ...sentinels.map((s) => s.cm)] as THREE.Material[] }
   }, [])
   useEffect(() => {
     const go = [...B.rings.map((r) => r.m), ...B.wells.map((w) => w.m)]
@@ -198,7 +190,7 @@ export function FieldTech({ pose }: { pose: React.RefObject<RoverPose> }) {
         if (!to || useOnFoot.getState().onFoot) return techCue('denied')
         techCue('warp')
         // (set down before the next ring, facing away from it, toward the plaza's side)
-        const p = new V3(0, 1.4, 8).applyMatrix4(to.M)
+        const p = new V3(0, 1.3, 5.6).applyMatrix4(to.M)
         const up = p.clone().sub(CENTRE).normalize()
         const fw = new V3(0, 0, 1).transformDirection(to.M)
         fw.addScaledVector(up, -fw.dot(up)).normalize()
@@ -220,7 +212,7 @@ export function FieldTech({ pose }: { pose: React.RefObject<RoverPose> }) {
           const p = b.translation()
           const up = new V3(p.x, p.y, p.z).sub(CENTRE).normalize()
           const m = b.mass()
-          b.applyImpulse({ x: up.x * m * 10.5, y: up.y * m * 10.5, z: up.z * m * 10.5 }, true)
+          b.applyImpulse({ x: up.x * m * 7.4, y: up.y * m * 7.4, z: up.z * m * 7.4 }, true)
         }, 700)
       }
     })
@@ -343,34 +335,18 @@ export function FieldTech({ pose }: { pose: React.RefObject<RoverPose> }) {
       })
       w.m.power += ((w.t < 2 ? 1 : 0.25) - w.m.power) * Math.min(1, dt * 3)
     }
-    // ── Pylons ──
-    for (const p of B.pylons) {
-      const d = p.at.distanceTo(P.position)
-      if (d > 26) {
-        p.l.visible = false
-        continue
-      }
-      p.next -= dt
-      if (p.next < 0) {
-        p.next = 0.6 + Math.random() * 2.6
-        const pos = p.l.geometry.getAttribute('position') as THREE.BufferAttribute
-        for (let i = 0; i < 18; i++) {
-          const u = i / 17
-          const k = Math.sin(u * Math.PI) * 0.35
-          pos.setXYZ(i, -1 + 2 * u, 6.3 + (Math.random() - 0.5) * k * 2 + Math.sin(u * Math.PI) * 0.4, (Math.random() - 0.5) * k * 2)
-        }
-        pos.needsUpdate = true
-        v.a.setFromMatrixColumn(camera.matrixWorld, 0)
-        techCue('zap', v.b.copy(p.at).sub(camera.position).normalize().dot(v.a), 0.6 * (1 - d / 30))
-      }
-      p.l.visible = p.next > 0.45 ? false : true
-      if (p.next < 0.45) p.l.visible = Math.sin(t * 70) > -0.2
-    }
     // ── Sentinels ──
     for (const q of B.sentinels) {
-      const R = R_IN * Math.sin(q.ring / R_IN)
-      if (q.look <= 0) q.th += ((q.dir * 5 * dt) / R) * 57.3
-      v.a.set(...chartPoint(q.ring, q.th, q.lift + Math.sin(t * 0.8 + q.ring) * 0.5))
+      const len = q.edge.pts.length - 1
+      if (q.look <= 0) {
+        q.s += (q.dir * 3.2 * dt) / 2.4
+        if (q.s > len - 4) q.dir = -1
+        if (q.s < 4) q.dir = 1
+      }
+      const si = Math.min(len - 1, Math.max(0, Math.floor(q.s)))
+      const Pa = q.edge.pts[si],
+        Pb = q.edge.pts[si + 1]
+      v.a.copy(Pa.p).lerp(Pb.p, q.s - si).addScaledVector(Pa.up, q.lift + Math.sin(t * 0.8) * 0.3)
       const up = v.b.copy(v.a).sub(CENTRE).normalize()
       const d = v.a.distanceTo(P.position)
       q.wait -= dt
@@ -385,7 +361,7 @@ export function FieldTech({ pose }: { pose: React.RefObject<RoverPose> }) {
       // its beam: straight down on its rounds, tilted to you when it looks
       const aim = P.position.clone().sub(v.a).normalize().negate()
       const y = up.clone().lerp(aim, q.seen).normalize()
-      const f = new V3(...chartPoint(q.ring, q.th + q.dir, q.lift)).sub(v.a)
+      const f = Pb.p.clone().sub(Pa.p).multiplyScalar(q.dir)
       f.addScaledVector(y, -f.dot(y)).normalize()
       v.m.makeBasis(new V3().crossVectors(y, f), y, f)
       v.q.setFromRotationMatrix(v.m)

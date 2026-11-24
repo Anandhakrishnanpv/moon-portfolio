@@ -7,9 +7,12 @@ import { createWatcher } from '../world/creature'
 import { CENTRE, frameAt, newFrame } from '../world/planet'
 import type { RoverPose } from '../rover/RoverVehicle'
 import { chartPoint, dirToChart, R_CEIL, R_IN, RINGS } from './plan'
+import { at, nestEdges, nodes } from './nest'
 import { story } from '../world/story'
 import { useHollow } from './progress'
-import { districtAt, hollowSound, mixHollowBeds } from './sound'
+import { districtAt, hollowSound, mixHollowBeds, nestAir } from './sound'
+
+const BROODS = nodes.filter((n) => ['brood', 'larder', 'fallen'].includes(n.id)).map((n) => at(n.rho, n.th))
 
 /**
  * The horror director (docs/HOLLOW-MOON.md; .claude/agents/hollow-moon-horror-director.md): rare, earned,
@@ -32,6 +35,7 @@ export function Director({ pose }: { pose: React.RefObject<RoverPose> }) {
   useEffect(() => () => watcher.dispose(), [watcher])
   const st = useRef({ next: 25, figure: 0, flicker: 0, float: 0, light: 0.85, reveal: 0, revealDone: false, pillar: 0, pillarDone: false })
   const f = useMemo(newFrame, [])
+  const air = useRef(0)
   const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), q: new THREE.Quaternion() }), [])
   const core = useHollow((s) => s.open.includes('last-descent'))
 
@@ -56,6 +60,24 @@ export function Director({ pose }: { pose: React.RefObject<RoverPose> }) {
       return
     }
     const d = districtAt(P.position)
+    // (the air of the place: how tight the tunnel is, how near the young)
+    air.current -= dt
+    if (air.current < 0) {
+      air.current = 0.5
+      let best = 1e9,
+        w = 8
+      for (const e of nestEdges())
+        for (let i = 0; i < e.pts.length; i += 2) {
+          const q = e.pts[i].p.distanceToSquared(P.position)
+          if (q < best) {
+            best = q
+            w = (e.pts[i].w + e.pts[i].h) / 2
+          }
+        }
+      nestAir.tight = best > 140 ? 0.05 : THREE.MathUtils.clamp((9.2 - w) / 4, 0.1, 1)
+      nestAir.brood = 0
+      for (const n of BROODS) nestAir.brood = Math.max(nestAir.brood, 1 - n.distanceTo(P.position) / 45)
+    }
     mixHollowBeds(d, open)
     v.a.copy(P.position).sub(CENTRE).normalize()
     const [rho] = dirToChart([v.a.x, v.a.y, v.a.z])
@@ -79,7 +101,7 @@ export function Director({ pose }: { pose: React.RefObject<RoverPose> }) {
     }
     if (s.reveal > 0) {
       s.reveal -= dt
-      shot(s.reveal, 7, new THREE.Vector3(...chartPoint(70, 20, 0)), 52, 0.6)
+      shot(s.reveal, 7, new THREE.Vector3(...chartPoint(8, 20, 0)), 52, 0.6)
       if (s.reveal <= 0) story.look.w = 0
     } else if (s.pillar > 0) {
       s.pillar -= dt
@@ -111,7 +133,7 @@ export function Director({ pose }: { pose: React.RefObject<RoverPose> }) {
     if (open < 0.9) return
     s.next -= dt
     if (s.next > 0) return
-    s.next = 30 + Math.random() * 40
+    s.next = 11 + Math.random() * 19
     const deep = rho > RINGS.forbidden - 20
     const roll = Math.random()
     if (deep && roll < 0.35) {
@@ -120,11 +142,17 @@ export function Director({ pose }: { pose: React.RefObject<RoverPose> }) {
     } else if (roll < 0.55) {
       // A figure, far off, to one side, on the ground — behind the player's line of travel a little.
       const fr = frameAt(P.position, f)
-      const side = Math.random() < 0.5 ? -1 : 1
-      v.b.copy(fr.east).multiplyScalar(side * (38 + Math.random() * 20)).addScaledVector(fr.south, (Math.random() - 0.5) * 50)
-      const p = v.a.copy(P.position).add(v.b)
-      const up = p.clone().sub(CENTRE).normalize()
-      p.copy(up).multiplyScalar(110).add(CENTRE)
+      void fr
+      // (standing in the tunnel, some way along it, before the bend)
+      let spot: { p: THREE.Vector3; up: THREE.Vector3 } | null = null
+      for (const e of nestEdges())
+        for (const q of e.pts) {
+          const far = q.p.distanceTo(P.position)
+          if (far > 17 && far < 30 && Math.random() < 0.08) spot = q
+        }
+      if (!spot) return
+      const p = v.a.copy(spot.p)
+      const up = spot.up.clone()
       watcher.root.position.copy(p)
       const toward = P.position.clone().sub(p)
       toward.addScaledVector(up, -toward.dot(up)).normalize()
@@ -137,7 +165,7 @@ export function Director({ pose }: { pose: React.RefObject<RoverPose> }) {
       s.flicker = 2.6
       hollowSound('groan', Math.random() * 2 - 1, 0.5)
     } else {
-      const kinds = ['steps', 'groan', 'door', 'signal', 'drip', 'breath'] as const
+      const kinds = nestAir.brood > 0.3 ? (['chirr', 'chirr', 'skitter', 'breath'] as const) : (['skitter', 'skitter', 'dig', 'fall', 'fall', 'steps', 'groan', 'drip', 'drip', 'breath', 'signal'] as const)
       hollowSound(kinds[Math.floor(Math.random() * kinds.length)], Math.random() * 2 - 1, 0.8)
     }
   })

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { CuboidCollider, CylinderCollider, RigidBody, TrimeshCollider } from '@react-three/rapier'
+import { CuboidCollider, CylinderCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { CENTRE } from '../world/planet'
 import type { RoverPose } from '../rover/RoverVehicle'
 import { createKitMats, chamberFrame } from './kit'
-import { BRIDGES, PIT_R, UNDERCROFT } from './ground'
-import { CHAMBERS, chartToDir, GATES, R_IN, RHO_MAX, RINGS, type GateId } from './plan'
-import { gateOpen, useHollow } from './progress'
+import { PIT_R } from './ground'
+import { nestEdges } from './nest'
+import { CHAMBERS, chartToDir, GATES, R_IN, RHO_MAX, type GateId } from './plan'
+import { useHollow } from './progress'
 import { hollowHooks } from './hooks'
 
 /**
@@ -15,9 +16,8 @@ import { hollowHooks } from './hooks'
  * themselves and what opens them.
  *  - Seals: doors that stand across the way, slide down into the ground when their gate opens — the Command
  *    Bridge's (the Command Seal), the military roads' and the Alien Technology Lab's (Military Clearance).
- *  - The Rift Bridges: retracted into both rims until the power relay in the Main Hangar is thrown; then
- *    they run out and meet.
- *  - The Undercroft: a narrow crossing of fallen rock below the Fallen Civilisation, there once you've found it.
+ *  - The deep tunnels: four of them, sealed until the power relay in the Main Hangar is thrown; and a fifth,
+ *    hidden past the Fallen Gallery, sealed until you find it.
  *  - The Last Descent: the Heart's pit, sealed until the Power Core has been restarted (having seen the
  *    Earth Surveillance Centre).
  * Every chamber reached is noted ("Discovered"); the gates' triggers are where the plan puts them.
@@ -41,8 +41,8 @@ type Seal = { gate: GateId; o: THREE.Vector3; q: THREE.Quaternion; w: number; h:
 const MESSAGES: Record<GateId, [string, string]> = {
   'command-seal': ['The AI has noticed you', 'The Command Bridge unseals'],
   military: ['Military clearance', 'The restricted roads open'],
-  'rift-bridges': ['Power relay thrown', 'The Rift bridges extend'],
-  undercroft: ['The Undercroft', 'A way down through the fallen road'],
+  'rift-bridges': ['Power relay thrown', 'The deep tunnels unseal'],
+  undercroft: ['The Undercroft', 'A hidden tunnel opens'],
   'last-descent': ['The Power Core wakes', 'The Last Descent opens'],
 }
 
@@ -59,76 +59,32 @@ export function Gates({ pose }: { pose: React.RefObject<RoverPose> }) {
     const tech = CHAMBERS.find((c) => c.key === 'alientech')!
     const ft = chamberFrame(tech)
     out.push({ gate: 'military', o: ft.origin.clone().addScaledVector(ft.z, tech.r + 1.2), q: ft.q, w: 11, h: 8 })
-    for (const [rho, th] of [
-      [RINGS.transit + 9, 268],
-      [RINGS.outer + 8, 288],
-    ]) {
-      const g = frameOn(rho, th)
-      out.push({ gate: 'military', o: g.o, q: g.q, w: 12, h: 7 })
+    for (const key of ['weapons', 'shield']) {
+      const c = CHAMBERS.find((x) => x.key === key)!
+      const w = chamberFrame(c)
+      out.push({ gate: 'military', o: w.origin.clone().addScaledVector(w.z, c.r + 1.2), q: w.q, w: 11, h: 8 })
+    }
+    // the ways into the deep, and the hidden one: each shut where it crosses (nest.ts)
+    for (const e of nestEdges()) {
+      if (e.seal === undefined || !e.gate) continue
+      const a = e.pts[e.seal],
+        b = e.pts[Math.min(e.pts.length - 1, e.seal + 1)]
+      const z = b.p.clone().sub(a.p)
+      z.addScaledVector(a.up, -z.dot(a.up)).normalize()
+      const x = new THREE.Vector3().crossVectors(a.up, z).normalize()
+      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, a.up, z))
+      out.push({ gate: e.gate, o: a.p.clone().addScaledVector(a.up, -0.5), q, w: 11, h: 8 })
     }
     return out
   }, [])
   const sealGroups = useRef<(THREE.Group | null)[]>([])
-  // ── The bridges: two halves out of the rims ──
-  const bridges = useMemo(() => {
-    return BRIDGES.map((b) => {
-      const a = frameOn(RINGS.rift[0] - 2, b.theta)
-      const far = P(RINGS.rift[1] + 2, b.theta)
-      const span = a.o.distanceTo(far)
-      const dir = far.clone().sub(a.o).normalize()
-      const x = new THREE.Vector3().crossVectors(a.up, dir).normalize()
-      const up = new THREE.Vector3().crossVectors(dir, x).normalize()
-      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, dir))
-      const col = new THREE.BoxGeometry(b.w, 1.1, span)
-      col.translate(0, -0.45, span / 2)
-      col.applyQuaternion(q)
-      col.translate(a.o.x, a.o.y, a.o.z)
-      const ni = col.toNonIndexed()
-      const pos = new Float32Array(ni.getAttribute('position').array)
-      const idx = new Uint32Array(pos.length / 3)
-      for (let i = 0; i < idx.length; i++) idx[i] = i
-      col.dispose()
-      ni.dispose()
-      return { key: b.key, o: a.o, q, span, w: b.w, collider: { pos, idx } }
-    })
-  }, [])
-  const halves = useRef<(THREE.Group | null)[]>([])
-  const ext = useRef(gateOpen('rift-bridges') ? 1 : 0)
-  // ── The Undercroft crossing: rock fallen across the Rift ──
-  const undercroft = useMemo(() => {
-    const a = frameOn(RINGS.rift[0] - 1, 215)
-    const far = P(RINGS.rift[1] + 1, 215)
-    const dir = far.clone().sub(a.o).normalize()
-    const x = new THREE.Vector3().crossVectors(a.up, dir).normalize()
-    const up = new THREE.Vector3().crossVectors(dir, x).normalize()
-    const span = a.o.distanceTo(far)
-    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, dir))
-    const g = new THREE.BoxGeometry(10.5, 2.2, span, 6, 2, 16)
-    const p = g.getAttribute('position') as THREE.BufferAttribute
-    for (let i = 0; i < p.count; i++) {
-      const yy = p.getY(i)
-      if (yy > 0) p.setY(i, yy + Math.sin(p.getZ(i) * 0.7) * 0.12)
-      p.setX(i, p.getX(i) * (1 + 0.12 * Math.sin(p.getZ(i) * 1.3)))
-    }
-    g.computeVertexNormals()
-    g.translate(0, -1.0, span / 2)
-    const w = g.clone().applyQuaternion(q).translate(a.o.x, a.o.y, a.o.z)
-    const ni = w.toNonIndexed()
-    const pos = new Float32Array(ni.getAttribute('position').array)
-    const idx = new Uint32Array(pos.length / 3)
-    for (let i = 0; i < idx.length; i++) idx[i] = i
-    w.dispose()
-    ni.dispose()
-    return { geo: g, o: a.o, q, collider: { pos, idx } }
-  }, [])
   // ── The Heart's seal: a lid over the pit ──
   const heart = useMemo(() => frameOn(RHO_MAX - 0.01, 0), [])
   useEffect(
     () => () => {
-      undercroft.geo.dispose()
       for (const m of Object.values(mats)) m.dispose()
     },
-    [mats, undercroft],
+    [mats],
   )
 
   // (where each chamber and trigger stands: worked out once)
@@ -143,14 +99,6 @@ export function Gates({ pose }: { pose: React.RefObject<RoverPose> }) {
       if (!g) return
       const target = open.includes(s.gate) ? -s.h - 0.5 : 0
       g.position.y += (target - g.position.y) * (1 - Math.exp(-dt * 0.9))
-    })
-    // Bridges: out from both rims over 6 s.
-    const want = open.includes('rift-bridges') ? 1 : 0
-    ext.current += Math.sign(want - ext.current) * Math.min(Math.abs(want - ext.current), dt / 6)
-    const e = THREE.MathUtils.smoothstep(ext.current, 0, 1)
-    halves.current.forEach((h) => {
-      if (!h) return
-      h.scale.z = Math.max(0.02, e)
     })
     // Triggers.
     const p = pose.current
@@ -180,7 +128,6 @@ export function Gates({ pose }: { pose: React.RefObject<RoverPose> }) {
     hollowHooks.heartOpen(open.includes('last-descent') ? 1 : 0, dt)
   })
 
-  const riftOpen = open.includes('rift-bridges')
   return (
     <>
       {seals.map((s, i) => (
@@ -220,76 +167,6 @@ export function Gates({ pose }: { pose: React.RefObject<RoverPose> }) {
           </RigidBody>
         </group>
       ))}
-      {bridges.map((b, i) => (
-        <group key={b.key}>
-          {[0, 1].map((half) => {
-            // each half from its rim to the middle: the far half placed at the far rim, turned round
-            const o = half === 0 ? b.o : b.o.clone().add(new THREE.Vector3(0, 0, b.span).applyQuaternion(b.q))
-            const q = half === 0 ? b.q : b.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI))
-            return (
-              <group key={half} position={o.toArray()} quaternion={q.toArray() as [number, number, number, number]}>
-                <group ref={(g) => void (halves.current[i * 2 + half] = g)} scale={[1, 1, Math.max(0.02, ext.current)]}>
-                  <mesh position={[0, -0.45, b.span / 4]} material={mats.hull} castShadow receiveShadow>
-                    <boxGeometry args={[b.w, 1.1, b.span / 2]} />
-                  </mesh>
-                  <mesh position={[0, -1.4, b.span / 4]} material={mats.dark} castShadow>
-                    <boxGeometry args={[b.w * 0.6, 0.9, b.span / 2]} />
-                  </mesh>
-                  {[-1, 1].map((k) => (
-                    <mesh key={k} position={[(k * (b.w - 0.3)) / 2, 0.55, b.span / 4]} material={mats.metal} castShadow>
-                      <boxGeometry args={[0.25, 1.1, b.span / 2]} />
-                    </mesh>
-                  ))}
-                </group>
-                {/* the rim's housing it runs out of */}
-                <mesh position={[0, -1.2, -1.2]} material={mats.dark} castShadow receiveShadow>
-                  <boxGeometry args={[b.w + 2, 2.4, 2.4]} />
-                </mesh>
-                <mesh position={[(b.w / 2 + 0.6) * 1, 0.4, -1.2]} material={riftOpen ? mats.green : mats.amber}>
-                  <boxGeometry args={[0.4, 0.4, 0.4]} />
-                </mesh>
-              </group>
-            )
-          })}
-          {riftOpen && (
-            <RigidBody type="fixed" colliders={false}>
-              <TrimeshCollider args={[b.collider.pos, b.collider.idx]} />
-            </RigidBody>
-          )}
-          {/* (closed: a barrier at each head, so no one drives off the rim) */}
-          {!riftOpen &&
-            [0, 1].map((half) => {
-              const o = half === 0 ? b.o : b.o.clone().add(new THREE.Vector3(0, 0, b.span).applyQuaternion(b.q))
-              return (
-                <RigidBody key={half} type="fixed" colliders={false} position={o.toArray()} quaternion={b.q.toArray() as [number, number, number, number]}>
-                  <CuboidCollider args={[b.w / 2 + 1, 1.2, 0.4]} position={[0, 1.2, half === 0 ? 0.6 : -0.6]} />
-                </RigidBody>
-              )
-            })}
-        </group>
-      ))}
-      {!open.includes('undercroft') &&
-        [RINGS.rift[0] - 1.2, RINGS.rift[1] + 1.2].map((rho) => {
-          const g = frameOn(rho, UNDERCROFT)
-          return (
-            <group key={rho} position={g.o.toArray()} quaternion={g.q.toArray() as [number, number, number, number]}>
-              <mesh position={[0, 0.9, 0]} rotation={[0.1, 0.06, 0.04]} material={mats.stone} castShadow receiveShadow>
-                <boxGeometry args={[14, 3, 2]} />
-              </mesh>
-              <RigidBody type="fixed" colliders={false}>
-                <CuboidCollider args={[7, 1.5, 1]} position={[0, 0.9, 0]} />
-              </RigidBody>
-            </group>
-          )
-        })}
-      {open.includes('undercroft') && (
-        <group>
-          <mesh geometry={undercroft.geo} position={undercroft.o.toArray()} quaternion={undercroft.q.toArray() as [number, number, number, number]} material={mats.stone} castShadow receiveShadow />
-          <RigidBody type="fixed" colliders={false}>
-            <TrimeshCollider args={[undercroft.collider.pos, undercroft.collider.idx]} />
-          </RigidBody>
-        </group>
-      )}
       {!open.includes('last-descent') && (
         <RigidBody type="fixed" colliders={false} position={heart.o.toArray()} quaternion={heart.q.toArray() as [number, number, number, number]}>
           <CylinderCollider args={[0.4, PIT_R + 1]} position={[0, -0.2, 0]} />

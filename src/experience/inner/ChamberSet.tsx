@@ -27,7 +27,7 @@ function ChamberView({ c, mats, uT }: { c: Chamber; mats: KitMats; uT: { value: 
   }, [b, gl, camera, scene])
   useFrame(({ camera: cam, clock }, dt) => {
     const d = cam.position.distanceTo(b.centre)
-    const on = cinema.innerOpen > 0.01 && d < 230 && !(b.reach && overHorizon(cam.position, b.reach))
+    const on = cinema.innerOpen > 0.01 && d < c.r + 36 && !(b.reach && overHorizon(cam.position, b.reach))
     b.root.visible = on
     if (!on) return
     // (a moving part smaller than a few pixels from here isn't drawn)

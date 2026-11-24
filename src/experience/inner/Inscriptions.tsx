@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CENTRE } from '../world/planet'
 import type { RoverPose } from '../rover/RoverVehicle'
-import { chartPoint, R_CEIL, R_IN, THROAT } from './plan'
+import { chartPoint, R_IN, THROAT } from './plan'
 import { axial } from './throat'
 import { createKitMats } from './kit'
 import { chartFrame } from './city/cityKit'
@@ -75,17 +75,6 @@ export function Inscriptions({ pose }: { pose: React.RefObject<RoverPose> }) {
         near,
       )
     }
-    // across the rock overhead
-    cut(
-      [
-        [52, 7, 'you were expected you were expected '],
-        [78, 4.6, all.slice(9, 14).join(' ') + ' '],
-        [118, 6, STONES[2] + ' ' + STONES[3] + ' ' + STONES[11] + ' '],
-      ].map(([rr, size, text]) =>
-        inscribe(text as string, size as number, (i, n) => frame(rr as number, (i / n) * 360, -0.6, R_CEIL, true)),
-      ),
-      far,
-    )
     // the standing stones
     const spots: { p: THREE.Vector3; text: string; done: boolean }[] = []
     const hulls: Float32Array[] = []

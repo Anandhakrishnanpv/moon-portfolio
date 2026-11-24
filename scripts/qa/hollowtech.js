@@ -76,6 +76,7 @@ if (only.includes('field')) {
   await hold(sp.clone().addScaledVector(su, -s.lift + 1.2).addScaledVector(sd, 6), 1500)
   W.set(sp.clone().addScaledVector(sd, 13).addScaledVector(su, -3).toArray(), sp.clone().addScaledVector(su, -3).toArray())
   await sleep(1600); await shot('sentinel'); out.sentinel = +s.seen.toFixed(2)
+  if (!T.B.pylons?.[0]) return out
   const p = T.B.pylons[0], pu = p.at.clone().sub(CEN).normalize(), ps = new V3(0.3, 0.1, 1); ps.addScaledVector(pu, -ps.dot(pu)).normalize()
   await hold(p.at.clone().addScaledVector(ps, 9).addScaledVector(pu, 1.2), 800)
   W.set(p.at.clone().addScaledVector(ps, 13).addScaledVector(pu, 4).toArray(), p.at.clone().addScaledVector(pu, 4).toArray())
