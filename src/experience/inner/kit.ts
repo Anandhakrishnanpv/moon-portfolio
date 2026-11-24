@@ -5,6 +5,9 @@ import { CENTRE } from '../world/planet'
 import { chartToDir, R_IN, type Chamber } from './plan'
 import { dressGroup, markChamber, metreUV, surfaced } from './surface'
 import { dressChamber } from './detail'
+import { installMachine } from './machines'
+import { mergeShadows } from './shadowProxy'
+import { measure, pack, skipWhenHidden, type Reach } from './horizon'
 
 /**
  * The Hollow Moon's building kit (docs/HOLLOW-MOON.md, .claude/agents/hollow-moon-chamber-builder.md).
@@ -158,6 +161,9 @@ export type BuiltChamber = {
   floors: { pos: Float32Array; idx: Uint32Array }[] // world-space trimeshes
   updates: ((t: number, dt: number, near: boolean, d: number) => void)[]
   centre: THREE.Vector3
+  reach: Reach | null
+  /** the moving parts: how big each is and where, so a speck isn't drawn */
+  parts: { hold: THREE.Group; r: number; at: THREE.Vector3 }[]
   dispose: () => void
 }
 
@@ -174,6 +180,7 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
   const owned: THREE.Material[] = []
   const updates: BuiltChamber['updates'] = []
   const geos: THREE.BufferGeometry[] = []
+  const parts: BuiltChamber['parts'] = []
   const k: Kit = {
     c,
     r: c.r,
@@ -188,7 +195,10 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
       statics.set(m, list)
     },
     moving(o) {
-      root.add(o)
+      const hold = new THREE.Group()
+      hold.add(o)
+      root.add(hold)
+      parts.push({ hold, r: 0, at: new THREE.Vector3() })
       return o
     },
     solidGroup(o) {
@@ -245,6 +255,7 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
   }
   builder(k)
   dressChamber(k, f)
+  installMachine(k, f)
   dressGroup(root, c.n, false) // (the moving parts)
   // ── Merge the statics per material ──
   for (const [m, list] of statics) {
@@ -268,6 +279,22 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
     mesh.matrixAutoUpdate = false
     root.add(mesh)
   }
+  // (what it reaches, for the horizon; then the static pieces let their arrays go)
+  root.updateMatrixWorld(true)
+  const reach = measure(root, 3)
+  const bb = new THREE.Box3(),
+    bs = new THREE.Sphere()
+  for (const p of parts) {
+    bb.setFromObject(p.hold).getBoundingSphere(bs)
+    p.r = bb.isEmpty() ? 1e3 : bs.radius
+    p.at.copy(bb.isEmpty() ? f.origin : bs.center)
+    // (what it does may carry it about)
+    if (p.r < 3) p.r += 0.4
+    skipWhenHidden(p.hold)
+  }
+  const freeShadows = mergeShadows(root)
+  for (const g of geos) pack(g)
+  skipWhenHidden(root)
   // ── Colliders, in world space ──
   const toWorld = (g: THREE.BufferGeometry) => g.applyMatrix4(root.matrixWorld)
   const hulls = hullsLocal.map((g) => {
@@ -292,7 +319,10 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
     floors,
     updates,
     centre: f.origin.clone(),
+    reach,
+    parts,
     dispose: () => {
+      freeShadows()
       for (const g of geos) g.dispose()
       root.traverse((o) => {
         const m = o as THREE.Mesh

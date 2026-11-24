@@ -457,5 +457,5 @@ export function dressGroup(o: THREE.Object3D, chamber = 0, asWorld?: boolean) {
   })
 }
 export function markChamber(g: THREE.BufferGeometry, n: number) {
-  g.setAttribute('aCh', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(n), 1))
+  g.setAttribute('aCh', new THREE.BufferAttribute(new Uint8Array(g.getAttribute('position').count).fill(n), 1))
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { R_IN } from './plan'
 import type { Kit } from './kit'
 import { glyphMaterial, inscribe, WRITTEN } from './glyphs'
+import { mergeKids } from './horizon'
 import { LAMPS, paletteAt, setLamp } from './surface'
 
 /**
@@ -96,6 +97,7 @@ export function dressChamber(k: Kit, f: { origin: THREE.Vector3; x: THREE.Vector
       )
       m.renderOrder = 2
       g.add(m)
+      mergeKids(g)
       return g
     })
     k.onUpdate((t, _dt, _near, d) => {
@@ -193,6 +195,7 @@ export function dressChamber(k: Kit, f: { origin: THREE.Vector3; x: THREE.Vector
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.3, 12).rotateX(Math.PI / 2), mat.gold)
       wheel.add(hub)
       wheel.position.z = 0.12
+      mergeKids(wheel)
       g.add(wheel)
       fans.push(wheel)
     } else if (kind === 2) {
@@ -254,6 +257,8 @@ export function dressChamber(k: Kit, f: { origin: THREE.Vector3; x: THREE.Vector
       rotor.add(b)
     }
     rotor.position.y = 0.3
+    mergeKids(rotor)
+    mergeKids(g)
     g.add(rotor)
     const arm = new THREE.Mesh(box(0.05, 0.4, 0.05, 0, -0.35, 0.1), mat.metal)
     g.add(arm)

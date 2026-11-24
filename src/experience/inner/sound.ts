@@ -92,6 +92,9 @@ function build(A: WorldAudio) {
   S = { beds, A }
 }
 
+/** The audio graph, once the hollow's sound is built. */
+export const hollowAudio = () => S?.A ?? null
+
 /** One-shots for the horror director. `pan` −1…1. */
 export function hollowSound(kind: 'steps' | 'groan' | 'door' | 'signal' | 'drip' | 'breath', pan = 0, level = 1) {
   if (!S) return
@@ -192,7 +195,7 @@ export function districtAt(p: THREE.Vector3): DistrictId | null {
 
 onWorldAudio((A, t) => {
   if (!S) {
-    if (cinema.inner <= 0) return // (built on first entering the hollow)
+    if (cinema.inner <= 0 && cinema.lab < 0.3) return // (built on first entering the hollow)
     build(A)
   }
   const s = S!

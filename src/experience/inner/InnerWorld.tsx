@@ -18,7 +18,9 @@ import { buildGround } from './ground'
 import { precompile } from './precompile'
 import { createKitMats } from './kit'
 import { bakeSurfaces, dressGroup, surfaced, surfaceUniforms } from './surface'
+import { skipWhenHidden } from './skipHidden'
 import { Inscriptions } from './Inscriptions'
+import { FieldTech } from './FieldTech'
 import { Chambers } from './ChamberSet'
 import { City } from './city/City'
 import { Eco } from './eco/Eco'
@@ -264,6 +266,7 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
   }, [throat, LAST, gl])
 
   const bakedAll = useRef(false)
+  const skipping = useRef(false)
   useFrame(({ clock }, dt) => {
     if (!bakedAll.current) bakedAll.current = bakeSurfaces(gl) // (a texture set a frame)
     surfaceUniforms.uTime.value = clock.elapsedTime
@@ -273,6 +276,10 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
     cinema.inner = z.inside
     ceilingLit.value = cinema.innerOpen * cinema.innerLight
     cinema.innerOpen += (z.open - cinema.innerOpen) * (1 - Math.exp(-dt * 1.5))
+    if (root.current && !skipping.current) {
+      skipping.current = true
+      skipWhenHidden(root.current)
+    }
     if (root.current) root.current.visible = z.inside > 0 || cinema.cave > 0.02
   })
 
@@ -304,6 +311,8 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
       {stage >= 2 && <Eco />}
       {/* The builders' writing: the plaza, the pillar, the ceiling, the standing stones (inner/Inscriptions.tsx). */}
       {stage >= 2 && <Inscriptions pose={pose} />}
+      {/* The builders' machines in the open, the voices, and the working of every machine (inner/FieldTech.tsx). */}
+      {stage >= 3 && <FieldTech pose={pose} />}
       {/* The gates, the Rift bridges, the seals and what opens them (inner/Gates.tsx). */}
       <Gates pose={pose} />
       {/* The horror director, the hollow's sound and its lighting states (inner/Director.tsx, inner/sound.ts). */}

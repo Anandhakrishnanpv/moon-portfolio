@@ -1,6 +1,23 @@
 import { useEffect, useState } from 'react'
 import { useHollow } from '../experience/inner/progress'
+import { machines, useTech } from '../experience/inner/tech'
+import { useInteraction } from '../systems/interaction/interaction'
+import { Key } from './Key'
 import '../styles/collect.css'
+
+/** "E Wake the helm": while a machine of theirs is in reach (experience/inner/tech.ts). */
+export function MachinePrompt() {
+  const near = useTech((s) => s.near)
+  useTech((s) => s.tick)
+  const station = useInteraction((s) => s.nearby)
+  const m = near ? machines.get(near) : null
+  if (!m || station) return null
+  return (
+    <p className="prompt" role="status">
+      <Key action="interact" /> {m.verb[m.on && !m.act ? 1 : 0]} · {m.label}
+    </p>
+  )
+}
 
 /**
  * Inside the hollow moon: a gate opening, a place found (experience/inner/progress.ts) — a small card under

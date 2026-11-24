@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { CENTRE } from '../../world/planet'
 import { R_CEIL, R_IN, ROADS, SKYHOOKS, LANDMARKS } from '../plan'
+import { fieldSpots } from '../fieldSpots'
 import {
   arc,
   beam,
@@ -60,6 +61,7 @@ function subFrame(F: THREE.Matrix4, x: number, z: number, lift: number, yaw = 0)
 
 export function buildCity(mats: CityMats) {
   resetReservations()
+  for (const f of fieldSpots().all) reserve(f.rho, f.th, f.r) // (what stands in the open: no tower on it)
   const rnd = mulberry(90210)
   const groups: CityGroup[] = []
   const buckets = new Map<string, Bucket>()

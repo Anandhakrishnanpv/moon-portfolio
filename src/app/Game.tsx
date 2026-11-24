@@ -22,7 +22,7 @@ import { useReveal } from '../stores/reveal'
 import { useMap } from '../systems/map/pauseMap'
 import { PauseMap } from '../components/PauseMap'
 import { CollectToast } from '../components/CollectToast'
-import { HollowToast } from '../components/HollowToast'
+import { HollowToast, MachinePrompt } from '../components/HollowToast'
 import { PhotoMode, RadioToast } from '../components/PhotoMode'
 import { Garage, RewardDirector } from '../components/Garage'
 import { useInteraction } from '../systems/interaction/interaction'
@@ -125,6 +125,7 @@ export default function Game() {
         <PauseMap />
         <CollectToast />
         <HollowToast />
+        <MachinePrompt />
         <PhotoMode />
         <Garage />
         <RewardDirector />

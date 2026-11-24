@@ -1,7 +1,10 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
+import type * as THREE from 'three'
 import { cinema } from '../../world/cinema'
 import { StaticColliders } from '../StaticColliders'
+import { mergeShadows } from '../shadowProxy'
+import { measure, overHorizon, pack, skipWhenHidden } from '../horizon'
 import { buildCity } from './build'
 import { createCityMats } from './cityKit'
 
@@ -14,19 +17,34 @@ import { createCityMats } from './cityKit'
  */
 export function City() {
   const mats = useMemo(createCityMats, [])
-  const city = useMemo(() => buildCity(mats), [mats])
+  const city = useMemo(() => {
+    const built = buildCity(mats)
+    // (what stands still hides over the horizon; a group with something travelling in it is left alone)
+    const free: (() => void)[] = []
+    const reach = built.groups.map((g) => {
+      skipWhenHidden(g.root)
+      const still = g.root.children.every((o) => (o as THREE.Mesh).isMesh)
+      const r = still ? measure(g.root) : null
+      free.push(mergeShadows(g.root))
+      g.root.children.forEach((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.getAttribute('normal') && pack((o as THREE.Mesh).geometry))
+      return r
+    })
+    return { ...built, reach, free }
+  }, [mats])
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as { __city?: unknown }).__city = city
     return () => {
       city.dispose()
+      for (const f of city.free) f()
       for (const m of Object.values(mats)) m.dispose()
     }
   }, [city, mats])
   useFrame(({ camera, clock }, dt) => {
     const inside = cinema.inner > 0
-    for (const g of city.groups) {
+    for (const [i, g] of city.groups.entries()) {
       const d = camera.position.distanceTo(g.centre)
-      const on = inside && d - g.radius < 230
+      const r = city.reach[i]
+      const on = inside && d - g.radius < 230 && !(r && overHorizon(camera.position, r))
       g.root.visible = on
       if (!on) continue
       const near = d < g.radius + 40

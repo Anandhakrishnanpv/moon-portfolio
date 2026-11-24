@@ -7,6 +7,7 @@ import { useDrive } from '../stores/drive'
 import { STATIONS } from '../content/stations'
 import { flag } from '../stores/profileFlags'
 import { useOnFoot } from '../systems/player/onFoot'
+import { useTech } from '../experience/inner/tech'
 import '../styles/touch.css'
 
 /**
@@ -41,6 +42,7 @@ export function TouchControls() {
   const auto = useAutodrive((s) => s.on)
   const driven = useDrive((s) => s.driven)
   const onFoot = useOnFoot((s) => s.onFoot)
+  const machine = useTech((s) => s.near)
   const knob = useRef<HTMLDivElement>(null)
   const base = useRef<HTMLDivElement>(null)
   const stick = useRef<{ id: number; x: number; y: number } | null>(null)
@@ -144,6 +146,11 @@ export function TouchControls() {
         {!driven && <p className="touch__hint">Drag here to drive · drag elsewhere to look</p>}
       </div>
       <div className="touch__buttons">
+        {!st && machine && (
+          <button type="button" className="touch__btn touch__btn--open" onClick={() => controls.touch.press('interact')}>
+            Work the machine
+          </button>
+        )}
         {st && (
           <button type="button" className="touch__btn touch__btn--open" onClick={() => controls.touch.press('interact')}>
             Open {st.title}

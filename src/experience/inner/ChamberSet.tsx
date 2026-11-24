@@ -5,6 +5,7 @@ import { CHAMBERS, type Chamber } from './plan'
 import { buildChamber, createKitMats, type KitMats } from './kit'
 import { BUILDERS } from './chambers/index'
 import { precompile } from './precompile'
+import { overHorizon } from './horizon'
 import { StaticColliders } from './StaticColliders'
 
 /** One chamber, stood where the plan puts it: drawn while the player is inside and within reach of it. */
@@ -26,9 +27,11 @@ function ChamberView({ c, mats, uT }: { c: Chamber; mats: KitMats; uT: { value: 
   }, [b, gl, camera, scene])
   useFrame(({ camera: cam, clock }, dt) => {
     const d = cam.position.distanceTo(b.centre)
-    const on = cinema.innerOpen > 0.01 && d < 230
+    const on = cinema.innerOpen > 0.01 && d < 230 && !(b.reach && overHorizon(cam.position, b.reach))
     b.root.visible = on
     if (!on) return
+    // (a moving part smaller than a few pixels from here isn't drawn)
+    for (const p of b.parts) p.hold.visible = d < c.r + 8 || p.r > 0.013 * cam.position.distanceTo(p.at)
     for (const u of b.updates) u(clock.elapsedTime, dt, d < 40, d)
   })
   return (

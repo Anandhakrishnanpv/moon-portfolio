@@ -983,6 +983,20 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
 - **Detail and motion** (`inner/detail.ts`): service decks (railings, conduits, power units, fans, tanks, masts and searching dishes), inscribed turning rings, maintenance drones, dust, steam.
 - **Writing** (`inner/glyphs.ts`, `inner/Inscriptions.tsx`): a readable cipher of 26 glyphs; a line for every chamber, the plaza, the pillar, the rock overhead and twelve standing stones that are read to you.
 
+## 2026-11-24: the Hollow Moon, working: machines, voices, sound
+
+- **Machines** (`inner/machines.ts`): one in every chamber, each its own apparatus and animation, started and stopped with E (A on a pad, a button on touch), each with its own starting, running and stopping sound.
+- **In the open** (`inner/FieldTech.tsx`): Transit Rings that move you between districts (the Deep's after the bridges), Gravity Wells, Sentinels that stop and look you over, Arc Pylons; placed before the city, which builds round them (`inner/fieldSpots.ts`).
+- **Voices** (`inner/voices.ts`): seven kinds, synthesised live, speaking the inscriptions in a tongue made from their letters: on entering, in each chamber, from the machines, and at random every 14 to 36 s.
+- **Room tones** (`inner/techSound.ts`): each chamber's own.
+- QA: `scripts/qa/hollowtech.js` works every machine, ring and well and measures the sound.
+
+## 2026-11-24: the Hollow Moon, faster
+
+- Nothing over the little world's horizon is drawn (`inner/horizon.ts`); hidden groups cost nothing (`inner/skipHidden.ts`); the research hall isn't drawn from inside; specks aren't drawn.
+- A structure's shadow is one merged mesh (`inner/shadowProxy.ts`); colliders are live only near the rover (`inner/StaticColliders.tsx`).
+- 1920x1080, full resolution, GTX 1650, quiet PC, new against old: plaza 80/69, city 87/59, command 83/87, ring 100/80, hangar 81/72, residential 92/72, deep 94/75, lake 102/92, far 101/75 FPS. `scripts/qa/hollowperf.js` measures it.
+
 ## Open
 
 

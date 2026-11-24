@@ -7,6 +7,7 @@ import { EARTH_DIR, SKY, SUN_DIR } from './constants'
 import { LOOK } from './look'
 import { skyFrame, updateSkyFrame } from './skyFrame'
 import { revealUniforms } from '../reveal/reveal'
+import { shadowPass } from '../inner/shadowProxy'
 import { cinema } from './cinema'
 import { useTour } from '../../systems/tour/tour'
 import { tourFocus } from '../camera/tourCamera'
@@ -82,9 +83,23 @@ void main() {
   // added (the rover, rocks). Redrawing it every frame cost ~20 FPS at rest (docs/PERFORMANCE.md).
   useEffect(() => {
     gl.shadowMap.autoUpdate = false
-    return () => void (gl.shadowMap.autoUpdate = true)
-  }, [gl])
-  const fresh = useRef({ frames: 90, children: -1, drawn: new THREE.Vector3(Infinity, 0, 0) })
+    // (merged shadows are in the scene only while the shadow map is drawn: inner/shadowProxy.ts)
+    const l = sun.current
+    const base = l?.shadow.updateMatrices
+    if (l && base)
+      l.shadow.updateMatrices = function (light) {
+        shadowPass(true)
+        base.call(this, light)
+      }
+    const before = scene.onBeforeRender
+    scene.onBeforeRender = () => shadowPass(false)
+    return () => {
+      gl.shadowMap.autoUpdate = true
+      scene.onBeforeRender = before
+      if (l && base) l.shadow.updateMatrices = base
+    }
+  }, [gl, scene])
+  const fresh = useRef({ frames: 90, children: -1, count: 0, drawn: new THREE.Vector3(Infinity, 0, 0) })
   const [innerSun, sunDir] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3()], [])
   useFrame(() => {
     // (the tour's subject while "View the Work" has the camera: every station in sunlight)
@@ -121,8 +136,12 @@ void main() {
       s.frames = Math.max(s.frames, shadowWake.frames)
       shadowWake.frames = 0
     }
-    let n = 0
-    scene.traverse((o) => void (o.castShadow && n++))
+    // (counted every 12th frame: there are thousands of objects)
+    let n = s.children
+    if (++s.count % 12 === 0 || s.children < 0) {
+      n = 0
+      scene.traverse((o) => void (o.castShadow && n++))
+    }
     if (n !== s.children) {
       s.children = n
       s.frames = Math.max(s.frames, 30)

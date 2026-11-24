@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { cinema } from '../../world/cinema'
 import { StaticColliders } from '../StaticColliders'
+import { measure, overHorizon, skipWhenHidden } from '../horizon'
 import { buildEco } from './build'
 import { ecoU } from './materials'
 
@@ -17,7 +18,11 @@ import { ecoU } from './materials'
  */
 const FAR = 230
 export function Eco() {
-  const eco = useMemo(buildEco, [])
+  const eco = useMemo(() => {
+    const built = buildEco()
+    const reach = built.cells.map((c) => measure(skipWhenHidden(c.group), 1.5))
+    return { ...built, reach }
+  }, [])
   const { gl, camera } = useThree()
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as { __eco?: unknown }).__eco = eco
@@ -29,8 +34,9 @@ export function Eco() {
     const t = clock.elapsedTime
     ecoU.uT.value = t
     const inside = cinema.inner > 0
-    for (const c of eco.cells) {
-      const on = inside && camera.position.distanceTo(c.centre) - c.radius * 0.5 < FAR
+    for (const [i, c] of eco.cells.entries()) {
+      const r = eco.reach[i]
+      const on = inside && camera.position.distanceTo(c.centre) - c.radius * 0.5 < FAR && !(r && overHorizon(camera.position, r))
       c.group.visible = on
     }
     if (!inside) return

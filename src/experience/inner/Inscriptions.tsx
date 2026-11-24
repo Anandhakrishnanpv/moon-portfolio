@@ -7,8 +7,8 @@ import type { RoverPose } from '../rover/RoverVehicle'
 import { chartPoint, R_CEIL, R_IN, THROAT } from './plan'
 import { axial } from './throat'
 import { createKitMats } from './kit'
-import { chartFrame, clear } from './city/cityKit'
-import { room } from './eco/util'
+import { chartFrame } from './city/cityKit'
+import { fieldSpots } from './fieldSpots'
 import { glyphMaterial, inscribe, STONES, WRITTEN } from './glyphs'
 import { dressGroup } from './surface'
 import { StaticColliders } from './StaticColliders'
@@ -92,18 +92,8 @@ export function Inscriptions({ pose }: { pose: React.RefObject<RoverPose> }) {
     const frames: number[][] = []
     const lines: THREE.BufferGeometry[] = []
     const stones = new THREE.Group()
-    const WANT: [number, number][] = [[38, 20], [60, 75], [58, 150], [70, 230], [88, 310], [104, 35], [150, 95], [150, 20], [172, 150], [246, 250], [252, 40], [300, 150]]
-    WANT.forEach(([rho, th], i) => {
-      // (the nearest clear ground to where it's wanted)
-      let best: [number, number] | null = null
-      for (let k = 0; k < 160 && !best; k++) {
-        const a = k * 2.4,
-          d = 0.9 * Math.sqrt(k) * 1.6
-        const r2 = rho + Math.cos(a) * d,
-          t2 = th + (Math.sin(a) * d * 57.3) / (R_IN * Math.sin(rho / R_IN))
-        if (clear(r2, t2, 2) && room(r2, t2) > 1.6) best = [r2, t2]
-      }
-      if (!best) return
+    for (const { rho, th, i } of fieldSpots().stones) {
+      const best = [rho, th]
       const M = chartFrame(best[0], best[1], -0.3, (i % 5) * 0.3 - 0.6)
       const add = (g: THREE.BufferGeometry, m: THREE.Material, solid = false) => {
         g.applyMatrix4(new THREE.Matrix4().makeRotationZ(((i % 3) - 1) * 0.05))
@@ -140,7 +130,7 @@ export function Inscriptions({ pose }: { pose: React.RefObject<RoverPose> }) {
       )
       spots.push({ p: new THREE.Vector3().setFromMatrixPosition(M), text: STONES[i], done: false })
       frames.push(M.toArray())
-    })
+    }
     if (lines.length) cut(lines, near)
     dressGroup(stones)
     root.add(stones)

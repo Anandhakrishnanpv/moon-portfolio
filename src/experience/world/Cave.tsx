@@ -1,3 +1,4 @@
+import { SurfaceOnly } from '../inner/SurfaceOnly'
 import { createTerrainMaterial } from '../terrain/terrainMaterial'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
@@ -789,10 +790,12 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
     <>
       {/* (the passage casts no sunlight shadow: it lies under the ground, which isn't in the Sun's shadow
           map, so its roof threw a dark strip on the open hill ~10 m beside the hall. Inside, the Sun is out.) */}
+      <SurfaceOnly>
       <mesh geometry={built.tubeG} material={rock} receiveShadow />
       <mesh geometry={built.shellG} material={rock} castShadow receiveShadow />
       <mesh geometry={built.floorG} material={floorMat} receiveShadow />
       <mesh geometry={built.rubble} material={rock} castShadow receiveShadow />
+      </SurfaceOnly>
       <RigidBody type="fixed" colliders={false}>
         <TrimeshCollider args={colliders.lid} />
         <TrimeshCollider args={colliders.shell} />
@@ -803,7 +806,9 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
           <ConvexHullCollider key={i} args={[h]} />
         ))}
       </RigidBody>
-      <primitive object={motes} />
+      <SurfaceOnly>
+        <primitive object={motes} />
+      </SurfaceOnly>
       <primitive object={watcher.root} />
       {crew.map((c, i) => (
         <primitive key={i} object={c.w.root} />
@@ -814,10 +819,14 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
         <BallCollider args={[0.45]} position={spot.up.clone().multiplyScalar(1.6).toArray()} />
         <BallCollider args={[0.35]} position={spot.up.clone().multiplyScalar(2.4).toArray()} />
       </RigidBody>
-      <primitive object={evidence.root} />
+      <SurfaceOnly>
+        <primitive object={evidence.root} />
+      </SurfaceOnly>
       {/* The research furniture solid where it's drawn (physics/AutoColliders.tsx). */}
       <AutoColliders root={evidenceRoot} delay={800} />
-      <primitive object={built.facility.root} />
+      <SurfaceOnly>
+        <primitive object={built.facility.root} />
+      </SurfaceOnly>
       <AutoColliders root={facilityRoot} delay={900} />
       {/* The specimen tubes' glass (see-through, so not fitted automatically). */}
       <RigidBody type="fixed" colliders={false}>
