@@ -1005,7 +1005,7 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
 - Light baked into the rock from pods in the walls; stalactites, roots, crystals, eggs, the Black Pool. No real lights.
 - Sound: a draught by how tight the tunnel is, things in the walls, digging, rockfall, the young.
 - 1920x1080, full resolution: 200-320 draw calls (were about 600), 75-116 FPS in most places.
-- QA: `scripts/nestcheck.mjs`, `scripts/qa/nestdrive.js`, `scripts/qa/nestgallery.js`. **`scripts/blueprint.mjs` still describes the old hollow and no longer runs.**
+- QA: `scripts/nestcheck.mjs`, `scripts/qa/nestdrive.js`, `scripts/qa/nestgallery.js`. `scripts/blueprint.mjs` rewritten (2026-11-25): twelve sheets and a cover, outlines traced from the nest's rock.
 
 ## Open
 

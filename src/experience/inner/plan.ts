@@ -162,7 +162,7 @@ export const CHAMBERS: Chamber[] = [
   { n: 13, key: 'intel', name: 'Intelligence Analysis Room', district: 'J', rho: RINGS.tier2, theta: 68, r: 16, h: 20, faces: 'pole', purpose: 'What they made of us: our languages, our wars, our cities, sorted into patterns we can’t read.' },
   { n: 14, key: 'weapons', name: 'Weapons Control Centre', district: 'H', rho: RINGS.tier1, theta: 285, r: 20, h: 22, faces: 'pole', gate: 'military', purpose: 'The defence of the Moon. Its targeting grid holds one target: the third planet.' },
   { n: 15, key: 'shield', name: 'Shield Generator Chamber', district: 'H', rho: RINGS.tier2, theta: 274, r: 18, h: 30, faces: 'pole', gate: 'military', purpose: 'Rings of field generators. It is why no telescope has ever seen the hollow.' },
-  { n: 16, key: 'hangar', name: 'Main Aircraft Hangar', district: 'I', rho: RINGS.tier1, theta: 320, r: 22, h: 36, faces: 'pole', purpose: 'The fleet, racked to the ceiling. The power relay for the Rift bridges is on its maintenance deck.' },
+  { n: 16, key: 'hangar', name: 'Main Aircraft Hangar', district: 'I', rho: RINGS.tier1, theta: 320, r: 22, h: 36, faces: 'pole', purpose: 'The fleet, racked to the ceiling. The power relay for the deep seals is on its maintenance deck.' },
   { n: 17, key: 'shuttle', name: 'Shuttle Docking Bay', district: 'I', rho: RINGS.tier2, theta: 312, r: 18, h: 24, faces: 'pole', purpose: 'Shuttles in their cradles, airlocks to nowhere — and one cradle empty, recently.' },
   { n: 18, key: 'dormitories', name: 'Crew Dormitories', district: 'E', rho: RINGS.tier1, theta: 250, r: 22, h: 26, faces: 'pole', purpose: 'Sleeping alcoves stacked up the walls, a dining hall laid for a meal never eaten.' },
   { n: 19, key: 'alientech', name: 'Alien Technology Research Lab', district: 'D', rho: RINGS.tier2, theta: 142, r: 18, h: 22, faces: 'pole', gate: 'military', purpose: 'Their own technology, studied as if it were someone else’s. Older than they are.' },
@@ -262,8 +262,8 @@ export type Gate = { id: GateId; name: string; opens: string; requires: string; 
 export const GATES: Gate[] = [
   { id: 'command-seal', name: 'The Command Seal', opens: 'the Command Bridge', requires: 'Reach the AI Control Room: the AI recognises you.', trigger: { rho: RINGS.tier2, theta: 18, r: 12 } },
   { id: 'military', name: 'Military Clearance', opens: 'the Military District, the Alien Technology Lab', requires: 'Stand on the Command Bridge.', trigger: { rho: RINGS.tier1, theta: 0, r: 10 } },
-  { id: 'rift-bridges', name: 'The Rift Bridges', opens: 'the bridges over the Great Rift: the Energy District', requires: 'Throw the power relay on the Main Hangar’s maintenance deck.', trigger: { rho: RINGS.tier1 + 10, theta: 320, r: 8 } },
-  { id: 'undercroft', name: 'The Undercroft', opens: 'a hidden passage under the Rift', requires: 'Find the collapsed road at the back of the Fallen Civilisation.', trigger: { rho: RINGS.tier2 + 12, theta: 215, r: 8 } },
+  { id: 'rift-bridges', name: 'The Deep Seals', opens: 'the four sealed tunnels into the deep', requires: 'Throw the power relay on the Main Hangar’s maintenance deck.', trigger: { rho: RINGS.tier1 + 10, theta: 320, r: 8 } },
+  { id: 'undercroft', name: 'The Undercroft', opens: 'a hidden tunnel into the deep', requires: 'Find the collapsed end of the Fallen Gallery.', trigger: { rho: RINGS.tier2 + 12, theta: 215, r: 8 } },
   { id: 'last-descent', name: 'The Last Descent', opens: 'the way down to the Heart', requires: 'Restart the Power Core, having seen the Earth Surveillance Centre.', trigger: { rho: RINGS.tier3, theta: 90, r: 10 } },
 ]
 

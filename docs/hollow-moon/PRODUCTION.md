@@ -6,14 +6,15 @@
 |---|---|
 | `plan.ts` | The master plan: radii, chart, districts, chambers, roads, gates. Every position comes from here. |
 | `InnerGate.tsx` | Fetches and builds the hollow when the player is within 120 m of the hidden crater. |
-| `InnerWorld.tsx` | Ceiling, ground, plaza, roads; adds the city, the ecosystem and the chambers a piece at a time. |
+| `InnerWorld.tsx` | The Throat, the plaza, the nest and the chambers, a piece at a time. |
+| `nest.ts` | Where everything is: nodes, tunnel routes, the rock's distance field, the lights. |
+| `nestMesh.ts`, `nest.worker.ts`, `NestView.tsx` | The rock meshed off the main thread, drawn near; what grows in it. |
 | `throat.ts` | Corridor, shaft, spiral road, Axis Pillar, and their collider. |
-| `ground.ts` | Ground mesh (open at the Rift and the Heart's pit), Rift walls, floor and lips. |
+| `ground.ts` | The plaza's floor and the rim of the Heart's pit. |
 | `zone.ts` | Where the player is: inside, and under the ceiling. |
 | `kit.ts`, `ChamberSet.tsx`, `chambers/` | Shared materials and builder API; the mount; one file per chamber. |
-| `city/` | Towers, transit, skyhooks, skywalks, Suspended City, Observatory, Fallen Civilisation. |
-| `eco/` | Vegetation, water, rock, hanging roots, atmosphere. |
-| `Gates.tsx`, `progress.ts`, `hooks.ts` | Seals, bridges, triggers, saved progress, what the chambers do when a gate opens. |
+| `city/cityKit.ts` | Frames on the inner ground, convex hulls (the rest of the city was removed). |
+| `Gates.tsx`, `progress.ts`, `hooks.ts` | Seals on doors and deep tunnels, triggers, saved progress. |
 | `Director.tsx`, `sound.ts` | Horror events, scripted reveals, lighting states, district sound. |
 | `StaticColliders.tsx`, `precompile.ts`, `SurfaceOnly.tsx` | Colliders made 3 ms a frame; shaders handed over early; the surface not drawn from inside. |
 
