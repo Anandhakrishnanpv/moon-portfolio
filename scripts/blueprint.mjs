@@ -1850,7 +1850,7 @@ const CODE = (() => {
   }
   const set = {
     cull: n(F_SET, /const on = cinema\.innerOpen > 0\.01 && d < (\d+)/, 'chamber cull distance'),
-    near: n(F_SET, /clock\.elapsedTime, dt, d < (\d+)\)/, 'chamber near distance'),
+    near: n(F_SET, /clock\.elapsedTime, dt, d < (\d+), d\)/, 'chamber near distance'),
   }
   return {
     doorSeals,
