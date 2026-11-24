@@ -696,6 +696,14 @@ function updateSiteSounds(camera: THREE.Camera, t: number) {
   }
 }
 
+/** What another module's sound needs from the world's audio graph (experience/inner/sound.ts). */
+export type WorldAudio = { ctx: AudioContext; master: GainNode; verbIn: GainNode; noise: AudioBuffer; brown: AudioBuffer }
+const extra: ((A: WorldAudio, t: number, dt: number, camera: THREE.Camera) => void)[] = []
+/** Runs `fn` every audio update once sound has started (after the visitor's first interaction). */
+export function onWorldAudio(fn: (A: WorldAudio, t: number, dt: number, camera: THREE.Camera) => void) {
+  extra.push(fn)
+}
+
 export function updateWorldAudio(dt: number, camera: THREE.Camera) {
   if (!g) {
     // Sound only after the visitor has interacted (browsers' rule).
@@ -717,6 +725,7 @@ export function updateWorldAudio(dt: number, camera: THREE.Camera) {
   const S = story
 
   updateSiteSounds(camera, t)
+  for (const fn of extra) fn({ ctx: c, master: g.master, verbIn: g.verbIn, noise: g.noise, brown: g.brown }, t, dt, camera)
   // Beds.
   g.bed.gain.setTargetAtTime(0.5 * (1 - cave) * (1 - S.trip * 0.7), t, 0.4)
   g.cave.gain.setTargetAtTime(0.45 * cave * (1 - S.trip * 0.5), t, 0.5)

@@ -55,6 +55,14 @@ Scale cheats: the inner world is 110 m in radius and 691 m round, and its surfac
 - Why one medical pod is sized for a human.
 - Where the shuttle went.
 
+### Art direction (the owner's decision, 2026-11-24)
+The inside has the same art design as the surface: a realistic blend of the moon and a spaceship. There is no neon.
+- **Materials:** grey lunar rock and regolith (the inner ground uses the surface's own regolith material); white hull plating; gold foil; dark machinery.
+- **Light:** the hollow is lit by its own artificial sun, high in the crust's underside, with real shading and shadows, plus fill.
+- **Emissive:** only real light fixtures (lamps, windows, status lights, screens, holograms).
+
+The colour notes below are superseded wherever they say neon or cyan seams.
+
 ### Architectural language
 The aim is an original alien language that never reads as "a human spaceship".
 - **Two materials in tension.** Monolithic black stone that looks grown from the rock (fluted, ribbed, rounded at the base like a root), against precise dark metal (thin, sharp, layered plates). Where they meet, a seam of cold light.

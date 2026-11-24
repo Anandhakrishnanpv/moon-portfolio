@@ -31,6 +31,9 @@ export const cinema = {
   inner: 0,
   /** 1 under the crust's underside (the Void and the inner world): its own light. */
   innerOpen: 0,
+  /** The hollow's light level (inner/Director.tsx): dim while the Power Core is stalled, full once it's
+   * restarted, stuttering in a failure. */
+  innerLight: 1,
   bars: 0,
   /** A shake of the camera (m), for the ground's tremors (world/MoonEvents.tsx). */
   shake: 0,

@@ -85,6 +85,7 @@ void main() {
     return () => void (gl.shadowMap.autoUpdate = true)
   }, [gl])
   const fresh = useRef({ frames: 90, children: -1, drawn: new THREE.Vector3(Infinity, 0, 0) })
+  const [innerSun, sunDir] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3()], [])
   useFrame(() => {
     // (the tour's subject while "View the Work" has the camera: every station in sunlight)
     const f = useTour.getState().mode === 'work' && tourFocus.lengthSq() > 0 ? tourFocus : focus.current
@@ -101,17 +102,21 @@ void main() {
     // (in the research hall, its own lab lighting: a soft even fill from the ceiling panels — the hemisphere
     // light raised, no new light, which every material in the scene would pay for)
     // (and in the hollow: the city's own glow, a cool fill from below and the dark above)
-    scene.environmentIntensity = dark + 0.8 * cinema.lab + 0.25 * cinema.innerOpen
-    if (hemi.current) hemi.current.intensity = LOOK.fill * (dark + 6 * cinema.lab + 4 * cinema.innerOpen + 1.5 * Math.max(0, cinema.inner - cinema.innerOpen))
+    // (and in the hollow: lit as the surface is — an artificial sun high in the crust's underside, the
+    // hollow's own daylight (docs/HOLLOW-MOON.md), its fill and its shadows the surface's)
+    const io = cinema.innerOpen * cinema.innerLight
+    scene.environmentIntensity = dark + 0.8 * cinema.lab + 0.55 * io
+    if (hemi.current) hemi.current.intensity = LOOK.fill * (dark + 6 * cinema.lab + 1.6 * io + 1.2 * Math.max(0, cinema.inner - io))
     if (earthLight.current) earthLight.current.intensity = SUN_INTENSITY * EARTHSHINE * dark
     // (all of it, deep in: the buried passage casts no sunlight shadow — world/Cave.tsx — so the ground
     // overhead is what keeps the Sun out)
-    l.intensity = SUN_INTENSITY * (1 - cinema.cave)
+    l.intensity = SUN_INTENSITY * (1 - cinema.cave) + SUN_INTENSITY * 0.8 * io
     l.shadow.camera.up.copy(skyFrame.frame.up) // (never parallel to the low Sun)
     // Shadows come up at the end of the opening (reveal/reveal.ts).
     l.shadow.intensity = revealUniforms.uRevealShadow.value
     const s = fresh.current
     if (f.distanceToSquared(s.drawn) > 0.004 * 0.004) s.frames = Math.max(s.frames, 1)
+    if (cinema.innerOpen > 0.001 && cinema.innerOpen < 0.999) s.frames = Math.max(s.frames, 1)
     if (shadowWake.frames > 0) {
       s.frames = Math.max(s.frames, shadowWake.frames)
       shadowWake.frames = 0
@@ -129,7 +134,10 @@ void main() {
     const texel = 70 / mapSize
     target.position.set(Math.round(f.x / texel) * texel, f.y, Math.round(f.z / texel) * texel)
     target.updateMatrixWorld()
-    l.position.copy(target.position).addScaledVector(skyFrame.sun, 400)
+    // (the hollow's sun: 55° up over wherever you are, from the east; blended in as you leave the rock)
+    innerSun.copy(skyFrame.frame.up).multiplyScalar(0.82).addScaledVector(skyFrame.frame.east, 0.5).addScaledVector(skyFrame.frame.south, 0.28).normalize()
+    sunDir.copy(skyFrame.sun).lerp(innerSun, cinema.innerOpen).normalize()
+    l.position.copy(target.position).addScaledVector(sunDir, 400)
     gl.shadowMap.needsUpdate = true
     timed('shadowRedraw', () => 0)
   })

@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { BallCollider, RigidBody, TrimeshCollider } from '@react-three/rapier'
+import { ConvexHullCollider, RigidBody, TrimeshCollider } from '@react-three/rapier'
 import * as THREE from 'three'
 import { NOISE_GLSL } from '../../shaders/common'
+import { createTerrainMaterial } from '../terrain/terrainMaterial'
 import { cinema } from '../world/cinema'
 import { CENTRE } from '../world/planet'
 import type { RoverPose } from '../rover/RoverVehicle'
 import { chartPoint, EAST, NORTH, POLE, R_CEIL, R_IN, RINGS, ROADS, type Road } from './plan'
 import { axial, buildThroat, SHAFT_R } from './throat'
 import { hollowZone } from './zone'
+import { buildGround } from './ground'
+import { createKitMats } from './kit'
+import { Chambers } from './ChamberSet'
+import { City } from './city/City'
+import { Eco } from './eco/Eco'
+import { Gates } from './Gates'
+import { Director } from './Director'
 
 /**
  * The Hollow Moon's inside (docs/HOLLOW-MOON.md, inner/plan.ts): the Throat down from the research hall,
@@ -35,69 +43,32 @@ vec2 chartOf(vec3 w) {
   return vec2(rho, th);
 }`
 
-/** The inner ground: black stone laid in courses round the plaza and along its bearings, seams lit. */
-function groundMaterial() {
-  const m = new THREE.MeshStandardMaterial({ color: 0x2a2e34, roughness: 0.74, metalness: 0.12 })
+/** The crust's underside: rough lunar rock overhead (lit from below by the hollow's light), opened where
+ * the Throat comes through, a few far lamps set in it where something up there was built. */
+function ceilingMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: 0x5d5b57, roughness: 1, metalness: 0, side: THREE.BackSide })
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, chartUniforms)
+    Object.assign(sh.uniforms, chartUniforms, { uHole: { value: Math.cos((SHAFT_R + 0.5) / R_CEIL) } })
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vW;\n' + NOISE_GLSL + CHART_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uHole;\n' + NOISE_GLSL + CHART_GLSL)
       .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-vec2 ch = chartOf(vW);
-float circ = ch.x * 6.2831853 * max(sin(ch.x / ${R_IN.toFixed(1)}), 0.02); // the ring's length here (for even blocks)
-vec2 g = vec2(ch.x / 6.0, ch.y / 6.2831853 * circ / 9.0);
-vec2 f = fract(g), c = floor(g);
-float slab = hash12(c);
-diffuseColor.rgb *= 0.72 + 0.35 * slab + 0.25 * (vnoise3(vW * 0.35) - 0.5);
-// dust gathered in the joints
-float joint = 1.0 - smoothstep(0.0, 0.04, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
-diffuseColor.rgb *= 1.0 - 0.45 * joint;`,
+        '#include <clipping_planes_fragment>',
+        '#include <clipping_planes_fragment>\nif (dot(normalize(vW - uCentre), uPole) > uHole) discard;',
       )
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.55 + 0.7 * (vnoise3(vW * 0.07) * 0.6 + vnoise3(vW * 0.35) * 0.4);')
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-// Lines of light in a few of the joints: the planned city's grid, radiating from the plaza (fading out
-// with distance from it, as the city thins — and ending at the Rift).
-float ring = smoothstep(0.955, 0.985, abs(fract(ch.x / 24.0) - 0.5) * 2.0);
-float spoke = smoothstep(0.93, 0.975, abs(fract(ch.y / 6.2831853 * 24.0) - 0.5) * 2.0) * step(8.0, ch.x);
-float live = step(0.62, hash12(floor(vec2(ch.x / 24.0, ch.y * 4.0))));
-float k = max(ring, spoke) * live * (1.0 - smoothstep(60.0, ${RINGS.rift[0].toFixed(1)}, ch.x));
-totalEmissiveRadiance += vec3(0.18, 0.75, 1.0) * k * 0.9;`,
+vec3 q = vW * 0.12;
+float pt = step(0.992, hash13(floor(q))) * (1.0 - smoothstep(0.03, 0.2, length(fract(q) - 0.5)));
+totalEmissiveRadiance += vec3(1.4, 1.35, 1.2) * pt;`,
       )
   }
-  m.customProgramCacheKey = () => 'inner-ground-2'
+  m.customProgramCacheKey = () => 'inner-ceiling-2'
   return m
-}
-
-/** The crust's underside: black rock, a few far lights, open where the Throat comes through. */
-function ceilingMaterial() {
-  return new THREE.ShaderMaterial({
-    uniforms: { ...chartUniforms, uHole: { value: Math.cos((SHAFT_R + 0.5) / R_CEIL) } },
-    vertexShader: /* glsl */ `varying vec3 vW; void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
-    fragmentShader: /* glsl */ `
-varying vec3 vW; uniform float uHole;
-${NOISE_GLSL}
-${CHART_GLSL}
-void main() {
-  vec3 d = normalize(vW - uCentre);
-  if (dot(d, uPole) > uHole) discard;
-  float n = vnoise3(vW * 0.08) * 0.6 + vnoise3(vW * 0.4) * 0.4;
-  vec3 col = vec3(0.014, 0.016, 0.02) * (0.5 + n);
-  // a few far lights in the rock overhead: cold points, some in rows (something up there was built)
-  vec3 q = vW * 0.25;
-  vec3 cell = floor(q);
-  float h = hash13(cell);
-  float pt = step(0.985, h) * (1.0 - smoothstep(0.02, 0.18, length(fract(q) - 0.5)));
-  col += vec3(0.4, 0.8, 1.0) * pt * 1.4;
-  gl_FragColor = vec4(col, 1.0);
-}`,
-    side: THREE.BackSide,
-  })
 }
 
 /** A road as a band on the inner ground (chart path or ring), with lines of light at its edges. */
@@ -159,24 +130,28 @@ const ROAD_LIGHT: Partial<Record<Road['kind'], string>> = {
 export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
   const throat = useMemo(buildThroat, [])
   const mats = useMemo(() => {
-    const rock = new THREE.MeshStandardMaterial({ color: 0x3a3c41, roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide })
-    const deck = new THREE.MeshStandardMaterial({ color: 0x454c54, roughness: 0.55, metalness: 0.35 })
-    const stone = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.6, metalness: 0.2 })
-    const metal = new THREE.MeshStandardMaterial({ color: 0x353c42, roughness: 0.45, metalness: 0.7 })
-    const cyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.5, 2.0), toneMapped: false, side: THREE.DoubleSide })
-    const amber = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, 1.1, 0.35), toneMapped: false })
-    const ground = groundMaterial()
+    // (the surface's own look, inside: lunar rock, white hull plating, dark machinery, small lamps)
+    const rock = new THREE.MeshStandardMaterial({ color: 0x77746f, roughness: 0.95, metalness: 0.02, side: THREE.DoubleSide })
+    const deck = createKitMats().hull // (hull plating with panel seams, as the surface's hardware)
+    const stone = new THREE.MeshStandardMaterial({ color: 0x8a8884, roughness: 0.92, metalness: 0.03 })
+    const metal = new THREE.MeshStandardMaterial({ color: 0x9a9c9f, roughness: 0.45, metalness: 0.55 })
+    const cyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.35, 1.4), toneMapped: false, side: THREE.DoubleSide })
+    const amber = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.1, 0.45), toneMapped: false })
+    // The inner world's ground: the surface's own regolith (terrain/terrainMaterial.ts) — craters, dust,
+    // wheel tracks — in full sun of its own (aShade: lit, a little fresh).
+    const ground = createTerrainMaterial()
     const ceiling = ceilingMaterial()
-    const road = new THREE.MeshStandardMaterial({ color: 0x1d2125, roughness: 0.42, metalness: 0.55, vertexColors: false })
+    const road = new THREE.MeshStandardMaterial({ color: 0x67655f, roughness: 0.88, metalness: 0.05, vertexColors: false })
     road.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aEdge; attribute vec3 aLight; varying float vEdge; varying vec3 vLight;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = aEdge; vLight = aLight;')
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vEdge; varying vec3 vLight;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vLight * smoothstep(0.3, 1.0, vEdge) * 0.9;')
+        // (compacted, paved regolith; a painted edge line — paint, not light)
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.76, 0.7), smoothstep(0.3, 1.0, vEdge) * 0.85);')
     }
-    road.customProgramCacheKey = () => 'inner-road-1'
+    road.customProgramCacheKey = () => 'inner-road-2'
     return { rock, deck, stone, metal, cyan, amber, ground, ceiling, road }
   }, [])
   const roads = useMemo(() => {
@@ -234,7 +209,9 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
     return { disc: g, rings }
   }, [])
   const ceilingGeo = useMemo(() => new THREE.SphereGeometry(R_CEIL, 160, 96).translate(C.x, C.y, C.z), [])
-  const groundGeo = useMemo(() => new THREE.SphereGeometry(R_IN, 360, 180).translate(C.x, C.y, C.z), [])
+  // The ground with its openings (the Rift, the Heart's pit) and the Rift itself (inner/ground.ts).
+  const land = useMemo(buildGround, [])
+  const groundGeo = land.ground
   const collider = useMemo(() => {
     const pos = throat.collider.getAttribute('position').array as Float32Array
     const idx = new Uint32Array(pos.length / 3)
@@ -243,10 +220,10 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
   }, [throat])
   useEffect(
     () => () => {
-      for (const g of [throat.deck, throat.rock, throat.stone, throat.metal, throat.cyan, throat.amber, throat.collider, ceilingGeo, groundGeo, plaza.disc, ...plaza.rings, ...roads]) g.dispose()
+      for (const g of [throat.deck, throat.rock, throat.stone, throat.metal, throat.cyan, throat.amber, throat.collider, ceilingGeo, groundGeo, land.rift, plaza.disc, ...plaza.rings, ...roads]) g.dispose()
       for (const m of Object.values(mats)) m.dispose()
     },
-    [throat, mats, ceilingGeo, groundGeo, plaza, roads],
+    [throat, mats, ceilingGeo, groundGeo, land, plaza, roads],
   )
   const root = useRef<THREE.Group>(null)
   const born = useRef(0)
@@ -285,8 +262,23 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
       <RigidBody type="fixed" colliders={false}>
         <TrimeshCollider args={[collider.pos, collider.idx]} />
       </RigidBody>
-      <RigidBody type="fixed" colliders={false} position={C.toArray()}>
-        <BallCollider args={[R_IN]} />
+      {/* The twenty chambers (inner/ChamberSet.tsx, built from inner/chambers/). */}
+      <Chambers />
+      {/* The megacity, the skyhooks, the maglev, the Suspended City, the landmarks (inner/city/). */}
+      <City />
+      {/* Vegetation, water, rock formations, hanging roots, atmosphere (inner/eco/). */}
+      <Eco />
+      {/* The gates, the Rift bridges, the seals and what opens them (inner/Gates.tsx). */}
+      <Gates pose={pose} />
+      {/* The horror director, the hollow's sound and its lighting states (inner/Director.tsx, inner/sound.ts). */}
+      <Director pose={pose} />
+      <mesh geometry={land.rift} material={mats.rock} receiveShadow castShadow />
+      <RigidBody type="fixed" colliders={false}>
+        <TrimeshCollider args={[land.groundCollider.pos, land.groundCollider.idx]} />
+        <TrimeshCollider args={[land.riftCollider.pos, land.riftCollider.idx]} />
+        {land.lipHulls.map((h, i) => (
+          <ConvexHullCollider key={'lip' + i} args={[h]} />
+        ))}
       </RigidBody>
     </group>
   )

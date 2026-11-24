@@ -29,19 +29,11 @@ alien megastructure inside the moon. Read `docs/HOLLOW-MOON.md` first.
   doors that move on their own, something moving in the dark). Keep them rare and earned.
 
 ## Art direction
-An original alien architectural language:
-- monolithic black stone that looks grown from the rock, meeting precise dark metal;
-- tall, narrow proportions and ribbed vaults;
-- thin lines of cold cyan energy in the seams; dim green where something lives; amber for warnings; red only
-  where it matters;
-- ancient and weathered, partly consumed by pale organic growth, and some of it still running;
-- large areas of true darkness.
-
-Avoid:
-- bright, colourful sci-fi;
-- human-spaceship corridors;
-- rectangular box rooms;
-- anything copied from existing films or games.
+The same art design as the game's surface: a realistic blend of the moon and a spaceship. **No neon.**
+- **Materials:** grey lunar rock and regolith; white hull plating with panel seams (like the surface's starship and base); gold foil (like the lander); dark machinery; glass.
+- **Light:** the hollow has its own sun (a directional light with shadows) and fill, so build solid, shaded, readable forms.
+- **Emissive is for real fixtures only:** lamps, windows, small status lights, screens, holograms. Never neon outlines or glowing strips.
+- **Feel:** monumental, engineered, weathered and dusted with regolith. Red only in the restricted Deep. Original: nothing copied from films or games.
 
 ## Done means
 - The chamber is in the game where the plan puts it.

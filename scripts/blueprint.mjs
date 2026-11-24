@@ -23,7 +23,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as P from '../src/experience/inner/plan.ts'
 import { heightAtDir, caveBase } from '../src/experience/terrain/heightfield.ts'
-import { TUBE, HALL, CRATER, CAVE_UP, dirOfLocal } from '../src/experience/world/cavePlace.ts'
+import { TUBE, HALL, CRATER, CAVE_UP, CREATURE_AT, dirOfLocal } from '../src/experience/world/cavePlace.ts'
+import { BRIDGES, PIT_R, RIFT_FLOOR as GROUND_RIFT_FLOOR } from '../src/experience/inner/ground.ts'
+import { SHAFT_R } from '../src/experience/inner/throat.ts'
+import * as KIT from '../src/experience/inner/kit.ts'
+import { LOOK } from '../src/experience/world/look.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = path.join(ROOT, 'docs/hollow-moon/blueprint.html')
@@ -653,12 +657,12 @@ function scaleBar(x, y, S, metres = 50, label = 'm (ρ)') {
   s += `<text x="0" y="17" font-size="9" fill="${C.dim}">0</text><text x="${f1(metres * S)}" y="17" font-size="9" text-anchor="middle" fill="${C.dim}">${metres} ${label}</text></g>`
   return s
 }
-function titleBlock(no, title, scale, extra = '', north = true) {
+function titleBlock(no, title, scale, extra = '', north = true, source = 'src/experience/inner/plan.ts') {
   return `<div class="tb">
   <div class="tb-c tb-proj"><span>PROJECT</span><b>THE HOLLOW MOON</b><i>Master Blueprint Set · moon_poto</i></div>
   <div class="tb-c tb-title"><span>SHEET TITLE</span><b>${esc(title)}</b>${extra ? `<i>${extra}</i>` : ''}</div>
   <div class="tb-c"><span>SCALE</span><b class="sm">${scale}</b></div>
-  <div class="tb-c"><span>SOURCE</span><b class="sm">src/experience/inner/plan.ts</b><i>generated ${TODAY} · scripts/blueprint.mjs</i></div>
+  <div class="tb-c"><span>SOURCE</span><b class="sm">${source}</b><i>generated ${TODAY} · scripts/blueprint.mjs</i></div>
   <div class="tb-c tb-no"><span>SHEET</span><b>${no}</b></div>
   ${north ? `<div class="tb-c tb-n">${northArrow()}</div>` : ''}
 </div>`
@@ -670,6 +674,15 @@ const DEFS = `<defs>
 <pattern id="hatchRed" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="6" height="6" fill="${C.bg}"/><path d="M0 0V6" stroke="#ff2a3c" stroke-width="0.9" stroke-opacity="0.8"/></pattern>
 <pattern id="rock" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="8" height="8" fill="#13253d"/><path d="M0 0V8" stroke="#33557f" stroke-width="0.8"/></pattern>
 <pattern id="rock2" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)"><rect width="12" height="12" fill="#112035"/><path d="M0 0V12M6 0V5" stroke="#2c4a70" stroke-width="0.8"/></pattern>
+<pattern id="vegDense" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1.8" cy="1.8" r="1.05" fill="#7dff9b" fill-opacity="0.75"/><circle cx="5.3" cy="5.3" r="1.05" fill="#7dff9b" fill-opacity="0.75"/></pattern>
+<pattern id="vegGarden" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M2 8l2 -3l2 3M8 3l1.5 -2l1.5 2" fill="none" stroke="#c8e08a" stroke-opacity="0.7" stroke-width="0.9"/></pattern>
+<pattern id="vegSparse" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="4" cy="5" r="0.9" fill="#7dff9b" fill-opacity="0.5"/><circle cx="13" cy="14" r="0.9" fill="#7dff9b" fill-opacity="0.5"/></pattern>
+<pattern id="organic" width="16" height="10" patternUnits="userSpaceOnUse"><path d="M0 5q4 -4 8 0t8 0" fill="none" stroke="${C.magenta}" stroke-opacity="0.6" stroke-width="0.9"/></pattern>
+<pattern id="water" width="8" height="5" patternUnits="userSpaceOnUse"><rect width="8" height="5" fill="#0c2240"/><path d="M0 2.5h5" stroke="#6fb8ff" stroke-opacity="0.85" stroke-width="0.9"/></pattern>
+<pattern id="hatchAmber" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V7" stroke="${C.amber}" stroke-width="1" stroke-opacity="0.55"/></pattern>
+<pattern id="hatchRedLt" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 0V8" stroke="#ff2a3c" stroke-width="0.9" stroke-opacity="0.45"/></pattern>
+<marker id="arrowG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="${C.green}"/></marker>
+<marker id="arrowB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#6fb8ff"/></marker>
 <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="${C.amber}"/></marker>
 <marker id="arrowW" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="${C.white}"/></marker>
 <marker id="dim" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 2L10 5L0 8Z" fill="${C.line}"/></marker>
@@ -1718,6 +1731,806 @@ function sheetF() {
   return sheet('f', `<div class="sheet-body two">${svg}<aside class="side"><h3>ORDER OF PLAY</h3><table class="key">${steps}</table><h3>GATES</h3>${gateKeyHtml()}<p class="muted small">Route way-points resolve plan keys (scripts/blueprint.mjs, ROUTE); legs between them are straight in (ρ, θ), so legs along a ring follow it. Small rings mark secondary stops of a step.</p></aside></div>` + titleBlock('F-01', 'GAMEPLAY — PROGRESSION ROUTE AND GATES', `1 : ${scaleRatio(pr.S).toLocaleString('en')} along ρ`, `start: the Throat landing · end: the Heart (far pole)`))
 }
 
+// ───────────────────────────── the game's own numbers, beyond the plan (sheets G–L) ─────────────────────
+/**
+ * Sheets G–L also draw what the game's code does with the plan: where the seals stand (Gates.tsx), when the
+ * director's events fire (Director.tsx), how the hollow is lit (world/Lighting.tsx), the sound beds' mix
+ * (sound.ts), the kit's plinth, ramp and lamps (kit.ts), the Rift's lips (ground.ts), the Throat (throat.ts).
+ * Modules that run in node are imported; React components are read as text and their numbers taken out by
+ * pattern. A pattern that no longer matches stops the build with its name, so a sheet can never silently
+ * show a number the game no longer uses.
+ */
+const SRC_CACHE = {}
+const srcText = (rel) => (SRC_CACHE[rel] ??= fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n'))
+function grab(rel, re, what) {
+  const m = srcText(rel).match(re)
+  if (!m) throw new Error(`blueprint: ${what} not found in ${rel} (${re}) — the code changed: update scripts/blueprint.mjs`)
+  return m
+}
+const F_GATES = 'src/experience/inner/Gates.tsx',
+  F_DIR = 'src/experience/inner/Director.tsx',
+  F_LIGHT = 'src/experience/world/Lighting.tsx',
+  F_SOUND = 'src/experience/inner/sound.ts',
+  F_KIT = 'src/experience/inner/kit.ts',
+  F_GROUND = 'src/experience/inner/ground.ts',
+  F_THROAT = 'src/experience/inner/throat.ts',
+  F_SET = 'src/experience/inner/ChamberSet.tsx',
+  F_LOOK = 'src/experience/world/look.ts'
+const ringExpr = (s) => new Function('RINGS', `return (${s})`)(RINGS)
+const CODE = (() => {
+  const n = (rel, re, what, i = 1) => Number(grab(rel, re, what)[i])
+  // Gates.tsx: the seals (chamber doors and road seals), the Undercroft, the triggers, the bridges' build.
+  const g = srcText(F_GATES)
+  const doorSeals = [...g.matchAll(/const (\w+) = CHAMBERS\.find\(\(c\) => c\.key === '(\w+)'\)!\s*const (\w+) = chamberFrame\(\1\)\s*out\.push\(\{ gate: '([\w-]+)', o: \3\.origin\.clone\(\)\.addScaledVector\(\3\.z, \1\.r \+ ([\d.]+)\), q: \3\.q, w: (\d+), h: (\d+) \}\)/g)].map((m) => ({ chamber: m[2], gate: m[4], off: +m[5], w: +m[6], h: +m[7] }))
+  if (doorSeals.length < 2) throw new Error('blueprint: chamber door seals not found in ' + F_GATES)
+  const loop = grab(F_GATES, /for \(const \[rho, th\] of \[([\s\S]*?)\]\)\s*\{\s*const g = frameOn\(rho, th\)\s*out\.push\(\{ gate: '([\w-]+)', o: g\.o, q: g\.q, w: (\d+), h: (\d+) \}\)/, 'road seals')
+  const roadSeals = [...loop[1].matchAll(/\[\s*(RINGS[^,]*?),\s*([\d.]+)\s*\]/g)].map((m) => ({ c: [ringExpr(m[1]), +m[2]], expr: m[1].trim(), gate: loop[2], w: +loop[3], h: +loop[4] }))
+  const under = grab(F_GATES, /frameOn\(RINGS\.rift\[0\] - ([\d.]+), (\d+)\)/, 'Undercroft crossing')
+  const pre = [...g.matchAll(/g\.id === '([\w-]+)' && !H\.(open|seen)\.includes\('([\w-]+)'\)/g)].map((m) => ({ gate: m[1], kind: m[2], needs: m[3] }))
+  const deck = grab(F_GATES, /new THREE\.BoxGeometry\(b\.w, ([\d.]+), span\)/, 'bridge deck')
+  const housing = grab(F_GATES, /boxGeometry args=\{\[b\.w \+ (\d+), ([\d.]+), ([\d.]+)\]\}/, 'bridge housing')
+  const lid = grab(F_GATES, /CylinderCollider args=\{\[([\d.]+), PIT_R \+ (\d+)\]\}/, 'Heart lid')
+  const director = {
+    lightStalled: n(F_DIR, /core \? ([\d.]+) : ([\d.]+)/, 'light states', 2),
+    lightRestarted: n(F_DIR, /core \? ([\d.]+) : ([\d.]+)/, 'light states', 1),
+    first: n(F_DIR, /next: (\d+),/, 'first event'),
+    every: [n(F_DIR, /s\.next = (\d+) \+ Math\.random\(\) \* (\d+)/, 'event interval'), n(F_DIR, /s\.next = (\d+) \+ Math\.random\(\) \* (\d+)/, 'event interval') + n(F_DIR, /s\.next = (\d+) \+ Math\.random\(\) \* (\d+)/, 'event interval', 2)],
+    openMin: n(F_DIR, /if \(open < ([\d.]+)\) return/, 'open threshold'),
+    flicker: n(F_DIR, /s\.flicker = ([\d.]+)/, 'flicker length'),
+    flickerFloor: n(F_DIR, /flick = ([\d.]+) \+ ([\d.]+) \* \(Math\.sin\(clock\.elapsedTime \* (\d+)\)/, 'flicker floor'),
+    flickerRate: n(F_DIR, /flick = ([\d.]+) \+ ([\d.]+) \* \(Math\.sin\(clock\.elapsedTime \* (\d+)\)/, 'flicker rate', 3),
+    deepFrom: n(F_DIR, /rho > RINGS\.forbidden - (\d+)/, 'gravity zone'),
+    floatP: n(F_DIR, /deep && roll < ([\d.]+)/, 'gravity chance'),
+    floatS: n(F_DIR, /s\.float = (\d+)/, 'gravity length'),
+    figureP: n(F_DIR, /\} else if \(roll < ([\d.]+)\) \{\s*\/\/ A figure/, 'figure chance'),
+    flickerP: n(F_DIR, /\} else if \(roll < ([\d.]+)\) \{\s*s\.flicker/, 'flicker chance'),
+    figureD: [n(F_DIR, /side \* \((\d+) \+ Math\.random\(\) \* (\d+)\)/, 'figure distance'), n(F_DIR, /side \* \((\d+) \+ Math\.random\(\) \* (\d+)\)/, 'figure distance') + n(F_DIR, /side \* \((\d+) \+ Math\.random\(\) \* (\d+)\)/, 'figure distance', 2)],
+    figureS: n(F_DIR, /s\.figure = (\d+)/, 'figure time'),
+    reveal: (() => {
+      const m = grab(F_DIR, /shot\(s\.reveal, (\d+), new THREE\.Vector3\(\.\.\.chartPoint\((\d+), (\d+), 0\)\), (\d+), ([\d.]+)\)/, 'first reveal shot')
+      return { secs: +m[1], at: [+m[2], +m[3]], fov: +m[4], w: +m[5], below: n(F_DIR, /rr > R_IN \+ (\d+)/, 'reveal trigger') }
+    })(),
+    pillar: (() => {
+      const m = grab(F_DIR, /shot\(s\.pillar, (\d+), new THREE\.Vector3\(\.\.\.chartPoint\(0, 0, 0, R_CEIL - (\d+)\)\), (\d+), ([\d.]+)\)/, 'pillar shot')
+      const t = grab(F_DIR, /rr < R_IN \+ (\d+) && rho < (\d+)/, 'pillar trigger')
+      return { secs: +m[1], under: +m[2], fov: +m[3], w: +m[4], lift: +t[1], rho: +t[2] }
+    })(),
+    oneShots: grab(F_DIR, /const kinds = \[([^\]]+)\] as const/, 'one-shots')[1].split(',').map((s) => s.trim().replace(/'/g, '')),
+  }
+  const sun = grab(F_LIGHT, /multiplyScalar\(([\d.]+)\)\.addScaledVector\(skyFrame\.frame\.east, ([\d.]+)\)\.addScaledVector\(skyFrame\.frame\.south, ([\d.]+)\)/, 'the hollow’s sun')
+  const [su, se, ss] = [+sun[1], +sun[2], +sun[3]]
+  const lighting = {
+    sunUp: Math.asin(su / Math.hypot(su, se, ss)) / DEG,
+    sunFromEastToSouth: Math.atan2(ss, se) / DEG,
+    SUN: n(F_LIGHT, /const SUN_INTENSITY = ([\d.]+)/, 'SUN_INTENSITY'),
+    sunK: n(F_LIGHT, /SUN_INTENSITY \* ([\d.]+) \* io/, 'inner sun share'),
+    envK: n(F_LIGHT, /environmentIntensity = dark \+ [\d.]+ \* cinema\.lab \+ ([\d.]+) \* io/, 'inner env share'),
+    hemiK: n(F_LIGHT, /LOOK\.fill \* \(dark \+ [\d.]+ \* cinema\.lab \+ ([\d.]+) \* io/, 'inner fill share'),
+    keyK: n(F_LOOK, /~(\d+) K/, 'key light temperature'),
+  }
+  const mix = (() => {
+    const m = grab(F_SOUND, /export function mixHollowBeds\(d: DistrictId \| null, open: number\) \{\n([\s\S]*?)\n\}/, 'mixHollowBeds')
+    const fn = new Function('d', 'open', 'want', m[1])
+    return (d, open = 1) => {
+      const w = {}
+      fn(d, open, w)
+      return w
+    }
+  })()
+  const kit = {
+    plinthAdd: n(F_KIT, /const R = c\.r \+ (\d+)/, 'plinth radius'),
+    plinthTop: n(F_KIT, /const plinthTop = ([\d.]+)/, 'plinth top'),
+    rampL: n(F_KIT, /const L = (\d+),\s*W = (\d+)/, 'ramp'),
+    rampW: n(F_KIT, /const L = (\d+),\s*W = (\d+)/, 'ramp', 2),
+    noPlinth: [...KIT.NO_PLINTH],
+  }
+  const lamp = (() => {
+    const m = KIT.createKitMats()
+    const out = {}
+    for (const k of ['cyan', 'green', 'amber', 'red', 'white']) {
+      const c = m[k].color
+      const mx = Math.max(c.r, c.g, c.b)
+      out[k] = { hdr: [c.r, c.g, c.b], css: '#' + [c.r, c.g, c.b].map((v) => Math.round((v / mx) * 255).toString(16).padStart(2, '0')).join('') }
+    }
+    for (const x of Object.values(m)) x.dispose?.()
+    return out
+  })()
+  const lip = {
+    off: n(F_GROUND, /\[RINGS\.rift\[0\] - ([\d.]+), -1\]/, 'rim lip offset'),
+    h: [n(F_GROUND, /const h = ([\d.]+) \+ vn\(t0 \* [\d.]+, rho\) \* ([\d.]+)/, 'lip height'), n(F_GROUND, /const h = ([\d.]+) \+ vn\(t0 \* [\d.]+, rho\) \* ([\d.]+)/, 'lip height') + n(F_GROUND, /const h = ([\d.]+) \+ vn\(t0 \* [\d.]+, rho\) \* ([\d.]+)/, 'lip height', 2)],
+    t: [n(F_GROUND, /h \+ 0\.4, ([\d.]+) \+ vn\(t0, side\) \* ([\d.]+)/, 'lip thickness'), n(F_GROUND, /h \+ 0\.4, ([\d.]+) \+ vn\(t0, side\) \* ([\d.]+)/, 'lip thickness') + n(F_GROUND, /h \+ 0\.4, ([\d.]+) \+ vn\(t0, side\) \* ([\d.]+)/, 'lip thickness', 2)],
+  }
+  const throat = {
+    roofUp: n(F_THROAT, /const rTop = r0 \+ (\d+)/, 'shaft roof'),
+    dome: n(F_THROAT, /rTop \+ (\d+) \* \(1 - \(h/, 'shaft dome'),
+    land: n(F_THROAT, /const LAND = (\d+)/, 'landing'),
+    flare: n(F_THROAT, /const flare = 1 \+ ([\d.]+) \* Math\.exp\(-\(r - R_IN\) \/ ([\d.]+)\)/, 'pillar flare'),
+    flareH: n(F_THROAT, /const flare = 1 \+ ([\d.]+) \* Math\.exp\(-\(r - R_IN\) \/ ([\d.]+)\)/, 'pillar flare', 2),
+    pillarTop: n(F_THROAT, /r <= rTop \+ (\d+); r \+= 2/, 'pillar top'),
+  }
+  const set = {
+    cull: n(F_SET, /const on = inside && \(age < \d+ \|\| d < (\d+)\)/, 'chamber cull distance'),
+    near: n(F_SET, /const near = d < (\d+)/, 'chamber near distance'),
+  }
+  return {
+    doorSeals,
+    roadSeals,
+    undercroft: { theta: +under[2], w: n(F_GATES, /new THREE\.BoxGeometry\((\d+), 2\.2, span/, 'Undercroft width') },
+    pre,
+    discover: n(F_GATES, /distanceTo\(f\.origin\) < c\.r \+ ([\d.]+)/, 'discovery radius'),
+    triggerPad: n(F_GATES, /> g\.trigger\.r \+ ([\d.]+)\) continue/, 'trigger margin'),
+    bridgeExtendS: n(F_GATES, /dt \/ (\d+)\)/, 'bridge extension time'),
+    deck: +deck[1],
+    housing: { add: +housing[1], h: +housing[2], d: +housing[3] },
+    lid: { t: +lid[1], over: +lid[2] },
+    director,
+    lighting,
+    mix,
+    kit,
+    lamp,
+    lip,
+    throat,
+    set,
+  }
+})()
+const chamberBy = (k) => CHAMBERS.find((c) => c.key === k)
+const landmarkBy = (k) => LANDMARKS.find((l) => l.key === k)
+const gateBy = (id) => GATES.find((g) => g.id === id)
+/** The seals as chart points: chamber doors (toward the plaza, r + off from the centre) and road seals. */
+const SEAL_LIST = [
+  ...CODE.doorSeals.map((s) => {
+    const ch = chamberBy(s.chamber)
+    return { ...s, c: [ch.rho - (ch.r + s.off), ch.theta], where: `${ch.n} ${short(ch.name)} door` }
+  }),
+  ...CODE.roadSeals.map((s) => ({ ...s, where: `${ROADS.find((r) => r.path?.length && r.gate === s.gate && Math.abs(dTheta(r.path[0][1], s.c[1])) < 0.5 && s.c[0] >= Math.min(r.path[0][0], r.path[1][0]) && s.c[0] <= Math.max(r.path[0][0], r.path[1][0]))?.name ?? 'road'} (ρ ${s.expr.replace('RINGS.', '')})` })),
+].map((s, i) => ({ ...s, id: 'S' + (i + 1) }))
+const hash1 = (i) => {
+  const s = Math.sin(i * 127.1 + 311.7) * 43758.5453
+  return s - Math.floor(s)
+}
+/** The chart point `dist` true metres from c, toward screen-free angle t (rad) in c's tangent plane. */
+function offsetChart(c, dist, t) {
+  const d = dirOf(c)
+  let u = Math.abs(d[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]
+  u = norm(cross(d, u))
+  const v = cross(d, u)
+  const a = dist / R_IN
+  return P.dirToChart([0, 1, 2].map((k) => d[k] * Math.cos(a) + (u[k] * Math.cos(t) + v[k] * Math.sin(t)) * Math.sin(a)))
+}
+/** Samples of a ring arc at rho, clockwise from bearing a to b (whole ring if a = b). */
+function arcRun(rho, a, b, step = 1) {
+  const span = ((((b - a) % 360) + 360) % 360) || 360
+  const n = Math.max(8, Math.ceil(span / step))
+  return Array.from({ length: n + 1 }, (_, i) => [rho, wrap(a + (span * i) / n)])
+}
+const pathLen = (smp) => smp.reduce((L, p, i) => (i ? L + geo(smp[i - 1], p) : 0), 0)
+/** Area (m²) of a district's patch of the inner sphere (gross: roads and buildings included). */
+const districtArea = (d) => R_IN * R_IN * (Math.cos(d.rho[0] / R_IN) - Math.cos(Math.min(RHO_MAX, d.rho[1]) / R_IN)) * sectorSpan(d.theta) * DEG
+/** Free ground: the clearance (m) at chart point c from every chamber (with its plinth), ground landmark, skyhook and surface road. */
+const SKYHOOK_R = 4 // (schematic: the plan gives skyhooks no radius; the same 4 m every check here assumes)
+const OBST = (() => {
+  const list = []
+  for (const c of CHAMBERS) if (c.rho + c.r < RHO_MAX) list.push([dirOf([c.rho, c.theta]), c.r + CODE.kit.plinthAdd])
+  for (const l of LANDMARKS) if (l.r > 0 && !['void', 'pillar', 'suspended', 'heart'].includes(l.key)) list.push([dirOf([l.rho, l.theta]), l.r])
+  for (const s of SKYHOOKS) list.push([dirOf(s), SKYHOOK_R])
+  for (const r of ROADS) {
+    if (!(r.path?.length || r.ring != null) || ['freight', 'maintenance', 'hidden', 'cargo', 'walkway', 'transit', 'shaft'].includes(r.kind)) continue
+    for (const p of roadSamples(r, 3)) list.push([dirOf(p), r.w / 2])
+  }
+  return list
+})()
+function clearanceAt(c) {
+  const d = dirOf(c)
+  let m = Infinity
+  for (const [o, r] of OBST) m = Math.min(m, geoDir(d, o) - r)
+  return m
+}
+/** The largest free disc inside district d (its edges count as walls): a grid search on the chart. */
+function freeDisc(d, step = 2) {
+  let best = null
+  const span = sectorSpan(d.theta)
+  for (let rho = d.rho[0] + 4; rho <= d.rho[1] - 4; rho += step)
+    for (let k = 0; k <= span; k += step / ((R_IN * Math.sin(rho / R_IN) * DEG) || 1)) {
+      const c = [rho, wrap(d.theta[0] + k)]
+      const edge = Math.min(rho - d.rho[0], d.rho[1] - rho, R_IN * Math.sin(rho / R_IN) * DEG * Math.min(k, span - k))
+      const cl = Math.min(edge, clearanceAt(c))
+      if (!best || cl > best.cl) best = { c, cl }
+    }
+  return best
+}
+
+/** The muted master plan under a thematic sheet. */
+function mapBase(o = {}) {
+  const pr = prMaster
+  const { L, pl } = drawPlan(pr, MAP, MAP, { tint: 0.04, bandOpacity: 0.07, lineScale: 0.7, heartBadgeAt: 0, ...o })
+  return { pr, L, pl, base: `<g opacity="${o.mute ?? 0.5}">${(o.noTint ? '' : L.tint) + L.grid + L.rift + L.bands + L.lines + L.fp + L.icons}</g>` + L.top }
+}
+const mapClose = (pr, notes = []) => {
+  let s = scaleBar(24, MAP - 40, pr.S, 50)
+  notes.forEach((t, i) => (s += `<text x="${MAP - 24}" y="${MAP - 22 - (notes.length - 1 - i) * 12}" text-anchor="end" font-size="9" fill="${C.dim}">${esc(t)}</text>`))
+  return s + '</svg>'
+}
+/** A legend in the shared style (sample 44 px wide, label after it). */
+function legendList(items, cols = 1) {
+  const rowH = 20,
+    colW = cols > 1 ? 245 : 470
+  const rows = Math.ceil(items.length / cols)
+  const W = cols * colW,
+    H = rows * rowH + 6
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${FONT}">`
+  items.forEach((it, i) => {
+    const x = Math.floor(i / rows) * colW + 4,
+      y = (i % rows) * rowH + 13
+    s += it.draw(x, y) + `<text x="${x + 52}" y="${y + 3.5}" font-size="${cols > 1 ? 9.5 : 10.5}" fill="${C.white}">${esc(it.label)}</text>`
+  })
+  return s + '</svg>'
+}
+const lineSample = (color, w, dash = '', extra = '') => (x, y) => `<path d="M${x} ${y}h44" stroke="${color}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}${extra}/>`
+const ringAt = (pr, rho, attrs) => `<circle cx="${f1(pr.cx)}" cy="${f1(pr.cy)}" r="${f1(rho * pr.S)}" fill="none" ${attrs}/>`
+const sheetSide = (html) => `<aside class="side">${html}</aside>`
+const kv = (rows, head) => `<table class="key">${head ? `<thead><tr>${head.map((h, i) => `<th${i && /^(r|len|m|area|ρ|θ)/.test(h) ? ' class="r"' : ''}>${h}</th>`).join('')}</tr></thead>` : ''}<tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i === 0 && r.length > 1 ? `<td class="n"${typeof c === 'object' && c?.color ? ` style="color:${c.color};border-color:${c.color}"` : ''}>${typeof c === 'object' ? c.t : c}</td>` : `<td${typeof c === 'object' && c?.r ? ' class="r"' : ''}>${typeof c === 'object' ? c.t : c}</td>`)).join('')}</tr>`).join('')}</tbody></table>`
+const R_ = (t) => ({ t, r: true })
+const glyphStroke = (x, y, s, color) => `<rect x="${f1(x - s)}" y="${f1(y - s)}" width="${f1(2 * s)}" height="${f1(2 * s)}" fill="${C.bg}" stroke="${color}" stroke-width="1.4"/>`
+
+// ───────────────────────────── sheet G: energy & engineering ───────────────────────────────────────────
+/** What the grid feeds by name (plan keys). Every other chamber gets a tertiary tap; the Heart is not on it. */
+const ENERGY = { source: 'core', loads: ['command', 'shield', 'weapons', 'hangar', 'lifesupport', 'engine'], off: ['heart'] }
+const CY = '#5af2ff'
+function energyRuns() {
+  const core = chamberBy(ENERGY.source)
+  const runs = []
+  const cnt = { P: 0, S: 0, B: 0, T: 0 }
+  const add = (cls, name, pts, note = '') => runs.push({ id: cls + ++cnt[cls], cls, name, pts, note, len: pathLen(pts) })
+  add('P', `Core feed (${core.n} → Deep Ring)`, polySamples([[core.rho - core.r, core.theta], [RINGS.deep, core.theta]], 2), 'from the Core’s door, under its forecourt')
+  add('P', 'Deep Ring trunk', arcRun(RINGS.deep, 0, 360), 'the whole ring, under the road')
+  for (const b of BRIDGES) {
+    const road = ROADS.find((r) => r.key === b.key)
+    add('P', `${short(road.name).replace(' Rift Bridge', '')} spoke (θ${pad3(b.theta)})`, polySamples([[RINGS.deep, b.theta], [RINGS.outer, b.theta]], 2), 'under the bridge deck: dead until the bridges run out')
+  }
+  add('P', 'Outer Ring trunk', arcRun(RINGS.outer, 0, 360), 'the whole ring')
+  // secondary: down to the Middle Ring where a spoke road spans it (the conduits follow roads)
+  const spans = (t) => ROADS.some((r) => r.path?.length === 2 && r.path[0][1] === t && r.path[1][1] === t && Math.min(r.path[0][0], r.path[1][0]) <= RINGS.transit && Math.max(r.path[0][0], r.path[1][0]) >= RINGS.outer)
+  for (const b of BRIDGES) if (spans(b.theta)) add('S', `Feeder θ${pad3(b.theta)} (Outer → Middle)`, polySamples([[RINGS.outer, b.theta], [RINGS.transit, b.theta]], 2), 'along the spoke road')
+  add('S', 'Middle Ring distribution', arcRun(RINGS.transit, 0, 360), 'under the maglev: the megacity')
+  const trunks = [RINGS.transit, RINGS.outer, RINGS.deep]
+  for (const c of CHAMBERS) {
+    if (c.key === ENERGY.source || ENERGY.off.includes(c.key)) continue
+    const beyond = c.rho > RINGS.rift[1]
+    const trunk = beyond ? RINGS.deep : trunks.slice(0, 2).sort((a, b) => Math.abs(a - c.rho) - Math.abs(b - c.rho))[0]
+    const wall = c.rho > trunk ? c.rho - c.r : c.rho + c.r
+    const cls = ENERGY.loads.includes(c.key) ? 'B' : 'T'
+    add(cls, `${c.n} ${short(c.name)}`, polySamples([[trunk, c.theta], [wall, c.theta]], 1), cls === 'B' ? `named load, off the ${beyond ? 'Deep' : trunk === RINGS.outer ? 'Outer' : 'Middle'} Ring` : '')
+  }
+  return runs
+}
+function conduitSvg(pr, run) {
+  const d = chartD(pr, run.pts)
+  if (run.cls === 'P') return `<path d="${d}" fill="none" stroke="${CY}" stroke-width="5.2" stroke-opacity="0.9" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${C.bg}" stroke-width="1.8"/>`
+  if (run.cls === 'S') return `<path d="${d}" fill="none" stroke="${CY}" stroke-width="2.2" stroke-opacity="0.85"/>`
+  if (run.cls === 'B') return `<path d="${d}" fill="none" stroke="${CY}" stroke-width="1.8" stroke-dasharray="7 3"/>`
+  return `<path d="${d}" fill="none" stroke="${CY}" stroke-opacity="0.6" stroke-width="1" stroke-dasharray="1.5 3"/>`
+}
+function sheetG() {
+  const { pr, L, pl, base } = mapBase({ show: { gates: false, skyhooks: false }, mute: 0.42 })
+  const runs = energyRuns()
+  let draw = ''
+  // tunnels first (under the grid), then the grid by class, junctions on top
+  const tunnels = ROADS.filter((r) => ['freight', 'maintenance', 'cargo'].includes(r.kind))
+  for (const r of tunnels) draw += roadLine(pr, r, 1.7)
+  for (const cls of ['T', 'S', 'P', 'B']) for (const r of runs.filter((x) => x.cls === cls)) draw += conduitSvg(pr, r)
+  for (const r of runs.filter((x) => x.cls === 'B' || x.cls === 'T' || x.cls === 'S')) {
+    const [x, y] = pr(r.pts[0])
+    draw += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r.cls === 'T' ? 1.8 : 3}" fill="${CY}" stroke="${C.bg}" stroke-width="1"/>`
+  }
+  // the source: the Core, ringed
+  const core = chamberBy(ENERGY.source)
+  {
+    const [x, y] = pr([core.rho, core.theta])
+    const rr = 26
+    draw += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${rr}" fill="none" stroke="${CY}" stroke-width="1.4"/>`
+    for (let k = 0; k < 12; k++) {
+      const a = (k * 30 * Math.PI) / 180
+      draw += `<path d="M${f1(x + Math.cos(a) * (rr + 2))} ${f1(y + Math.sin(a) * (rr + 2))}L${f1(x + Math.cos(a) * (rr + 7))} ${f1(y + Math.sin(a) * (rr + 7))}" stroke="${CY}" stroke-width="1.2"/>`
+    }
+    pl.disc(x, y, rr + 8)
+  }
+  // the Engine Cathedral, outlined
+  const eng = chamberBy('engine')
+  draw += `<path d="${chartD(pr, footprint([eng.rho, eng.theta], eng.r + 3), true)}" fill="none" stroke="${C.amber}" stroke-width="1.6"/>`
+  // structure: the Axis Pillar and the skyhooks
+  {
+    const [x0, y0] = pr([0, 0])
+    draw += `<circle cx="${f1(x0)}" cy="${f1(y0)}" r="${f1(THROAT.pillarR * pr.S + 2)}" fill="${C.white}" fill-opacity="0.35" stroke="${C.white}" stroke-width="2.2"/>`
+  }
+  for (const s of SKYHOOK_LIST) {
+    const [x, y] = pr(s.c)
+    draw += `<circle cx="${f1(x)}" cy="${f1(y)}" r="9" fill="none" stroke="${C.white}" stroke-width="1" stroke-dasharray="2 2"/>` + skyhookIcon(x, y, C.white)
+    pl.disc(x, y, 10)
+  }
+  // the bridge power relay (the Rift Bridges gate's trigger)
+  const relay = gateBy('rift-bridges').trigger
+  {
+    const [x, y] = pr([relay.rho, relay.theta])
+    draw += glyphStroke(x, y, 6, C.amber) + `<path d="M${f1(x + 2)} ${f1(y - 5)}L${f1(x - 2.5)} ${f1(y + 0.5)}H${f1(x + 2.5)}L${f1(x - 2)} ${f1(y + 5)}" fill="none" stroke="${C.amber}" stroke-width="1.2"/>`
+    pl.disc(x, y, 9)
+  }
+  for (const r of runs) for (let i = 0; i < r.pts.length; i += 6) pl.disc(...pr(r.pts[i]), r.cls === 'P' ? 4 : 2.5)
+  // labels
+  let lab = chartTicks(pr, pl, 255)
+  {
+    const [x, y] = pr([core.rho, core.theta])
+    lab += pl.place(x, y, `SOURCE · ${core.n} CENTRAL POWER CORE (stalled)`, { ar: 34, size: 10.5, weight: 700, color: CY, pref: -20 })
+    const [ex, ey] = pr([eng.rho, eng.theta])
+    lab += pl.place(ex, ey, `${eng.n} ENGINE CATHEDRAL`, { ar: 30, size: 10.5, weight: 700, color: C.amber, pref: -60 })
+    const [x0, y0] = pr([0, 0])
+    lab += pl.place(x0, y0, `AXIS PILLAR r${THROAT.pillarR} · ${f0(R_CEIL - R_IN)} m to the ceiling`, { ar: 12, size: 9.5, color: C.white, weight: 700, pref: 200 })
+    const [rx, ry] = pr([relay.rho, relay.theta])
+    lab += pl.place(rx, ry, 'G3 bridge power relay', { ar: 8, size: 9.5, color: C.amber, pref: 200 })
+  }
+  for (const s of SKYHOOK_LIST) {
+    const [x, y] = pr(s.c)
+    lab += pl.place(x, y, s.id, { ar: 9, size: 9, color: C.white, pref: Math.atan2(y - pr.cy, x - pr.cx) / DEG, dists: [2, 6, 12] })
+  }
+  for (const r of runs) {
+    if (r.cls === 'T') continue
+    const ring = r.pts.length > 2 && r.pts.every((p) => Math.abs(p[0] - r.pts[0][0]) < 1e-6)
+    const at = ring ? [r.pts[0][0], { 'Deep Ring trunk': 222, 'Outer Ring trunk': 232, 'Middle Ring distribution': 300 }[r.name] ?? 45] : r.pts[Math.floor(r.pts.length / 2)]
+    const [x, y] = pr(at)
+    lab += pl.place(x, y, r.id, { ar: 3, size: 9, weight: 700, color: CY, pref: Math.atan2(y - pr.cy, x - pr.cx) / DEG + 60, dists: [2, 6, 12, 20, 30] })
+  }
+  for (const r of tunnels) {
+    const smp = roadSamples(r, 2)
+    const [x, y] = pr(smp[Math.floor(smp.length / 2)])
+    lab += pl.place(x, y, `${ROAD_NO[r.key]} ${{ freight: 'freight tunnel', maintenance: 'core maintenance', cargo: 'cargo line' }[r.kind]}`, { ar: 4, size: 9, color: ROAD_STYLE[r.kind].color, pref: Math.atan2(y - pr.cy, x - pr.cx) / DEG })
+  }
+  const svg = svgOpen(MAP, MAP) + base + draw + lab + mapClose(pr, ['CONDUITS RUN UNDER THE ROADS THEY FOLLOW · LENGTHS ON THE GROUND (m)'])
+  const rows = runs.filter((r) => r.cls !== 'T').map((r) => [{ t: r.id, color: CY }, `${esc(r.name)}${r.note ? `<br><span class="muted">${esc(r.note)}</span>` : ''}`, R_(f0(r.len))])
+  const tert = runs.filter((r) => r.cls === 'T')
+  const tunnelRows = tunnels.map((r) => [{ t: ROAD_NO[r.key], color: ROAD_STYLE[r.kind].color }, esc(r.name), R_(f0(roadLength(r)))])
+  const legend = legendList([
+    { label: 'Primary trunk (Core → Deep Ring → bridges → Outer Ring)', draw: (x, y) => `<path d="M${x} ${y}h44" stroke="${CY}" stroke-width="5.2"/><path d="M${x} ${y}h44" stroke="${C.bg}" stroke-width="1.8"/>` },
+    { label: 'Secondary distribution (Middle Ring, feeders)', draw: lineSample(CY, 2.2) },
+    { label: 'Branch to a named load (junction dot)', draw: (x, y) => lineSample(CY, 1.8, '7 3')(x, y) + `<circle cx="${x}" cy="${y}" r="3" fill="${CY}"/>` },
+    { label: 'Tertiary tap (every other chamber)', draw: lineSample(CY, 1, '1.5 3') },
+    { label: 'Source: the Central Power Core', draw: (x, y) => `<circle cx="${x + 22}" cy="${y}" r="8" fill="none" stroke="${CY}" stroke-width="1.4"/>` },
+    { label: 'Structural: skyhook (ground → ceiling)', draw: (x, y) => `<circle cx="${x + 22}" cy="${y}" r="9" fill="none" stroke="${C.white}" stroke-dasharray="2 2"/>` + skyhookIcon(x + 22, y, C.white) },
+    { label: 'Structural: the Axis Pillar', draw: (x, y) => `<circle cx="${x + 22}" cy="${y}" r="6" fill="${C.white}" fill-opacity="0.35" stroke="${C.white}" stroke-width="2"/>` },
+    { label: 'Freight tunnel (20 m down)', draw: lineSample(ROAD_STYLE.freight.color, 3.4, ROAD_STYLE.freight.cl) },
+    { label: 'Maintenance tunnel (under the Core)', draw: lineSample(ROAD_STYLE.maintenance.color, 2.5, ROAD_STYLE.maintenance.cl) },
+    { label: 'Cargo conveyor (overhead)', draw: lineSample(ROAD_STYLE.cargo.color, 2.2, ROAD_STYLE.cargo.cl) },
+    { label: 'Bridge power relay (G3 trigger)', draw: (x, y) => glyphStroke(x + 22, y, 6, C.amber) },
+  ])
+  const side = sheetSide(
+    `<h3>THE GRID</h3>${kv(rows, ['id', 'run', 'len m'])}<p class="muted small">Tertiary taps (${tert.length}, ${f0(tert.reduce((s, r) => s + r.len, 0))} m in all): ${tert.map((r) => esc(r.name.split(' ')[0])).join(', ')}. Not on the grid: ${ENERGY.off.map((k) => `${chamberBy(k).n} ${esc(short(chamberBy(k).name))}`).join(', ')}.</p>` +
+      `<h3>TUNNELS</h3>${kv(tunnelRows, ['no', 'tunnel', 'len m'])}` +
+      `<h3>STRUCTURE</h3>${kv([[{ t: 'AP' }, `Axis Pillar r ${THROAT.pillarR} m: plaza (r ${R_IN}) to the shaft roof; carries the Throat’s spiral on struts`, R_(f0(R_CEIL - R_IN) + '+')], ...SKYHOOK_LIST.map((s) => [{ t: s.id }, `Skyhook at ρ${s.c[0]} θ${pad3(s.c[1])}: ground to ceiling, lift car (radius schematic ${SKYHOOK_R} m)`, R_(f0(R_CEIL - R_IN))])], ['id', 'member', 'h m'])}` +
+      `<p class="muted small">State: the grid follows the Core. Stalled, the hollow’s light runs at ${CODE.director.lightStalled}; restarted (gate G5), ${CODE.director.lightRestarted} (Director.tsx). The Rift spokes carry power only once the bridges have run out (G3).</p><h3>LEGEND</h3>${legend}`,
+  )
+  return sheet('g', `<div class="sheet-body two">${svg}${side}</div>` + titleBlock('G-01', 'ENERGY & ENGINEERING INFRASTRUCTURE', `1 : ${scaleRatio(pr.S).toLocaleString('en')} along ρ`, 'conduit routing follows the plan’s rings and bridge spokes', true, 'plan.ts · ground.ts (bridges)'))
+}
+
+// ───────────────────────────── sheet H: water & ecosystem ──────────────────────────────────────────────
+/** Vegetation class by district (design: dense where they grew things, gardens where they lived). */
+const VEG = { L: 'dense', E: 'garden', G: 'organic', K: 'organic', A: 'none' }
+const VEG_STYLE = {
+  dense: { fill: 'url(#vegDense)', label: 'Dense growth (Biological)', color: '#7dff9b' },
+  garden: { fill: 'url(#vegGarden)', label: 'Abandoned gardens (Residential)', color: '#c8e08a' },
+  sparse: { fill: 'url(#vegSparse)', label: 'Sparse: dust-dry planters, moss in the shade', color: '#7dff9b' },
+  organic: { fill: 'url(#organic)', label: 'Unidentified organic growth (the Deep)', color: C.magenta },
+  none: { fill: 'none', label: 'None (the plaza)', color: C.dim },
+}
+const WATER = '#6fb8ff'
+/** Water districts: channels run beside their roads; the Biological district holds the reservoir. */
+const WATER_DISTRICTS = ['L', 'E']
+function waterPlan() {
+  const dists = WATER_DISTRICTS.map(districtOf)
+  const channels = []
+  for (const r of ROADS) {
+    if (!r.drivable || ['bridge', 'hidden'].includes(r.kind) || !(r.path?.length || r.ring != null)) continue
+    const smp = roadSamples(r, 1.5)
+    let run = []
+    const flush = () => {
+      if (run.length > 3) {
+        const [Lft] = bandEdges(run, r.w + 3)
+        channels.push({ road: r, pts: Lft, len: pathLen(Lft) })
+      }
+      run = []
+    }
+    for (const p of smp) {
+      if (dists.some((d) => inDistrict(p, d)) && p[0] < RINGS.rift[0]) run.push(p)
+      else flush()
+    }
+    flush()
+  }
+  const bio = districtOf('L')
+  const disc = freeDisc(bio)
+  const res = { c: disc.c, r: Math.max(6, Math.min(14, Math.floor(disc.cl - 2))) }
+  // the overflow: straight out from the reservoir to the Rift's rim, a waterfall into the chasm
+  const fallT = res.c[1]
+  const overflow = polySamples([[res.c[0] + res.r, fallT], [RINGS.rift[0] - CODE.lip.off, fallT]], 1)
+  const overflowClear = Math.min(...overflow.slice(2).map(clearanceAt))
+  // the supply: Life Support (it cycles the water) to the reservoir, a buried main
+  const ls = chamberBy('lifesupport')
+  const main = polySamples([[ls.rho, ls.theta], [ls.rho, ls.theta], res.c], 1)
+  return { channels, res, overflow, overflowClear, fall: [RINGS.rift[0], fallT], main, ls }
+}
+function sheetH() {
+  const { pr, L, pl, base } = mapBase({ show: { gates: false, districts: true }, mute: 0.5, noTint: true })
+  let draw = ''
+  // vegetation zones (district shapes, filled by class)
+  for (const d of DISTRICTS) {
+    const cls = VEG[d.id] || 'sparse'
+    if (cls === 'none') continue
+    if (d.id === 'F') continue // (inside I: drawn by I)
+    draw += districtShape(pr, d, `fill="${VEG_STYLE[cls].fill}" stroke="${VEG_STYLE[cls].color}" stroke-opacity="0.35" stroke-width="0.8"`)
+  }
+  // roads over it (bands) and chamber footprints (opaque), so planting reads as between buildings
+  for (const r of ROADS) if (r.drivable && (r.path?.length || r.ring != null)) draw += roadBand(pr, r, 0.5).replace(/fill="[^"]+"/, `fill="${C.bg}"`)
+  for (const ch of CHAMBERS) {
+    const { d, ring } = footprintD(pr, [ch.rho, ch.theta], ch.r + CODE.kit.plinthAdd)
+    if (!ring) draw += `<path d="${d}" fill="${C.bg}" stroke="${C.faint}" stroke-width="0.8"/>`
+  }
+  draw += `<path d="${annulusD(pr, RINGS.rift[0], RINGS.rift[1])}" fill-rule="evenodd" fill="url(#hatch)" stroke="${C.line}" stroke-width="0.8"/>`
+  // hanging roots (ceiling, over the water districts): a field of root glyphs, violet = overhead
+  for (const d of WATER_DISTRICTS.map(districtOf)) {
+    for (let rho = d.rho[0] + 9; rho < d.rho[1] - 4; rho += 17) {
+      const circ = R_IN * Math.sin(rho / R_IN) * DEG // m per degree
+      const step = 17 / circ
+      for (let t = d.theta[0] + step / 2; t < d.theta[0] + sectorSpan(d.theta) - step / 3; t += step) {
+        const c = [rho, wrap(t + ((Math.round(rho) / 17) % 2) * step * 0.5)]
+        if (!inDistrict(c, d)) continue
+        const [x, y] = pr(c)
+        draw += `<path d="M${f1(x)} ${f1(y - 3.5)}V${f1(y + 3)}M${f1(x)} ${f1(y)}l-3 3M${f1(x)} ${f1(y - 1)}l3 3.5" stroke="${C.violet}" stroke-width="0.9" stroke-opacity="0.85" fill="none"/>`
+      }
+    }
+  }
+  // water
+  const W = waterPlan()
+  for (const ch of W.channels) draw += `<path d="${chartD(pr, ch.pts)}" fill="none" stroke="${WATER}" stroke-width="1.8"/>`
+  draw += `<path d="${chartD(pr, W.main)}" fill="none" stroke="${WATER}" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#arrowB)"/>`
+  draw += `<path d="${chartD(pr, footprint(W.res.c, W.res.r), true)}" fill="url(#water)" stroke="${WATER}" stroke-width="1.6"/>`
+  draw += `<path d="${chartD(pr, W.overflow)}" fill="none" stroke="${WATER}" stroke-width="2.2" marker-end="url(#arrowB)"/>`
+  {
+    const [fx, fy] = pr(W.fall)
+    const a = Math.atan2(fy - pr.cy, fx - pr.cx)
+    for (let k = 0; k < 3; k++) {
+      const d = 4 + k * 4
+      const cx = fx + Math.cos(a) * d,
+        cy = fy + Math.sin(a) * d
+      draw += `<path d="M${f1(cx - Math.sin(a) * 5)} ${f1(cy + Math.cos(a) * 5)}L${f1(cx + Math.cos(a) * 3)} ${f1(cy + Math.sin(a) * 3)}L${f1(cx + Math.sin(a) * 5)} ${f1(cy - Math.cos(a) * 5)}" fill="none" stroke="${WATER}" stroke-width="1.4"/>`
+    }
+    pl.disc(fx, fy, 14)
+  }
+  const lake = landmarkBy('lake')
+  draw += `<path d="${chartD(pr, footprint([lake.rho, lake.theta], lake.r), true)}" fill="url(#water)" stroke="${WATER}" stroke-width="1.8"/>`
+  // the Crystal Forest: crystals scattered (deterministic) in its footprint
+  const forest = landmarkBy('forest')
+  draw += `<path d="${chartD(pr, footprint([forest.rho, forest.theta], forest.r), true)}" fill="${C.bg}" fill-opacity="0.6" stroke="#9fe8ff" stroke-width="1.4" stroke-dasharray="3 2"/>`
+  for (let i = 0; i < 46; i++) {
+    const c = offsetChart([forest.rho, forest.theta], forest.r * 0.92 * Math.sqrt(hash1(i)), hash1(i + 97) * 2 * Math.PI)
+    const [x, y] = pr(c)
+    const s = 1.6 + hash1(i + 31) * 2.2
+    draw += `<path d="M${f1(x)} ${f1(y - s * 1.6)}L${f1(x + s * 0.7)} ${f1(y)}L${f1(x)} ${f1(y + s * 0.6)}L${f1(x - s * 0.7)} ${f1(y)}Z" fill="#9fe8ff" fill-opacity="0.35" stroke="#9fe8ff" stroke-width="0.7"/>`
+  }
+  for (const p of W.channels.flatMap((c) => c.pts.filter((_, i) => i % 8 === 0))) pl.disc(...pr(p), 3)
+  for (const c of [W.res.c, [lake.rho, lake.theta], [forest.rho, forest.theta]]) pl.disc(...pr(c), 12)
+  // labels
+  let lab = chartTicks(pr, pl, 255)
+  const place = (c, t, color, o = {}) => {
+    const [x, y] = pr(c)
+    return pl.place(x, y, t, { ar: o.ar ?? 14, size: o.size ?? 10, weight: o.weight ?? 700, color, pref: o.pref ?? Math.atan2(y - pr.cy, x - pr.cx) / DEG })
+  }
+  lab += place(W.res.c, `RESERVOIR r${W.res.r}`, WATER, { ar: W.res.r * pr.S + 4 })
+  lab += place(W.fall, `WATERFALL ${f0(R_IN - GROUND_RIFT_FLOOR)} m into the Rift`, WATER, { ar: 14 })
+  lab += place([lake.rho, lake.theta], 'THE BLACK LAKE', WATER, { ar: lake.r * pr.S * 1.4 })
+  lab += place([forest.rho, forest.theta], 'THE CRYSTAL FOREST', '#9fe8ff', { ar: forest.r * pr.S + 4, pref: 120 })
+  {
+    const p = W.main[Math.floor(W.main.length * 0.55)]
+    lab += place(p, 'supply main from 5 Life Support', WATER, { ar: 4, size: 9, weight: 400, pref: 150 })
+  }
+  for (const d of ['L', 'E', 'G']) {
+    const dd = districtOf(d)
+    const c = d === 'G' ? [RINGS.tier3 - 10, 230] : [dd.rho[1] - 8, sectorMid(dd.theta)]
+    lab += place(c, VEG_STYLE[VEG[d]].label.toUpperCase().replace(/ \(.*\)$/, ''), VEG_STYLE[VEG[d]].color, { ar: 2, size: 9.5 })
+  }
+  lab += place([districtOf('E').rho[0] + 2, 232], 'HANGING ROOTS (ceiling, 47 m up)', C.violet, { ar: 4, size: 9.5, pref: 150 })
+  const svg = svgOpen(MAP, MAP) + base + draw + lab + mapClose(pr, ['WATER BLUE · VEGETATION BY DISTRICT · VIOLET = HANGS FROM THE CEILING'])
+  const chRows = []
+  for (const d of WATER_DISTRICTS) {
+    const list = W.channels.filter((c) => inDistrict(c.pts[Math.floor(c.pts.length / 2)], districtOf(d)))
+    chRows.push([{ t: d, color: districtOf(d).light }, `Channels beside ${[...new Set(list.map((c) => ROAD_NO[c.road.key]))].join(', ')} (one side, ${f1(1.5)} m off the kerb)`, R_(f0(list.reduce((s, c) => s + c.len, 0)))])
+  }
+  const resA = Math.PI * W.res.r ** 2
+  const waterRows = [
+    [{ t: 'W1', color: WATER }, `Reservoir, Biological district: the largest free disc there (ρ${f0(W.res.c[0])} θ${pad3(W.res.c[1])}, clear ${f1(W.res.r)} m)`, R_(f0(resA) + ' m²')],
+    [{ t: 'W2', color: WATER }, `Overflow to the waterfall: ρ${f0(W.res.c[0] + W.res.r)} → ${RINGS.rift[0]}, a ${f0(R_IN - GROUND_RIFT_FLOOR)} m fall to the Rift floor${W.overflowClear < 0 ? ` (crosses a footprint by ${f1(-W.overflowClear)} m: culvert)` : ''}`, R_(f0(pathLen(W.overflow)) + ' m')],
+    [{ t: 'W3', color: WATER }, `Supply main from ${W.ls.n} Life Support (it cycles the air and water), buried`, R_(f0(pathLen(W.main)) + ' m')],
+    ...chRows,
+    [{ t: 'W4', color: WATER }, `The Black Lake (ρ${f0(lake.rho)} θ${pad3(lake.theta)}): still, black; something lit far under it. Depth not in the plan.`, R_(f0(Math.PI * lake.r ** 2) + ' m²')],
+  ]
+  const vegRows = DISTRICTS.filter((d) => d.id !== 'F').map((d) => {
+    const cls = VEG[d.id] || 'sparse'
+    return [{ t: d.id, color: d.light }, `${esc(d.name)} — <span style="color:${VEG_STYLE[cls].color}">${cls}</span>`, R_(f0(districtArea(d)).replace(/\B(?=(\d{3})+(?!\d))/g, ','))]
+  })
+  const legend = legendList([
+    ...['dense', 'garden', 'sparse', 'organic'].map((k) => ({ label: VEG_STYLE[k].label, draw: (x, y) => `<rect x="${x}" y="${y - 6}" width="44" height="12" fill="${VEG_STYLE[k].fill}" stroke="${VEG_STYLE[k].color}" stroke-opacity="0.5"/>` })),
+    { label: 'Water channel (beside a road)', draw: lineSample(WATER, 1.8) },
+    { label: 'Buried main / overflow (arrow = flow)', draw: (x, y) => `<path d="M${x} ${y}h40" stroke="${WATER}" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#arrowB)"/>` },
+    { label: 'Open water (reservoir, the Black Lake)', draw: (x, y) => `<rect x="${x}" y="${y - 6}" width="44" height="12" fill="url(#water)" stroke="${WATER}"/>` },
+    { label: 'Crystal growth (the Crystal Forest)', draw: (x, y) => `<path d="M${x + 22} ${y - 6}l3 6l-3 2.5l-3 -2.5Z" fill="#9fe8ff" fill-opacity="0.35" stroke="#9fe8ff" stroke-width="0.8"/>` },
+    { label: 'Hanging roots (from the ceiling)', draw: (x, y) => `<path d="M${x + 22} ${y - 4}V${y + 4}M${x + 22} ${y}l-3 3M${x + 22} ${y - 1}l3 3.5" stroke="${C.violet}" stroke-width="1" fill="none"/>` },
+  ])
+  const side = sheetSide(
+    `<h3>WATER</h3>${kv(waterRows, ['id', 'feature', 'size'])}<h3>VEGETATION ZONES</h3>${kv(vegRows, ['', 'district — class', 'area m²'])}<p class="muted small">Areas are gross (roads and buildings included), on the inner sphere (r ${R_IN}). Planting stops at roads and at every chamber’s plinth (r + ${CODE.kit.plinthAdd} m). The reservoir stands where the Biological district has the most free ground; its overflow leaves along its own bearing and falls into the Great Rift. Hanging roots: over the Biological and Residential districts, from the crust’s underside ${f0(R_CEIL - R_IN)} m up; lengths not in the plan.</p><h3>LEGEND</h3>${legend}`,
+  )
+  return sheet('h', `<div class="sheet-body two">${svg}${side}</div>` + titleBlock('H-01', 'WATER & ARTIFICIAL ECOSYSTEM', `1 : ${scaleRatio(pr.S).toLocaleString('en')} along ρ`, 'reservoir sited by search (largest free disc), not by hand', true, 'plan.ts · ground.ts · kit.ts'))
+}
+
+// ───────────────────────────── sheet I: restricted access & security ───────────────────────────────────
+/** Clearance levels: the main gates in the order play opens them (the Undercroft is found, not granted). */
+const CLEARANCE = [
+  { lvl: 0, gate: null, name: 'Open', color: C.green },
+  { lvl: 1, gate: 'command-seal', color: '#ffd27a' },
+  { lvl: 2, gate: 'military', color: '#ff9a5a' },
+  { lvl: 3, gate: 'rift-bridges', color: '#ff5a5a' },
+  { lvl: 4, gate: 'last-descent', color: '#ff2a3c' },
+].map((c) => ({ ...c, name: c.name || gateBy(c.gate).name }))
+const levelOf = (gate) => CLEARANCE.find((c) => c.gate === gate) || null
+/** A district's gate: the one whose `opens` names it, else the Rift's if it lies beyond the Rift. */
+const districtGate = (d) => GATES.find((g) => g.opens.includes(d.name))?.id ?? (d.rho[0] >= RINGS.rift[1] ? 'rift-bridges' : null)
+/** A bar across a road at chart point c (true width w), as screen endpoints. */
+function barAcross(pr, c, w, along = [c[0] + 1, c[1]]) {
+  const [Lp, Rp] = bandEdges([c, along], w)
+  return [pr(Lp[0]), pr(Rp[0])]
+}
+function sheetI() {
+  const { pr, L, pl, base } = mapBase({ show: { gates: false }, mute: 0.45 })
+  let zones = '',
+    draw = ''
+  // restricted districts and the bands they need
+  for (const d of DISTRICTS) {
+    const g = districtGate(d)
+    if (!g) continue
+    const lv = levelOf(g)
+    zones += districtShape(pr, d, `fill="${lv.color}" fill-opacity="0.13" stroke="${lv.color}" stroke-opacity="0.8" stroke-width="1.2" stroke-dasharray="6 3"`)
+  }
+  zones += `<path d="${annulusD(pr, RINGS.rift[0], RINGS.rift[1])}" fill-rule="evenodd" fill="url(#hatchRedLt)" stroke="${levelOf('rift-bridges').color}" stroke-width="1.2"/>`
+  // the Forbidden Depths: hatched over the level shading
+  zones += `<path d="${annulusD(pr, RINGS.forbidden, RHO_MAX)}" fill-rule="evenodd" fill="url(#hatchRedLt)" stroke="${levelOf('last-descent').color}" stroke-width="1" stroke-dasharray="3 3"/>`
+  // the Heart's pit and its lid (rim band of PIT_R)
+  zones += `<path d="${annulusD(pr, RHO_MAX - PIT_R - CODE.lid.over, RHO_MAX)}" fill-rule="evenodd" fill="url(#hatchRed)" stroke="${levelOf('last-descent').color}" stroke-width="1.6"/>`
+  // gated roads (bands) and gated chambers (footprints, by level)
+  for (const r of ROADS.filter((x) => x.gate && (x.path?.length || x.ring != null))) {
+    const col = r.gate === 'undercroft' ? C.magenta : levelOf(r.gate).color
+    draw += roadBand(pr, r, 0.32).replace(/fill="[^"]+"/, `fill="${col}"`).replace(/stroke="[^"]+"/, `stroke="${col}"`)
+  }
+  for (const ch of CHAMBERS.filter((c) => c.gate)) {
+    const { d, ring } = footprintD(pr, [ch.rho, ch.theta], ch.r)
+    if (ring) continue
+    draw += `<path d="${d}" fill="${levelOf(ch.gate).color}" fill-opacity="0.22" stroke="${levelOf(ch.gate).color}" stroke-width="2"/>`
+  }
+  // seals (doors across the way) — Gates.tsx
+  for (const s of SEAL_LIST) {
+    const [a, b] = barAcross(pr, s.c, s.w)
+    const col = levelOf(s.gate).color
+    draw += `<path d="M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}" stroke="${col}" stroke-width="4.5" stroke-linecap="square"/>`
+    const [x, y] = pr(s.c)
+    pl.disc(x, y, 9)
+  }
+  // the bridges' closed heads: a barrier at each end (Gates.tsx: until G3)
+  for (const b of BRIDGES) {
+    const road = ROADS.find((r) => r.key === b.key)
+    for (const end of [road.path[0], road.path[1]]) {
+      const [a, c] = barAcross(pr, end, b.w + 2)
+      draw += `<path d="M${f1(a[0])} ${f1(a[1])}L${f1(c[0])} ${f1(c[1])}" stroke="${levelOf('rift-bridges').color}" stroke-width="2.4"/>`
+    }
+  }
+  // the Undercroft crossing (fallen rock across the Rift)
+  {
+    const [a, c] = [pr([RINGS.rift[0] - 1, CODE.undercroft.theta]), pr([RINGS.rift[1] + 1, CODE.undercroft.theta])]
+    draw += `<path d="M${f1(a[0])} ${f1(a[1])}L${f1(c[0])} ${f1(c[1])}" stroke="${C.magenta}" stroke-width="${f1(Math.max(2, CODE.undercroft.w * pr.S))}" stroke-opacity="0.75" stroke-dasharray="3 2"/>`
+  }
+  // triggers (where the gates open) and lock glyphs at seals
+  for (const g of GATES) {
+    if (!g.trigger) continue
+    const [x, y] = pr([g.trigger.rho, g.trigger.theta])
+    const col = g.id === 'undercroft' ? C.magenta : levelOf(g.id).color
+    draw += `<path d="${chartD(pr, footprint([g.trigger.rho, g.trigger.theta], g.trigger.r + CODE.triggerPad), true)}" fill="${col}" fill-opacity="0.12" stroke="${col}" stroke-width="1.2" stroke-dasharray="2 2"/>`
+    draw += `<circle cx="${f1(x)}" cy="${f1(y)}" r="2.4" fill="${col}"/>`
+    pl.disc(x, y, 8)
+  }
+  let top = ''
+  for (const s of SEAL_LIST) {
+    const [x, y] = pr(s.c)
+    top += lockIcon(x, y - 1, levelOf(s.gate).color, 0.95)
+  }
+  // labels
+  let lab = chartTicks(pr, pl, 255)
+  for (const s of SEAL_LIST) {
+    const [x, y] = pr(s.c)
+    lab += pl.place(x, y, `${s.id} seal · L${levelOf(s.gate).lvl}`, { ar: 9, size: 9.5, weight: 700, color: levelOf(s.gate).color, pref: Math.atan2(y - pr.cy, x - pr.cx) / DEG - 50 })
+  }
+  for (const g of GATES) {
+    if (!g.trigger) continue
+    const [x, y] = pr([g.trigger.rho, g.trigger.theta])
+    const col = g.id === 'undercroft' ? C.magenta : levelOf(g.id).color
+    lab += pl.place(x, y, `G${GATE_NO[g.id]} trigger`, { ar: 8, size: 9.5, color: col, weight: 700, pref: Math.atan2(y - pr.cy, x - pr.cx) / DEG + 40 })
+  }
+  const zl = (c, t, col, pref) => {
+    const [x, y] = pr(c)
+    return pl.place(x, y, t, { ar: 2, size: 10, weight: 700, color: col, pref: pref ?? Math.atan2(y - pr.cy, x - pr.cx) / DEG })
+  }
+  const H = districtOf('H')
+  lab += zl([H.rho[1] - 18, sectorMid(H.theta)], 'L2 MILITARY DISTRICT', levelOf('military').color)
+  lab += zl([RINGS.tier3 + 22, 225], 'L3 THE DEEP (beyond the Rift)', levelOf('rift-bridges').color)
+  lab += zl([(RINGS.rift[0] + RINGS.rift[1]) / 2, 150], 'L3 GREAT RIFT · bridges closed', levelOf('rift-bridges').color)
+  lab += zl([RINGS.forbidden + 8, 60], 'FORBIDDEN DEPTHS', levelOf('last-descent').color)
+  lab += zl([RHO_MAX - 10, 315], `L4 HEART PIT · lid r${PIT_R + CODE.lid.over}`, levelOf('last-descent').color, 200)
+  lab += zl([(RINGS.rift[0] + RINGS.rift[1]) / 2, CODE.undercroft.theta], 'Undercroft crossing (G4)', C.magenta)
+  const svg = svgOpen(MAP, MAP) + base + zones + draw + top + lab + mapClose(pr, ['SHADED = BEHIND A GATE · BAR = SEAL OR CLOSED BRIDGE HEAD · DASHED DISC = TRIGGER'])
+  // side: clearance table, seals, dependency chain
+  const behind = (gid) => [
+    ...DISTRICTS.filter((d) => districtGate(d) === gid).map((d) => `${d.id} ${d.name}`),
+    ...CHAMBERS.filter((c) => c.gate === gid).map((c) => `${c.n} ${short(c.name)}`),
+    ...ROADS.filter((r) => r.gate === gid).map((r) => ROAD_NO[r.key]),
+  ]
+  const preTxt = (gid) => CODE.pre.filter((p) => p.gate === gid).map((p) => (p.kind === 'open' ? `G${GATE_NO[p.needs]} open first` : `${short(chamberBy(p.needs)?.name ?? p.needs)} seen first`))
+  const lvRows = CLEARANCE.map((c) => {
+    if (!c.gate) return [{ t: 'L0', color: c.color }, `<b>Open</b> — the plaza, the megacity, the near-side tiers except what is listed below.`]
+    const g = gateBy(c.gate)
+    const t = g.trigger
+    return [{ t: 'L' + c.lvl, color: c.color }, `<b>G${GATE_NO[g.id]} ${esc(g.name)}</b> — ${esc(g.requires)}${preTxt(g.id).length ? ` <span class="gate">(${preTxt(g.id).join('; ')})</span>` : ''}<br><span class="muted">trigger ρ${f0(t.rho)} θ${pad3(t.theta)} r${t.r}+${CODE.triggerPad} · behind it: ${esc(behind(g.id).join(', ') || '—')}</span>`]
+  })
+  const u = gateBy('undercroft')
+  lvRows.push([{ t: '—', color: C.magenta }, `<b>G${GATE_NO[u.id]} ${esc(u.name)}</b> (optional, no level) — ${esc(u.requires)} <span class="muted">Opens ${esc(u.opens)}: rock across the Rift at θ${pad3(CODE.undercroft.theta)}, ${CODE.undercroft.w} m wide — a way into L3 ground before G3.</span>`])
+  const sealRows = SEAL_LIST.map((s) => [{ t: s.id, color: levelOf(s.gate).color }, `${esc(s.where)} · G${GATE_NO[s.gate]}`, R_(`ρ${f0(s.c[0])} θ${pad3(s.c[1])}`), R_(`${s.w}×${s.h}`)])
+  sealRows.push([{ t: 'B', color: levelOf('rift-bridges').color }, `Bridge heads ×${BRIDGES.length * 2} (closed barriers; the decks retract into both rims) · G3`, R_(`θ ${BRIDGES.map((b) => pad3(b.theta)).join('/')}`), R_(`${BRIDGES[0].w + 2} w`)])
+  sealRows.push([{ t: 'LID', color: levelOf('last-descent').color }, `The Heart’s lid over the pit (a slab, r PIT_R + ${CODE.lid.over}) · G5`, R_(`ρ ${f1(RHO_MAX)}`), R_(`r ${PIT_R + CODE.lid.over}`)])
+  // dependency chain
+  const chain = (() => {
+    const W = 470,
+      H = 92
+    const ids = ['command-seal', 'military', 'rift-bridges', 'last-descent']
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${FONT}">`
+    ids.forEach((id, i) => {
+      const x = 8 + i * 116,
+        y = 14
+      const col = levelOf(id).color
+      s += `<rect x="${x}" y="${y}" width="96" height="30" fill="${C.bg}" stroke="${col}" stroke-width="1.3"/><text x="${x + 48}" y="${y + 13}" text-anchor="middle" font-size="10" font-weight="700" fill="${col}">G${GATE_NO[id]} · L${levelOf(id).lvl}</text><text x="${x + 48}" y="${y + 25}" text-anchor="middle" font-size="8.5" fill="${C.white}">${esc(short(gateBy(id).name).replace('The ', ''))}</text>`
+      if (i) s += `<path d="M${x - 19} ${y + 15}H${x - 3}" stroke="${C.amber}" stroke-width="1.2" marker-end="url(#arrow)"/>`
+    })
+    const sv = CODE.pre.find((p) => p.kind === 'seen')
+    if (sv) s += `<path d="M${8 + 3 * 116 + 48} ${H - 22}V${48}" stroke="${C.dim}" stroke-dasharray="3 2" marker-end="url(#arrowW)"/><text x="${8 + 3 * 116 + 44}" y="${H - 8}" text-anchor="end" font-size="9" fill="${C.dim}">+ seen: ${chamberBy(sv.needs).n} ${esc(short(chamberBy(sv.needs).name))}</text>`
+    s += `<text x="8" y="${H - 8}" font-size="9" fill="${C.magenta}">G${GATE_NO.undercroft} Undercroft: optional, independent</text>`
+    return s + '</svg>'
+  })()
+  const legend = legendList([
+    ...CLEARANCE.slice(1).map((c) => ({ label: `L${c.lvl} zone (G${GATE_NO[c.gate]} ${short(c.name).replace('The ', '')})`, draw: (x, y) => `<rect x="${x}" y="${y - 6}" width="44" height="12" fill="${c.color}" fill-opacity="0.18" stroke="${c.color}" stroke-dasharray="6 3"/>` })),
+    { label: 'Seal: a door across the way (lock)', draw: (x, y) => `<path d="M${x + 6} ${y}h20" stroke="${C.amber}" stroke-width="4.5"/>` + lockIcon(x + 36, y, C.amber, 0.9) },
+    { label: 'Closed bridge head (barrier)', draw: (x, y) => `<path d="M${x + 10} ${y}h24" stroke="${levelOf('rift-bridges').color}" stroke-width="2.4"/>` },
+    { label: 'Gate trigger (r + margin)', draw: (x, y) => `<circle cx="${x + 22}" cy="${y}" r="8" fill="${C.amber}" fill-opacity="0.12" stroke="${C.amber}" stroke-dasharray="2 2"/><circle cx="${x + 22}" cy="${y}" r="2.4" fill="${C.amber}"/>` },
+    { label: 'Hidden passage / Undercroft (G4)', draw: (x, y) => `<path d="M${x} ${y}h44" stroke="${C.magenta}" stroke-width="5" stroke-opacity="0.5"/>` },
+    { label: 'Forbidden Depths / Heart pit', draw: (x, y) => `<rect x="${x}" y="${y - 6}" width="44" height="12" fill="url(#hatchRedLt)" stroke="#ff2a3c"/>` },
+  ])
+  const side = sheetSide(`<h3>CLEARANCE LEVELS</h3>${kv(lvRows)}<h3>ORDER</h3>${chain}<h3>SEALS & BARRIERS (Gates.tsx)</h3>${kv(sealRows, ['id', 'where · gate', 'chart', 'w×h m'])}<p class="muted small">A gate opens when the player comes within its trigger’s r + ${CODE.triggerPad} m; seals then slide down into the ground, the bridges run out over ${CODE.bridgeExtendS} s. Open gates and seen chambers are saved (progress.ts).</p><h3>LEGEND</h3>${legend}`)
+  return sheet('i', `<div class="sheet-body two">${svg}${side}</div>` + titleBlock('I-01', 'RESTRICTED ACCESS & SECURITY', `1 : ${scaleRatio(pr.S).toLocaleString('en')} along ρ`, 'clearance L0–L4; seals and triggers as Gates.tsx builds them', true, 'plan.ts · Gates.tsx · ground.ts'))
+}
+
+// ───────────────────────────── sheet J: exploration routes ─────────────────────────────────────────────
+/** Optional routes, as ROUTE: plan keys resolved to chart points (legs straight in ρ, θ). */
+const OPTIONAL = [
+  { id: 'O1', name: 'The Undercroft (into the Deep before the bridges)', path: ['ring:outer@fallen', 'lm:fallen', 'gate:undercroft', 'road:hidden:0', 'road:hidden:-1', 'ring:deep@hidden'] },
+  { id: 'O2', name: 'The Crystal Forest', path: ['ring:outer@forest', 'lm:forest'] },
+  { id: 'O3', name: 'The Black Lake', path: ['ring:deep@lake', 'lm:lake'] },
+  { id: 'O4', name: 'The Ancient Observatory', path: ['ring:outer@observatory', 'lm:observatory'] },
+  { id: 'O5', name: 'The Fallen Civilisation', path: ['ring:outer@fallen', 'lm:fallen'] },
+  { id: 'O6', name: 'Suspended City viewpoints (under it; skyhook lifts)', path: ['ring:inner@suspended', 'lm:suspended', 'ring:transit@suspended'] },
+]
+const routeSamples = (tokens) => {
+  const pts = tokens.map(resolve)
+  const out = []
+  for (let i = 0; i < pts.length - 1; i++) out.push(...polySamples([pts[i], pts[i + 1]], 2))
+  return { pts, smp: out }
+}
+function sheetJ() {
+  const { pr, L, pl, base } = mapBase({ show: { skyhooks: true }, mute: 0.45, tint: 0.04 })
+  let draw = ''
+  const D = CODE.director
+  // ambient horror: anywhere open (a faint wash over the whole inner world)
+  draw += `<circle cx="${f1(pr.cx)}" cy="${f1(pr.cy)}" r="${f1(RHO_MAX * pr.S)}" fill="#ff2a3c" fill-opacity="0.035" stroke="#ff2a3c" stroke-opacity="0.5" stroke-dasharray="2 5"/>`
+  // gravity anomaly
+  draw += `<path d="${annulusD(pr, RINGS.forbidden - D.deepFrom, RHO_MAX)}" fill-rule="evenodd" fill="url(#hatchRedLt)" stroke="#ff2a3c" stroke-width="1.4"/>`
+  // discoveries: every chamber's "Discovered" radius
+  for (const c of CHAMBERS) {
+    const { d, ring } = footprintD(pr, [c.rho, c.theta], c.r + CODE.discover)
+    if (!ring) draw += `<path d="${d}" fill="none" stroke="${C.white}" stroke-width="0.9" stroke-dasharray="1 2.5"/>`
+  }
+  // optional routes (under the main one)
+  const opt = OPTIONAL.map((o) => ({ ...o, ...routeSamples(o.path) }))
+  for (const o of opt) {
+    draw += `<path d="${chartD(pr, o.smp)}" fill="none" stroke="${C.green}" stroke-width="2.2" stroke-dasharray="6 3" stroke-linejoin="round" marker-end="url(#arrowG)"/>`
+    const [x, y] = pr(o.pts[0])
+    draw += `<circle cx="${f1(x)}" cy="${f1(y)}" r="3.2" fill="${C.green}"/>`
+  }
+  // viewpoints under the Suspended City: the route's points and the skyhooks within reach of it
+  const susp = landmarkBy('suspended')
+  const vps = [...opt.find((o) => o.id === 'O6').pts.map((c) => ({ c, lbl: '' })), ...SKYHOOK_LIST.filter((s) => geo(s.c, [susp.rho, susp.theta]) < susp.r + 25).map((s) => ({ c: s.c, lbl: s.id }))]
+  for (const v of vps) {
+    const [x, y] = pr(v.c)
+    draw += `<path d="M${f1(x - 6)} ${f1(y)}Q${f1(x)} ${f1(y - 5)} ${f1(x + 6)} ${f1(y)}Q${f1(x)} ${f1(y + 5)} ${f1(x - 6)} ${f1(y)}Z" fill="${C.bg}" stroke="${C.violet}" stroke-width="1.2"/><circle cx="${f1(x)}" cy="${f1(y)}" r="1.6" fill="${C.violet}"/>`
+    pl.disc(x, y, 8)
+  }
+  // main route
+  const pts = ROUTE.map((r) => ({ ...r, c: resolve(r.at || r.via) }))
+  for (let i = 0; i < pts.length - 1; i++) draw += `<path d="${chartD(pr, polySamples([pts[i].c, pts[i + 1].c], 2))}" fill="none" stroke="${C.amber}" stroke-width="2.4" stroke-linejoin="round"${pts[i + 1].step ? ' marker-end="url(#arrow)"' : ''}/>`
+  const stepPts = pts.filter((p) => p.step)
+  for (const sp of stepPts.filter((s) => s.step > 2)) {
+    const [x, y] = pr(sp.c)
+    draw += `<circle cx="${f1(x)}" cy="${f1(y)}" r="10" fill="${C.amber}" stroke="${C.bg}" stroke-width="2"/><text x="${f1(x)}" y="${f1(y + 4)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${C.bg}">${sp.step}</text>`
+    pl.disc(x, y, 12)
+  }
+  // the cave encounter (the surface, above: projected)
+  const cave = P.dirToChart(dirOfLocal(CREATURE_AT[0], CREATURE_AT[1]))
+  const hz = (c, color = '#ff2a3c') => {
+    const [x, y] = pr(c)
+    pl.disc(x, y, 9)
+    return `<path d="M${f1(x)} ${f1(y - 8)}L${f1(x + 7)} ${f1(y + 5)}H${f1(x - 7)}Z" fill="${C.bg}" stroke="${color}" stroke-width="1.5"/><path d="M${f1(x)} ${f1(y - 3)}V${f1(y + 1)}" stroke="${color}" stroke-width="1.5"/><circle cx="${f1(x)}" cy="${f1(y + 3)}" r="0.9" fill="${color}"/>`
+  }
+  draw += hz(cave)
+  const gravAt = [RINGS.forbidden - D.deepFrom, ROADS.find((r) => r.key === 'deep-in').path[0][1]]
+  draw += hz(gravAt)
+  // discovery stars at chamber centres are the number badges (L.top); route crossings computed below
+  let lab = chartTicks(pr, pl, 255)
+  for (const o of opt) {
+    const end = o.pts[o.pts.length - 1]
+    const [x, y] = pr(end)
+    lab += pl.place(x, y, o.id, { ar: 8, size: 10, weight: 700, color: C.green, pref: Math.atan2(y - pr.cy, x - pr.cx) / DEG + (o.id === 'O5' ? -60 : 30) })
+  }
+  {
+    const [x, y] = pr(cave)
+    lab += pl.place(x, y, 'cave encounter (surface)', { ar: 9, size: 9.5, color: '#ff6b78', weight: 700, pref: 200 })
+    const [gx, gy] = pr(gravAt)
+    lab += pl.place(gx, gy, 'gravity lets go', { ar: 9, size: 9.5, color: '#ff6b78', weight: 700, pref: -30 })
+    const [ax, ay] = pr([RHO_MAX - 4, 250])
+    lab += pl.place(ax, ay, `AMBIENT EVENTS ANYWHERE OPEN · every ${D.every[0]}–${D.every[1]} s`, { ar: 4, size: 9.5, color: '#ff6b78', pref: 200 })
+    const [fx, fy] = pr([RINGS.forbidden - D.deepFrom / 2, 60])
+    lab += pl.place(fx, fy, `GRAVITY ANOMALY ZONE ρ>${RINGS.forbidden - D.deepFrom}`, { ar: 2, size: 9.5, color: '#ff6b78', weight: 700, pref: -30 })
+  }
+  const svg = svgOpen(MAP, MAP) + base + draw + lab + mapClose(pr, ['AMBER = MAIN ROUTE (F-01) · GREEN = OPTIONAL · RED = HORROR · DOTTED RING = “DISCOVERED” RADIUS'])
+  // discoveries: where each chamber is first reached
+  const reachMain = (c) => {
+    const rr = c.r + CODE.discover
+    for (let i = 0; i < pts.length - 1; i++) {
+      const smp = polySamples([pts[i].c, pts[i + 1].c], 1)
+      if (smp.some((p) => geo(p, [c.rho, c.theta]) <= rr || (c.key === 'heart' && p[0] >= RHO_MAX - c.r))) return pts.slice(i + 1).find((p) => p.step)?.step
+    }
+    return null
+  }
+  const reachOpt = (c) => opt.filter((o) => o.smp.some((p) => geo(p, [c.rho, c.theta]) <= c.r + CODE.discover)).map((o) => o.id)
+  const discRows = CHAMBERS.map((c) => {
+    const m = reachMain(c)
+    const o = reachOpt(c)
+    const where = m ? `<span class="gate">step ${m}</span>` : o.length ? `<span class="ok">${o.join(', ')}</span>` : '<span class="muted">free roam</span>'
+    return [{ t: c.n, color: districtOf(c.district).light }, `${esc(short(c.name))}${c.gate ? ` <span class="gate">G${GATE_NO[c.gate]}</span>` : ''}`, where]
+  })
+  const optRows = opt.map((o) => [{ t: o.id, color: C.green }, `${esc(o.name)}${o.path.some((t) => t.startsWith('gate:')) ? ` <span class="gate">(G${GATE_NO[o.path.find((t) => t.startsWith('gate:')).slice(5)]})</span>` : ''}`, R_(f0(pathLen(o.smp)))])
+  const horror = [
+    ['H', `<b>Ambient</b> (Director.tsx): first after ${D.first} s, then every ${D.every[0]}–${D.every[1]} s while under the ceiling (open ≥ ${D.openMin}). One of: a sound with no source (${D.oneShots.join(', ')}); a figure ${D.figureD[0]}–${D.figureD[1]} m to one side for ${D.figureS} s or until looked at (${f0((D.figureP - (D.floatP)) * 100)}–${f0(D.figureP * 100)}% of rolls); the lights failing for ${D.flicker} s.`],
+    ['H1', `<b>The cave encounter</b> (world/Cave.tsx): the figure at the end of the passage — the surface story, before the Throat.`],
+    ['H2', `<b>Gravity lets go</b>: beyond ρ ${RINGS.forbidden - D.deepFrom} (the Forbidden Depths less ${D.deepFrom} m), ${f0(D.floatP * 100)}% of events lift the rover for ${D.floatS} s.`],
+  ].map(([a, b]) => [{ t: a, color: '#ff6b78' }, b])
+  const legend = legendList([
+    { label: 'Main route (the 10 steps, F-01)', draw: (x, y) => `<path d="M${x} ${y}h40" stroke="${C.amber}" stroke-width="2.4" marker-end="url(#arrow)"/>` },
+    { label: 'Optional route (start dot, arrow = goal)', draw: (x, y) => `<circle cx="${x + 2}" cy="${y}" r="3" fill="${C.green}"/><path d="M${x + 2} ${y}h38" stroke="${C.green}" stroke-width="2.2" stroke-dasharray="6 3" marker-end="url(#arrowG)"/>` },
+    { label: 'Viewpoint (Suspended City overhead)', draw: (x, y) => `<path d="M${x + 16} ${y}Q${x + 22} ${y - 5} ${x + 28} ${y}Q${x + 22} ${y + 5} ${x + 16} ${y}Z" fill="${C.bg}" stroke="${C.violet}" stroke-width="1.2"/>` },
+    { label: '“Discovered” radius (r + ' + CODE.discover + ' m)', draw: (x, y) => `<circle cx="${x + 22}" cy="${y}" r="8" fill="none" stroke="${C.white}" stroke-dasharray="1 2.5"/>` },
+    { label: 'Horror encounter point', draw: (x, y) => `<path d="M${x + 22} ${y - 7}L${x + 29} ${y + 5}H${x + 15}Z" fill="${C.bg}" stroke="#ff2a3c" stroke-width="1.4"/>` },
+    { label: 'Gravity anomaly zone', draw: (x, y) => `<rect x="${x}" y="${y - 6}" width="44" height="12" fill="url(#hatchRedLt)" stroke="#ff2a3c"/>` },
+  ])
+  const side = sheetSide(`<h3>OPTIONAL ROUTES</h3>${kv(optRows, ['id', 'route', 'len m'])}<p class="muted small">Steps 1–3 (the hall, the Throat, the plaza) as on F-01. O6’s viewpoints: the Inner and Middle Rings under the Suspended City, and the skyhook${vps.filter((v) => v.lbl).length > 1 ? 's' : ''} ${vps.filter((v) => v.lbl).map((v) => v.lbl).join(', ')} within ${susp.r + 25} m of it (the lifts go up to it).</p><h3>HORROR ENCOUNTERS</h3>${kv(horror)}<h3>DISCOVERIES (first reached)</h3>${kv(discRows, ['#', 'chamber', 'reached'])}<h3>LEGEND</h3>${legend}`)
+  return sheet('j', `<div class="sheet-body two">${svg}${side}</div>` + titleBlock('J-01', 'PLAYER EXPLORATION ROUTES', `1 : ${scaleRatio(pr.S).toLocaleString('en')} along ρ`, 'main route + optional routes, horror zones, discoveries', true, 'plan.ts · Director.tsx · Gates.tsx'))
+}
+
 // ───────────────────────────── sheet 0 (cover) and Z (checks) ──────────────────────────────────────────
 function cover(checks) {
   const radii = [
@@ -1739,6 +2552,12 @@ function cover(checks) {
     ['D-01', 'Chamber blueprints (20)', 'sheet-d'],
     ['E-01', 'Transportation map', 'sheet-e'],
     ['F-01', 'Gameplay / progression', 'sheet-f'],
+    ['G-01', 'Energy & engineering infrastructure', 'sheet-g'],
+    ['H-01', 'Water & artificial ecosystem', 'sheet-h'],
+    ['I-01', 'Restricted access & security', 'sheet-i'],
+    ['J-01', 'Player exploration routes', 'sheet-j'],
+    ['K-01', 'Architectural elevations', 'sheet-k'],
+    ['L-01', 'Lighting & camera plans', 'sheet-l'],
     ['Z-01', `Plan checks (${nC} conflicts, ${nW} warnings)`, 'sheet-z'],
   ]
   return sheet(
@@ -1865,6 +2684,12 @@ ${sheetC()}
 ${sheetD()}
 ${sheetE()}
 ${sheetF()}
+${sheetG()}
+${sheetH()}
+${sheetI()}
+${sheetJ()}
+${sheetK()}
+${sheetL()}
 ${sheetZ(checks)}
 ${ONLY}
 </body></html>`
