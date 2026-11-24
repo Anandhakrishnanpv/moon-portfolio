@@ -1855,7 +1855,7 @@ const CODE = (() => {
   return {
     doorSeals,
     roadSeals,
-    undercroft: { theta: +under[2], w: n(F_GATES, /new THREE\.BoxGeometry\((\d+), 2\.2, span/, 'Undercroft width') },
+    undercroft: { theta: +under[2], w: n(F_GATES, /new THREE\.BoxGeometry\(([\d.]+), 2\.2, span/, 'Undercroft width') },
     pre,
     discover: n(F_GATES, /distanceTo\(at\) < c\.r \+ ([\d.]+)/, 'discovery radius'),
     triggerPad: n(F_GATES, /r: g\.trigger!\.r \+ ([\d.]+) \}/, 'trigger margin'),

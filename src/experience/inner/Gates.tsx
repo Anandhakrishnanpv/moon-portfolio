@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { CENTRE } from '../world/planet'
 import type { RoverPose } from '../rover/RoverVehicle'
 import { createKitMats, chamberFrame } from './kit'
-import { BRIDGES, PIT_R } from './ground'
+import { BRIDGES, PIT_R, UNDERCROFT } from './ground'
 import { CHAMBERS, chartToDir, GATES, R_IN, RHO_MAX, RINGS, type GateId } from './plan'
 import { gateOpen, useHollow } from './progress'
 import { hollowHooks } from './hooks'
@@ -103,7 +103,7 @@ export function Gates({ pose }: { pose: React.RefObject<RoverPose> }) {
     const up = new THREE.Vector3().crossVectors(dir, x).normalize()
     const span = a.o.distanceTo(far)
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, dir))
-    const g = new THREE.BoxGeometry(7, 2.2, span, 6, 2, 16)
+    const g = new THREE.BoxGeometry(10.5, 2.2, span, 6, 2, 16)
     const p = g.getAttribute('position') as THREE.BufferAttribute
     for (let i = 0; i < p.count; i++) {
       const yy = p.getY(i)
@@ -268,6 +268,20 @@ export function Gates({ pose }: { pose: React.RefObject<RoverPose> }) {
             })}
         </group>
       ))}
+      {!open.includes('undercroft') &&
+        [RINGS.rift[0] - 1.2, RINGS.rift[1] + 1.2].map((rho) => {
+          const g = frameOn(rho, UNDERCROFT)
+          return (
+            <group key={rho} position={g.o.toArray()} quaternion={g.q.toArray() as [number, number, number, number]}>
+              <mesh position={[0, 0.9, 0]} rotation={[0.1, 0.06, 0.04]} material={mats.stone} castShadow receiveShadow>
+                <boxGeometry args={[14, 3, 2]} />
+              </mesh>
+              <RigidBody type="fixed" colliders={false}>
+                <CuboidCollider args={[7, 1.5, 1]} position={[0, 0.9, 0]} />
+              </RigidBody>
+            </group>
+          )
+        })}
       {open.includes('undercroft') && (
         <group>
           <mesh geometry={undercroft.geo} position={undercroft.o.toArray()} quaternion={undercroft.q.toArray() as [number, number, number, number]} material={mats.stone} castShadow receiveShadow />

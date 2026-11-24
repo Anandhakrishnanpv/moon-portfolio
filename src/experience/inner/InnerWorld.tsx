@@ -213,6 +213,7 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
       const rg = new THREE.BufferGeometry()
       rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
       rg.setIndex(id)
+      rg.computeVertexNormals() // (lit metal now: without normals it came out as a blazing ring)
       rings.push(rg)
     }
     return { disc: g, rings }

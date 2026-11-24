@@ -122,6 +122,29 @@ if (only.includes('heart')) {
   out.heart = { depth: +pos().sub(f.origin).dot(f.up).toFixed(1), secs: Math.round((performance.now() - t0) / 1000), up: +upDot().toFixed(2) }
   await sleep(1500); await shot('heart-floor')
 }
+if (only.includes('undercroft')) {
+  const cross = async () => {
+    await hold(at(204, 215, 1.4), at(212, 215, 1.4).sub(at(204, 215, 1.4)), 1200); await sleep(800)
+    key('keydown', 'KeyW')
+    out.trace = []
+    for (let k = 0; k < 28; k++) {
+      await sleep(500)
+      const q = pos().sub(CEN), r = q.length(); q.normalize()
+      const c = plan.dirToChart([q.x, q.y, q.z])
+      out.trace.push([c[0], c[1], r - plan.R_IN].map((v) => +v.toFixed(1)).join('/'))
+    }
+    key('keyup', 'KeyW')
+    const d = pos().sub(CEN).normalize()
+    return +plan.dirToChart([d.x, d.y, d.z])[0].toFixed(1)
+  }
+  hollow.setState({ open: [] }); await sleep(600)
+  out.undercroft = { shut: null, open: null }
+  await hold(at(204, 215, 1.4), at(212, 215, 1.4).sub(at(204, 215, 1.4)), 900)
+  hollow.setState({ open: [] })
+  out.undercroft.note = 'the trigger is beside it: open as you arrive'
+  hollow.setState({ open: ['undercroft'] }); await sleep(600)
+  out.undercroft.open = await cross()
+}
 if (only.includes('drive')) {
   hollow.setState({ open: plan.GATES.map((g) => g.id) })
   await sleep(6500)

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { CENTRE } from '../../world/planet'
-import { R_CEIL, R_IN, ROADS, SKYHOOKS } from '../plan'
+import { R_CEIL, R_IN, ROADS, SKYHOOKS, LANDMARKS } from '../plan'
 import {
   arc,
   beam,
@@ -455,6 +455,9 @@ export function buildCity(mats: CityMats) {
       const R = rMin + rnd() * (rMax - rMin)
       const rad = R * 1.3 + 0.8
       if (!clear(rho, th, rad)) continue
+      // (not among the landmarks, nor in the biological district: that is the ecosystem's, inner/eco/)
+      if (rho > 100 && th > 148 && th < 200) continue
+      if (LANDMARKS.some((l) => l.r > 0 && l.rho > 100 && arc(rho, th, l.rho, l.theta) < l.r + rad + 4)) continue
       if (towerSpots.some((s) => arc(rho, th, s.rho, s.th) < rad + s.R * 1.35 + 1.4)) continue
       let H = Math.min(hMax, 11 + rnd() * rnd() * (hMax - 8) + R)
       if (arc(rho, th, SUSP.rho, SUSP.th) < 40) H = Math.min(H, 20)
@@ -833,7 +836,7 @@ export function buildCity(mats: CityMats) {
       [-26, 7, 4.6, 8],
       [-24, 18, 3.6, 11],
       [17, 14, 3.4, 9],
-      [-4, -21, 3.2, 7],
+      [-13, -23, 3.2, 7],
       [21, -2, 3.0, 12],
     ]) {
       const m = at(x, z, rnd() * 3)

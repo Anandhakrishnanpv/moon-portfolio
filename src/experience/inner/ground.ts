@@ -10,6 +10,7 @@ import { chartToDir, R_IN, RHO_MAX, RINGS, ROADS } from './plan'
  * rubble, a low rock lip on each rim (you can't drive in by accident) broken only at the bridges' heads.
  */
 export const RIFT_FLOOR = R_IN - 14
+export const UNDERCROFT = 215 // ° (the hidden crossing's bearing)
 export const PIT_R = 20 // m round the far pole: the Heart's pit (chamber 20 builds in it)
 export const BRIDGES = ROADS.filter((r) => r.kind === 'bridge').map((r) => ({ key: r.key, theta: r.path![0][1], w: r.w }))
 
@@ -121,7 +122,8 @@ export function buildGround() {
   // ── The rims' lips: a low wall of rock on each edge, broken at the bridges' heads ──
   const lips: THREE.BufferGeometry[] = []
   const gapAt = (t: number, rho: number) =>
-    BRIDGES.some((b) => {
+    // (at the bridges' heads, and the Undercroft's: a rock bars that one until it's found — inner/Gates.tsx)
+    [...BRIDGES, { theta: UNDERCROFT, w: 9 }].some((b) => {
       const d = Math.abs(((t - b.theta + 540) % 360) - 180)
       const half = ((b.w / 2 + 1.5) / (2 * Math.PI * R_IN * Math.sin(rho / R_IN))) * 360
       return d < half

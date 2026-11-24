@@ -968,6 +968,13 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
 - **Fixed on the way:** two real lights that froze the game for 15 s; the passage floor's shards along the hall and in the new door; terrain workers that never answered, leaving the loader at 0% (now watched and replaced).
 - **Blueprints:** sheets G to L added (energy, water and ecosystem, security, routes, elevations, lighting and cameras).
 
+## 2026-11-24: the Hollow Moon, fixed after a picture-by-picture review
+
+- The plaza rings were a blazing white band (no normals): lit as metal now.
+- Towers no longer stand in the Crystal Forest or the biological district, nor on other landmarks.
+- The Undercroft can be crossed: the Rift rims open for it, a rock bars it until found, the rock bridge is 10.5 m wide, and a broken tower was moved off its approach (driven: rho 204 to 272, straight).
+- QA: `hollowgallery.js` (one picture of every place), `&clean=1` on `chambers.js` and `city.js`, and an `undercroft` test.
+
 ## Open
 
 

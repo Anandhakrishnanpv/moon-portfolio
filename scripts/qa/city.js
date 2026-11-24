@@ -10,6 +10,7 @@ const key = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c }))
 key('keydown', 'Space'); await sleep(60); key('keyup', 'Space')
 await sleep(2500)
 const P0 = window.__rover.pose.current
+if (new URLSearchParams(location.search).has('clean')) { const st = document.createElement('style'); st.textContent = 'body *{visibility:hidden!important} canvas[data-engine]{visibility:visible!important}'; document.head.appendChild(st) }
 const V3 = P0.position.constructor
 const pv = window.__rover.rig?.wheels?.[0]?.pivot
 const Q = pv.quaternion.constructor, M4 = pv.matrix.constructor
