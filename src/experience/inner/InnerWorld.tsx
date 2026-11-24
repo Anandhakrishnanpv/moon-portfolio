@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { ConvexHullCollider, RigidBody, TrimeshCollider } from '@react-three/rapier'
 import * as THREE from 'three'
@@ -17,6 +17,8 @@ import { BUILDERS } from './chambers/index'
 import { buildGround } from './ground'
 import { precompile } from './precompile'
 import { createKitMats } from './kit'
+import { bakeSurfaces, dressGroup, surfaced, surfaceUniforms } from './surface'
+import { Inscriptions } from './Inscriptions'
 import { Chambers } from './ChamberSet'
 import { City } from './city/City'
 import { Eco } from './eco/Eco'
@@ -64,7 +66,7 @@ function ceilingMaterial() {
         '#include <clipping_planes_fragment>',
         '#include <clipping_planes_fragment>\nif (dot(normalize(vW - uCentre), uPole) > uHole) discard;',
       )
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.55 + 0.7 * (vnoise3(vW * 0.07) * 0.6 + vnoise3(vW * 0.35) * 0.4);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat cr = abs(vnoise3(vW * 0.11) - 0.5); float cr2 = abs(vnoise3(vW * 0.34 + 7.0) - 0.5);\ndiffuseColor.rgb *= 0.5 + 0.75 * (vnoise3(vW * 0.07) * 0.5 + vnoise3(vW * 0.35) * 0.3 + vnoise3(vW * 1.3) * 0.2);\ndiffuseColor.rgb *= 0.86 + 0.5 * cr + 0.3 * cr2 * vnoise3(vW * 2.6);')
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
@@ -75,7 +77,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vec3(0.95, 0.98, 1.05) * uLit * (0.1
 totalEmissiveRadiance += vec3(1.4, 1.35, 1.2) * pt;`,
       )
   }
-  m.customProgramCacheKey = () => 'inner-ceiling-3'
+  m.customProgramCacheKey = () => 'inner-ceiling-6'
   return m
 }
 
@@ -139,11 +141,12 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
   const throat = useMemo(buildThroat, [])
   const mats = useMemo(() => {
     // (the surface's own look, inside: lunar rock, white hull plating, dark machinery, small lamps)
-    const rock = new THREE.MeshStandardMaterial({ color: 0x77746f, roughness: 0.95, metalness: 0.02, side: THREE.DoubleSide })
+    const rock = surfaced(new THREE.MeshStandardMaterial({ color: 0x7c7873, roughness: 0.98, metalness: 0.02, side: THREE.DoubleSide }), 'rock')
     const deck = createKitMats().hull // (hull plating with panel seams, as the surface's hardware; scuffed grey)
-    deck.color.set(0x84878a)
-    const stone = new THREE.MeshStandardMaterial({ color: 0x8a8884, roughness: 0.92, metalness: 0.03 })
-    const metal = new THREE.MeshStandardMaterial({ color: 0x9a9c9f, roughness: 0.45, metalness: 0.55 })
+    deck.color.set(0x7e858c)
+    const stone = surfaced(new THREE.MeshStandardMaterial({ color: 0x8f8b86, roughness: 0.95, metalness: 0.03 }), 'rock')
+    const metal = surfaced(new THREE.MeshStandardMaterial({ color: 0x8d959e, roughness: 0.65, metalness: 0.55 }), 'mach')
+    const pave = surfaced(new THREE.MeshStandardMaterial({ color: 0x747a82, roughness: 0.95, metalness: 0.12 }), 'worn', { grime: [0.13, 0.125, 0.12] })
     const cyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.35, 1.4), toneMapped: false, side: THREE.DoubleSide })
     const amber = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.1, 0.45), toneMapped: false })
     // The inner world's ground: the surface's own regolith (terrain/terrainMaterial.ts) — craters, dust,
@@ -151,17 +154,20 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
     const ground = createTerrainMaterial()
     const ceiling = ceilingMaterial()
     const road = new THREE.MeshStandardMaterial({ color: 0x67655f, roughness: 0.88, metalness: 0.05, vertexColors: false })
-    road.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aEdge; attribute vec3 aLight; varying float vEdge; varying vec3 vLight;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = aEdge; vLight = aLight;')
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vEdge; varying vec3 vLight;')
-        // (compacted, paved regolith; a painted edge line — paint, not light)
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.76, 0.7), smoothstep(0.3, 1.0, vEdge) * 0.85);')
+    surfaced(road, 'worn', { grime: [0.14, 0.135, 0.13], accent: 0 })
+    {
+      const base = road.onBeforeCompile
+      road.onBeforeCompile = (sh, r) => {
+        base(sh, r)
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aEdge; varying float vEdge;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = aEdge;')
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying float vEdge;')
+          // (a painted edge in the district's colour, chipped — paint, not light)
+          .replace('diffuseColor.rgb *= mix(0.45', 'diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.7, 0.68, 0.62), vAccent, 0.75), smoothstep(0.3, 0.9, vEdge) * (0.9 - 0.7 * sB.g));\ndiffuseColor.rgb *= mix(0.45')
+      }
     }
-    road.customProgramCacheKey = () => 'inner-road-2'
-    return { rock, deck, stone, metal, cyan, amber, ground, ceiling, road }
+    road.customProgramCacheKey = () => 'inner-road-3'
+    return { rock, deck, pave, stone, metal, cyan, amber, ground, ceiling, road }
   }, [])
   const roads = useMemo(() => {
     const list: THREE.BufferGeometry[] = []
@@ -236,6 +242,10 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
     [throat, mats, ceilingGeo, groundGeo, land, plaza, roads],
   )
   const root = useRef<THREE.Group>(null)
+  const open = useHollow((s) => s.open)
+  useLayoutEffect(() => {
+    if (root.current) dressGroup(root.current, 0) // (again when a gate opens: what it brings in)
+  }, [open])
   // A piece at a time (the chambers last, one by one), each one's shaders handed to the driver as it comes.
   const [stage, setStage] = useState(0)
   const { gl, camera, scene } = useThree()
@@ -253,7 +263,11 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
     ;(window as unknown as { __inner?: unknown }).__inner = { throat, zone: hollowZone, axial, plan, kit, hollow: useHollow, cinema, builders: BUILDERS, gl, ready: () => stageRef.current >= LAST }
   }, [throat, LAST, gl])
 
-  useFrame((_, dt) => {
+  const bakedAll = useRef(false)
+  useFrame(({ clock }, dt) => {
+    if (!bakedAll.current) bakedAll.current = bakeSurfaces(gl) // (a texture set a frame)
+    surfaceUniforms.uTime.value = clock.elapsedTime
+    surfaceUniforms.uLit.value = cinema.innerLight
     const P = pose.current
     const z = P.ready ? hollowZone(P.position) : { inside: 0, open: 0 }
     cinema.inner = z.inside
@@ -272,7 +286,7 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
       <mesh geometry={throat.amber} material={mats.amber} />
       <mesh geometry={ceilingGeo} material={mats.ceiling} />
       <mesh geometry={groundGeo} material={mats.ground} receiveShadow />
-      <mesh geometry={plaza.disc} material={mats.stone} receiveShadow />
+      <mesh geometry={plaza.disc} material={mats.pave} receiveShadow />
       {plaza.rings.map((g, i) => (
         <mesh key={i} geometry={g} material={mats.metal} />
       ))}
@@ -288,6 +302,8 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
       {stage >= 1 && <City />}
       {/* Vegetation, water, rock formations, hanging roots, atmosphere (inner/eco/). */}
       {stage >= 2 && <Eco />}
+      {/* The builders' writing: the plaza, the pillar, the ceiling, the standing stones (inner/Inscriptions.tsx). */}
+      {stage >= 2 && <Inscriptions pose={pose} />}
       {/* The gates, the Rift bridges, the seals and what opens them (inner/Gates.tsx). */}
       <Gates pose={pose} />
       {/* The horror director, the hollow's sound and its lighting states (inner/Director.tsx, inner/sound.ts). */}

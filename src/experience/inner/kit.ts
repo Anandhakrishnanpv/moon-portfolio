@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { NOISE_GLSL } from '../../shaders/common'
 import { CENTRE } from '../world/planet'
 import { chartToDir, R_IN, type Chamber } from './plan'
+import { dressGroup, markChamber, metreUV, surfaced } from './surface'
+import { dressChamber } from './detail'
 
 /**
  * The Hollow Moon's building kit (docs/HOLLOW-MOON.md, .claude/agents/hollow-moon-chamber-builder.md).
@@ -33,7 +35,7 @@ export type Kit = {
   add: (g: THREE.BufferGeometry, m: THREE.Material, o?: { solid?: boolean; floor?: boolean; shadow?: boolean }) => void
   moving: <T extends THREE.Object3D>(o: T) => T
   solidGroup: (o: THREE.Object3D) => void
-  onUpdate: (fn: (t: number, dt: number, near: boolean) => void) => void
+  onUpdate: (fn: (t: number, dt: number, near: boolean, d: number) => void) => void
   own: <T extends THREE.Material>(m: T) => T
   /** a seeded random 0…1 (stable per chamber) */
   rnd: () => number
@@ -61,28 +63,11 @@ function withWorldNoise(m: THREE.MeshStandardMaterial, key: string, colorGLSL: s
 
 export function createKitMats() {
   // Black stone, grown not cut: fluted grain, dust in the low places.
-  const stone = withWorldNoise(
-    new THREE.MeshStandardMaterial({ color: 0x8b8986, roughness: 0.9, metalness: 0.03 }),
-    'hm-stone-3',
-    `float sn = vnoise3(vKW * 0.45) * 0.6 + vnoise3(vKW * 2.3) * 0.4;
-float flute = 0.5 + 0.5 * sin((vKW.x + vKW.z) * 3.1 + vnoise3(vKW * 0.3) * 4.0);
-diffuseColor.rgb *= (0.72 + 0.4 * sn) * (0.9 + 0.12 * flute);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.2, 0.2), smoothstep(0.7, 0.95, vnoise3(vKW * 0.35 + 4.0)) * 0.12);`,
-  )
+  const stone = surfaced(new THREE.MeshStandardMaterial({ color: 0x918d87, roughness: 0.95, metalness: 0.02 }), 'rock')
   // Precise dark metal, plates.
-  const metal = withWorldNoise(
-    new THREE.MeshStandardMaterial({ color: 0xc4c6c8, roughness: 0.48, metalness: 0.35 }),
-    'hm-metal-2',
-    `diffuseColor.rgb *= 0.85 + 0.25 * vnoise3(vKW * 1.7);`,
-  )
+  const metal = surfaced(new THREE.MeshStandardMaterial({ color: 0x80858a, roughness: 0.75, metalness: 0.45 }), 'mach')
   // Worn metal: older, streaked, pitted.
-  const worn = withWorldNoise(
-    new THREE.MeshStandardMaterial({ color: 0x77736c, roughness: 0.75, metalness: 0.4 }),
-    'hm-worn-2',
-    `float w = vnoise3(vKW * vec3(0.6, 3.5, 0.6));
-diffuseColor.rgb *= 0.6 + 0.6 * w;
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.25, 0.17, 0.11), smoothstep(0.7, 0.95, vnoise3(vKW * 1.3)) * 0.5);`,
-  )
+  const worn = surfaced(new THREE.MeshStandardMaterial({ color: 0x5c5a58, roughness: 0.85, metalness: 0.45 }), 'worn')
   // Pale organic growth, wet, veins faintly lit.
   const organic = withWorldNoise(
     new THREE.MeshStandardMaterial({ color: 0x7f8676, roughness: 0.32, metalness: 0.02 }),
@@ -101,24 +86,9 @@ totalEmissiveRadiance += vec3(0.25, 0.9, 0.35) * smoothstep(0.48, 0.5, vv) * smo
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fb4bc, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false })
   // The surface's hardware: white hull panels (as the starship and the base), gold foil (as the lander),
   // dark machinery.
-  const hull = withWorldNoise(
-    new THREE.MeshStandardMaterial({ color: 0xe4e3df, roughness: 0.55, metalness: 0.15 }),
-    'hm-hull',
-    `vec2 pl = fract(vec2(vKW.x + vKW.z, vKW.y) / vec2(1.6, 1.1));
-float seam = 1.0 - smoothstep(0.0, 0.025, min(min(pl.x, 1.0 - pl.x), min(pl.y, 1.0 - pl.y)));
-diffuseColor.rgb *= (0.88 + 0.12 * vnoise3(vKW * 0.8)) * (1.0 - 0.35 * seam);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.53, 0.5), smoothstep(0.66, 0.92, vnoise3(vKW * 0.5 + 3.0)) * 0.35);`,
-  )
-  const gold = withWorldNoise(
-    new THREE.MeshStandardMaterial({ color: 0xc29a45, roughness: 0.34, metalness: 0.9 }),
-    'hm-gold',
-    `diffuseColor.rgb *= 0.78 + 0.35 * vnoise3(vKW * vec3(6.0, 2.0, 6.0));`,
-  )
-  const dark = withWorldNoise(
-    new THREE.MeshStandardMaterial({ color: 0x2f3236, roughness: 0.5, metalness: 0.6 }),
-    'hm-dark',
-    `diffuseColor.rgb *= 0.85 + 0.2 * vnoise3(vKW * 2.0);`,
-  )
+  const hull = surfaced(new THREE.MeshStandardMaterial({ color: 0xd3d7da, roughness: 0.75, metalness: 0.12 }), 'hull')
+  const gold = surfaced(new THREE.MeshStandardMaterial({ color: 0xc09245, roughness: 0.8, metalness: 0.9 }), 'foil')
+  const dark = surfaced(new THREE.MeshStandardMaterial({ color: 0x2b3138, roughness: 0.75, metalness: 0.55 }), 'mach')
   const glow = (r: number, g: number, b: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), toneMapped: false })
   return {
     stone,
@@ -186,7 +156,7 @@ export type BuiltChamber = {
   root: THREE.Group // in world space (its matrix = the chamber frame)
   hulls: Float32Array[] // world-space convex hull points
   floors: { pos: Float32Array; idx: Uint32Array }[] // world-space trimeshes
-  updates: ((t: number, dt: number, near: boolean) => void)[]
+  updates: ((t: number, dt: number, near: boolean, d: number) => void)[]
   centre: THREE.Vector3
   dispose: () => void
 }
@@ -274,18 +244,23 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
     }
   }
   builder(k)
+  dressChamber(k, f)
+  dressGroup(root, c.n, false) // (the moving parts)
   // ── Merge the statics per material ──
   for (const [m, list] of statics) {
     const flat = list.map((g) => {
       const n = g.index ? g.toNonIndexed() : g
       for (const a of Object.keys(n.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') n.deleteAttribute(a)
       if (!n.getAttribute('normal')) n.computeVertexNormals()
+      if (m.userData.surface) return metreUV(n, false)
       if (!n.getAttribute('uv')) n.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n.getAttribute('position').count * 2), 2))
       return n
     })
     const merged = mergeGeometries(flat)
     for (const g of list) g.dispose()
     if (!merged) continue
+    markChamber(merged, c.n)
+    merged.userData.metre = true
     geos.push(merged)
     const mesh = new THREE.Mesh(merged, m)
     mesh.receiveShadow = true

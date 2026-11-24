@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CENTRE } from '../../world/planet'
 import { createKitMats } from '../kit'
+import { dressGroup } from '../surface'
 import { LANDMARKS, R_CEIL, R_IN, RINGS } from '../plan'
 import { createEcoMats } from './materials'
 import { crystal, flower, fungus, grassTuft, hangingRoot, merge, plain, rock, stalactite, tree, tube, type TreeParts } from './shapes'
@@ -844,6 +845,7 @@ export function buildEco(): EcoBuilt {
       group.add(m)
     }
     for (const o of c.objs) group.add(o)
+    dressGroup(group)
     const centre = new THREE.Vector3()
     for (const p of c.pts) centre.add(p)
     centre.multiplyScalar(1 / Math.max(1, c.pts.length))

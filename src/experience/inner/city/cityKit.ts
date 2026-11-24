@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CENTRE } from '../../world/planet'
 import { CHAMBERS, chartToDir, NORTH, R_IN, RINGS, ROADS, RHO_MAX } from '../plan'
 import { createKitMats } from '../kit'
+import { metreUV } from '../surface'
 
 /**
  * The city's own small kit (inner/city/): materials (the chambers' kit materials plus window glass), chart
@@ -134,8 +135,9 @@ export class Bucket {
   add(g: THREE.BufferGeometry, k: MatKey, m?: THREE.Matrix4) {
     let n = g.index ? g.toNonIndexed() : g
     if (n !== g) g.dispose()
+    if (n.getAttribute('position').count % 3 === 0) n = metreUV(n) // (in its own frame, before it is placed)
     if (m) n.applyMatrix4(m)
-    for (const a of Object.keys(n.attributes)) if (a !== 'position' && a !== 'normal') n.deleteAttribute(a)
+    for (const a of Object.keys(n.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') n.deleteAttribute(a)
     if (!n.getAttribute('normal')) n.computeVertexNormals()
     n = n as THREE.BufferGeometry
     this.tris += n.getAttribute('position').count / 3

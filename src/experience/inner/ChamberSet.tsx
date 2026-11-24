@@ -29,7 +29,7 @@ function ChamberView({ c, mats, uT }: { c: Chamber; mats: KitMats; uT: { value: 
     const on = cinema.innerOpen > 0.01 && d < 230
     b.root.visible = on
     if (!on) return
-    for (const u of b.updates) u(clock.elapsedTime, dt, d < 40)
+    for (const u of b.updates) u(clock.elapsedTime, dt, d < 40, d)
   })
   return (
     <>

@@ -975,6 +975,14 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
 - The Undercroft can be crossed: the Rift rims open for it, a rock bars it until found, the rock bridge is 10.5 m wide, and a broken tower was moved off its approach (driven: rho 204 to 272, straight).
 - QA: `hollowgallery.js` (one picture of every place), `&clean=1` on `chambers.js` and `city.js`, and an `undercroft` test.
 
+## 2026-11-24: the Hollow Moon, textured, painted, lit and written on
+
+- **Textures** (`inner/surface.ts`): five tileable sets (hull plating, machinery, rock, worn metal, foil) baked once on the GPU, with relief, cavity, roughness, wear and grime; uv in metres on every mesh.
+- **Colour:** white hull 60 %, graphite 30 %, one accent paint per district 10 %, in livery bands; the lamps are each accent's complement. No neon.
+- **Light:** up to six lamp pools a chamber shaded per pixel (no real lights), uplights at the foot of everything, shade where it meets the ground.
+- **Detail and motion** (`inner/detail.ts`): service decks (railings, conduits, power units, fans, tanks, masts and searching dishes), inscribed turning rings, maintenance drones, dust, steam.
+- **Writing** (`inner/glyphs.ts`, `inner/Inscriptions.tsx`): a readable cipher of 26 glyphs; a line for every chamber, the plaza, the pillar, the rock overhead and twelve standing stones that are read to you.
+
 ## Open
 
 

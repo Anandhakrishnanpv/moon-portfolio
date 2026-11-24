@@ -1,7 +1,7 @@
 // Headless Chrome QA over the DevTools protocol (no packages): node qa.mjs <url> <steps.js> [out-prefix]
 // steps.js holds the body of an async function run in the page; `shot('name')` inside it saves a PNG.
 import { spawn } from 'node:child_process'
-import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -90,3 +90,6 @@ console.log(logs.filter((l) => !l.includes('pointer lock')).slice(-25).join('\n'
 console.log('shots:', shots.join(' '))
 ws.close()
 proc.kill()
+// (its profile with it: left behind, they filled the disk)
+await new Promise((r) => (proc.exitCode !== null ? r() : (proc.on('exit', r), setTimeout(r, 3000))))
+try { rmSync(prof, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }) } catch { /* still held: left */ }
