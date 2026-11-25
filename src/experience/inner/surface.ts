@@ -4,7 +4,7 @@ import { EAST, NORTH, POLE, R_IN, RINGS } from './plan'
 
 /**
  * The hollow's surfaces (docs/HOLLOW-MOON.md, "Colour, texture, light"):
- *  - five tileable texture sets baked once on the GPU (bakeSurfaces): hull plating, machinery, rock, worn
+ *  - five tileable texture sets (bakeSurfaces): hull plating, machinery, rock, worn
  *    metal, foil. Two maps each: `a` = normal xy, cavity, roughness; `b` = panel id, wear, grime, height;
  *  - uv in metres on every mesh (metreUV), so a panel is the same size everywhere;
  *  - each district's own scheme (PALETTE): 60 % hull, 30 % graphite, 10 % accent paint, its lamps the accent's
@@ -14,157 +14,55 @@ import { EAST, NORTH, POLE, R_IN, RINGS } from './plan'
  */
 export type SurfaceKind = 'hull' | 'mach' | 'rock' | 'worn' | 'foil'
 const KINDS: SurfaceKind[] = ['hull', 'mach', 'rock', 'worn', 'foil']
-const SIZE = 1024
 /** metres a tile covers */
 const TILE: Record<SurfaceKind, number> = { hull: 8.5, mach: 4.2, rock: 9, worn: 4, foil: 2.6 }
 
-const targets = new Map<SurfaceKind, [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]>()
+/**
+ * The sets, baked once and shipped (public/textures/inner; from scripts/surfaces.glsl.txt): baked here, on first coming near
+ * the cave, the driver took up to a minute over the baking shaders and the game stood still for all of it.
+ */
+const sets = new Map<SurfaceKind, [THREE.Texture, THREE.Texture]>()
 function targetsOf(k: SurfaceKind) {
-  let t = targets.get(k)
+  let t = sets.get(k)
   if (!t) {
-    const make = () => {
-      const rt = new THREE.WebGLRenderTarget(SIZE, SIZE, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping })
-      rt.texture.anisotropy = 4
-      return rt
-    }
-    t = [make(), make()]
-    targets.set(k, t)
+    t = [new THREE.Texture(), new THREE.Texture()]
+    sets.set(k, t)
   }
   return t
 }
-
-const BAKE_COMMON = /* glsl */ `
-precision highp float;
-varying vec2 vUv;
-float h1(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-vec2 h2(vec2 p){ return vec2(h1(p), h1(p + 17.31)); }
-// value noise that repeats every n cells
-float vn(vec2 x, float n){ vec2 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
-  return mix(mix(h1(mod(i, n)), h1(mod(i + vec2(1,0), n)), f.x), mix(h1(mod(i + vec2(0,1), n)), h1(mod(i + vec2(1,1), n)), f.x), f.y); }
-float fbm(vec2 p, float n){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ s += a * vn(p * n, n); n *= 2.0; a *= 0.5; } return s; }
-// cells: distance to the nearest edge, and the cell's id
-vec2 cells(vec2 x, float n){ x *= n; vec2 i = floor(x), f = fract(x); float d1 = 9.0, d2 = 9.0, id = 0.0;
-  for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++){ vec2 g = vec2(a, b); vec2 c = mod(i + g, n); float d = length(g + h2(c) - f); if (d < d1){ d2 = d1; d1 = d; id = h1(c + 3.7); } else if (d < d2) d2 = d; }
-  return vec2(d2 - d1, id); }
-// a panel: the tile split again and again along its longer side → its box, id
-void panel(vec2 p, float stop, float seed, out vec2 lo, out vec2 hi, out float id){
-  lo = vec2(0.0); hi = vec2(1.0);
-  for (int i = 0; i < 7; i++){ vec2 s = hi - lo; float h = h1(lo * 37.0 + hi * 91.0 + seed);
-    if (i > 2 && h < stop) break;
-    if (min(s.x, s.y) < 0.07) break;
-    float t = 0.5 + (floor(h1(hi * 53.0 + lo * 19.0 + seed) * 3.0) - 1.0) * 0.17;
-    if (s.x > s.y * 1.6 || (s.x >= s.y * 0.6 && h > 0.5)){ float c = mix(lo.x, hi.x, t); if (p.x < c) hi.x = c; else lo.x = c; }
-    else { float c = mix(lo.y, hi.y, t); if (p.y < c) hi.y = c; else lo.y = c; } }
-  id = h1(lo * 71.0 + hi * 13.0 + seed); }
-float boxD(vec2 p, vec2 lo, vec2 hi){ vec2 d = min(p - lo, hi - p); return min(d.x, d.y); }
-float bolt(vec2 p, vec2 c, float r){ float d = length(p - c); return smoothstep(r, r * 0.6, d) - 0.5 * smoothstep(r * 0.4, r * 0.25, d); }
-`
-// each kind: surf(p) → height; mask(p) → (id, wear, grime, rough)
-const BAKE: Record<SurfaceKind, string> = {
-  hull: /* glsl */ `
-float surf(vec2 p){ vec2 lo, hi; float id; panel(p, 0.34, 1.0, lo, hi, id); float d = boxD(p, lo, hi); vec2 s = hi - lo;
-  float h = smoothstep(0.0005, 0.0024, d) * (0.75 + 0.25 * id);
-  // rivets round the panel, every 3 cm of tile
-  if (min(s.x, s.y) > 0.1){ vec2 q = p - lo; vec2 m = min(q, s - q);
-    if (m.y < m.x){ float n = floor(s.x / 0.032); float c = (floor(q.x / s.x * n) + 0.5) / n * s.x; h += 0.3 * smoothstep(0.0034, 0.0016, length(vec2(q.x - c, m.y - 0.0105))); }
-    else { float n = floor(s.y / 0.032); float c = (floor(q.y / s.y * n) + 0.5) / n * s.y; h += 0.3 * smoothstep(0.0034, 0.0016, length(vec2(q.y - c, m.x - 0.0105))); } }
-  float k = fract(id * 17.0);
-  vec2 u = (p - lo) / s;
-  float inr = boxD(u, vec2(0.16), vec2(0.84));
-  if (min(s.x, s.y) > 0.09){
-    if (k < 0.08 && inr > 0.0) h -= 0.55 * smoothstep(0.0, 0.04, inr) * (0.5 + 0.5 * sin(p.y * 620.0));                       // louvres
-    else if (k < 0.2) { h -= 0.6 * smoothstep(0.014, 0.004, abs(inr)); vec2 cc = abs(u - 0.5); h += 0.35 * smoothstep(0.0055, 0.003, length((cc - 0.4) * s)); }   // a hatch and its bolts
-    else if (k < 0.27 && inr > 0.0){ vec2 g = fract(u * vec2(5.0, 4.0)); float gi = h1(floor(u * vec2(5.0, 4.0)) + id * 40.0); h -= 0.6 * smoothstep(0.0, 0.03, inr); h += gi * 0.9 * smoothstep(0.02, 0.1, min(min(g.x, 1.0 - g.x), min(g.y, 1.0 - g.y))); } // a service recess
-    else if (k < 0.4) h += 0.35 * smoothstep(0.0, 0.03, inr);                                                                  // a raised plate
-  }
-  // a dent or two, orange peel
-  h += (vn(p * 256.0, 256.0) - 0.5) * 0.05 - 0.25 * smoothstep(0.74, 0.86, fbm(p + 0.31, 6.0));
-  return h * 0.0034; }
-vec4 mask(vec2 p){ vec2 lo, hi; float id; panel(p, 0.34, 1.0, lo, hi, id); float d = boxD(p, lo, hi);
-  float n = fbm(p, 12.0);
-  float wear = smoothstep(0.012, 0.0, d) * smoothstep(0.5, 0.68, n) + smoothstep(0.985, 1.0, vn(vec2(p.x * 24.0 + p.y * 6.0, p.y * 420.0), 1e4)) * 0.5 * smoothstep(0.5, 0.7, fbm(p + 0.5, 8.0));
-  float drip = exp(-(hi.y - p.y) * 26.0) * smoothstep(0.35, 0.9, vn(vec2(p.x * 128.0, 2.0), 128.0)) ;
-  float grime = clamp(drip * 0.8 + smoothstep(0.012, 0.0, d) * 0.5 + smoothstep(0.5, 0.75, fbm(p + 0.7, 5.0)) * 0.5, 0.0, 1.0);
-  return vec4(id, clamp(wear, 0.0, 1.0), grime, 0.42 + 0.2 * n + 0.2 * grime - 0.15 * wear); }`,
-  mach: /* glsl */ `
-float surf(vec2 p){ vec2 lo, hi; float id; panel(p, 0.3, 5.0, lo, hi, id); float d = boxD(p, lo, hi); vec2 s = hi - lo; vec2 u = (p - lo) / s; float k = fract(id * 23.0);
-  float h = smoothstep(0.0, 0.007, d) * (0.4 + 0.9 * id);
-  float inr = boxD(u, vec2(0.12), vec2(0.88));
-  if (k < 0.22) h += 0.35 * (0.5 + 0.5 * sin(p.x * 400.0)) * smoothstep(0.0, 0.03, inr);
-  else if (k < 0.4) { vec2 c = vec2(0.5); float r = length((u - c) * s); float R = min(s.x, s.y) * 0.36; h += 0.5 * smoothstep(R, R - 0.006, r) - 0.5 * smoothstep(R * 0.7, R * 0.7 - 0.006, r); for (int i = 0; i < 6; i++){ float a = float(i) * 1.0472; h += bolt((u - c) * s, vec2(cos(a), sin(a)) * R * 0.85, 0.005) * 0.4; } }
-  else if (k < 0.55) { vec2 g = fract(p * 64.0) - 0.5; h -= 0.5 * smoothstep(0.32, 0.22, length(g)) * smoothstep(0.0, 0.05, inr); }
-  else if (k < 0.7) { float y = fract(u.y * 4.0); h += 0.6 * sqrt(max(0.0, 1.0 - pow(y * 2.0 - 1.0, 2.0))) * smoothstep(0.0, 0.05, inr); }
-  else { vec2 cc = abs(u - 0.5); h += 0.35 * smoothstep(0.008, 0.004, length((cc - 0.42) * s)); }
-  h += (vn(p * 256.0, 256.0) - 0.5) * 0.06;
-  return h * 0.0046; }
-vec4 mask(vec2 p){ vec2 lo, hi; float id; panel(p, 0.3, 5.0, lo, hi, id); float d = boxD(p, lo, hi); float n = fbm(p, 10.0);
-  float wear = smoothstep(0.007, 0.002, d) * 0.45 * smoothstep(0.5, 0.66, n);
-  float grime = clamp(smoothstep(0.02, 0.0, d) * 0.6 + smoothstep(0.48, 0.7, fbm(p + 0.4, 6.0)) * 0.6, 0.0, 1.0);
-  return vec4(id, wear, grime, 0.36 + 0.28 * n + 0.2 * grime - 0.12 * wear); }`,
-  rock: /* glsl */ `
-float surf(vec2 p){ vec2 w = p + 0.03 * vec2(fbm(p, 4.0), fbm(p + 0.37, 4.0)); vec2 c = cells(w, 7.0), c2 = cells(w + 0.13, 24.0);
-  float strata = 0.5 + 0.5 * sin((p.y + 0.06 * fbm(p, 3.0)) * 6.28318 * 9.0);
-  float h = fbm(p, 6.0) * 1.2 + 0.3 * strata * fbm(p + 0.2, 5.0);
-  float ck = smoothstep(0.45, 0.65, fbm(p + 0.44, 3.0)); h += 0.22 * ck * smoothstep(0.0, 0.05, c.x) + 0.05 * smoothstep(0.0, 0.2, c2.x) + 0.16 * vn(p * 90.0, 90.0) + 0.1 * vn(p * 220.0, 220.0);
-  // pits
-  vec2 g = p * 18.0; vec2 gi = floor(g); vec2 o = h2(mod(gi, 18.0)); float r = 0.1 + 0.28 * h1(mod(gi, 18.0) + 5.0); float dd = length(fract(g) - 0.5 - (o - 0.5) * 0.3); h -= step(0.72, o.x) * 0.22 * smoothstep(r, r * 0.4, dd);
-  return h * 0.021; }
-vec4 mask(vec2 p){ vec2 w = p + 0.03 * vec2(fbm(p, 4.0), fbm(p + 0.37, 4.0)); vec2 c = cells(w, 7.0); float n = fbm(p, 8.0);
-  return vec4(c.y, 0.22 * smoothstep(0.4, 0.8, fbm(p + 0.6, 16.0)), smoothstep(0.05, 0.0, c.x) * 0.3 * smoothstep(0.45, 0.65, fbm(p + 0.44, 3.0)) + smoothstep(0.45, 0.75, fbm(p + 0.2, 4.0)) * 0.6, 0.82 + 0.16 * n); }`,
-  worn: /* glsl */ `
-float surf(vec2 p){ vec2 q = p * 4.0; vec2 f = fract(q); float d = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) / 4.0; vec2 ci = mod(floor(q), 4.0); float id = h1(ci + 9.0);
-  float h = smoothstep(0.0, 0.004, d) * (0.6 + 0.4 * id);
-  // tread: short bars, alternately turned
-  vec2 t = p * 40.0; vec2 ti = floor(t); vec2 tf = fract(t) - 0.5; float alt = mod(ti.x + ti.y, 2.0); if (alt > 0.5) tf = tf.yx; float bar = smoothstep(0.14, 0.08, abs(tf.x * 0.7 + tf.y * 0.7)) * smoothstep(0.5, 0.36, abs(tf.x - tf.y));
-  if (id > 0.35) h += 0.35 * bar * smoothstep(0.012, 0.02, d);
-  vec2 cc = abs(f - 0.5); h += 0.4 * smoothstep(0.05, 0.03, length(cc - 0.44));
-  float rust = smoothstep(0.52, 0.66, fbm(p + 0.11, 9.0)); h -= rust * 0.3 * (0.4 + vn(p * 128.0, 128.0));
-  return h * 0.0045; }
-vec4 mask(vec2 p){ vec2 q = p * 4.0; vec2 f = fract(q); float d = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) / 4.0; float n = fbm(p, 10.0); float rust = smoothstep(0.52, 0.66, fbm(p + 0.11, 9.0));
-  return vec4(h1(mod(floor(q), 4.0) + 9.0), smoothstep(0.008, 0.0, d) * 0.4 * smoothstep(0.5, 0.66, n), rust * 0.7, 0.5 + 0.3 * n + 0.25 * rust); }`,
-  foil: /* glsl */ `
-float surf(vec2 p){ vec2 w = p + 0.02 * vec2(fbm(p, 6.0), fbm(p + 0.5, 6.0)); vec2 a = cells(w, 9.0), b = cells(w + 0.21, 22.0), c = cells(w + 0.43, 48.0);
-  float quilt = smoothstep(0.0, 0.01, min(abs(fract(p.x * 4.0) - 0.5), abs(fract(p.y * 4.0) - 0.5)) / 4.0 );
-  return (a.x * 0.8 + b.x * 0.35 + c.x * 0.16 + quilt * 0.25) * 0.016; }
-vec4 mask(vec2 p){ vec2 a = cells(p, 9.0); float n = fbm(p, 8.0); return vec4(a.y, smoothstep(0.6, 0.8, fbm(p + 0.3, 14.0)), smoothstep(0.5, 0.8, n), 0.22 + 0.22 * n); }`,
-}
-let baked = 0
-/** Bakes the next texture set not yet baked (one call, one set: a frame each). True when all are done. */
+type Arrived = { tex: THREE.Texture; bmp: ImageBitmap }
+let want: Arrived[] | null = null
+let left = KINDS.length * 2
+/** Brings the sets in: decoded off the thread, handed to the graphics card one a frame. True when all are there. */
 export function bakeSurfaces(gl: THREE.WebGLRenderer) {
-  if (baked >= KINDS.length) return true
-  const kind = KINDS[baked++]
-  const [ta, tb] = targetsOf(kind)
-  const scene = new THREE.Scene()
-  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
-  quad.frustumCulled = false
-  scene.add(quad)
-  const prev = gl.getRenderTarget()
-  const auto = gl.shadowMap.autoUpdate
-  const need = gl.shadowMap.needsUpdate
-  gl.shadowMap.autoUpdate = false
-  gl.shadowMap.needsUpdate = false
-  for (const [rt, main] of [
-    [
-      ta,
-      `void main(){ float e = 1.0 / ${SIZE}.0; float h = surf(vUv), hx = surf(fract(vUv + vec2(e, 0.0))), hy = surf(fract(vUv + vec2(0.0, e)));
-float hb = 0.25 * (surf(fract(vUv + vec2(5.0, 5.0) * e)) + surf(fract(vUv + vec2(-5.0, 5.0) * e)) + surf(fract(vUv + vec2(5.0, -5.0) * e)) + surf(fract(vUv - vec2(5.0, 5.0) * e)));
-vec3 n = normalize(vec3(h - hx, h - hy, e)); float cav = clamp(0.5 + (h - hb) * 190.0, 0.0, 1.0);
-gl_FragColor = vec4(n.xy * 0.5 + 0.5, cav, clamp(mask(vUv).w, 0.04, 1.0)); }`,
-    ],
-    [tb, `void main(){ vec4 m = mask(vUv); gl_FragColor = vec4(m.xyz, 1.0); }`],
-  ] as const) {
-    const m = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: BAKE_COMMON + BAKE[kind] + main, depthTest: false, depthWrite: false, toneMapped: false })
-    quad.material = m
-    gl.setRenderTarget(rt)
-    gl.render(scene, cam)
-    m.dispose()
+  if (!want) {
+    const q: Arrived[] = []
+    want = q
+    for (const k of KINDS)
+      (['a', 'b'] as const).forEach(async (n, i) => {
+        try {
+          const r = await fetch(`${import.meta.env.BASE_URL}textures/inner/${k}-${n}.webp`)
+          q.push({ tex: targetsOf(k)[i], bmp: await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) })
+        } catch {
+          left-- // (not to be had: the plain value stays)
+        }
+      })
   }
-  gl.setRenderTarget(prev)
-  gl.shadowMap.autoUpdate = auto
-  gl.shadowMap.needsUpdate = need
-  quad.geometry.dispose()
-  return baked >= KINDS.length
+  const x = want.shift()
+  if (x) {
+    const t = x.tex
+    t.image = x.bmp
+    t.flipY = t.premultiplyAlpha = false
+    t.generateMipmaps = true
+    t.minFilter = THREE.LinearMipmapLinearFilter
+    t.magFilter = THREE.LinearFilter
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.anisotropy = 4
+    t.needsUpdate = true
+    gl.initTexture(t)
+    left--
+  }
+  return left <= 0
 }
 
 // ── The districts' schemes: [accent paint, hull tint, lamp light] (linear) ──
@@ -249,7 +147,7 @@ export function surfaced(m: THREE.MeshStandardMaterial, kind: SurfaceKind, over:
   const L = { ...LOOKS[kind], ...over }
   const [a, b] = targetsOf(kind)
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, surfaceUniforms, { uA: { value: a.texture }, uB: { value: b.texture } })
+    Object.assign(sh.uniforms, surfaceUniforms, { uA: { value: a }, uB: { value: b } })
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float aCh; varying vec2 vM; varying vec3 vSW, vSG; varying float vCh;\n${PALETTE_GLSL}`)
       .replace(
