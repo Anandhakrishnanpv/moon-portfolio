@@ -18,6 +18,8 @@ export const shadowWake = { frames: 0 }
 const EARTHSHINE = 0.3 * (6371 / SKY.earthDistanceKm) ** 2 * SKY.earthLit
 import { PRESETS, useSettings } from '../../stores/settings'
 
+const NEST_AIR = new THREE.Color(0.009, 0.0078, 0.0068)
+
 /**
  * Light on the Moon: one hard light source, the Sun, and nothing from the black sky. What fills the
  * shadows is light reflected from the sunlit regolith around you (and a whisper of earthshine), which is
@@ -70,7 +72,8 @@ void main() {
   useEffect(() => {
     scene.environment = env
     scene.background = new THREE.Color(0x000000)
-    scene.fog = new THREE.FogExp2(LOOK.haze, LOOK.hazeDensity)
+    scene.fog = new THREE.FogExp2(LOOK.haze.getHex(), LOOK.hazeDensity)
+    ;(scene.fog as THREE.FogExp2).color.copy(LOOK.haze)
     return () => {
       scene.environment = null
       scene.fog = null
@@ -120,12 +123,18 @@ void main() {
     // (and in the hollow: lit as the surface is — an artificial sun high in the crust's underside, the
     // hollow's own daylight (docs/HOLLOW-MOON.md), its fill and its shadows the surface's)
     const io = cinema.innerOpen * cinema.innerLight
-    scene.environmentIntensity = dark + 0.8 * cinema.lab + 0.2 * io
-    if (hemi.current) hemi.current.intensity = LOOK.fill * (dark + 6 * cinema.lab + 1.15 * io + 1.2 * Math.max(0, cinema.inner - io))
+    // (the nest's air: thick, the far end of a tunnel lost in it)
+    const fog = scene.fog as THREE.FogExp2 | null
+    if (fog) {
+      fog.density = THREE.MathUtils.lerp(LOOK.hazeDensity, 0.021, cinema.innerOpen)
+      fog.color.copy(LOOK.haze).lerp(NEST_AIR, cinema.innerOpen)
+    }
+    scene.environmentIntensity = dark + 0.8 * cinema.lab + 0.12 * io
+    if (hemi.current) hemi.current.intensity = LOOK.fill * (dark + 6 * cinema.lab + 0.72 * io + 1.2 * Math.max(0, cinema.inner - io))
     if (earthLight.current) earthLight.current.intensity = SUN_INTENSITY * EARTHSHINE * dark
     // (all of it, deep in: the buried passage casts no sunlight shadow — world/Cave.tsx — so the ground
     // overhead is what keeps the Sun out)
-    l.intensity = SUN_INTENSITY * (1 - cinema.cave) + SUN_INTENSITY * 0.16 * io
+    l.intensity = SUN_INTENSITY * (1 - cinema.cave) + SUN_INTENSITY * 0.1 * io
     l.shadow.camera.up.copy(skyFrame.frame.up) // (never parallel to the low Sun)
     // Shadows come up at the end of the opening (reveal/reveal.ts).
     l.shadow.intensity = revealUniforms.uRevealShadow.value

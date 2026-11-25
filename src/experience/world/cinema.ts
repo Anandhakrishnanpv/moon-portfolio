@@ -37,6 +37,12 @@ export const cinema = {
   bars: 0,
   /** A shake of the camera (m), for the ground's tremors (world/MoonEvents.tsx). */
   shake: 0,
+  /** A shot that takes the camera whole (inner/hunt.ts): null when it's yours. */
+  cut: null as null | { pos: THREE.Vector3; at: THREE.Vector3; up: THREE.Vector3; fov: number; light?: { pos: THREE.Vector3; at: THREE.Vector3; k: number } },
+  /** The lamp taken for a moment, to show something (inner/Scares.tsx). */
+  spot: null as null | { pos: THREE.Vector3; at: THREE.Vector3; k: number },
+  /** The dread (0…1): the picture closes in and drains (app/RenderPipeline.tsx). */
+  dread: 0,
   /** Who wants the letterbox this frame: each sets its own wish; the strongest wins. */
   wants: { cave: 0, eyes: 0, landing: 0 } as Record<string, number>,
 }

@@ -7,7 +7,7 @@ import { dirToChart } from './plan'
 export type Spot = { rho: number; th: number; r: number }
 const V = THREE.Vector3
 /** Against a cavern's wall, `gap` m in from it, away from the mouths of its tunnels; `k` picks which wall. */
-function wallSpot(id: string, gap: number, r: number, k = 0): Spot {
+export function wallSpot(id: string, gap: number, r: number, k = 0): Spot {
   const n = nodes.find((x) => x.id === id)!
   const c0 = at(n.rho, n.th)
   const up = c0.clone().sub(CENTRE).normalize()

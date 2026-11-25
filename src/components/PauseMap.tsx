@@ -19,6 +19,8 @@ import { useStunts } from '../systems/stunts/stunts'
 import { PATCHES } from '../content/patches'
 import { usePatches } from '../systems/collect/patches'
 import { resetFrameClock } from '../app/frameClockState'
+import { underLevel } from '../systems/hud/underMap'
+import { UnderMapFull } from './UnderMap'
 import { Key } from './Key'
 import '../styles/pausemap.css'
 
@@ -35,7 +37,18 @@ import '../styles/pausemap.css'
 const MIN_SCALE = 0.6 // px per metre (the whole moon)
 const MAX_SCALE = 6
 
+/** The map, whichever you're on: the surface's, or the nest's (components/UnderMap.tsx). */
 export function PauseMap() {
+  const open = useMap((s) => s.open)
+  const under = open && (underLevel() === 'nest' || underLevel() === 'throat')
+  return (
+    <>
+      {under && <UnderMapFull />}
+      <SurfaceMap hidden={under} />
+    </>
+  )
+}
+function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
   const open = useMap((s) => s.open)
   const stage = useReveal((s) => s.stage)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -71,7 +84,7 @@ export function PauseMap() {
 
   // The map itself: drawn on its own animation frame while open.
   useEffect(() => {
-    if (!open) return
+    if (!open || hidden) return
     const c = canvas.current!
     const g = c.getContext('2d')!
     const dpr = Math.min(2, devicePixelRatio || 1)
@@ -422,9 +435,9 @@ export function PauseMap() {
       c.removeEventListener('wheel', onWheel)
       c.removeEventListener('contextmenu', noMenu)
     }
-  }, [open])
+  }, [open, hidden])
 
-  if (!open) return null
+  if (!open || hidden) return null
   const custom = useCustomWaypoint.getState().point
   return (
     <div className="pmap" role="dialog" aria-label="Map">

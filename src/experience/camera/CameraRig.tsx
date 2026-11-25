@@ -140,7 +140,8 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
   // Dev-only handle for the headless QA scripts (scripts/qa/*.js): place the camera exactly.
   useEffect(() => {
     if (!import.meta.env.DEV) return
-    const w = window as unknown as { __cam?: unknown }
+    const w = window as unknown as { __cam?: unknown; __touchLook?: unknown }
+    w.__touchLook = (x: number, y: number) => input.touch.look(x, y)
     w.__cam = {
       // `frozen`: stay put instead of travelling with the rover (to watch it drive by).
       set: (p: [number, number, number], t: [number, number, number], frozen = true) => {
@@ -187,6 +188,21 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     }
     if (s.frozen) {
       camera.lookAt(s.target)
+      return
+    }
+    // Something has you (inner/hunt.ts): its own shot.
+    if (cinema.cut) {
+      const c = cinema.cut
+      camera.position.copy(c.pos)
+      cam.up.copy(c.up)
+      camera.lookAt(c.at)
+      s.target.copy(c.at)
+      if (Math.abs(cam.fov - c.fov) > 0.05) {
+        cam.fov = c.fov
+        cam.updateProjectionMatrix()
+      }
+      if (cinema.shake > 0) camera.position.add(v.b.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(cinema.shake))
+      s.idle = 0
       return
     }
     // "View the Work": the tour camera flies the page's path (tourCamera.ts); back in the game, the orbit
@@ -271,13 +287,14 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
 
     // Looking around: the captured mouse, a finger on the screen, or the gamepad's right stick.
     const aiming = mouse.locked && mouse.aim
+    const LOW = cinema.cave > 0.3 ? -0.42 : -0.15 // (underground you can look up at the roof)
     let looked = false
     if (mouse.locked) {
       const m = mouse.take()
       if (m.dx || m.dy) {
         const sens = aiming ? 0.0013 : 0.0022
         s.yaw -= m.dx * sens
-        s.pitch = THREE.MathUtils.clamp(s.pitch + m.dy * sens, -0.15, MAX_PITCH)
+        s.pitch = THREE.MathUtils.clamp(s.pitch + m.dy * sens, LOW, MAX_PITCH)
         looked = true
       }
     }
@@ -285,13 +302,13 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     const tl = input.touch.takeLook()
     if (tl.dx || tl.dy) {
       s.yaw -= tl.dx * 0.005
-      s.pitch = THREE.MathUtils.clamp(s.pitch + tl.dy * 0.004, -0.15, MAX_PITCH)
+      s.pitch = THREE.MathUtils.clamp(s.pitch + tl.dy * 0.004, LOW, MAX_PITCH)
       looked = true
     }
     const pad = input.look()
     if (pad.x || pad.y) {
       s.yaw -= pad.x * dt * 2.4
-      s.pitch = THREE.MathUtils.clamp(s.pitch + pad.y * dt * 1.6, -0.15, MAX_PITCH)
+      s.pitch = THREE.MathUtils.clamp(s.pitch + pad.y * dt * 1.6, LOW, MAX_PITCH)
       looked = true
     }
     s.idle = looked ? 0 : s.idle + dt
@@ -329,13 +346,16 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       lead += 0.5 * s.side
     }
     // In the cave: low and close behind, swung in line with the rover (under the roof, inside the walls).
+    // (free to look round, as on the surface; left alone in the passage it settles in line behind)
     if (cinema.cave > 0.01 && !aiming) {
-      const k = cinema.cave
+      const under = cinema.inner > 0.5
+      const k = under ? 0 : cinema.cave * THREE.MathUtils.smoothstep(s.idle, CHASE_AFTER, CHASE_AFTER + 1.5)
       const behind = p.speed < -0.2 ? p.heading + Math.PI : p.heading
       yaw += Math.atan2(Math.sin(behind - yaw), Math.cos(behind - yaw)) * k
       s.yaw += Math.atan2(Math.sin(behind - s.yaw), Math.cos(behind - s.yaw)) * (1 - Math.exp(-dt * 3)) * k
       pitch += (0.28 - pitch) * k // (over the dish: at 0.24 it filled the middle of the view)
-      dist += (Math.min(dist, 6) - dist) * k
+      dist += (Math.min(dist, under ? 9 : 6.5) - dist) * cinema.cave
+      if (under && s.idle > CHASE_AFTER) pitch += (0.24 - pitch) * 0.6 * THREE.MathUtils.smoothstep(s.idle, CHASE_AFTER, CHASE_AFTER + 1)
     }
     headingDir(f, yaw, v.dir) // the way the camera looks, along the ground
     v.want

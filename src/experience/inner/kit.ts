@@ -251,7 +251,7 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
   // ── The plinth: a level disc of stone down to the curving ground, a lit edge, and a ramp to the door ──
   // (not under the Heart: it sinks into a pit at the far pole, where the inner ground is open)
   if (!NO_PLINTH.has(c.key)) {
-    const R = c.r + 2
+    const R = c.r + 1.3 // (just past the cave's wall: no further, or it stands in a passing tunnel)
     const top = new THREE.CylinderGeometry(R, R, 0.3, 72)
     top.translate(0, -0.15, 0)
     k.add(top, mats.stone, { floor: true })

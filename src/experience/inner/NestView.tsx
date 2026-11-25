@@ -38,7 +38,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 0.98, 0.8
 #include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, 0.45, 0.4 * smoothstep(0.55, 0.8, big) * wall);`,
       )
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * (0.55 + 0.45 * uLit) * (0.75 + 0.25 * max(0.0, dot(sN, normalize(vSG))));')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * (0.3 + 0.36 * uLit) * (0.75 + 0.25 * max(0.0, dot(sN, normalize(vSG))));')
   }
   m.customProgramCacheKey = () => 'hm-nest-1'
   return m
@@ -46,7 +46,12 @@ roughnessFactor = mix(roughnessFactor, 0.45, 0.4 * smoothstep(0.55, 0.8, big) * 
 
 /** What is in it, as instances, a set for every stretch. */
 function decor() {
-  const glow = new THREE.MeshBasicMaterial({ toneMapped: false })
+  const glow = new THREE.MeshLambertMaterial({ color: 0xffffff })
+  glow.onBeforeCompile = (sh) => {
+    // (lit from within: brighter where it is thin, its skin darker than its heart)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', 'float pf = abs(dot(normalize(vNormal), normalize(vViewPosition)));\ntotalEmissiveRadiance += vColor.rgb * (0.16 + 0.95 * pow(pf, 2.2));\ndiffuseColor.rgb *= 0.25;')
+  }
+  glow.customProgramCacheKey = () => 'nest-pod'
   const stone = new THREE.MeshStandardMaterial({ color: 0x6f675f, roughness: 0.95 })
   const root = new THREE.MeshStandardMaterial({ color: 0x4a3c30, roughness: 0.9 })
   const crystal = new THREE.MeshStandardMaterial({ color: 0x9fb9c2, roughness: 0.1, metalness: 0.1, emissive: 0x183840, emissiveIntensity: 0.35, flatShading: true })

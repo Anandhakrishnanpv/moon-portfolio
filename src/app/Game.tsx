@@ -22,6 +22,8 @@ import { useReveal } from '../stores/reveal'
 import { useMap } from '../systems/map/pauseMap'
 import { PauseMap } from '../components/PauseMap'
 import { CollectToast } from '../components/CollectToast'
+import { HorrorOverlay } from '../components/HorrorOverlay'
+import { UnderHud } from '../components/UnderMap'
 import { HollowToast, MachinePrompt } from '../components/HollowToast'
 import { PhotoMode, RadioToast } from '../components/PhotoMode'
 import { Garage, RewardDirector } from '../components/Garage'
@@ -126,6 +128,8 @@ export default function Game() {
         <CollectToast />
         <HollowToast />
         <MachinePrompt />
+        <UnderHud />
+        <HorrorOverlay />
         <PhotoMode />
         <Garage />
         <RewardDirector />

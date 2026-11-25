@@ -1,3 +1,4 @@
+import { hunt } from './hunt'
 import { SurfaceOnly } from '../inner/SurfaceOnly'
 import { createTerrainMaterial } from '../terrain/terrainMaterial'
 import { useEffect, useMemo, useRef } from 'react'
@@ -703,21 +704,28 @@ totalEmissiveRadiance += vec3(${ALIEN_GLOW.r.toFixed(2)}, ${ALIEN_GLOW.g.toFixed
         a1.rotation.x = -0.6 + 0.08 * Math.sin(tt * 0.9 + 2)
       }
     }
-    cinema.wants.cave = cinema.cave > 0.3 ? 0.6 : 0
+    cinema.wants.cave = cinema.cave > 0.3 && cinema.inner < 0.5 ? 0.6 : 0
 
     // The headlamp.
     const L = lamp.current
     const lampK = THREE.MathUtils.clamp((cinema.cave - 0.05) / 0.4, 0, 1)
     if (L && P.ready) {
-      L.intensity = 170 * lampK * (1 + 0.03 * Math.sin(t * 37) * lampK)
+      L.intensity = 170 * lampK * (1 - 0.75 * hunt.fail) * (1 + 0.03 * Math.sin(t * 37) * lampK)
       L.position.copy(P.position).addScaledVector(P.frame.up, 1.35).addScaledVector(P.forward, 1.6)
       lampTarget.position.copy(L.position).addScaledVector(P.forward, 10).addScaledVector(P.frame.up, -1.4)
+      // (a directed shot is lit by the same lamp, put where the shot wants it: no new light)
+      const cl = cinema.cut?.light ?? cinema.spot
+      if (cl) {
+        L.position.copy(cl.pos)
+        lampTarget.position.copy(cl.at)
+        L.intensity = cl.k
+      }
       lampTarget.updateMatrixWorld()
       const bm = beam.current
       if (bm) {
         bm.position.copy(L.position)
         bm.lookAt(lampTarget.position)
-        bm.scale.setScalar(lampK > 0.01 ? 1 : 1e-6)
+        bm.scale.setScalar(lampK > 0.01 && !cinema.cut && !cinema.spot ? 1 : 1e-6)
         beamMat.uniforms.uK.value = lampK
       }
       const mu = (motes.material as THREE.ShaderMaterial).uniforms

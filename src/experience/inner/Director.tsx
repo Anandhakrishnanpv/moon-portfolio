@@ -8,6 +8,7 @@ import { CENTRE, frameAt, newFrame } from '../world/planet'
 import type { RoverPose } from '../rover/RoverVehicle'
 import { chartPoint, dirToChart, R_CEIL, R_IN, RINGS } from './plan'
 import { at, nestEdges, nodes } from './nest'
+import { hunt } from '../world/hunt'
 import { story } from '../world/story'
 import { useHollow } from './progress'
 import { districtAt, hollowSound, mixHollowBeds, nestAir } from './sound'
@@ -54,7 +55,7 @@ export function Director({ pose }: { pose: React.RefObject<RoverPose> }) {
       flick = 0.25 + 0.75 * (Math.sin(clock.elapsedTime * 37) > 0.2 ? 1 : 0.15) * Math.min(1, Math.abs(s.flicker - 1.4))
       if (s.flicker < 0.4) flick = 1 - s.flicker
     }
-    cinema.innerLight = s.light * flick
+    cinema.innerLight = s.light * flick * (1 - 0.8 * hunt.fail)
     if (!P.ready || inside <= 0) {
       watcher.root.visible = false
       return

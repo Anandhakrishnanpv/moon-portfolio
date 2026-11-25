@@ -21,6 +21,10 @@ import { Inscriptions } from './Inscriptions'
 import { FieldTech } from './FieldTech'
 import { Chambers } from './ChamberSet'
 import { Nest } from './NestView'
+import { TestingChamber } from './TestingChamber'
+import { MatronHunt } from './MatronHunt'
+import { Scares } from './Scares'
+import { Navigator } from './Navigator'
 import { Gates } from './Gates'
 import { Director } from './Director'
 
@@ -168,6 +172,11 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
       {stage >= 3 && <FieldTech pose={pose} />}
       {/* The gates, the Rift bridges, the seals and what opens them (inner/Gates.tsx). */}
       <Gates pose={pose} />
+      {/* Where the Matron brings you; the Matron; her children (inner/MatronHunt.tsx, Scares.tsx). */}
+      {stage >= 2 && <TestingChamber />}
+      {stage >= 3 && <MatronHunt pose={pose} />}
+      {stage >= 3 && <Scares pose={pose} />}
+      <Navigator pose={pose} throat={throat} />
       {/* The horror director, the hollow's sound and its lighting states (inner/Director.tsx, inner/sound.ts). */}
       <Director pose={pose} />
       <RigidBody type="fixed" colliders={false}>

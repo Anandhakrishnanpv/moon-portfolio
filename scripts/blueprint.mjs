@@ -41,7 +41,7 @@ const nodeName = (n) => n.name ?? (n.chamber ? `Mouth of ${n.chamber.n}` : `Junc
 const nodeById = (id) => nodes.find((n) => n.id === id)
 const idOf = (id) => {
   const n = nodeById(id)
-  return n.chamber ? String(n.chamber.n) : n.kind === 'hub' ? 'J' + (+id.slice(3) + 1) : { plaza: 'W', forest: 'CC', fallen: 'FG', observatory: 'LC', lake: 'BP', brood: 'BG', larder: 'LA', heart: 'LC20' }[id]
+  return n.chamber ? String(n.chamber.n) : n.kind === 'hub' ? 'J' + (+id.slice(3) + 1) : { plaza: 'W', forest: 'CC', fallen: 'FG', observatory: 'LC', lake: 'BP', brood: 'BG', larder: 'LA', heart: 'LC20', testing: 'HT' }[id]
 }
 const GATE_COL = { 'command-seal': C.amber, military: C.red, 'rift-bridges': C.violet, undercroft: '#e08cff', 'last-descent': '#ff2a3c' }
 const GATE_NO = Object.fromEntries(GATES.map((g, i) => [g.id, 'G' + (i + 1)]))

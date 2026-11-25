@@ -78,6 +78,7 @@ NODES.push(
   { id: 'lake', ...lm('lake'), r: 19, h: 15, kind: 'cavern', name: 'The Black Pool' },
   { id: 'brood', rho: 78, th: 182, r: 13, h: 9, kind: 'cavern', name: 'The Brood Gallery' },
   { id: 'larder', rho: 80, th: 348, r: 11, h: 8, kind: 'cavern', name: 'The Larder' },
+  { id: 'testing', rho: 62, th: 259, r: 11, h: 9.5, kind: 'cavern', name: 'Human Testing Chamber' },
   { id: 'heart', rho: RHO_MAX - 0.01, th: 0, r: 33, h: 24, kind: 'heart', name: 'The Last Cavern' },
 )
 export const nodes = NODES
@@ -92,7 +93,8 @@ const LINKS: [string, string, GateId?][] = [
   ['hub1', 'hub2'],
   ['hub2', 'brood'],
   ['brood', 'hub3'],
-  ['hub3', 'hub4'],
+  ['hub3', 'testing'],
+  ['testing', 'hub4'],
   ['hub4', 'larder'],
   ['larder', 'hub0'],
   ['larder', 'command'],
@@ -183,7 +185,7 @@ function route(): Edge[] {
       let c = uneven[i]
       for (const x of ch) {
         const e = arcDist(dirs[i], x.d) - x.c.r
-        if (e < 8 && own > 9) c += e < 5.5 ? 400 : 12
+        if (e < 12 && own > 9) c += e < 9 ? 400 : 12
       }
       for (const n of NODES) {
         if (n.id === a || n.id === b) continue
@@ -502,7 +504,7 @@ export function glows(): Glow[] {
       if (hit) out.push({ p: hit.p.clone().addScaledVector(dir, -1.2), c: paletteAt(c.rho, c.theta)[2], r: 14, wall: hit.p, n: dir.clone().negate(), node: c.key })
     }
   }
-  const TINT: Record<string, [number, number, number]> = { forest: [0.55, 0.85, 1.0], lake: [0.4, 0.7, 0.75], brood: [1.0, 0.72, 0.36] }
+  const TINT: Record<string, [number, number, number]> = { forest: [0.55, 0.85, 1.0], lake: [0.4, 0.7, 0.75], brood: [1.0, 0.72, 0.36], testing: [0.75, 0.95, 0.82] }
   for (const nd of NODES) {
     const wide = nd.kind === 'plaza' || nd.kind === 'heart'
     const N = nd.kind === 'mouth' ? 4 : nd.kind === 'plaza' ? 12 : Math.max(3, Math.round(nd.r / 3))

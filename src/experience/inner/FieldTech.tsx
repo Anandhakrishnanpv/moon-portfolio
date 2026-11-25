@@ -150,7 +150,7 @@ export function FieldTech({ pose }: { pose: React.RefObject<RoverPose> }) {
       wells.push({ m, rings: hoops, t: 99 })
     })
     // ── Sentinels ──
-    const sentinels = ['hub0-hub1', 'hub3-hub4', 'observatory-medical', 'fallen-shield', 'core-cryo', 'hub0-ai'].map((id, i) => {
+    const sentinels = ['hub0-hub1', 'hub4-larder', 'observatory-medical', 'fallen-shield', 'core-cryo', 'hub0-ai'].map((id, i) => {
       const edge = nestEdges().find((e) => e.id === id)!
       const g = new THREE.Group()
       const body = new THREE.Group()

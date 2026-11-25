@@ -108,7 +108,7 @@ export function Gates({ pose }: { pose: React.RefObject<RoverPose> }) {
       if (H.seen.includes(c.key)) continue
       if (p.position.distanceTo(at) < c.r + 2) {
         H.see(c.key)
-        say('Discovered', `${c.n} · ${c.name.split(' — ')[0]}`)
+        // (its name comes up as you go in: inner/Navigator.tsx)
       }
     }
     nagged.current -= dt
