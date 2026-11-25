@@ -1016,6 +1016,12 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
 - **Dread:** fog, darker, lights and headlamp failing near her, heartbeat, strings, her breath (`horrorSound.ts`).
 - QA: `scripts/qa/horror.js`.
 
+## 2026-11-25: the freezes at the start, and on coming near the cave; the route line back
+
+- **Near the cave:** the underground's textures were baked on the graphics card on first approach, and the driver took up to a minute over the baking shaders with the game stopped (measured 7, 4, 14, 7 s). They ship baked now (`public/textures/inner`, 2 MB, loaded then; made from `scripts/surfaces.glsl.txt`). Tunnel routes, lights and placements are baked too (`nestBaked.ts`, `scripts/nestbake.mjs`: run it after changing the nest); rooms and decorations are built a piece a frame; the Matron's skin shader is a fraction of its size.
+- **The hand-over to the game:** the first hologram, the HUD and the minimap were drawn for the first time there (0.7 s). Drawn unseen behind the loader (`components/WarmUi.tsx`).
+- **The route line** (the chevron ribbon before the guiding wind of 2026-11-23) is back; the wind is gone.
+
 ## Open
 
 

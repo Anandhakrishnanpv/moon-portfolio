@@ -263,3 +263,9 @@ body.is-touch .hud.speedo {
   cursor: pointer;
   pointer-events: auto;
 }
+
+/* The HUD painted once, unseen, behind the loader (components/WarmUi.tsx). */
+.warm-ui {
+  opacity: 0.004;
+  pointer-events: none;
+}

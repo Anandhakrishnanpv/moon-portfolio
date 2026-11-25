@@ -27,7 +27,17 @@ export function onRing<T extends G>(g: T, a: number, r: number, y = 0): T {
   return g
 }
 export const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d)
-export const rbox = (w: number, h: number, d: number, r = 0.12) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01))
+// (made once for each size: there are thousands, and each takes a while)
+const rboxes = new Map<string, THREE.BufferGeometry>()
+export const rbox = (w: number, h: number, d: number, r = 0.12): THREE.BufferGeometry => {
+  const key = `${w.toFixed(4)},${h.toFixed(4)},${d.toFixed(4)},${r}`
+  let g = rboxes.get(key)
+  if (!g) rboxes.set(key, (g = new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01))))
+  const c = new THREE.BufferGeometry()
+  for (const n of ['position', 'normal', 'uv']) c.setAttribute(n, (g.getAttribute(n) as THREE.BufferAttribute).clone())
+  if (g.index) c.setIndex(g.index.clone())
+  return c
+}
 export const cyl = (rt: number, rb: number, h: number, s = 16, open = false) => new THREE.CylinderGeometry(rt, rb, h, s, 1, open)
 /** A horizontal arc of pipe at height y, radius r, from bearing a0 to a1. */
 export function arc(r: number, tube: number, a0: number, a1: number, y: number, seg = 48) {

@@ -45,7 +45,7 @@ roughnessFactor = mix(roughnessFactor, 0.45, 0.4 * smoothstep(0.55, 0.8, big) * 
 }
 
 /** What is in it, as instances, a set for every stretch. */
-function decor() {
+function* decor() {
   const glow = new THREE.MeshLambertMaterial({ color: 0xffffff })
   glow.onBeforeCompile = (sh) => {
     // (lit from within: brighter where it is thin, its skin darker than its heart)
@@ -104,6 +104,7 @@ function decor() {
   const G = glows()
   for (const e of nestEdges())
     for (let a = 0; a < e.pts.length - 1; a += 16) {
+      yield
       const part = e.pts.slice(a, a + 16)
       const mid = part[Math.floor(part.length / 2)].p
       const spikes: Put[] = [],
@@ -137,6 +138,7 @@ function decor() {
       ])
     }
   for (const nd of nodes) {
+    yield
     const c0 = at(nd.rho, nd.th)
     const up = c0.clone().sub(CENTRE).normalize()
     const x = new V().crossVectors(up, Math.abs(up.y) < 0.9 ? new V(0, 1, 0) : new V(1, 0, 0)).normalize()
@@ -192,13 +194,14 @@ function decor() {
   return { cells, mats: [glow, stone, root, crystal, egg, pool.material], geos: [bulb, spike, strand, gem, ovum, pool.geometry] }
 }
 
+type Decor = ReturnType<typeof decor> extends Generator<unknown, infer T> ? T : never
 export function Nest({ onReady, pose }: { onReady: () => void; pose: React.RefObject<RoverPose> }) {
   const mat = useMemo(rockMaterial, [])
   const [root] = useState(() => new THREE.Group())
   const [floors, setFloors] = useState<{ pos: Float32Array; idx: Uint32Array }[]>(NO_FLOORS)
   const lost = useRef({ at: 0, t: 0 })
   const tris = useRef<{ pos: Float32Array; idx: Uint32Array }[]>([])
-  const st = useRef({ blocks: [] as { m: THREE.Mesh; c: THREE.Vector3 }[], queue: [] as Block[], got: false, done: false, dec: null as ReturnType<typeof decor> | null })
+  const st = useRef({ blocks: [] as { m: THREE.Mesh; c: THREE.Vector3 }[], queue: [] as Block[], got: false, done: false, dec: null as Decor | null, gen: null as ReturnType<typeof decor> | null })
   useEffect(() => {
     const s = st.current
     if (import.meta.env.DEV) (window as unknown as { __nest?: unknown }).__nest = { edges: nestEdges, nodes, st: s }
@@ -255,8 +258,19 @@ export function Nest({ onReady, pose }: { onReady: () => void; pose: React.RefOb
         tris.current.push({ pos: b.pos, idx: Uint32Array.from({ length: b.pos.length / 3 }, (_, k) => k) })
       }
       if (!s.got || s.queue.length) return
+      if (!s.dec) {
+        s.gen ??= decor()
+        const t0 = performance.now()
+        while (performance.now() - t0 < 4) {
+          const n = s.gen.next()
+          if (n.done) {
+            s.dec = n.value
+            break
+          }
+        }
+        if (!s.dec) return
+      }
       s.done = true
-      s.dec ??= decor()
       for (const c of s.dec.cells) root.add(c.group)
       setFloors(tris.current)
       onReady()

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { CENTRE } from '../world/planet'
 import { CHAMBERS, chartToDir, dirToChart, LANDMARKS, POLE, R_CEIL, R_IN, RHO_MAX, type Chamber, type GateId } from './plan'
+import { BAKED } from './nestBaked'
 import { paletteAt } from './surface'
 
 /**
@@ -300,7 +301,21 @@ function route(): Edge[] {
   return edges
 }
 let made: Edge[] | null = null
-export const nestEdges = () => (made ??= route())
+/** (worked out afresh only by scripts/nestbake.mjs: it takes most of a second, and never comes out differently) */
+export const baked = () => ((globalThis as { __NEST_COMPUTE?: boolean }).__NEST_COMPUTE ? null : BAKED)
+function unpack(): Edge[] | null {
+  const b = baked()
+  if (!b) return null
+  return b.routes.map(([a, z, gate, seal, f]) => {
+    const pts: Pt[] = []
+    for (let i = 0; i < f.length; i += 5) {
+      const up = dirAt(f[i], f[i + 1])
+      pts.push({ p: up.clone().multiplyScalar(R_IN + f[i + 2]).add(CENTRE), up, rho: f[i], th: f[i + 1], lift: f[i + 2], w: f[i + 3], h: f[i + 4] })
+    }
+    return { id: `${a}-${z}`, a, b: z, gate: (gate ?? undefined) as GateId | undefined, pts, len: (pts.length - 1) * STEP, seal: seal ?? undefined }
+  })
+}
+export const nestEdges = () => (made ??= unpack() ?? route())
 
 // ── The field ──
 type Sample = { arch: number; floor: number }
@@ -476,6 +491,8 @@ export type Glow = { p: THREE.Vector3; c: [number, number, number]; r: number; w
 let lights: Glow[] | null = null
 export function glows(): Glow[] {
   if (lights) return lights
+  const bk = baked()
+  if (bk) return (lights = bk.glows.map(([f, node]) => ({ p: new V(f[0], f[1], f[2]), c: [f[3], f[4], f[5]], r: f[6], wall: new V(f[7], f[8], f[9]), n: new V(f[10], f[11], f[12]), node: node ?? undefined })))
   const out: Glow[] = (lights = [])
   nestEdges().forEach((e, k) => {
     for (let i = 3, j = k; i < e.pts.length - 2; i += 5, j++) {

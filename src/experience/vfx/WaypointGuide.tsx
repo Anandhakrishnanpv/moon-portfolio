@@ -1,6 +1,6 @@
 import { cinema } from '../world/cinema'
-import { useMemo } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { currentTarget, useCustomWaypoint, WAYPOINT_REACHED } from '../../systems/route/target'
 import { useReveal } from '../../stores/reveal'
@@ -119,6 +119,16 @@ void main() {
     [],
   )
 
+  const { gl, camera: eye, scene } = useThree()
+  useEffect(() => {
+    // (not on its first showing: that held the picture for half a second at the start)
+    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })
+    const prev = gl.getRenderTarget()
+    gl.setRenderTarget(rt)
+    gl.compile(mesh, eye, scene)
+    gl.setRenderTarget(prev)
+    rt.dispose()
+  }, [gl, mesh, eye, scene])
   useFrame(({ clock, camera }, dt) => {
     const p = player.current
     const t = currentTarget()
@@ -157,7 +167,9 @@ void main() {
       cinema.cave < 0.05 &&
       p.position.distanceTo(t.pos) > 7
     if (!show) {
-      mesh.visible = false
+      // (behind the loader it is drawn once, as nothing: the graphics card finishes its shader only at a first drawing)
+      mesh.visible = useReveal.getState().stage === 'loading'
+      geo.setDrawRange(0, 6)
       return
     }
     mesh.visible = true

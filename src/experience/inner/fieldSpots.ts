@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { CENTRE } from '../world/planet'
-import { at, cast, nestEdges, nodes } from './nest'
+import { at, baked, cast, nestEdges, nodes } from './nest'
 import { dirToChart } from './plan'
 
 /** Where the things that stand in the open go (FieldTech.tsx, Inscriptions.tsx): in the nest's junctions and caverns. */
@@ -36,6 +36,8 @@ export function wallSpot(id: string, gap: number, r: number, k = 0): Spot {
 let made: { rings: (Spot & { name: string })[]; wells: Spot[]; stones: (Spot & { i: number })[] } | null = null
 export function fieldSpots() {
   if (made) return made
+  const b = baked()
+  if (b?.spots) return (made = (b.spots as { field: NonNullable<typeof made> }).field)
   const ring = (id: string, name: string) => ({ ...wallSpot(id, 5.6, 5), name })
   const rings = [ring('hub0', 'Arrival'), ring('larder', 'Command'), ring('observatory', 'Science'), ring('fallen', 'Residential'), ring('brood', 'Brood'), ring('lake', 'The Deep')]
   const wells = [wallSpot('forest', 6, 4), wallSpot('observatory', 5.5, 4, 1), wallSpot('lake', 5, 4, 1)]
@@ -47,3 +49,6 @@ export function fieldSpots() {
   })
   return (made = { rings, wells, stones })
 }
+
+/** Where the table stands in the Human Testing Chamber. */
+export const testingSpot = (): Spot => (baked()?.spots as { testing: Spot } | undefined)?.testing ?? wallSpot('testing', 4.6, 4)

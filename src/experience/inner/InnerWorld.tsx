@@ -116,6 +116,8 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
   const LAST = 2 + CHAMBERS.length
   const stageRef = useRef(0)
   const nestDone = useRef(false)
+  const roomsDone = useRef(false)
+  const roomsReady = useCallback(() => void (roomsDone.current = true), [])
   const nestReady = useCallback(() => void (nestDone.current = true), [])
   useEffect(() => {
     stageRef.current = stage
@@ -126,7 +128,7 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
   }, [stage, gl, camera, scene, LAST])
   useEffect(() => {
     if (!import.meta.env.DEV) return
-    ;(window as unknown as { __inner?: unknown }).__inner = { throat, zone: hollowZone, axial, plan, kit, hollow: useHollow, cinema, builders: BUILDERS, gl, ready: () => stageRef.current >= LAST && nestDone.current }
+    ;(window as unknown as { __inner?: unknown }).__inner = { throat, zone: hollowZone, axial, plan, kit, hollow: useHollow, cinema, builders: BUILDERS, gl, ready: () => stageRef.current >= LAST && nestDone.current && roomsDone.current }
   }, [throat, LAST, gl])
 
   const bakedAll = useRef(false)
@@ -163,7 +165,7 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
         <TrimeshCollider args={[collider.pos, collider.idx]} />
       </RigidBody>
       {/* The twenty chambers (inner/ChamberSet.tsx, built from inner/chambers/). */}
-      <Chambers count={Math.max(0, stage - 2)} />
+      <Chambers count={Math.max(0, stage - 2)} onAll={roomsReady} />
       {/* The nest: the rock, its tunnels and caverns (inner/nest.ts). */}
       <Nest onReady={nestReady} pose={pose} />
       {/* The builders' writing: the plaza, the pillar, the ceiling, the standing stones (inner/Inscriptions.tsx). */}

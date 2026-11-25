@@ -44,18 +44,19 @@ export function createMatron(m: MatronMesh, brood = false) {
   const skin = new THREE.MeshStandardMaterial({ color: brood ? 0x6b6258 : 0x2c2d2e, roughness: 0.4, metalness: 0.04 })
   skin.onBeforeCompile = (sh) => {
     sh.uniforms.uT = uT
+    sh.uniforms.uPale = { value: brood ? new THREE.Color(0.34, 0.3, 0.27) : new THREE.Color(0.16, 0.152, 0.145) }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aLook; varying vec4 vLook; varying vec3 vBind;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLook = aLook; vBind = position;\ntransformed += normal * aLook.z * 0.012 * sin(uT * 2.1 + position.y * 9.0 + position.x * 7.0);')
       .replace('void main() {', 'uniform float uT;\nvoid main() {')
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec4 vLook; varying vec3 vBind; uniform float uT;\n${NOISE_GLSL}\nfloat mH(vec3 p){ return vnoise3(p * vec3(38.0, 24.0, 38.0)) * 0.55 + vnoise3(p * 95.0) * 0.3 + vnoise3(p * 210.0) * 0.15; }`)
+      .replace('#include <common>', `#include <common>\nvarying vec4 vLook; varying vec3 vBind; uniform float uT; uniform vec3 uPale;\n${NOISE_GLSL}\nfloat mH(vec3 p){ return vnoise3(p * vec3(38.0, 24.0, 38.0)) * 0.55 + vnoise3(p * 95.0) * 0.3 + vnoise3(p * 210.0) * 0.15; }`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
 float bone = smoothstep(0.35, 0.8, vLook.x), hol = vLook.y, sac = vLook.z, maw = vLook.w;
 float mot = vnoise3(vBind * 3.0) * 0.3 + vnoise3(vBind * 13.0) * 0.35 + vnoise3(vBind * 41.0) * 0.35;
-diffuseColor.rgb = mix(diffuseColor.rgb * 0.75, ${brood ? 'vec3(0.34, 0.3, 0.27)' : 'vec3(0.16, 0.152, 0.145)'}, mot * mot);
+diffuseColor.rgb = mix(diffuseColor.rgb * 0.75, uPale, mot * mot);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.05, 0.045), smoothstep(0.62, 0.95, vnoise3(vBind * 6.0 + 4.0)) * 0.3); // raw places
 float vn = abs(vnoise3(vBind * vec3(11.0, 6.0, 11.0) + 2.0) - 0.5);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.035, 0.05), smoothstep(0.05, 0.0, vn) * 0.65 * (1.0 - bone)); // dark veins
@@ -69,14 +70,13 @@ diffuseColor.rgb *= 0.28 + 0.72 * smoothstep(0.0, 0.8, hol);`,
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
 {
-  float e = 0.0016;
+  // (the height's own change across the screen: one look at it, not four; the shader is a fraction of the size)
   float h0 = mH(vBind);
-  vec3 gr = vec3(mH(vBind + vec3(e, 0.0, 0.0)) - h0, mH(vBind + vec3(0.0, e, 0.0)) - h0, mH(vBind + vec3(0.0, 0.0, e)) - h0) / e;
-  vec3 dpx = dFdx(vBind), dpy = dFdy(vBind), vx = dFdx(-vViewPosition), vy = dFdy(-vViewPosition);
+  vec3 vx = dFdx(-vViewPosition), vy = dFdy(-vViewPosition);
   vec3 r1 = cross(vy, normal), r2 = cross(normal, vx);
   float det = dot(vx, r1);
-  vec3 sg = sign(det) * (dot(gr, dpx) * r1 + dot(gr, dpy) * r2);
-  normal = normalize(abs(det) * normal - sg * 0.0075 * (1.0 - 0.5 * sac));
+  vec3 sg = sign(det) * (dFdx(h0) * r1 + dFdy(h0) * r2);
+  normal = normalize(abs(det) * normal - sg * 0.012 * (1.0 - 0.5 * sac));
 }`,
       )
       .replace(
@@ -91,7 +91,7 @@ diffuseColor.rgb *= 0.28 + 0.72 * smoothstep(0.0, 0.8, hol);`,
 }`,
       )
   }
-  skin.customProgramCacheKey = () => 'matron-skin-2' + brood
+  skin.customProgramCacheKey = () => 'matron-skin-3'
   const bones = BONES.map((b, i) => {
     const o = new THREE.Bone()
     o.name = b.name

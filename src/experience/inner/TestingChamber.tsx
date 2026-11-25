@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { cinema } from '../world/cinema'
 import { CENTRE } from '../world/planet'
 import { hullOf } from './city/cityKit'
-import { wallSpot } from './fieldSpots'
+import { testingSpot } from './fieldSpots'
 import { measure, mergeKids, overHorizon, skipWhenHidden } from './horizon'
 import { createKitMats } from './kit'
 import { at, nodeOf } from './nest'
@@ -51,7 +51,7 @@ export function TestingChamber() {
     const mats = createKitMats()
     const uT = { value: 0 }
     const n = nodeOf('testing')
-    const w = wallSpot('testing', 4.6, 4)
+    const w = testingSpot()
     const o = at(w.rho, w.th)
     const mid = at(n.rho, n.th)
     const up = o.clone().sub(CENTRE).normalize()

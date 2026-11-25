@@ -160,20 +160,22 @@ function mulberry(seed: number) {
  * the portal) is left out, and the rock is there instead; what stands in the room stays.
  */
 function isShell(g: THREE.BufferGeometry, c: Chamber) {
-  const p = g.getAttribute('position')
+  const a = g.getAttribute('position').array
   let r0 = Infinity,
     r1 = 0,
     y0 = Infinity,
     y1 = -Infinity,
     z0 = Infinity
-  for (let i = 0; i < p.count; i++) {
-    const r = Math.hypot(p.getX(i), p.getZ(i))
-    r0 = Math.min(r0, r)
-    r1 = Math.max(r1, r)
-    y0 = Math.min(y0, p.getY(i))
-    y1 = Math.max(y1, p.getY(i))
-    z0 = Math.min(z0, p.getZ(i))
+  for (let i = 0; i < a.length; i += 3) {
+    const r = a[i] * a[i] + a[i + 2] * a[i + 2]
+    if (r < r0) r0 = r
+    if (r > r1) r1 = r
+    if (a[i + 1] < y0) y0 = a[i + 1]
+    if (a[i + 1] > y1) y1 = a[i + 1]
+    if (a[i + 2] < z0) z0 = a[i + 2]
   }
+  r0 = Math.sqrt(r0)
+  r1 = Math.sqrt(r1)
   if (y1 < 0.35) return false // (floors)
   if (r0 > c.r - 2.75) return true // the wall and what is on it
   if (y0 > c.h * 0.7) return true // the roof
@@ -195,7 +197,7 @@ export type BuiltChamber = {
 }
 
 /** Builds one chamber: its plinth and ramp, then the builder's architecture; merges and collects colliders. */
-export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats, uT: { value: number }): BuiltChamber {
+export function* buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats, uT: { value: number }): Generator<void, BuiltChamber> {
   const f = chamberFrame(c)
   const root = new THREE.Group()
   root.position.copy(f.origin)
@@ -316,11 +318,14 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
   building = true
   builder(k)
   building = false
+  yield
   dressChamber(k, f)
   installMachine(k, f)
   dressGroup(root, c.n, false) // (the moving parts)
+  yield
   // ── Merge the statics per material ──
   for (const [m, list] of statics) {
+    yield
     const flat = list.map((g) => {
       const n = g.index ? g.toNonIndexed() : g
       for (const a of Object.keys(n.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') n.deleteAttribute(a)
@@ -342,8 +347,10 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
     root.add(mesh)
   }
   // (what it reaches, for the horizon; then the static pieces let their arrays go)
+  yield
   root.updateMatrixWorld(true)
   const reach = measure(root, 3)
+  yield
   const bb = new THREE.Box3(),
     bs = new THREE.Sphere()
   for (const p of parts) {
@@ -354,11 +361,14 @@ export function buildChamber(c: Chamber, builder: ChamberBuilder, mats: KitMats,
     if (p.r < 3) p.r += 0.4
     skipWhenHidden(p.hold)
   }
+  yield
   const freeShadows = mergeShadows(root)
+  yield
   for (const g of geos) pack(g)
   skipWhenHidden(root)
   // ── Colliders, in world space ──
   const toWorld = (g: THREE.BufferGeometry) => g.applyMatrix4(root.matrixWorld)
+  yield
   const hulls = hullsLocal.map((g) => {
     toWorld(g)
     const a = uniquePoints(g.getAttribute('position').array as Float32Array)

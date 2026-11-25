@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { Experience } from '../experience/Experience'
 import { Loader } from '../components/Loader'
 import { Hud } from '../components/Hud'
+import { WarmUi } from '../components/WarmUi'
 import { Minimap, Objective } from '../components/Minimap'
 import { WaypointMarker } from '../components/WaypointMarker'
 import { MissionBanner, MissionDirector } from '../components/MissionBanner'
@@ -121,6 +122,7 @@ export default function Game() {
         <Letterbox />
         <DevDashboard />
         <Hud />
+        <WarmUi />
         <Minimap />
         <Objective />
         <WaypointMarker />

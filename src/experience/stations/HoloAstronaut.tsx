@@ -112,6 +112,7 @@ export function HoloAstronaut({ index }: { index: number }) {
     }
     if (!root.current || !fig.current) return
     root.current.visible = s.on > 0.01
+    if (s.on < 0.1 && root.current.visible) root.current.traverse((o) => void (o.frustumCulled = false))
     if (!root.current.visible) return
     // Built from the feet up as it powers on (the shader's uBase/uUp: its feet, its up, in the world).
     fig.current.getWorldPosition(figMat.uniforms.uBase.value)
