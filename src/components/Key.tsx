@@ -110,6 +110,7 @@ function PadGlyph({ g }: { g: Glyph }) {
 /** The prompt for `action` on the device in use. */
 export function Key({ action }: { action: Action }) {
   const device = useDevice((s) => s.device)
+  if (device === 'touch') return null // (the buttons themselves are on the screen)
   if (device === 'gamepad')
     return (
       <span className="keys">

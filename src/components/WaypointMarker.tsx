@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { arcDistance } from '../experience/world/planet'
 import { formatDistance, view } from '../systems/interaction/view'
 import { guide, marker, routeRemaining } from '../systems/route/guide'
+import { useTouchDevice } from '../systems/input/touchDevice'
 import '../styles/marker.css'
 
 /**
@@ -12,6 +13,7 @@ import '../styles/marker.css'
  * itself within 12 m. Positioned on its own animation frame from where the scene put it (systems/route/guide.ts).
  */
 const EDGE = 56 // px kept clear of the screen's edge
+const THUMBS = 150 // px, on touch screens, kept clear at the bottom (the controls)
 
 export function WaypointMarker() {
   const el = useRef<HTMLDivElement>(null)
@@ -32,13 +34,14 @@ export function WaypointMarker() {
         H = innerHeight
       let x = ((marker.x + 1) / 2) * W,
         y = ((1 - marker.y) / 2) * H
-      const inside = !marker.behind && x > EDGE && x < W - EDGE && y > EDGE && y < H - EDGE
+      const low = useTouchDevice.getState().touch ? THUMBS : EDGE
+      const inside = !marker.behind && x > EDGE && x < W - EDGE && y > EDGE && y < H - low
       let angle = 0
       if (!inside) {
         // Push it out along the line from the centre to the screen's edge.
         const dx = x - W / 2,
           dy = y - H / 2
-        const s = Math.min((W / 2 - EDGE) / Math.max(Math.abs(dx), 1e-3), (H / 2 - EDGE) / Math.max(Math.abs(dy), 1e-3))
+        const s = Math.min((W / 2 - EDGE) / Math.max(Math.abs(dx), 1e-3), (dy > 0 ? H / 2 - low : H / 2 - EDGE) / Math.max(Math.abs(dy), 1e-3))
         x = W / 2 + dx * s
         y = H / 2 + dy * s
         angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90

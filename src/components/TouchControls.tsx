@@ -1,27 +1,35 @@
-import { useEffect, useRef, useState } from 'react'
-import { controls } from '../systems/input/controls'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { controls, type PressAction } from '../systems/input/controls'
+import { canFullscreen, toggleFullscreen, useTouchDevice } from '../systems/input/touchDevice'
 import { useReveal } from '../stores/reveal'
 import { useInteraction } from '../systems/interaction/interaction'
 import { useAutodrive } from '../systems/autodrive/autopilot'
 import { useDrive } from '../stores/drive'
+import { useCinematic } from '../experience/camera/cinematic'
+import { usePhoto } from '../systems/photo/photo'
+import { useMap } from '../systems/map/pauseMap'
+import { useRewards } from '../systems/rewards/rewards'
+import { useTour } from '../systems/tour/tour'
+import { toggleMute, useMusic } from '../systems/audio/music'
 import { STATIONS } from '../content/stations'
-import { flag } from '../stores/profileFlags'
 import { useOnFoot } from '../systems/player/onFoot'
-import { useTech } from '../experience/inner/tech'
+import { machines, useTech } from '../experience/inner/tech'
+import { switchMode } from './SiteShell'
 import '../styles/touch.css'
 
 /**
- * Touch controls, on phones and tablets (a coarse pointer; `?x=touch` forces them for testing):
- *  - the left part of the screen is a thumb stick: it appears where the thumb lands and drives
- *    (forward/back and steer, analogue) as it's pushed, up to a 56 px reach;
- *  - dragging anywhere else looks around (the camera orbit);
- *  - buttons on the right: Brake and Turbo (held), Auto (autodrive to the next station), Get out / Get in
- *    (walk as the astronaut: Turbo becomes Run), and Open when a station is in reach.
- * Everything goes through the same `controls` the keyboard and gamepad use (systems/input/controls.ts).
- * Shown once the world is handed over and while no station panel is open; released when hidden.
+ * Touch controls, on phones and tablets held sideways (systems/input/touchDevice.ts; `?x=touch` forces them):
+ *  - left thumb: a stick over the lower left; it centres where the thumb lands and drives (analogue);
+ *  - right thumb: Turbo and Brake (held; on foot, Run) in the corner, Auto and Get out / Get in above them, and,
+ *    when something is in reach, a button saying what it does;
+ *  - dragging anywhere else looks round; two fingers pinch to zoom;
+ *  - top right: the map, and a menu with everything else the keyboard has.
+ * All of it goes through the same `controls` as the keyboard and gamepad (systems/input/controls.ts). Shown once
+ * the world is handed over and nothing covers it; let go of when hidden. No React update while a thumb moves.
  */
-const REACH = 56 // px: the stick's full deflection
+const REACH = 54 // px: the stick's full push
 const DEAD = 0.1
+const buzz = () => navigator.vibrate?.(8)
 
 /** Keeps a finger's moves on the control it started on (can throw if the pointer is already gone). */
 const capture = (e: React.PointerEvent) => {
@@ -32,146 +40,298 @@ const capture = (e: React.PointerEvent) => {
   }
 }
 
-const coarse = () => typeof matchMedia !== 'undefined' && (matchMedia('(pointer: coarse)').matches || flag('touch'))
+const ICON: Record<string, ReactNode> = {
+  turbo: <path d="M6 6l6 6-6 6M12 6l6 6-6 6" />,
+  brake: <path d="M8 6v12M16 6v12" />,
+  auto: <path d="M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8z" />,
+  out: <path d="M13 5a1.6 1.6 0 11-3.2 0A1.6 1.6 0 0113 5zM11.5 9v6M11.5 10L8 13M11.5 10l4 2M11.5 15l-3 5M11.5 15l3 5" />,
+  in: <path d="M4 15h16l-2-5H8zM9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />,
+  map: <path d="M4 7l5-2 6 2 5-2v12l-5 2-6-2-5 2zM9 5v12M15 7v12" />,
+  menu: <path d="M5 8h14M5 12h14M5 16h14" />,
+  close: <path d="M7 7l10 10M17 7L7 17" />,
+  camera: <path d="M4 8h10v8H4zM14 11l6-3v8l-6-3z" />,
+  photo: <path d="M4 8h4l1.5-2h5L16 8h4v10H4zM12 10a3 3 0 100 6 3 3 0 000-6z" />,
+  radio: <path d="M5 10h14v9H5zM8 10l8-5M8 14h5M16 13v2" />,
+  garage: <path d="M4 20V9l8-5 8 5v11M8 20v-7h8v7M8 16h8" />,
+  reset: <path d="M6 12a6 6 0 106-6H8M11 3L8 6l3 3" />,
+  sound: <path d="M5 10v4h3l4 4V6L8 10zM15 9a4 4 0 010 6M17 6a8 8 0 010 12" />,
+  muted: <path d="M5 10v4h3l4 4V6L8 10zM15 10l4 4M19 10l-4 4" />,
+  full: <path d="M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4" />,
+  page: <path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4" />,
+}
+const Icon = ({ name }: { name: string }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    {ICON[name]}
+  </svg>
+)
 
 export function TouchControls() {
-  const [touchDevice, setTouchDevice] = useState(coarse)
+  const touch = useTouchDevice((s) => s.touch)
+  const turned = useTouchDevice((s) => !s.portrait)
   const stage = useReveal((s) => s.stage)
   const open = useInteraction((s) => s.open)
+  const map = useMap((s) => s.open)
+  const garage = useRewards((s) => s.open)
+  const work = useTour((s) => s.mode === 'work')
+  const photo = usePhoto((s) => s.on)
+  const shown = touch && turned && stage === 'done' && !open && !map && !garage && !work
+  if (!shown) return null
+  return photo ? <PhotoTouch /> : <DriveTouch />
+}
+
+/** The look layer: one finger looks, two pinch (the zoom). */
+function LookLayer() {
+  const fingers = useRef(new Map<number, { x: number; y: number }>())
+  const spread = () => {
+    const [a, b] = [...fingers.current.values()]
+    return Math.hypot(a.x - b.x, a.y - b.y)
+  }
+  const up = (e: React.PointerEvent) => void fingers.current.delete(e.pointerId)
+  return (
+    <div
+      className="touch__look"
+      onPointerDown={(e) => {
+        capture(e)
+        fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      }}
+      onPointerMove={(e) => {
+        const f = fingers.current.get(e.pointerId)
+        if (!f) return
+        if (fingers.current.size === 2) {
+          const was = spread()
+          f.x = e.clientX
+          f.y = e.clientY
+          if (was > 1) controls.touch.pinch(was / Math.max(1, spread()))
+          return
+        }
+        if (fingers.current.size === 1) controls.touch.look(e.clientX - f.x, e.clientY - f.y)
+        f.x = e.clientX
+        f.y = e.clientY
+      }}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onLostPointerCapture={up}
+    />
+  )
+}
+
+function Stick({ hint }: { hint: boolean }) {
+  const base = useRef<HTMLDivElement>(null)
+  const knob = useRef<HTMLDivElement>(null)
+  const at = useRef<{ id: number; x: number; y: number } | null>(null)
+  const rest = () => {
+    at.current = null
+    controls.touch.stick(0, 0)
+    if (base.current) {
+      base.current.style.transform = ''
+      base.current.classList.remove('is-on')
+    }
+    if (knob.current) knob.current.style.transform = ''
+  }
+  const end = (e: React.PointerEvent) => {
+    if (at.current?.id === e.pointerId) rest()
+  }
+  return (
+    <div
+      className="touch__stickzone"
+      onPointerDown={(e) => {
+        if (at.current) return
+        capture(e)
+        const b = base.current!
+        b.style.transform = ''
+        const r = b.getBoundingClientRect()
+        const z = e.currentTarget.getBoundingClientRect()
+        const half = r.width / 2
+        // (kept whole on the screen, whatever corner the thumb lands in)
+        const x = Math.max(z.left + half, Math.min(z.right - half, e.clientX)),
+          y = Math.max(z.top + half, Math.min(innerHeight - half - 4, e.clientY))
+        at.current = { id: e.pointerId, x, y }
+        b.style.transform = `translate(${x - r.left - half}px, ${y - r.top - half}px)`
+        b.classList.add('is-on')
+      }}
+      onPointerMove={(e) => {
+        const s = at.current
+        if (!s || s.id !== e.pointerId) return
+        let dx = e.clientX - s.x,
+          dy = e.clientY - s.y
+        const d = Math.hypot(dx, dy)
+        if (d > REACH) {
+          dx *= REACH / d
+          dy *= REACH / d
+        }
+        if (knob.current) knob.current.style.transform = `translate(${dx}px, ${dy}px)`
+        const shape = (v: number) => (Math.abs(v) < DEAD ? 0 : (Math.sign(v) * (Math.abs(v) - DEAD)) / (1 - DEAD))
+        // (full throttle a little before the rim, so steering hard doesn't slow the rover down)
+        controls.touch.stick(-shape(Math.max(-1, Math.min(1, (dy / REACH) * 1.25))), -shape(dx / REACH))
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
+    >
+      <div ref={base} className="touch__stick">
+        <div ref={knob} className="touch__knob" />
+      </div>
+      {hint && <p className="touch__hint">Drag to drive</p>}
+    </div>
+  )
+}
+
+function Hold({ what, icon, label, big }: { what: 'turbo' | 'brake'; icon: string; label: string; big?: boolean }) {
+  const [on, setOn] = useState(false)
+  const set = (v: boolean) => {
+    controls.touch.hold(what, v)
+    setOn(v)
+  }
+  useEffect(() => () => controls.touch.hold(what, false), [what])
+  return (
+    <button
+      type="button"
+      className={`touch__btn touch__btn--${what}${big ? ' is-big' : ''}${on ? ' is-on' : ''}`}
+      aria-label={label}
+      onPointerDown={(e) => {
+        capture(e)
+        buzz()
+        set(true)
+      }}
+      onPointerUp={() => set(false)}
+      onPointerCancel={() => set(false)}
+      onLostPointerCapture={() => set(false)}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <Icon name={icon} />
+      <span>{label}</span>
+    </button>
+  )
+}
+
+/** A press: as the finger goes down (a click waits for it to lift, and a moving thumb can lose it). */
+function Press({ action, icon, label, on, name }: { action: PressAction; icon: string; label: string; on?: boolean; name: string }) {
+  return (
+    <button
+      type="button"
+      className={`touch__btn touch__btn--${name}${on ? ' is-on' : ''}`}
+      aria-label={label}
+      aria-pressed={on}
+      onPointerDown={() => {
+        buzz()
+        controls.touch.press(action)
+      }}
+    >
+      <Icon name={icon} />
+      <span>{label}</span>
+    </button>
+  )
+}
+
+function DriveTouch() {
   const nearby = useInteraction((s) => s.nearby)
   const auto = useAutodrive((s) => s.on)
   const driven = useDrive((s) => s.driven)
   const onFoot = useOnFoot((s) => s.onFoot)
-  const machine = useTech((s) => s.near)
-  const knob = useRef<HTMLDivElement>(null)
-  const base = useRef<HTMLDivElement>(null)
-  const stick = useRef<{ id: number; x: number; y: number } | null>(null)
-  const look = useRef<{ id: number; x: number; y: number } | null>(null)
-
-  useEffect(() => {
-    const m = matchMedia('(pointer: coarse)')
-    const on = () => setTouchDevice(coarse())
-    m.addEventListener('change', on)
-    return () => m.removeEventListener('change', on)
-  }, [])
-  useEffect(() => {
-    document.body.classList.toggle('is-touch', touchDevice)
-  }, [touchDevice])
-
-  const shown = touchDevice && stage === 'done' && !open
-  useEffect(() => {
-    if (!shown) {
-      controls.touch.release()
-      stick.current = look.current = null
-    }
-  }, [shown])
-  if (!shown) return null
-
+  const near = useTech((s) => s.near)
+  const cine = useCinematic((s) => s.on)
+  useTech((s) => s.tick)
+  const [menu, setMenu] = useState(false)
+  // (fingers still down when these go — the map opening, the phone turned — must not keep driving)
+  useEffect(() => () => controls.touch.release(), [])
   const st = STATIONS.find((s) => s.id === nearby)
-  const placeStick = (x: number, y: number, kx: number, ky: number) => {
-    if (base.current) {
-      base.current.style.transform = `translate(${x}px, ${y}px)`
-      base.current.classList.toggle('is-on', stick.current !== null)
-    }
-    if (knob.current) knob.current.style.transform = `translate(${kx}px, ${ky}px)`
-  }
-  const hold = (what: 'turbo' | 'brake') => ({
-    onPointerDown: (e: React.PointerEvent) => {
-      capture(e)
-      controls.touch.hold(what, true)
-    },
-    onPointerUp: () => controls.touch.hold(what, false),
-    onPointerCancel: () => controls.touch.hold(what, false),
-  })
-
+  const m = near ? machines.get(near) : null
+  const act = st ? `Open ${st.title}` : m ? `${m.verb[m.on && !m.act ? 1 : 0]} · ${m.label}` : null
   return (
     <div className="touch" aria-label="Touch controls">
-      {/* Look: drags anywhere not on a control. */}
-      <div
-        className="touch__look"
-        onPointerDown={(e) => {
-          capture(e)
-          look.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
-        }}
-        onPointerMove={(e) => {
-          const l = look.current
-          if (!l || l.id !== e.pointerId) return
-          controls.touch.look(e.clientX - l.x, e.clientY - l.y)
-          l.x = e.clientX
-          l.y = e.clientY
-        }}
-        onPointerUp={() => (look.current = null)}
-        onPointerCancel={() => (look.current = null)}
-      />
-      {/* The stick's zone: the lower left of the screen. */}
-      <div
-        className="touch__stickzone"
-        onPointerDown={(e) => {
-          capture(e)
-          const r = e.currentTarget.getBoundingClientRect()
-          stick.current = { id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top }
-          placeStick(stick.current.x, stick.current.y, 0, 0)
-        }}
-        onPointerMove={(e) => {
-          const s = stick.current
-          if (!s || s.id !== e.pointerId) return
-          const r = e.currentTarget.getBoundingClientRect()
-          let dx = e.clientX - r.left - s.x,
-            dy = e.clientY - r.top - s.y
-          const d = Math.hypot(dx, dy)
-          if (d > REACH) {
-            dx *= REACH / d
-            dy *= REACH / d
-          }
-          placeStick(s.x, s.y, dx, dy)
-          const ax = dx / REACH,
-            ay = dy / REACH
-          const shape = (v: number) => (Math.abs(v) < DEAD ? 0 : Math.sign(v) * ((Math.abs(v) - DEAD) / (1 - DEAD)))
-          controls.touch.stick(-shape(ay), -shape(ax))
-        }}
-        onPointerUp={() => {
-          stick.current = null
-          controls.touch.stick(0, 0)
-          placeStick(-999, -999, 0, 0)
-        }}
-        onPointerCancel={() => {
-          stick.current = null
-          controls.touch.stick(0, 0)
-          placeStick(-999, -999, 0, 0)
-        }}
-      >
-        <div ref={base} className="touch__stick" style={{ transform: 'translate(-999px, -999px)' }}>
-          <div ref={knob} className="touch__knob" />
-        </div>
-        {!driven && <p className="touch__hint">Drag here to drive · drag elsewhere to look</p>}
+      <LookLayer />
+      <Stick hint={!driven} />
+      <div className="touch__pad">
+        <Hold what="turbo" icon="turbo" label={onFoot ? 'Run' : 'Turbo'} big />
+        {!onFoot && <Hold what="brake" icon="brake" label="Brake" />}
+        {!onFoot && <Press name="auto" action="autodrive" icon="auto" label="Auto" on={auto} />}
+        <Press name="vehicle" action="vehicle" icon={onFoot ? 'in' : 'out'} label={onFoot ? 'Get in' : 'Get out'} />
       </div>
-      <div className="touch__buttons">
-        {!st && machine && (
-          <button type="button" className="touch__btn touch__btn--open" onClick={() => controls.touch.press('interact')}>
-            Work the machine
-          </button>
-        )}
-        {st && (
-          <button type="button" className="touch__btn touch__btn--open" onClick={() => controls.touch.press('interact')}>
-            Open {st.title}
-          </button>
-        )}
-        <button type="button" className="touch__btn" onClick={() => controls.touch.press('vehicle')}>
-          {onFoot ? 'Get in' : 'Get out'}
+      {act && (
+        <button
+          type="button"
+          className="touch__act"
+          onPointerDown={() => {
+            buzz()
+            controls.touch.press('interact')
+          }}
+        >
+          {act}
         </button>
-        {!onFoot && (
-          <button type="button" className={`touch__btn${auto ? ' is-on' : ''}`} aria-pressed={auto} onClick={() => controls.touch.press('autodrive')}>
-            Auto
+      )}
+      <div className="touch__top">
+        {cine && (
+          <button type="button" className="touch__btn is-on" aria-label="Leave the cinematic camera" onClick={() => controls.touch.press('cinematic')}>
+            <Icon name="camera" />
           </button>
         )}
-        <button type="button" className="touch__btn" {...hold('turbo')}>
-          {onFoot ? 'Run' : 'Turbo'}
+        <button type="button" className="touch__btn" aria-label="Map" onClick={() => controls.touch.press('map')}>
+          <Icon name="map" />
         </button>
-        {!onFoot && (
-          <button type="button" className="touch__btn" {...hold('brake')}>
-            Brake
-          </button>
-        )}
+        <button type="button" className="touch__btn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(true)}>
+          <Icon name="menu" />
+        </button>
+      </div>
+      {menu && <Menu close={() => setMenu(false)} />}
+    </div>
+  )
+}
+
+function Menu({ close }: { close: () => void }) {
+  const muted = useMusic((s) => s.muted)
+  useEffect(() => {
+    document.body.classList.add('is-touchmenu') // (the menu over the HUD)
+    return () => document.body.classList.remove('is-touchmenu')
+  }, [])
+  const full = useTouchDevice((s) => s.full)
+  const onFoot = useOnFoot((s) => s.onFoot)
+  const item = (icon: string, label: string, run: () => void, off = false) => (
+    <button type="button" className="touch__item" disabled={off} onClick={run}>
+      <Icon name={icon} />
+      <span>{label}</span>
+    </button>
+  )
+  const press = (a: PressAction) => () => {
+    close()
+    controls.touch.press(a)
+  }
+  return (
+    <div className="touch__menu" role="dialog" aria-label="Menu" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div className="touch__sheet">
+        {item('map', 'Map', press('map'))}
+        {item('camera', 'Cinematic camera', press('cinematic'))}
+        {item('photo', 'Photo mode', press('photo'))}
+        {item('garage', 'Garage', press('garage'))}
+        {item('radio', 'Next radio station', press('radio'), onFoot)}
+        {item('reset', 'Reset rover', press('reset'), onFoot)}
+        {item(muted ? 'muted' : 'sound', muted ? 'Sound on' : 'Sound off', () => toggleMute())}
+        {canFullscreen() && item('full', full ? 'Leave full screen' : 'Full screen', () => toggleFullscreen())}
+        {item('page', 'View the work', () => {
+          close()
+          switchMode('work')
+        })}
+        <button type="button" className="touch__btn touch__menuclose" aria-label="Close menu" onClick={close}>
+          <Icon name="close" />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function PhotoTouch() {
+  return (
+    <div className="touch" aria-label="Photo mode">
+      <LookLayer />
+      <div className="touch__pad touch__pad--photo">
+        <button type="button" className="touch__btn is-big touch__btn--turbo" aria-label="Save photo" onClick={() => usePhoto.setState((s) => ({ shoot: s.shoot + 1 }))}>
+          <Icon name="photo" />
+          <span>Save</span>
+        </button>
+      </div>
+      <div className="touch__top">
+        <button type="button" className="touch__btn" aria-label="Leave photo mode" onClick={() => usePhoto.setState({ on: false })}>
+          <Icon name="close" />
+        </button>
       </div>
     </div>
   )

@@ -41,7 +41,7 @@ export function InteractionPrompt() {
  * when it opens and stays inside it (Tab cycles), ↑/↓ change section, Esc or Close shuts it.
  */
 const LEAVE_MS = 420
-const FLAT_QUERY = '(max-width: 760px), (max-aspect-ratio: 1/1)'
+const FLAT_QUERY = '(max-width: 760px), (max-aspect-ratio: 1/1), (pointer: coarse) and (max-height: 600px)'
 function useFlat() {
   const [flat, setFlat] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(FLAT_QUERY).matches)
   useEffect(() => {
@@ -179,7 +179,7 @@ export function StationPanel() {
           <i />
         </i>
         <button ref={closeBtn} type="button" className="hc__close" onClick={close} aria-label="Close (Esc)" data-cursor="Close">
-          <span>Esc</span>
+          <span className="hc__esc">Esc</span>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M7 7l10 10M17 7L7 17" />
           </svg>

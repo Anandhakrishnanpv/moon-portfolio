@@ -131,6 +131,11 @@ export function Garage() {
   const best = useTrials.getState().best
   return (
     <div className="garage" role="dialog" aria-label="Garage">
+      <button type="button" className="pmap__close" aria-label="Close garage" onClick={() => useRewards.getState().setOpen(false)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 7l10 10M17 7L7 17" />
+        </svg>
+      </button>
       <header className="garage__head">
         <p className="garage__kind">Garage</p>
         <h2 className="garage__title">Paint jobs</h2>

@@ -15,7 +15,8 @@ import { noteInput } from './device'
  *   Menu pause map · D-pad right radio · right stick click photo mode · D-pad down reset the rover
  *
  * Touch (phones, tablets: components/TouchControls.tsx): an on-screen stick (analogue drive and steer),
- * held Brake and Turbo buttons, Auto and Open buttons, and dragging elsewhere on the screen to look around.
+ * held Brake and Turbo buttons (Turbo drives on its own too), Auto, Open and a menu; drag elsewhere to look
+ * around, pinch to zoom.
  *
  * Held actions are polled (`controls.held`); E and Esc are one-shot presses, delivered to listeners so
  * the interaction system (Phase 9) can claim them. Keys are released when the window loses focus, so a
@@ -71,7 +72,7 @@ const PAD_PRESS: Record<number, PressAction> = {
   13: 'reset', // (D-pad down)
 }
 /** Touch's state, set by the on-screen controls. */
-const touch = { throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0 }
+const touch = { throttle: 0, steer: 0, turbo: false, brake: false, lookX: 0, lookY: 0, zoom: 1 }
 const dead = (v: number, d = 0.15) => (Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d))
 const press = (a: PressAction) => {
   for (const fn of listeners) fn(a)
@@ -120,7 +121,7 @@ export function pollGamepad() {
 export const controls = {
   held: held as Readonly<Record<HeldAction, boolean>>,
   /** −1…1: forward minus reverse. */
-  throttle: () => (locked() ? 0 : clamp1((held.forward ? 1 : 0) - (held.back ? 1 : 0) + pad.throttle + touch.throttle)),
+  throttle: () => (locked() ? 0 : clamp1((held.forward ? 1 : 0) - (held.back ? 1 : 0) + pad.throttle + (touch.turbo && touch.throttle > -0.2 ? 1 : touch.throttle))),
   /** −1…1: left minus right (positive turns left, counter-clockwise seen from above). */
   steer: () => (locked() ? 0 : clamp1((held.left ? 1 : 0) - (held.right ? 1 : 0) + pad.steer + touch.steer)),
   turbo: () => !locked() && (held.turbo || pad.turbo || touch.turbo),
@@ -141,6 +142,7 @@ export const controls = {
     pad.brake ||
     Math.abs(touch.throttle) > 0.2 ||
     Math.abs(touch.steer) > 0.3 ||
+    touch.turbo ||
     touch.brake,
   /** Touch input (components/TouchControls.tsx): the stick, the held buttons, look drags and presses. */
   touch: {
@@ -160,6 +162,15 @@ export const controls = {
       const d = { dx: touch.lookX, dy: touch.lookY }
       touch.lookX = touch.lookY = 0
       return d
+    },
+    /** A pinch: the camera's distance is multiplied by `k` (taken by the camera once a frame). */
+    pinch(k: number) {
+      touch.zoom *= k
+    },
+    takeZoom() {
+      const k = touch.zoom
+      touch.zoom = 1
+      return k
     },
     press,
     release() {

@@ -25,7 +25,7 @@ export const PRESETS: Record<Quality, { msaa: boolean; shadowMap: number; dust: 
 
 export const useSettings = create<Settings>((set) => ({
   // By default from the GPU (app/gpu.ts): high on a dedicated one, medium on integrated graphics.
-  quality: urlQuality === 'low' || urlQuality === 'medium' || urlQuality === 'high' ? urlQuality : GPU.dedicated ? 'high' : 'medium',
+  quality: urlQuality === 'low' || urlQuality === 'medium' || urlQuality === 'high' ? urlQuality : GPU.dedicated ? 'high' : GPU.mobile ? 'low' : 'medium',
   debug: !!urlDebug,
   setQuality: (quality) => set({ quality }),
   toggleDebug: () => set((s) => ({ debug: !s.debug })),

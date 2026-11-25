@@ -166,7 +166,7 @@ export function UnderHud() {
           <p className="objective__text">
             {objective}
             <span className="objective__how">
-              <Key action="map" /> map
+              <Key action="map" /> <span className="objective__desk">map</span>
             </span>
           </p>
         </section>
@@ -217,25 +217,49 @@ export function UnderMapFull() {
       zoom = THREE.MathUtils.clamp(zoom * Math.exp(-e.deltaY * 0.001), 1.2, 9)
       draw()
     }
-    const down = (e: PointerEvent) => void (drag = [e.clientX - px, e.clientY - py])
+    const fingers = new Map<number, [number, number]>()
+    const spread = () => {
+      const [a, b] = [...fingers.values()]
+      return Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]))
+    }
+    const down = (e: PointerEvent) => {
+      fingers.set(e.pointerId, [e.clientX, e.clientY])
+      drag = fingers.size > 1 ? null : [e.clientX - px, e.clientY - py]
+    }
     const move = (e: PointerEvent) => {
+      const f = fingers.get(e.pointerId)
+      if (f && fingers.size === 2) {
+        const was = spread()
+        fingers.set(e.pointerId, [e.clientX, e.clientY])
+        const z = THREE.MathUtils.clamp((zoom * spread()) / was, 1.2, 9)
+        px *= z / zoom
+        py *= z / zoom
+        zoom = z
+        draw()
+        return
+      }
       if (!drag) return
       px = e.clientX - drag[0]
       py = e.clientY - drag[1]
       draw()
     }
-    const upF = () => void (drag = null)
+    const upF = (e: PointerEvent) => {
+      fingers.delete(e.pointerId)
+      drag = null
+    }
     draw()
     c.addEventListener('wheel', wheel, { passive: false })
     c.addEventListener('pointerdown', down)
     addEventListener('pointermove', move)
     addEventListener('pointerup', upF)
+    addEventListener('pointercancel', upF)
     addEventListener('resize', draw)
     return () => {
       c.removeEventListener('wheel', wheel)
       c.removeEventListener('pointerdown', down)
       removeEventListener('pointermove', move)
       removeEventListener('pointerup', upF)
+      removeEventListener('pointercancel', upF)
       removeEventListener('resize', draw)
     }
   }, [open])
@@ -243,7 +267,13 @@ export function UnderMapFull() {
     <div className="under-map">
       <canvas ref={ref} />
       <h2>The Nest</h2>
-      <p>
+      <button type="button" className="pmap__close" aria-label="Close map" onClick={() => useMap.getState().set(false)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 7l10 10M17 7L7 17" />
+        </svg>
+      </button>
+      <p className="under-map__touch">Drag to pan, pinch to zoom.</p>
+      <p className="under-map__keys">
         Drag to pan, wheel to zoom. <Key action="map" /> to go back.
       </p>
     </div>

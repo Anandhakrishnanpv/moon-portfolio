@@ -1031,3 +1031,20 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
 - FPS: the turbo-drive stutter above, on a quiet machine; then integrated-graphics frame pacing (docs/AUDIT.md).
 - The benchmark script `scripts/qa/stutter.js` should steer clear of the lander.
 - Merge the useful parts of the recovered 2026-11-04/05 work onto the committed code.
+
+## 2026-11-25: phones and tablets, in landscape
+
+- Touch controls rebuilt (`src/components/TouchControls.tsx`, `styles/touch.css`): a stick under the left thumb,
+  Turbo / Brake (Run on foot), Auto and Get out / in under the right, a button for whatever is in reach (stations,
+  alien machines), drag to look, pinch to zoom, a menu with everything the keyboard has. Both maps pinch and have
+  a close button; so has the garage; photo mode has its own.
+- Landscape (`systems/input/touchDevice.ts`): starting the game goes full screen and locks the screen sideways
+  where the browser can (Android); elsewhere a notice asks for the phone to be turned and the game pauses.
+  `manifest.webmanifest`: installable, opens full screen and sideways.
+- Every screen laid out for short landscape screens and the notch: start, HUD, mission cards, station panel, maps.
+- A phone graphics profile (`GPU.mobile`): 1280×720 at most, coarser ground, no motion blur or streak, a lighter
+  Matron mesh, radar at 30 a second; `app/mobileScene.tsx`: hidden or unmoved things cost nothing, things under
+  the horizon or a speck on screen aren't drawn (the game's frame rate in the debug build more than doubled; with
+  the processor slowed three times, 8 → 28 FPS).
+- QA: `QA_PHONE=844x390x3`, `QA_SLOW=3`, `touch()` / `tap()` in `scripts/qa.mjs`; `scripts/qa/phone.js`,
+  `phone2.js`, `phone3.js`, `phoneperf.js`. Emulated phones only: no real phone has been tried.

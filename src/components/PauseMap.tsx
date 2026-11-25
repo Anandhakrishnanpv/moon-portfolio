@@ -21,6 +21,7 @@ import { usePatches } from '../systems/collect/patches'
 import { resetFrameClock } from '../app/frameClockState'
 import { underLevel } from '../systems/hud/underMap'
 import { UnderMapFull } from './UnderMap'
+import { useTouchDevice, waitingToTurn } from '../systems/input/touchDevice'
 import { Key } from './Key'
 import '../styles/pausemap.css'
 
@@ -99,6 +100,11 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
       padCursor: false,
     }
     const pad = { buttons: [] as boolean[] }
+    const fingers = new Map<number, { x: number; y: number }>()
+    const spread = () => {
+      const [a, b] = [...fingers.values()]
+      return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+    }
     const resize = () => {
       c.width = Math.round(innerWidth * dpr)
       c.height = Math.round(innerHeight * dpr)
@@ -121,7 +127,7 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
       if (w.point) {
         const [wx, wz] = toChart(w.point)
         const [px, py] = toScreen(wx, wz)
-        if (Math.hypot(px - sx, py - sy) < 16) return w.set(null)
+        if (Math.hypot(px - sx, py - sy) < (matchMedia('(pointer: coarse)').matches ? 28 : 16)) return w.set(null)
       }
       w.set(chartPoint(x, z))
       const t = currentTarget()
@@ -131,21 +137,40 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
     const onDown = (e: PointerEvent) => {
       st.padCursor = false
       if (e.button === 2) return useCustomWaypoint.getState().set(null)
-      st.drag = { x: e.clientX, y: e.clientY, cx: st.cx, cz: st.cz, moved: false }
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      st.drag = fingers.size > 1 ? null : { x: e.clientX, y: e.clientY, cx: st.cx, cz: st.cz, moved: false } // (two fingers: a pinch)
       c.setPointerCapture(e.pointerId)
     }
     const onMove = (e: PointerEvent) => {
-      st.mx = e.clientX
-      st.my = e.clientY
+      const f = fingers.get(e.pointerId)
+      if (f && fingers.size === 2) {
+        const a = spread()
+        f.x = e.clientX
+        f.y = e.clientY
+        const b = spread()
+        // (what's between the fingers stays between them)
+        const [x, z] = toMap(a.x, a.y)
+        st.scale *= b.d / a.d
+        clampView()
+        st.cx = x - (b.x - innerWidth / 2) / st.scale
+        st.cz = z - (b.y - innerHeight / 2) / st.scale
+        clampView()
+        return
+      }
+      if (e.pointerType !== 'touch') {
+        st.mx = e.clientX
+        st.my = e.clientY
+      }
       st.padCursor = false
       const d = st.drag
       if (!d) return
-      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) d.moved = true
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > (e.pointerType === 'touch' ? 10 : 5)) d.moved = true
       st.cx = d.cx - (e.clientX - d.x) / st.scale
       st.cz = d.cz - (e.clientY - d.y) / st.scale
       clampView()
     }
     const onUp = (e: PointerEvent) => {
+      fingers.delete(e.pointerId)
       const d = st.drag
       st.drag = null
       if (d && !d.moved) setWaypointAt(e.clientX, e.clientY)
@@ -160,10 +185,15 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
       st.cz = z - (e.clientY - innerHeight / 2) / st.scale
       clampView()
     }
+    const onCancel = (e: PointerEvent) => {
+      fingers.delete(e.pointerId)
+      st.drag = null
+    }
     const noMenu = (e: Event) => e.preventDefault()
     c.addEventListener('pointerdown', onDown)
     c.addEventListener('pointermove', onMove)
     c.addEventListener('pointerup', onUp)
+    c.addEventListener('pointercancel', onCancel)
     c.addEventListener('wheel', onWheel, { passive: false })
     c.addEventListener('contextmenu', noMenu)
 
@@ -432,6 +462,7 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
       c.removeEventListener('pointerdown', onDown)
       c.removeEventListener('pointermove', onMove)
       c.removeEventListener('pointerup', onUp)
+      c.removeEventListener('pointercancel', onCancel)
       c.removeEventListener('wheel', onWheel)
       c.removeEventListener('contextmenu', noMenu)
     }
@@ -477,6 +508,12 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
           <i className="pmap__dot pmap__dot--jump" /> Stunt jump
         </li>
       </ul>
+      <p className="pmap__touch">Tap to set a waypoint, tap it again to clear. Pinch to zoom.</p>
+      <button type="button" className="pmap__close" aria-label="Close map" onClick={() => useMap.getState().set(false)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 7l10 10M17 7L7 17" />
+        </svg>
+      </button>
       <footer className="pmap__keys">
         <span>
           <span className="pmap__pad">
@@ -512,11 +549,12 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
 export function PauseClock() {
   const clock = useThree((s) => s.clock)
   const open = useMap((s) => s.open)
+  const turn = useTouchDevice(waitingToTurn) // (the phone held upright pauses it too: Game.tsx)
   useEffect(() => {
-    if (!open) {
+    if (!open && !turn) {
       resetFrameClock()
       clock.getDelta()
     }
-  }, [open, clock])
+  }, [open, turn, clock])
   return null
 }

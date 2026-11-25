@@ -16,6 +16,7 @@ import { dashTarget } from './devStats'
 import { InteractionPrompt, StationPanel } from '../components/StationUI'
 import { PRESETS, useSettings } from '../stores/settings'
 import { flag } from '../stores/profileFlags'
+import { MobileScene } from './mobileScene'
 import { RenderPipeline } from './RenderPipeline'
 import { GPU } from './gpu'
 import { attachMouse } from '../systems/input/mouse'
@@ -32,6 +33,8 @@ import { useInteraction } from '../systems/interaction/interaction'
 import { WorldBoundary } from './fallback'
 import { watchContext } from './fallbackState'
 import { useWorld } from '../stores/world'
+import { RotateNotice } from '../components/RotateNotice'
+import { useTouchDevice, waitingToTurn } from '../systems/input/touchDevice'
 import { TouchControls } from '../components/TouchControls'
 import { Tour } from '../components/Tour'
 import { RadioCaptions } from '../components/RadioCaptions'
@@ -43,11 +46,11 @@ const Perf = lazy(() => import('r3f-perf').then((m) => ({ default: m.Perf })))
 
 /**
  * The pixel budget: the drawing buffer never exceeds ~2560×1440 on a dedicated GPU or ~1920×1080 on
- * integrated graphics (1440×810 there), whatever the screen (the browser scales it up). High-DPI laptops otherwise ask for
+ * integrated graphics (1440×810 there; 1280×720 on phones), whatever the screen (the browser scales it up). High-DPI laptops otherwise ask for
  * up to 4× the pixels, and several costs scale with the full buffer every frame.
  */
 const PX_OVERRIDE = typeof location === 'undefined' ? 0 : Number(new URLSearchParams(location.search).get('px')) // (testing: ?px=2073600)
-const MAX_PIXELS = PX_OVERRIDE > 0 ? PX_OVERRIDE : GPU.dedicated ? 2560 * 1440 : 1440 * 810
+const MAX_PIXELS = PX_OVERRIDE > 0 ? PX_OVERRIDE : GPU.dedicated ? 2560 * 1440 : GPU.mobile ? 1280 * 720 : 1440 * 810
 const MAX_DPR =
   typeof window === 'undefined' ? 1 : Math.max(0.75, Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / Math.max(1, innerWidth * innerHeight))))
 /** MSAA only when the buffer is around 1080p or less: above that the pixel density already smooths edges. */
@@ -72,6 +75,9 @@ export default function Game() {
   const worldLoad = useReveal((s) => s.worldLoad)
   const mapOpen = useMap((s) => s.open)
   const mode = useTour((s) => s.mode)
+  // (upright on a phone, once it's playing: the game waits to be turned)
+  const handed = useReveal((s) => s.stage === 'done')
+  const waiting = useTouchDevice(waitingToTurn) && handed && mode === 'explore'
   return (
     <>
       <AssetProgress />
@@ -80,7 +86,7 @@ export default function Game() {
           <Canvas
             key={quality}
             // (paused behind the pause map: no frames drawn, the GPU idle)
-            frameloop={mapOpen ? 'never' : 'always'}
+            frameloop={mapOpen || waiting ? 'never' : 'always'}
             onCreated={({ gl, scene }) => {
               if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene }) // (QA scripts: renderer stats, scene)
               // Shader error checks only in development: in production they made the browser wait for each
@@ -106,8 +112,9 @@ export default function Game() {
             camera={{ fov: 62, near: 0.25, far: 30000, position: [6, 2, 6] }}
           >
             <Experience />
+            {GPU.mobile && <MobileScene />}
             {/* Renders every frame: stall-free dynamic resolution, sharpened upscale, quality fallback. */}
-            <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : 0.9} sharpen={GPU.dedicated} />
+            <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : GPU.mobile ? 0.8 : 0.9} sharpen={GPU.dedicated} />
             {debug && !flag('noperf') && (
               <Suspense fallback={null}>
                 <Perf position="top-left" minimal={false} showGraph />
@@ -119,6 +126,7 @@ export default function Game() {
       {/* The game's overlay (hidden while the portfolio page is up: styles/site.css). */}
       <div className="game-ui">
         <TouchControls />
+        <RotateNotice />
         <Letterbox />
         <DevDashboard />
         <Hud />

@@ -1,3 +1,4 @@
+import { GPU } from '../app/gpu'
 import { useEffect, useRef } from 'react'
 import { STATIONS } from '../content/stations'
 import { STATION_POS } from '../experience/stations/stationPlace'
@@ -170,8 +171,12 @@ export function Minimap() {
     const t0 = performance.now()
     let lastDraw = 0
     const tmp = view.pos.clone()
+    let drawn = 0
     const frame = (now = performance.now()) => {
       raf = requestAnimationFrame(frame)
+      // (thirty a second on a phone: its processor has the world to draw)
+      if (GPU.mobile && now - drawn < 30) return
+      drawn = now
       if (!view.ready) return
       step(view.pos)
       // (redrawn at ~30 Hz: a small map turning slowly needs no more, and it's canvas work every time)
@@ -414,7 +419,8 @@ export function Objective() {
         <p className="objective__text">
           Drive to <b className="objective__custom">your waypoint</b> <span className="objective__dist" ref={dist} />
           <span className="objective__how">
-            <Key action="autodrive" /> autodrive<span className="objective__touch">Auto drives there</span>
+            <Key action="autodrive" /> <span className="objective__desk">autodrive</span>
+            <span className="objective__touch">Auto drives there</span>
           </span>
         </p>
       ) : here ? (
@@ -431,7 +437,8 @@ export function Objective() {
         <p className="objective__text">
           Drive to <b>{st.title}</b> <span className="objective__dist" ref={dist} />
           <span className="objective__how">
-            <Key action="autodrive" /> autodrive<span className="objective__touch">Auto drives there</span>
+            <Key action="autodrive" /> <span className="objective__desk">autodrive</span>
+            <span className="objective__touch">Auto drives there</span>
           </span>
         </p>
       )}

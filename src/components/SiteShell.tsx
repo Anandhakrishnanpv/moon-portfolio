@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTour, type Mode } from '../systems/tour/tour'
+import { freeOrientation, goLandscape } from '../systems/input/touchDevice'
 import { OWNER } from '../content/work'
 import '../styles/site.css'
 
@@ -14,6 +15,9 @@ const CURTAIN_MS = 560
 /** Switch between the game and the page behind the curtain. */
 export function switchMode(to: Mode, section?: number) {
   const t = useTour.getState()
+  // (from a tap: the only time a browser lets a page go full screen)
+  if (to === 'explore') void goLandscape()
+  else freeOrientation()
   if (t.mode === to) {
     if (section !== undefined) t.goTo(section)
     return

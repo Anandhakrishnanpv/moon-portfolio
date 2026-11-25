@@ -4,6 +4,7 @@ import { useWorld } from '../stores/world'
 import { useMusic } from '../systems/audio/music'
 import { useDevice } from '../systems/input/device'
 import { useTour, type Mode } from '../systems/tour/tour'
+import { goLandscape, useTouchDevice } from '../systems/input/touchDevice'
 import { OWNER } from '../content/work'
 import '../styles/start.css'
 
@@ -30,6 +31,14 @@ const TIPS = [
   'N tunes the rover’s radio. Three stations, all made up as they play.',
   'Every station is a section of the portfolio. Drive up and open it.',
 ]
+const TOUCH_TIPS = [
+  'Left thumb drives. Drag anywhere else to look around, pinch to zoom.',
+  'Auto hands the wheel over: it follows the route to the next station.',
+  'Tap the radar for the map, and anywhere on the map for a waypoint.',
+  'Hold Turbo on the open plains: five stunt ramps wait there.',
+  'Get out and walk. The low gravity makes every step a bound.',
+  'The menu, top right, has photo mode, the garage and the radio.',
+]
 const CARD_MS = 1700
 const TIP_MS = 6000
 const LAUNCH_MS = 900
@@ -43,6 +52,7 @@ export function StartScreen() {
   const [phase, setPhase] = useState<Phase>('card')
   const [tip, setTip] = useState(() => Math.floor(Math.random() * TIPS.length))
   const device = useDevice((s) => s.device)
+  const coarse = useTouchDevice((s) => s.touch)
   const launched = useRef(false)
 
   const progress = useWorld((s) => s.assetProgress)
@@ -81,6 +91,7 @@ export function StartScreen() {
   const launch = (mode: Mode = 'explore') => {
     if (launched.current) return
     launched.current = true
+    if (mode === 'explore') void goLandscape()
     useTour.getState().setMode(mode)
     if (mode === 'work') useTour.getState().goTo(0)
     setPhase('launch')
@@ -125,7 +136,6 @@ export function StartScreen() {
 
   if (gone) return null
   // (a phone or tablet reads as touch before its first tap: no "Press Enter" on a screen without keys)
-  const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
   const prompt = device === 'gamepad' ? 'A' : device === 'touch' || (coarse && device === 'keyboard') ? null : 'Enter'
   return (
     <div
@@ -186,7 +196,7 @@ export function StartScreen() {
           <i style={{ transform: `scaleX(${pct / 100})` }} />
         </i>
         <p className="start__tip" key={tip}>
-          <b>Tip</b> {TIPS[tip]}
+          <b>Tip</b> {coarse ? TOUCH_TIPS[tip % TOUCH_TIPS.length] : TIPS[tip]}
         </p>
         {phase === 'ready' || phase === 'launch' ? (
           <div className="start__ways">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { GPU } from '../../app/gpu'
 import { meshMatron, type MatronMesh } from './matronBody'
 
 /** Her body, meshed once (in a worker) for everything that wears it: the Matron, and her brood (Scares.tsx). */
@@ -11,7 +12,7 @@ const load = () =>
       w.terminate()
     }
     w.onerror = () => done(meshMatron(0.02))
-    w.postMessage(1)
+    w.postMessage(GPU.mobile ? 0.02 : 0.0135) // (her cells' size, m)
   }))
 export function useMatronBody() {
   const [b, set] = useState<MatronMesh | null>(null)

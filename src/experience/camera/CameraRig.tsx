@@ -299,6 +299,8 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       }
     }
     // A finger dragged across the screen (touch): like the mouse, a little gentler.
+    const pinch = input.touch.takeZoom()
+    if (pinch !== 1) s.dist = THREE.MathUtils.clamp(s.dist * pinch, MIN_DIST, MAX_DIST)
     const tl = input.touch.takeLook()
     if (tl.dx || tl.dy) {
       s.yaw -= tl.dx * 0.005

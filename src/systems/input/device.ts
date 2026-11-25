@@ -19,6 +19,14 @@ export function noteInput(device: Device) {
 
 if (typeof window !== 'undefined') {
   addEventListener('keydown', (e) => e.isTrusted && noteInput('keyboard'), true)
-  addEventListener('mousedown', (e) => e.isTrusted && noteInput('keyboard'), true)
-  addEventListener('touchstart', () => noteInput('touch'), { capture: true, passive: true })
+  // (a tap is followed by a made-up mouse press: that isn't a mouse)
+  let tapped = -1e9
+  addEventListener('mousedown', (e) => e.isTrusted && performance.now() - tapped > 1200 && noteInput('keyboard'), true)
+  const tap = () => {
+    tapped = performance.now()
+    noteInput('touch')
+  }
+  addEventListener('touchstart', tap, { capture: true, passive: true })
+  addEventListener('touchend', tap, { capture: true, passive: true })
+  if (matchMedia('(pointer: coarse)').matches) noteInput('touch')
 }

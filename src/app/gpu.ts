@@ -1,3 +1,5 @@
+import { flag } from '../stores/profileFlags'
+
 /**
  * Which GPU the browser gave us, read once at start. The canvas always asks for the high-performance GPU
  * (powerPreference); whether a laptop with two GPUs grants it is the operating system's choice per
@@ -5,8 +7,9 @@
  * quality: a dedicated GPU renders the high preset at up to 2× pixel density; integrated graphics the
  * medium preset at up to 1.5×. Dynamic resolution then holds 60 FPS either way.
  */
+const phone = () => flag('mobile') || (matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches)
 function detect() {
-  if (typeof document === 'undefined') return { renderer: '', dedicated: false, webgl2: false }
+  if (typeof document === 'undefined') return { renderer: '', dedicated: false, mobile: false, webgl2: false }
   try {
     const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' })
     const ext = gl?.getExtension('WEBGL_debug_renderer_info')
@@ -14,11 +17,13 @@ function detect() {
     gl?.getExtension('WEBGL_lose_context')?.loseContext()
     const dedicated =
       /nvidia|geforce|quadro|rtx|gtx|radeon (rx|pro)|amd radeon(?! graphics)|arc a\d/i.test(renderer) && !/intel.*(uhd|iris|hd graphics)/i.test(renderer)
-    return { renderer, dedicated, webgl2: !!gl }
+    // Phones and tablets: the integrated profile, lightened further (a smaller picture, a simpler lens, coarser far ground).
+    const mobile = phone()
+    return { renderer, dedicated: dedicated && !mobile, mobile, webgl2: !!gl }
   } catch {
-    return { renderer: '', dedicated: false, webgl2: false }
+    return { renderer: '', dedicated: false, mobile: false, webgl2: false }
   }
 }
 
 export const GPU = detect()
-if (typeof console !== 'undefined' && GPU.renderer) console.info(`[moon_poto] GPU: ${GPU.renderer} (${GPU.dedicated ? 'dedicated' : 'integrated'})`)
+if (typeof console !== 'undefined' && GPU.renderer) console.info(`[moon_poto] GPU: ${GPU.renderer} (${GPU.dedicated ? 'dedicated' : GPU.mobile ? 'mobile' : 'integrated'})`)

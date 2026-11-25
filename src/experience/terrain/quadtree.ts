@@ -12,12 +12,12 @@ import { dirFromFace, PLANET_R } from './heightfield'
  */
 
 export const FACE_SIZE = (PLANET_R * Math.PI) / 2 // m: a face's side, in face coordinates (≈ 375 m)
-// Integrated graphics: fewer cells per chunk (48: 0.49 m spacing).
+// Integrated graphics: fewer cells per chunk (48: 0.49 m spacing; 36 on phones).
 export const MIN_SIZE = FACE_SIZE / 16 // (≈23 m; the moon was halved, so one level fewer keeps the chunk size)
 // Cells per chunk side.
-export const RES = GPU.dedicated ? 64 : 48
+export const RES = GPU.dedicated ? 64 : GPU.mobile ? 36 : 48
 // How far each detail level reaches (× the chunk's size).
-export const LOD_K = GPU.dedicated ? 1.5 : 1.0
+export const LOD_K = GPU.dedicated ? 1.5 : GPU.mobile ? 0.85 : 1.0
 
 export interface Node {
   key: string

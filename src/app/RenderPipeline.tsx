@@ -6,6 +6,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { timed } from '../utils/perfMarks'
 import { pipeline } from './pipelineState'
+import { GPU } from './gpu'
 import { gpuBegin, gpuEnd, gpuFrameMs, gpuPoll } from '../utils/gpuTimer'
 import { devStats, recordFrame } from './devStats'
 import { flag } from '../stores/profileFlags'
@@ -39,7 +40,7 @@ import { altitude } from '../experience/world/planet'
  */
 
 // Never below 70% (at 50% the picture went visibly soft); past that, quality gives way instead.
-const MIN_SCALE = 0.7
+const MIN_SCALE = GPU.mobile ? 0.55 : 0.7
 const TARGET_MS = 1000 / 60 // defend 60 FPS
 const MISS_MS = TARGET_MS * 1.25 // a frame this long missed its refresh at 60 Hz
 const GPU_BUDGET = TARGET_MS * 0.75 // aimed-for GPU time per frame (room for the CPU and spikes)
@@ -420,11 +421,11 @@ void main() {
     const fl = flareAt(camera, rawDt)
     u.uSun.value.copy(fl.at)
     u.uFlare.value = fl.strength
-    u.uBlur.value = flag('nograde') ? 0 : speedFx.amount
+    u.uBlur.value = flag('nograde') || GPU.mobile ? 0 : speedFx.amount
     updateBars(rawDt)
     u.uBars.value = flag('nograde') ? 0 : cinema.bars
     u.uCave.value = flag('nograde') ? 0 : Math.min(1.6, cinema.cave * (1 - 0.75 * cinema.lab) + 0.55 * cinema.dread) // (the lit lab: the dark grade eased)
-    u.uStreak.value = flag('nograde') || flag('nobloom') ? 0 : 0.09
+    u.uStreak.value = flag('nograde') || flag('nobloom') || GPU.mobile ? 0 : 0.09 // (fourteen reads of every pixel: not on a phone)
     u.uTrip.value = story.trip
     u.uFlash.value = story.flash
     const tb = gpuBegin(ctx, 'blit')

@@ -38,6 +38,23 @@ ws.onmessage = (e) => {
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
 await send('Runtime.enable')
 await send('Page.enable')
+// QA_PHONE=844x390x3: a phone of that size (its pointer, its touches: touch('touchStart', [[x, y], …])); QA_SLOW=4: its slower processor.
+if (process.env.QA_PHONE) {
+  const [w, h, d = 2] = process.env.QA_PHONE.split('x').map(Number)
+  await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: d, mobile: true, screenOrientation: w > h ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 } })
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+  await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36' })
+}
+if (process.env.QA_SLOW) await send('Emulation.setCPUThrottlingRate', { rate: +process.env.QA_SLOW })
+await send('Runtime.addBinding', { name: '__qaTouch' })
+ws.addEventListener('message', async (e) => {
+  const m = JSON.parse(e.data)
+  if (m.method !== 'Runtime.bindingCalled' || m.params.name !== '__qaTouch') return
+  const [type, pts, turn] = JSON.parse(m.params.payload)
+  if (turn) await send('Emulation.setDeviceMetricsOverride', { width: turn[0], height: turn[1], deviceScaleFactor: 3, mobile: true })
+  else await send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) })
+  await send('Runtime.evaluate', { expression: 'window.__qaTouchDone && window.__qaTouchDone()' })
+})
 await send('Page.navigate', { url })
 await sleep(1500)
 // shot(name): the page asks us for a screenshot through a binding.
@@ -56,6 +73,11 @@ async function report() {
   const total = [...self.values()].reduce((a, b) => a + b, 0)
   console.log('PROFILE (self time, top 30 of ' + (total / 1000).toFixed(0) + ' ms):')
   for (const [k, us] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(((us / total) * 100).toFixed(1).padStart(5) + '%  ' + (us / 1000).toFixed(0).padStart(6) + ' ms  ' + k)
+  // …and with what each calls (top 45, functions under half the total)
+  const inc = new Map()
+  const sum = (n, seen) => { let t = dt.get(n.id) || 0; const key = `${n.callFrame.functionName || '(anon)'}:${n.callFrame.lineNumber + 1}`; const first = !seen.has(key); if (first) seen.add(key); for (const c of n.children || []) t += sum(byId.get(c), seen); if (first) { seen.delete(key); inc.set(key, (inc.get(key) || 0) + t) } return t }
+  sum(prof.nodes[0], new Set())
+  console.log('INCLUSIVE:'); for (const [k, us] of [...inc].sort((a, b) => b[1] - a[1]).slice(0, 60)) console.log(((us / total) * 100).toFixed(1).padStart(5) + '%  ' + k)
 }
 
 const shots = []
@@ -81,6 +103,8 @@ ws.addEventListener('message', async (e) => {
 const wrapped = `(async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const shot = (n) => new Promise((r) => { window.__qaDone = () => r(); __qaShot(n) });
+  const touch = (type, pts = [], turn) => new Promise((r) => { window.__qaTouchDone = () => r(); __qaTouch(JSON.stringify([type, pts, turn])) });
+  const tap = async (x, y) => { await touch('touchStart', [[x, y]]); await sleep(60); await touch('touchEnd') };
   const profile = (what) => new Promise((r) => { window.__qaProfDone = () => r(); __qaProf(what) });
   const kd = (k, hold = 0) => { dispatchEvent(new KeyboardEvent('keydown', { key: k })); if (hold >= 0) setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { key: k })), hold) };
   ${steps}
