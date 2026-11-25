@@ -7,6 +7,8 @@ const key = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c }))
 key('keydown', 'Space'); await sleep(60); key('keyup', 'Space'); await sleep(2500)
 window.__loadInner()
 for (let i = 0; i < 1500; i++) { if (window.__inner?.ready?.()) break; await sleep(100) }
+for (let i = 0; i < 300 && !window.__matron; i++) await sleep(100)
+if (window.__matron) window.__matron.hunt.grace = 1e6
 const { plan, hollow } = window.__inner, N = window.__nest, b = window.__rover.sim.current.body
 hollow.setState({ open: plan.GATES.map((g) => g.id) })
 const V3 = window.__rover.pose.current.position.constructor, CEN = new V3(0, -plan.R_SURF, 0)

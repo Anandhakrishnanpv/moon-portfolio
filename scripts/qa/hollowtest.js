@@ -11,6 +11,8 @@ await sleep(2500)
 const only = (new URLSearchParams(location.search).get('only') || 'ground,gates,drive').split(',')
 window.__loadInner?.()
 for (let i = 0; i < 600; i++) { if (window.__inner?.ready?.()) break; await sleep(100) }
+for (let i = 0; i < 300 && !window.__matron; i++) await sleep(100)
+if (window.__matron) window.__matron.hunt.grace = 1e6
 const { plan, kit, hollow, cinema } = window.__inner
 const V3 = window.__rover.pose.current.position.constructor
 const pv = window.__rover.rig.wheels[0].pivot

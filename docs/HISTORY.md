@@ -1007,6 +1007,15 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
 - 1920x1080, full resolution: 200-320 draw calls (were about 600), 75-116 FPS in most places.
 - QA: `scripts/nestcheck.mjs`, `scripts/qa/nestdrive.js`, `scripts/qa/nestgallery.js`. `scripts/blueprint.mjs` rewritten (2026-11-25): twelve sheets and a cover, outlines traced from the nest's rock.
 
+## 2026-11-25: the Hollow Moon, hunted
+
+- **Camera:** free underground as on the surface (it was forced behind the rover every frame); looks up at the roof.
+- **Maps:** the minimap switches to the cave, the Throat and the nest (tunnels, numbers, sealed ways, route, what hunts you); Tab opens the nest's map with names. Objective, place name, a title on entering, a sign over every chamber's door (`inner/Navigator.tsx`, `components/UnderMap.tsx`).
+- **The Matron** (`matronBody.ts`, `matron.ts`, `MatronHunt.tsx`): an original creature, about 175,000 triangles in one skin over 42 bones, meshed in a worker; planted feet, no recorded animation. Walks, listens, sees, roars, chases at 10 km/h, loses you, searches. Caught: carried to the Human Testing Chamber (`TestingChamber.tsx`) and killed; you wake by the Well.
+- **Scares** (`Scares.tsx`): five kinds, her brood, every 40 to 90 s and waiting in nine rooms; never during a hunt.
+- **Dread:** fog, darker, lights and headlamp failing near her, heartbeat, strings, her breath (`horrorSound.ts`).
+- QA: `scripts/qa/horror.js`.
+
 ## Open
 
 
