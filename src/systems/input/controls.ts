@@ -6,12 +6,12 @@ import { noteInput } from './device'
  *
  *   W / ↑ forward · S / ↓ reverse · A / ← steer left · D / → steer right
  *   Shift turbo · Space brake · E interact · Esc leave an interaction · Q autodrive · R cinematic camera
- *   F get out of the rover and walk, or back in (systems/player/onFoot.ts) · Tab pause map · N radio · P photo mode
+ *   Tab pause map · N radio · P photo mode
  *   V controller vibration on/off (systems/input/haptics.ts) · O reset the rover: upright on the ground where it is
  *
  * Gamepad (standard mapping: Xbox, PlayStation and most others in the browser):
  *   RT accelerate · LT reverse/brake (both analogue) · left stick steer · right stick look around
- *   RB turbo · X brake · A interact · B back · Y autodrive · View/Share cinematic camera · D-pad up get out / in
+ *   RB turbo · X brake · A interact · B back · Y autodrive · View/Share cinematic camera
  *   Menu pause map · D-pad right radio · right stick click photo mode · D-pad down reset the rover
  *
  * Touch (phones, tablets: components/TouchControls.tsx): an on-screen stick (analogue drive and steer),
@@ -44,7 +44,6 @@ const PRESS: Record<string, PressAction> = {
   Escape: 'exit',
   KeyQ: 'autodrive',
   KeyR: 'cinematic',
-  KeyF: 'vehicle',
   Tab: 'map',
   KeyN: 'radio',
   KeyP: 'photo',
@@ -64,7 +63,6 @@ const PAD_PRESS: Record<number, PressAction> = {
   1: 'exit',
   3: 'autodrive',
   8: 'cinematic',
-  12: 'vehicle',
   9: 'map',
   15: 'radio',
   11: 'photo',

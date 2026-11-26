@@ -2,7 +2,8 @@ import { create } from 'zustand'
 
 /**
  * Whether the player is out of the rover, walking as the astronaut (experience/astronaut/Astronaut.tsx).
- * F (gamepad D-pad up, or the touch button) gets out beside the rover, and back in within reach of it.
+ * Getting out has been taken away (2026-11-26, owner's request): nothing sets this now, the player stays in
+ * the rover. The walking code is kept, unused, should it come back.
  * Everything that follows "the player" — the camera, interactions, the HUD, the shadows, the rocks round
  * about — reads the active pose (Experience.tsx), so stations and missions work the same on foot.
  */

@@ -135,7 +135,7 @@ export function WarmUi() {
         </p>
       </div>
       <p className="hud hud__keys">
-        <Key action="vehicle" /> Get out
+        <Key action="map" /> map
       </p>
       <div className="wpmark" style={{ transform: 'translate(300px, 200px)', opacity: 1 }}>
         <span className="wpmark__pin">

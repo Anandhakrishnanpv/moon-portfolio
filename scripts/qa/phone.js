@@ -1,5 +1,5 @@
 // The game on a phone, by touch alone (the test build: ?x=withstart): the start, driving with the stick, looking, pinching, Turbo, Auto,
-// getting out, the menu, map, garage, photo mode, a station, turned upright; with pictures, and how far the rover went.
+// the menu, map, garage, photo mode, a station, turned upright; with pictures, and how far the rover went.
 // QA_PHONE=844x390x3 QA_LIMIT=240 node scripts/qa.mjs "http://localhost:5215/?x=withstart,mobile" scripts/qa/phone.js shots/ph
 const out = {}
 const $ = (s) => document.querySelector(s)
@@ -58,6 +58,4 @@ await tap(W * 0.62, H * 0.4); await sleep(500); await shot('08-mapset'); await h
 await item('Garage'); audit('garage'); await shot('09-garage'); await hit('.pmap__close')
 await item('Photo'); audit('photo'); await shot('10-photo'); await hit('[aria-label="Leave photo mode"]')
 await item('Cinematic'); await sleep(800); await shot('11-cine'); await hit('[aria-label="Leave the cinematic camera"]')
-await hit('.touch__btn--vehicle'); await sleep(3500); audit('foot'); await shot('12-foot')
-const q0 = { ...V().position }; await touch('touchStart', [[sx, sy]]); await touch('touchMove', [[sx, sy - 52]]); await sleep(1800); await touch('touchEnd'); out.walked = +Math.hypot(V().position.x - q0.x, V().position.y - q0.y, V().position.z - q0.z).toFixed(1)
 return out

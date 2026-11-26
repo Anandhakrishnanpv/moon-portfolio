@@ -1048,3 +1048,8 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
   the processor slowed three times, 8 → 28 FPS).
 - QA: `QA_PHONE=844x390x3`, `QA_SLOW=3`, `touch()` / `tap()` in `scripts/qa.mjs`; `scripts/qa/phone.js`,
   `phone2.js`, `phone3.js`, `phoneperf.js`. Emulated phones only: no real phone has been tried.
+
+## 2026-11-26: no getting out of the rover
+
+- The player stays in the rover (owner's request): F, D-pad up and the touch button no longer get out, and every
+  "get out" prompt and tip is gone. The walking astronaut's code is kept, unused (`systems/player/onFoot.ts`).

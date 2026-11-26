@@ -38,13 +38,13 @@ export function Hud() {
         {pad ? (
           <>
             <Key action="drive" /> steer · <Key action="throttle" /> drive / reverse · <Key action="turbo" /> turbo · <Key action="brake" /> brake ·{' '}
-            <Key action="autodrive" /> autodrive · <Key action="vehicle" /> get out · <Key action="look" /> look · <Key action="cinematic" /> cinematic ·{' '}
+            <Key action="autodrive" /> autodrive · <Key action="look" /> look · <Key action="cinematic" /> cinematic ·{' '}
             <Key action="map" /> map · <Key action="reset" /> reset rover
           </>
         ) : (
           <>
             <Key action="drive" /> drive · <Key action="turbo" /> turbo · <Key action="brake" /> brake · <Key action="autodrive" /> autodrive ·{' '}
-            <Key action="vehicle" /> get out · <Key action="cinematic" /> cinematic · <Key action="map" /> map · <Key action="radio" /> radio ·{' '}
+            <Key action="cinematic" /> cinematic · <Key action="map" /> map · <Key action="radio" /> radio ·{' '}
             <Key action="photo" /> photo · <Key action="garage" /> garage · <Key action="reset" /> reset rover · click to look around
           </>
         )}

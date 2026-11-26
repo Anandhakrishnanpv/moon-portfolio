@@ -20,7 +20,7 @@ import '../styles/touch.css'
 /**
  * Touch controls, on phones and tablets held sideways (systems/input/touchDevice.ts; `?x=touch` forces them):
  *  - left thumb: a stick over the lower left; it centres where the thumb lands and drives (analogue);
- *  - right thumb: Turbo and Brake (held; on foot, Run) in the corner, Auto and Get out / Get in above them, and,
+ *  - right thumb: Turbo and Brake (held) in the corner, Auto above them, and,
  *    when something is in reach, a button saying what it does;
  *  - dragging anywhere else looks round; two fingers pinch to zoom;
  *  - top right: the map, and a menu with everything else the keyboard has.
@@ -245,7 +245,6 @@ function DriveTouch() {
         <Hold what="turbo" icon="turbo" label={onFoot ? 'Run' : 'Turbo'} big />
         {!onFoot && <Hold what="brake" icon="brake" label="Brake" />}
         {!onFoot && <Press name="auto" action="autodrive" icon="auto" label="Auto" on={auto} />}
-        <Press name="vehicle" action="vehicle" icon={onFoot ? 'in' : 'out'} label={onFoot ? 'Get in' : 'Get out'} />
       </div>
       {act && (
         <button

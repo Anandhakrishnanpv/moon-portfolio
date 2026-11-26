@@ -26,7 +26,6 @@ const TIPS = [
   'Q hands the wheel to autodrive: it follows the route to the next station.',
   'Five stunt ramps wait on the open plains. Hit them fast.',
   'Twelve mission patches are hidden in hollows. They glow only up close.',
-  'F to climb out and walk. The low gravity makes every step a bound.',
   'P for photo mode: the world holds still and the HUD steps aside.',
   'N tunes the rover’s radio. Three stations, all made up as they play.',
   'Every station is a section of the portfolio. Drive up and open it.',
@@ -36,7 +35,6 @@ const TOUCH_TIPS = [
   'Auto hands the wheel over: it follows the route to the next station.',
   'Tap the radar for the map, and anywhere on the map for a waypoint.',
   'Hold Turbo on the open plains: five stunt ramps wait there.',
-  'Get out and walk. The low gravity makes every step a bound.',
   'The menu, top right, has photo mode, the garage and the radio.',
 ]
 const CARD_MS = 1700
