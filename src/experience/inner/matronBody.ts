@@ -44,7 +44,7 @@ export const BONES: Bone[] = B.map(([name, parent, p]) => ({ name, parent: paren
 export const boneIx = (n: string) => BONES.findIndex((b) => b.name === n)
 
 // ── Primitives: a rounded cone between two points, flattened if asked ──
-type Prim = { b: number; a: V; c: V; r0: number; r1: number; k: number; flat?: V; hard?: boolean }
+export type Prim = { b: number; a: V; c: V; r0: number; r1: number; k: number; flat?: V; hard?: boolean }
 const P: Prim[] = []
 const at = (n: string): V => BONES[boneIx(n)].p
 const add = (bone: string, a: V, c: V, r0: number, r1: number, k = 0.06, flat?: V, hard = false) => P.push({ b: boneIx(bone), a, c, r0, r1, k, flat, hard })
@@ -209,7 +209,9 @@ function noise(x: number, y: number, z: number) {
 }
 // six blind pits across the plate
 const PITS: V[] = [[0.07, 3.2, 1.29], [-0.07, 3.2, 1.29], [0.145, 3.18, 1.23], [-0.145, 3.18, 1.23], [0.22, 3.14, 1.1], [-0.22, 3.14, 1.1]]
-function field(x: number, y: number, z: number, list: Prim[]) {
+/** The skin of a body of prims: smooth unions, pits pressed in, then fine folds (`fold` m) over it. */
+export type BodySpec = { prims: Prim[]; bones: Bone[]; lo: V; hi: V; pits: V[]; pitR: number; fold: [number, number]; look: (bone: string, x: number, y: number, z: number, hard: number, occ: number) => [number, number, number, number] }
+function field(x: number, y: number, z: number, list: Prim[], sp: BodySpec) {
   let d = 9
   for (const q of list) {
     const c = cone(x, y, z, q)
@@ -217,17 +219,33 @@ function field(x: number, y: number, z: number, list: Prim[]) {
     d = Math.min(d, c) - h * h * q.k * 0.25
   }
   if (d > 0.08) return d
-  for (const p of PITS) {
-    const r = Math.hypot(x - p[0], y - p[1], z - p[2]) - 0.026
+  for (const p of sp.pits) {
+    const r = Math.hypot(x - p[0], y - p[1], z - p[2]) - sp.pitR
     d = Math.max(d, -r)
   }
   // skin drawn over sinew: fine folds across the limbs, a coarser unevenness
-  return d + (noise(x * 13, y * 13, z * 13) - 0.5) * 0.012 + (noise(x * 34, y * 22, z * 34) - 0.5) * 0.005
+  return d + (noise(x * 13, y * 13, z * 13) - 0.5) * sp.fold[0] + (noise(x * 34, y * 22, z * 34) - 0.5) * sp.fold[1]
 }
-export type MatronMesh = { pos: Float32Array; nrm: Int8Array; si: Uint8Array; sw: Uint8Array; look: Uint8Array; idx: Uint32Array }
+export type BodyMesh = { pos: Float32Array; nrm: Int8Array; si: Uint8Array; sw: Uint8Array; look: Uint8Array; idx: Uint32Array }
+export type MatronMesh = BodyMesh
+const MATRON: BodySpec = {
+  prims: P,
+  bones: BONES,
+  lo: [-1.3, -0.04, -1.0],
+  hi: [1.3, 3.85, 1.7],
+  pits: PITS,
+  pitR: 0.026,
+  fold: [0.012, 0.005],
+  look: (name, x, y, z, hard, occ) => {
+    const inMaw = name[0] === 'p' && z > 1.1 ? Math.max(0, 1 - Math.hypot(x, y - 3.04) / 0.1) : 0
+    return [Math.round(hard * 255), Math.round(occ * 255), name.startsWith('sac') ? 255 : 0, Math.round(inMaw * 255)]
+  },
+}
 /** Meshes her (surface nets, `h` m cells): runs in a worker. `look`: hardness (bone), hollow, sac, maw. */
-export function meshMatron(h = 0.0135): MatronMesh {
-  const lo: V = [-1.3, -0.04, -1.0], hi: V = [1.3, 3.85, 1.7]
+export const meshMatron = (h = 0.0135) => meshBody(MATRON, h)
+/** Meshes any body (surface nets, `h` m cells), its weights found from the same prims. */
+export function meshBody(sp: BodySpec, h: number): BodyMesh {
+  const { lo, hi } = sp
   const N = 16
   const S = h * N
   const pos: number[] = [], nrm: number[] = [], si: number[] = [], sw: number[] = [], look: number[] = [], idx: number[] = []
@@ -240,7 +258,7 @@ export function meshMatron(h = 0.0135): MatronMesh {
     const got = vmap.get(key)
     if (got !== undefined) return got
     const e = 0.004
-    let nx = field(x + e, y, z, list) - field(x - e, y, z, list), ny = field(x, y + e, z, list) - field(x, y - e, z, list), nz = field(x, y, z + e, list) - field(x, y, z - e, list)
+    let nx = field(x + e, y, z, list, sp) - field(x - e, y, z, list, sp), ny = field(x, y + e, z, list, sp) - field(x, y - e, z, list, sp), nz = field(x, y, z + e, list, sp) - field(x, y, z - e, list, sp)
     const l = Math.hypot(nx, ny, nz) || 1
     nx /= l
     ny /= l
@@ -270,11 +288,10 @@ export function meshMatron(h = 0.0135): MatronMesh {
     const id = pos.length / 3
     pos.push(x, y, z)
     nrm.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127), 0)
-    const name = BONES[top[0][0]].name
+    const name = sp.bones[top[0][0]].name
     // (how closed in it is: felt along the normal)
-    const occ = Math.min(1, Math.max(0, field(x + nx * 0.07, y + ny * 0.07, z + nz * 0.07, list) / 0.07))
-    const inMaw = name[0] === 'p' && z > 1.1 ? Math.max(0, 1 - Math.hypot(x, y - 3.04) / 0.1) : 0
-    look.push(Math.round((hard / tot) * 255), Math.round(occ * 255), name.startsWith('sac') ? 255 : 0, Math.round(inMaw * 255))
+    const occ = Math.min(1, Math.max(0, field(x + nx * 0.07, y + ny * 0.07, z + nz * 0.07, list, sp) / 0.07))
+    look.push(...sp.look(name, x, y, z, hard / tot, occ))
     vmap.set(key, id)
     return id
   }
@@ -284,13 +301,13 @@ export function meshMatron(h = 0.0135): MatronMesh {
         const o: V = [lo[0] + bx * S, lo[1] + by * S, lo[2] + bz * S]
         const c: V = [o[0] + S / 2, o[1] + S / 2, o[2] + S / 2]
         const R = S * 0.87 + 0.13
-        const list = P.filter((q) => cone(c[0], c[1], c[2], q) < R * (q.flat ? 1.4 : 1))
+        const list = sp.prims.filter((q) => cone(c[0], c[1], c[2], q) < R * (q.flat ? 1.4 : 1))
         if (!list.length) continue
         let neg = 0
         for (let k = 0; k < D; k++)
           for (let j = 0; j < D; j++)
             for (let i = 0; i < D; i++) {
-              const v = field(o[0] + (i - 1) * h, o[1] + (j - 1) * h, o[2] + (k - 1) * h, list)
+              const v = field(o[0] + (i - 1) * h, o[1] + (j - 1) * h, o[2] + (k - 1) * h, list, sp)
               f[i + D * (j + D * k)] = v
               if (v < 0) neg++
             }

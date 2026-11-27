@@ -24,6 +24,7 @@ import { Nest } from './NestView'
 import { TestingChamber } from './TestingChamber'
 import { MatronHunt } from './MatronHunt'
 import { Scares } from './Scares'
+import { Colony } from './Colony'
 import { Navigator } from './Navigator'
 import { Gates } from './Gates'
 import { Director } from './Director'
@@ -178,6 +179,8 @@ export function InnerWorld({ pose }: { pose: React.RefObject<RoverPose> }) {
       {stage >= 2 && <TestingChamber />}
       {stage >= 3 && <MatronHunt pose={pose} />}
       {stage >= 3 && <Scares pose={pose} />}
+      {/* The Keepers, the nest's people, at their work (inner/Colony.tsx). */}
+      {stage >= 3 && <Colony pose={pose} />}
       <Navigator pose={pose} throat={throat} />
       {/* The horror director, the hollow's sound and its lighting states (inner/Director.tsx, inner/sound.ts). */}
       <Director pose={pose} />

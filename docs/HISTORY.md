@@ -1053,3 +1053,20 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
 
 - The player stays in the rover (owner's request): F, D-pad up and the touch button no longer get out, and every
   "get out" prompt and tip is gone. The walking astronaut's code is kept, unused (`systems/player/onFoot.ts`).
+
+## 2026-11-27/28: the Keepers, a working colony in the nest
+
+- An original species, the Keepers (`inner/keeperBody.ts`, `keeper.ts`): 2.1 m, long swept-back skull, large dark eyes,
+  gill-frills, three-fingered hands, digitigrade legs and a tail; one body of muscle and bone meshed from a distance
+  field like the Matron's (her mesher is now general: `meshBody` in `matronBody.ts`), ~70k triangles near and ~19k
+  further off, on a 32-bone skeleton; a caste-coloured tabard, collar, belt and pouches; a pick, slate, canister or crate.
+- Moved by rule: planted footsteps, counter-turning hips and shoulders, a balancing tail, breathing, the head looking
+  about or at you; work animations: striking rock, reaching and sorting, tapping consoles, tending eggs, scooping,
+  carrying, eating, talking, praying, resting.
+- The colony (`inner/colonyLife.ts`, `Colony.tsx`): 47 Keepers in seven castes (miners, harvesters, tenders, cooks,
+  watchers, engineers, haulers) with places of work in the caverns and ten chambers, and a five-minute day in three
+  shifts: work, a meal in the Larder, gathering at the Well, rest in the Crew Dormitories, by the nest's own tunnels
+  (`inner/nestNav.ts`, shared with the Matron). Haulers carry from the mines and the pool to the Larder and on to the
+  brood. They watch the rover pass, stop to look when it's close, wait for it to go by, and murmur among themselves.
+- Only the nearest 14 are drawn (8 on phones); the rest live their day unseen. Dev tool: `dev/keeper.html`; QA:
+  `scripts/qa/colony.js`.

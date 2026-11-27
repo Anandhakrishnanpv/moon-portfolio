@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Keeper (dev)</title>
+<style>html,body{margin:0;height:100%;background:#0b0c10;overflow:hidden}</style></head>
+<body><script type="module">
+// Dev tool: a Keeper (experience/inner/keeper.ts) under studio light. ?c=caste&h=0.0092; window.pose({...}) and window.look(p, t).
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { meshBody } from '/src/experience/inner/matronBody.ts'
+import { KEEPER } from '/src/experience/inner/keeperBody.ts'
+import { createKeeper, keeperTime } from '/src/experience/inner/keeper.ts'
+const q = new URLSearchParams(location.search)
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(r.domElement)
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0c10)
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture
+scene.environmentIntensity = 0.35
+const key = new THREE.DirectionalLight(0xffe6c8, 2.6); key.position.set(2, 3, 2.5); scene.add(key)
+const rim = new THREE.DirectionalLight(0x9fb8ff, 1.6); rim.position.set(-2.5, 2, -2.5); scene.add(rim)
+scene.add(new THREE.HemisphereLight(0xdde6ff, 0x302820, 0.4))
+scene.add(new THREE.Mesh(new THREE.CircleGeometry(3, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a4744, roughness: 1 })))
+const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 50)
+const h = +(q.get('h') || 0.0092)
+const m = meshBody(KEEPER, h)
+const k = createKeeper([m, m], q.get('c') || 'miner')
+k.detail(true)
+scene.add(k.root)
+const P = { dist: 0, speed: 0, task: 'none', work: 0, carry: 0, yaw: 0, pitch: 0, attn: 0, seed: 0.3 }
+window.pose = (o) => Object.assign(P, o)
+window.look = (p, t, fov = 30) => { cam.position.set(...p); cam.lookAt(...t); cam.fov = fov }
+window.tris = m.idx.length / 3
+look([1.6, 1.5, 4.6], [0, 1.05, 0])
+let t = 0, last = performance.now()
+window.advance = (s) => { for (let i = 0; i < s * 60; i++) { t += 1 / 60; P.dist += P.speed / 60; keeperTime.value = t; k.update(t, 1 / 60, P) } }
+const loop = () => { const n = performance.now(); const dt = Math.min(0.05, (n - last) / 1000); last = n; if (!window.frozen) { t += dt; P.dist += P.speed * dt; keeperTime.value = t; k.update(t, dt, P) } r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); r.render(scene, cam); requestAnimationFrame(loop) }
+loop(); window.__ok = true
+</script></body></html>
