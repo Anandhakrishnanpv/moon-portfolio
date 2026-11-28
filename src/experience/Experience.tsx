@@ -20,6 +20,7 @@ import { CameraRig } from './camera/CameraRig'
 import { WheelDust } from './vfx/WheelDust'
 import { WaypointGuide } from './vfx/WaypointGuide'
 import { useTour } from '../systems/tour/tour'
+import { SurfaceKeepers } from './world/SurfaceKeepers'
 import { PauseClock } from '../components/PauseMap'
 import { FrameClock } from '../app/frameClock'
 import { PhotoCapture } from '../components/PhotoMode'
@@ -111,6 +112,8 @@ export function Experience() {
       <PhotoCapture />
       <Patches player={player} />
       <SurfaceOnly>{!flag('nolife') && <Life player={player} />}</SurfaceOnly>
+      {/* Keepers up on the surface, and the visitor's crew by its ship (world/SurfaceKeepers.tsx). */}
+      {!flag('nolife') && !flag('nocave') && <SurfaceKeepers pose={player} />}
       <CameraRig pose={player} />
       {/* The world's sound: ambience, the cave, the story (systems/audio/worldAudio.ts). */}
       <WorldAudio />

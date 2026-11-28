@@ -5,6 +5,7 @@ import { fieldSpots, wallSpot } from './fieldSpots'
 import { CHAMBERS } from './plan'
 import { chamberFrame } from './kit'
 import { buildNav, closest, spread, type NP } from './nestNav'
+import { gateOpen } from './progress'
 import type { Caste, Task } from './keeper'
 
 /**
@@ -24,6 +25,7 @@ export type Member = {
   seed: number
   shift: number // 0…1 of the day its work starts at
   work: Spot[] // its places of work (haulers: from, to)
+  own?: { meal?: Spot; gather?: Spot; rest?: Spot } // its own room's places, if it has a room
   /** now */
   phase: Phase | null
   spot: Spot | null
@@ -82,7 +84,7 @@ function wallWork(node: string, k: number, task: Task, gap = 1.1): Spot {
   return { p, up, face, task, place: n.name ?? node }
 }
 /** In a ring round a cavern's middle, facing in (or out). */
-function ringSpots(node: string, n: number, r: number, task: Task, out = false): Spot[] {
+function ringSpots(node: string, n: number, r: number, task: Task | Task[], out = false): Spot[] {
   const nd = nodeOf(node)
   const c = at(nd.rho, nd.th, 0.5)
   const up = radial(c)
@@ -103,7 +105,7 @@ function ringSpots(node: string, n: number, r: number, task: Task, out = false):
     floor(p, u)
     const face = d.clone().multiplyScalar(out ? 1 : -1)
     face.addScaledVector(u, -face.dot(u)).normalize()
-    list.push({ p, up: u, face, task, place: nd.name ?? node })
+    list.push({ p, up: u, face, task: Array.isArray(task) ? task[i % task.length] : task, place: nd.name ?? node })
   }
   return list
 }
@@ -118,19 +120,63 @@ function roomSpot(key: string, x: number, zk: number, task: Task): Spot | null {
   const face = f.z.clone().multiplyScalar(-1).addScaledVector(f.x, -x * 0.04).normalize()
   return { p, up, face, task, place: c.name }
 }
+/** Round a chamber: `n` places at `rk` of its radius, clear of the way in; facing the wall (or in). */
+function roomRing(key: string, n: number, rk: number, task: Task | Task[], inward = false, turn = 0): Spot[] {
+  const c = CHAMBERS.find((q) => q.key === key)
+  if (!c) return []
+  const f = chamberFrame(c)
+  const out: Spot[] = []
+  for (let i = 0; i < n; i++) {
+    // (the door is at +z: the ring leaves it a wide gap)
+    const a = Math.PI * 0.22 + ((i + 0.5) / n) * Math.PI * 1.56 + turn
+    const d = f.z.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.x, Math.sin(a))
+    const p = f.origin.clone().addScaledVector(d, c.r * rk)
+    const up = radial(p)
+    floor(p, up)
+    const face = d.clone().multiplyScalar(inward ? -1 : 1)
+    face.addScaledVector(up, -face.dot(up)).normalize()
+    out.push({ p, up, face, task: Array.isArray(task) ? task[i % task.length] : task, place: c.name })
+  }
+  return out
+}
+/** Two places facing each other a step apart (a conversation), by `s`. */
+function pairWith(s: Spot): Spot {
+  const p = s.p.clone().addScaledVector(s.face, 1.15)
+  const up = radial(p)
+  floor(p, up)
+  return { p, up, face: s.face.clone().negate(), task: 'talk', place: s.place }
+}
 
 let N: NP[] | null = null
 export const nav = () => (N ??= buildNav())
+/** Every way to a place, worked out once from it (and again if a gate opens): many walk to the same places. */
+const trees = new Map<number, { key: string; pre: Int32Array; g: Float64Array }>()
+const gateKey = () =>
+  nav()
+    .map((q) => (q.gate ? (gateOpen(q.gate as never) ? '1' : '0') : ''))
+    .join('')
+let gk = ''
+let gkAt = -1e9
 /** The way from a to b through open gates: points along it, or null. */
 export function wayBetween(a: THREE.Vector3, b: THREE.Vector3): THREE.Vector3[] | null {
   const n = nav()
   const i = closest(n, a),
     j = closest(n, b)
-  const { g, pre } = spread(n, i)
-  if (g[j] > 1e8) return null
+  const now = performance.now()
+  if (now - gkAt > 2000) {
+    gk = gateKey()
+    gkAt = now
+  }
+  let t = trees.get(j)
+  if (!t || t.key !== gk) {
+    const { g, pre } = spread(n, j)
+    t = { key: gk, g, pre }
+    trees.set(j, t)
+  }
+  if (t.g[i] > 1e8) return null
+  // (the tree runs from the place: followed from here, it leads there)
   const out: THREE.Vector3[] = []
-  for (let k = j; k >= 0; k = pre[k]) out.push(n[k].p)
-  out.reverse()
+  for (let k = i; k >= 0; k = t.pre[k]) out.push(n[k].p)
   out.push(b)
   return out
 }
@@ -140,37 +186,75 @@ const rnd = (() => {
   return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s + 0x6d2b79f5, 3266489909)), ((s >>> 0) % 100000) / 100000)
 })()
 
+/** What each chamber's crew does there (the rest of the time they eat, talk and rest in it). */
+const CREW: Record<string, [Caste, Task[]]> = {
+  command: ['engineer', ['console', 'console', 'talk', 'reach']],
+  navigation: ['engineer', ['console', 'reach', 'console']],
+  core: ['engineer', ['strike', 'console', 'reach']],
+  engine: ['miner', ['strike', 'strike', 'reach', 'console']],
+  lifesupport: ['engineer', ['console', 'reach', 'strike']],
+  comms: ['watcher', ['console', 'console', 'talk']],
+  ai: ['engineer', ['console', 'pray', 'console']],
+  science: ['engineer', ['console', 'reach', 'sort']],
+  bio: ['tender', ['tend', 'reach', 'console']],
+  medical: ['tender', ['tend', 'console', 'reach']],
+  cryo: ['tender', ['reach', 'console', 'tend']],
+  surveillance: ['watcher', ['console', 'console', 'reach']],
+  intel: ['watcher', ['console', 'sort', 'talk']],
+  weapons: ['engineer', ['console', 'strike', 'reach']],
+  shield: ['engineer', ['console', 'strike', 'console']],
+  hangar: ['hauler', ['strike', 'reach', 'sort', 'console']],
+  shuttle: ['hauler', ['reach', 'strike', 'console']],
+  dormitories: ['cook', ['sort', 'reach', 'tend']],
+  alientech: ['engineer', ['console', 'reach', 'strike']],
+}
+
 /** The colony, made once: who works where. */
 export function makeColony() {
   const members: Member[] = []
-  const add = (caste: Caste, work: Spot[]) => {
+  const add = (caste: Caste, work: Spot[], own?: Member['own']) => {
     if (!work.length) return
     const id = members.length
-    members.push({ id, caste, seed: rnd(), shift: (id % 3) / 3 + rnd() * 0.06, work, phase: null, spot: null, path: [], at: 0, p: work[0].p.clone(), up: work[0].up.clone(), f: work[0].face.clone(), dist: 0, speed: 0, carry: 0, busy: 0, leg: 0, wait: 0 })
+    members.push({ id, caste, seed: rnd(), shift: (id % 3) / 3 + rnd() * 0.08, work, own, phase: null, spot: null, path: [], at: 0, p: work[0].p.clone(), up: work[0].up.clone(), f: work[0].face.clone(), dist: 0, speed: 0, carry: 0, busy: 0, leg: 0, wait: 0 })
   }
-  for (let k = 0; k < 8; k++) add('miner', [wallWork('forest', k, 'strike', 1.0)])
-  for (let k = 0; k < 6; k++) add('harvester', [wallWork('lake', k, 'scoop', 1.8)])
-  const brood = [0, 1, 2, 3, 4, 5].map((k) => wallWork('brood', k, 'tend', 1.3))
+  // the caverns
+  for (let k = 0; k < 14; k++) add('miner', [wallWork('forest', k, k % 4 === 3 ? 'reach' : 'strike', 1.0)])
+  for (let k = 0; k < 10; k++) add('harvester', [wallWork('lake', k, 'scoop', 1.8)])
+  const brood = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => wallWork('brood', k, 'tend', 1.3))
   for (const s of brood) add('tender', [s])
-  for (let k = 0; k < 4; k++) add('cook', [wallWork('larder', k, 'sort', 0.9)])
-  for (let k = 0; k < 3; k++) add('watcher', [wallWork('observatory', k, 'console', 1.4)])
-  add('watcher', ringSpots('observatory', 1, 3, 'pray')) // one looks up, all its shift
-  for (let k = 0; k < 3; k++) add('miner', [wallWork('fallen', k, 'strike', 1.0)]) // the Fallen Gallery: mending
-  const rooms: [string, number][] = [['science', 2.5], ['bio', -2.5], ['lifesupport', 2.5], ['surveillance', -2.5], ['ai', 2.5], ['comms', -2.5], ['medical', 2.5], ['hangar', -3], ['dormitories', 2.5], ['navigation', -2.5]]
-  for (const [key, x] of rooms) {
-    const s = roomSpot(key, x, 0.42, 'console')
-    if (s) add('engineer', [s])
+  for (let k = 0; k < 8; k++) add('cook', [wallWork('larder', k, k % 2 ? 'reach' : 'sort', 0.9)])
+  for (let k = 0; k < 5; k++) add('watcher', [wallWork('observatory', k, 'console', 1.4)])
+  for (const s of ringSpots('observatory', 2, 3, 'pray')) add('watcher', [s]) // they look up, all their shift
+  for (let k = 0; k < 8; k++) add('miner', [wallWork('fallen', k, k % 3 ? 'strike' : 'reach', 1.0)]) // the Fallen Gallery: mending
+  for (const s of ringSpots('plaza', 6, 7, 'pray')) add('watcher', [s]) // the Well's keepers
+  // in the junctions: two at a time, talking, facing each other; a third at the wall
+  for (const h of ['hub0', 'hub1', 'hub2', 'hub3', 'hub4']) {
+    const [a, b] = ringSpots(h, 2, 3.4, ['talk', 'console'], true)
+    add('engineer', [a])
+    add('cook', [pairWith(a)])
+    add('engineer', [b])
   }
-  // haulers: in from the mines and the pool to the Larder; out from it to the brood
-  const larderIn = ringSpots('larder', 3, 3.5, 'sort', true)
-  const pairs: [Spot, Spot][] = [
-    [wallWork('forest', 9, 'reach', 2.2), larderIn[0]],
-    [wallWork('forest', 10, 'reach', 2.2), larderIn[1]],
-    [wallWork('lake', 7, 'reach', 2.6), larderIn[2]],
-    [larderIn[0], brood[2]],
-    [larderIn[1], brood[4]],
-    [wallWork('lake', 8, 'reach', 2.6), larderIn[1]],
-  ]
+  // every chamber has its crew: eight to a room, working along its walls, and eating, talking and sleeping there
+  for (const c of CHAMBERS) {
+    const job = CREW[c.key]
+    if (!job) continue
+    const work = roomRing(c.key, 8, 0.72, job[1])
+    const meal = roomRing(c.key, 8, 0.32, 'eat', true, 0.2)
+    const talk = roomRing(c.key, 8, 0.45, 'talk', true, 0.35)
+    const rest = roomRing(c.key, 8, 0.82, 'rest', true, 0.15)
+    // (one in four goes out to the Well to gather with the others)
+    work.forEach((s, i) => add(job[0], [s], { meal: meal[i], gather: i % 4 ? talk[i] : undefined, rest: rest[i] }))
+  }
+  // haulers: in from the mines and the pool to the Larder; out from it to the brood, and to the halls
+  const larderIn = ringSpots('larder', 4, 3.5, 'sort', true)
+  const pairs: [Spot, Spot][] = []
+  for (let k = 0; k < 4; k++) pairs.push([wallWork('forest', 14 + k, 'reach', 2.2), larderIn[k % 4]])
+  for (let k = 0; k < 4; k++) pairs.push([wallWork('lake', 10 + k, 'reach', 2.6), larderIn[(k + 1) % 4]])
+  for (let k = 0; k < 4; k++) pairs.push([larderIn[k], brood[(k * 3) % brood.length]])
+  for (const [k, key] of ['science', 'lifesupport', 'hangar', 'bio', 'engine', 'medical'].entries()) {
+    const r = roomRing(key, 1, 0.55, 'sort', true, 0.7)[0]
+    if (r) pairs.push([larderIn[k % 4], r])
+  }
   for (const [a, b] of pairs) add('hauler', [a, b])
   return members
 }
@@ -179,8 +263,8 @@ export function makeColony() {
 let common: { meal: Spot[]; gather: Spot[]; rest: Spot[] } | null = null
 function shared() {
   if (common) return common
-  const meal = ringSpots('larder', 12, 6.5, 'eat')
-  const well = ringSpots('plaza', 14, 13, 'pray')
+  const meal = [...ringSpots('larder', 14, 6.8, 'eat'), ...ringSpots('larder', 9, 4.6, 'eat')]
+  const well = [...ringSpots('plaza', 16, 13, 'pray'), ...ringSpots('plaza', 20, 17.5, 'pray')]
   // at the Well they stand in twos and threes, some praying, some talking
   well.forEach((s, i) => {
     if (i % 3) s.task = 'talk'
@@ -190,23 +274,26 @@ function shared() {
     const s = roomSpot('dormitories', ((i % 4) - 1.5) * 2.2, 0.15 + Math.floor(i / 4) * 0.18, 'rest')
     if (s) rest.push(s)
   }
-  return (common = { meal, gather: well, rest: rest.length ? rest : ringSpots('hub3', 8, 4, 'rest') })
+  for (const h of ['hub2', 'hub3', 'hub4']) rest.push(...ringSpots(h, 5, 5.5, 'rest', true))
+  return (common = { meal, gather: well, rest })
 }
 export function phaseAt(m: Member, t: number): Phase {
   const u = (((t / DAY - m.shift) % 1) + 1) % 1
   return u < 0.5 ? 'work' : u < 0.62 ? 'meal' : u < 0.8 ? 'gather' : 'rest'
 }
-/** Where it should be now: its work, or the day's common places (its own seat at each). */
+/** Where it should be now: its work, its own room's places, or the day's common places (its own seat at each). */
 export function spotFor(m: Member, phase: Phase): Spot {
-  const c = shared()
   if (phase === 'work') return m.work[m.leg % m.work.length]
+  const own = m.own?.[phase]
+  if (own) return own
+  const c = shared()
   const list = phase === 'meal' ? c.meal : phase === 'gather' ? c.gather : c.rest
   return list[m.id % list.length]
 }
-/** Starts it walking to `s` (or puts it there, if it's far from anyone's sight and `jump`). */
+/** Starts it walking to `s` (or puts it there, if `jump`). Where no open way leads, it stays where it is. */
 export function sendTo(m: Member, s: Spot, jump: boolean) {
-  m.spot = s
   if (jump) {
+    m.spot = s
     m.p.copy(s.p)
     m.up.copy(s.up)
     m.f.copy(s.face)
@@ -214,7 +301,9 @@ export function sendTo(m: Member, s: Spot, jump: boolean) {
     return
   }
   const way = wayBetween(m.p, s.p)
-  m.path = way ?? [s.p.clone()]
+  if (!way) return
+  m.spot = s
+  m.path = way
   m.at = 0
 }
 export const floorAt = floor

@@ -13,14 +13,14 @@ import { speak } from './voices'
 import { GPU } from '../../app/gpu'
 
 /**
- * The Keepers at their work (inner/colonyLife.ts, keeper.ts): forty-odd of them, every one living its day whether you
- * see it or not; the ones near you are drawn (finer close by), the nearest moved every frame and the rest every
- * other. They know you are there: they turn their heads as you pass, stop and watch if you come close, and step
- * out of the rover's way. Some of them talk among themselves.
+ * The Keepers at their work (inner/colonyLife.ts, keeper.ts): about two hundred and fifty of them, every one living its day whether you
+ * see it or not; the ones near you are drawn (finer close by), the nearest moved every frame and the rest less often.
+ * They know you are there: they turn their heads as you pass, stop and watch if you come close, wait for the rover
+ * to pass, step back out of its way, and go back to what they were doing. Some of them talk among themselves.
  */
 const SEEN = GPU.mobile ? 38 : 55 // m: drawn within
 const CLOSE = GPU.mobile ? 0 : 6.5 // m: in fine detail within
-const MAX = GPU.mobile ? 8 : 14 // drawn at once at most
+const MAX = GPU.mobile ? 10 : 22 // drawn at once at most
 const WALK = 1.15 // m/s
 const V3 = THREE.Vector3
 const WORDS = ['ka’tuun', 'shriv eth', 'oo-maal', 'tek tek', 'vaa ruun', 'hiss’ath', 'nn-kor', 'el’ seth vaa', 'thuun', 'kriv a’ka']
@@ -33,10 +33,10 @@ export function Colony({ pose }: { pose: React.RefObject<RoverPose> }) {
 function People({ pose, body }: { pose: React.RefObject<RoverPose>; body: [BodyMesh, BodyMesh] }) {
   const members = useMemo(makeColony, [])
   const group = useMemo(() => new THREE.Group(), [])
-  const drawn = useRef(new Map<number, { k: Keeper; pose: KeeperPose; lift: number; check: number }>())
+  const drawn = useRef(new Map<number, { k: Keeper; pose: KeeperPose; lift: number; check: number; acc: number }>())
   const { gl, camera, scene } = useThree()
   const v = useMemo(() => ({ a: new V3(), b: new V3(), c: new V3(), m: new THREE.Matrix4(), q: new THREE.Quaternion() }), [])
-  const st = useRef({ t: 0, started: false, frame: 0, talk: 6 })
+  const st = useRef({ t: 0, started: false, frame: 0, talk: 6, queue: [] as Member[] })
   // the shaders ready before the first is seen: one of each caste, unseen
   useEffect(() => {
     const seen = new Set<string>()
@@ -71,15 +71,23 @@ function People({ pose, body }: { pose: React.RefObject<RoverPose>; body: [BodyM
     const first = !S.started
     S.started = true
     // ── everyone's day ──
+    // (a new shift sends dozens walking at once: their ways are worked out a few each frame, in turn)
+    const q = S.queue
     for (const m of members) {
       const ph = phaseAt(m, S.t + DAY * 0.02)
       if (ph !== m.phase) {
         m.phase = ph
         m.leg = 0
-        // (the first time, and when nobody's near to see, they're simply there)
-        sendTo(m, spotFor(m, ph), first)
+        // (the first time they're simply there)
+        if (first) sendTo(m, spotFor(m, ph), true)
+        else if (!q.includes(m)) q.push(m)
       }
       step(m, dt, R)
+    }
+    const t0 = performance.now()
+    while (q.length && performance.now() - t0 < 2.5) {
+      const m = q.shift()!
+      sendTo(m, spotFor(m, m.phase!), false)
     }
     // ── who's drawn ──
     const near = members
@@ -98,7 +106,7 @@ function People({ pose, body }: { pose: React.RefObject<RoverPose>; body: [BodyM
       if (!D) {
         const k = createKeeper(body, m.caste)
         group.add(k.root)
-        D = { k, pose: { dist: m.dist, speed: 0, task: 'none', work: 0, carry: 0, yaw: 0, pitch: 0, attn: 0, seed: m.seed }, lift: 0, check: 0 }
+        D = { k, pose: { dist: m.dist, speed: 0, task: 'none', work: 0, carry: 0, yaw: 0, pitch: 0, attn: 0, seed: m.seed }, lift: 0, check: 0, acc: 0 }
         drawn.current.set(m.id, D)
       }
       // feet on the floor: felt for a few times a second, eased
@@ -134,12 +142,18 @@ function People({ pose, body }: { pose: React.RefObject<RoverPose>; body: [BodyM
       } else P.yaw = P.pitch = 0
       P.attn = attn
       if (attn > 0.85 && there) P.work = 0.35 // (it stops what it's doing to look)
-      if (rank < 6 || (S.frame + m.id) % 2 === 0) k.update(S.t, rank < 6 ? dt : dt * 2, P)
+      // (moved every frame close by; further off every second, then every third)
+      const every = rank < 6 ? 1 : rank < 14 ? 2 : 3
+      D.acc += dt
+      if ((S.frame + m.id) % every === 0) {
+        k.update(S.t, D.acc, P)
+        D.acc = 0
+      }
     })
     // ── voices: a few words now and then, from the nearest ──
     S.talk -= dt
     if (S.talk < 0 && near.length) {
-      S.talk = 5 + Math.random() * 9
+      S.talk = 2.5 + Math.random() * 5
       const x = near[Math.floor(Math.random() * Math.min(3, near.length))]
       if (x.d < 16) speak(WORDS[Math.floor(Math.random() * WORDS.length)], x.m.caste === 'tender' ? 'child' : Math.random() < 0.5 ? 'chitter' : 'elder', { near: 1 - x.d / 16, level: 0.35 })
     }
@@ -188,6 +202,22 @@ function step(m: Member, dt: number, rover: THREE.Vector3) {
   }
   // at its place: settling to face the work
   m.speed += (0 - m.speed) * (1 - Math.exp(-dt * 6))
+  // the rover too close: it steps back out of the way (and returns when it's gone)
+  t1.copy(m.p).sub(rover)
+  t1.addScaledVector(m.up, -t1.dot(m.up))
+  const dR = t1.length()
+  if (dR < 3 && dR > 1e-3) {
+    const back = (3 - dR) * 2.2 * dt
+    m.p.addScaledVector(t1, back / dR)
+    m.dist += back
+    m.speed = Math.max(m.speed, 0.9)
+    m.wait = 1.5
+    return
+  }
+  if (m.wait > 0) {
+    m.wait -= dt
+    return
+  }
   if (m.spot) {
     t2.copy(m.spot.face)
     m.f.lerp(t2, 1 - Math.exp(-dt * 3)).normalize()

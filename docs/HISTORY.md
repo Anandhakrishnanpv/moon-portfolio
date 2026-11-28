@@ -1070,3 +1070,14 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
   brood. They watch the rover pass, stop to look when it's close, wait for it to go by, and murmur among themselves.
 - Only the nearest 14 are drawn (8 on phones); the rest live their day unseen. Dev tool: `dev/keeper.html`; QA:
   `scripts/qa/colony.js`.
+
+## 2026-11-28: a colony of hundreds; Keepers on the surface
+
+- The colony is 248 Keepers (`inner/colonyLife.ts`): every chamber has a crew of eight working along its walls (each
+  chamber's own jobs), eating, talking and sleeping there, one in four walking out to the Well to gather; bigger crews
+  in the caverns; pairs talking in the junctions; 16 haulers on six routes. Ways are worked out once per destination
+  and shared (and again if a gate opens); a shift change's walking is planned a few each frame. Up to 22 drawn at once
+  (10 on phones), moved every frame close by and less often further off. They step back out of the rover's way.
+- On the surface (`world/SurfaceKeepers.tsx`): four parties of three or four out on the plains, surveying, sampling,
+  mending and talking, moving between their own places; and the visitor's crew of six round its ship while it stands
+  landed (the ramp's console, the hull, cargo to a stack beside it, a watch).
