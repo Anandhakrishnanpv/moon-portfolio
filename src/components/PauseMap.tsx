@@ -19,8 +19,6 @@ import { useStunts } from '../systems/stunts/stunts'
 import { PATCHES } from '../content/patches'
 import { usePatches } from '../systems/collect/patches'
 import { resetFrameClock } from '../app/frameClockState'
-import { underLevel } from '../systems/hud/underMap'
-import { UnderMapFull } from './UnderMap'
 import { useTouchDevice, waitingToTurn } from '../systems/input/touchDevice'
 import { Key } from './Key'
 import '../styles/pausemap.css'
@@ -38,14 +36,11 @@ import '../styles/pausemap.css'
 const MIN_SCALE = 0.6 // px per metre (the whole moon)
 const MAX_SCALE = 6
 
-/** The map, whichever you're on: the surface's, or the nest's (components/UnderMap.tsx). */
+/** The map of the surface. */
 export function PauseMap() {
-  const open = useMap((s) => s.open)
-  const under = open && (underLevel() === 'nest' || underLevel() === 'throat')
   return (
     <>
-      {under && <UnderMapFull />}
-      <SurfaceMap hidden={under} />
+      <SurfaceMap />
     </>
   )
 }

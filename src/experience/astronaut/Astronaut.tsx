@@ -7,8 +7,6 @@ import { astroPose, blend } from './astroMotion'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { RoverPose } from '../rover/pose'
-import { cinema } from '../world/cinema'
-import { useHollow } from '../inner/progress'
 import { frameAt, frameQuaternion, groundPoint, headingDir } from '../world/planet'
 import { controls } from '../../systems/input/controls'
 import { ENTER_REACH, useOnFoot } from '../../systems/player/onFoot'
@@ -81,11 +79,6 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
           p = pose.current
         if (!r.ready) return
         const s = useOnFoot.getState()
-        // (not inside the hollow moon: walking follows the surface's ground — it would put you up there)
-        if (!s.onFoot && cinema.inner > 0) {
-          useHollow.getState().say('Stay with the rover', 'The air in here is not ours')
-          return
-        }
         if (!s.onFoot) {
           // Out on the rover's left, 2.4 m from its middle, facing the way it faces.
           useAutodrive.getState().set(false)

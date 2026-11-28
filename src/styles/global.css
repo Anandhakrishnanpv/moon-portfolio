@@ -489,6 +489,9 @@ canvas {
   color: var(--ink);
   cursor: pointer;
 }
+.mute.night {
+  right: 72px;
+}
 .mute:hover {
   border-color: var(--dim);
 }

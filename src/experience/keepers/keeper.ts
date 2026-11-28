@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { NOISE_GLSL } from '../../shaders/common'
-import type { BodyMesh } from './matronBody'
+import type { BodyMesh } from './bodyMesh'
 import { KEEPER_BONES, KEEPER_EYES } from './keeperBody'
 
 /**

@@ -14,8 +14,6 @@ import { useReveal } from '../stores/reveal'
 import { HALF, minimap, step } from '../systems/hud/minimapBake'
 import { guide, routeRemaining } from '../systems/route/guide'
 import { useMap } from '../systems/map/pauseMap'
-import { underLevel, useUnder } from '../systems/hud/underMap'
-import { drawUnder } from './UnderMap'
 import { Key } from './Key'
 import { useOnFoot } from '../systems/player/onFoot'
 import '../styles/hud.css'
@@ -197,16 +195,7 @@ export function Minimap() {
       g.clip()
       g.fillStyle = '#0d1014'
       g.fillRect(-R, -R, 2 * R, 2 * R)
-      const under = underLevel() !== 'surface'
-      if (under) {
-        const VM = 58
-        g.fillStyle = '#0a0d12'
-        g.fillRect(-R, -R, 2 * R, 2 * R)
-        g.save()
-        g.rotate(-H)
-        drawUnder(g, { k: R / VM, dpr, reach: VM, names: false, upright: H, now })
-        g.restore()
-      } else {
+      {
       // The map, turned so the camera looks up the screen; darkened and cooled, the relief kept.
       g.save()
       g.rotate(-H)
@@ -232,7 +221,7 @@ export function Minimap() {
       }
       g.rotate(-H)
 
-      if (!under) {
+      {
       const found = useInteraction.getState().discovered
       const localP = (p: THREE.Vector3) => {
         const d = tmp.copy(p).sub(view.pos)
@@ -391,7 +380,6 @@ export function Objective() {
   const next = useWaypoint((s) => s.next)
   const nearby = useInteraction((s) => s.nearby)
   const custom = useCustomWaypoint((s) => s.point)
-  const under = useUnder((s) => s.level === 'throat' || s.level === 'nest')
   const dist = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     if (next < 0 && !custom) return
@@ -406,7 +394,7 @@ export function Objective() {
     frame()
     return () => cancelAnimationFrame(raf)
   }, [next, custom])
-  if (stage !== 'done' || under) return null
+  if (stage !== 'done') return null
   const st = next >= 0 ? STATIONS[next] : null
   // (Reaching a station's ring moves the waypoint on at once: "Open" follows the station actually in reach.)
   const here = STATIONS.find((s) => s.id === nearby)

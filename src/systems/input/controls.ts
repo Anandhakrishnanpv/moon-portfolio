@@ -6,7 +6,7 @@ import { noteInput } from './device'
  *
  *   W / ↑ forward · S / ↓ reverse · A / ← steer left · D / → steer right
  *   Shift turbo · Space brake · E interact · Esc leave an interaction · Q autodrive · R cinematic camera
- *   Tab pause map · N radio · P photo mode
+ *   L day / night · Tab pause map · N radio · P photo mode
  *   V controller vibration on/off (systems/input/haptics.ts) · O reset the rover: upright on the ground where it is
  *
  * Gamepad (standard mapping: Xbox, PlayStation and most others in the browser):
@@ -24,7 +24,7 @@ import { noteInput } from './device'
  */
 
 export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'turbo' | 'brake'
-export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo' | 'garage' | 'reset'
+export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo' | 'garage' | 'reset' | 'night'
 
 const HELD: Record<string, HeldAction> = {
   KeyW: 'forward',
@@ -49,6 +49,7 @@ const PRESS: Record<string, PressAction> = {
   KeyP: 'photo',
   KeyG: 'garage',
   KeyO: 'reset',
+  KeyL: 'night',
 }
 
 const held: Record<HeldAction, boolean> = { forward: false, back: false, left: false, right: false, turbo: false, brake: false }

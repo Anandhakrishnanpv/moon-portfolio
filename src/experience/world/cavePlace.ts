@@ -199,11 +199,19 @@ function craterGround(e: number, s: number, h: number, h0: number) {
  * level of detail samples differently (that drew cracks and pale skirt ribbons along the chunks' seams,
  * in long lines over the hill).
  */
+/** Whether the cave's mouth is dug into the crater (the underground: archived). */
+export const CAVE_OPEN = false
 export function caveShape(dx: number, dy: number, dz: number, h: number, h0: number, carve: boolean | 'render' = true): number {
   const l = localOf(dx, dy, dz)
   if (!l) return h
   const [e, s] = l
   h = craterGround(e, s, h, h0)
+  // (the cave itself is archived with the underground: branch archive/hollow-moon. The crater and the ship's pad stay.)
+  if (!CAVE_OPEN) {
+    const dp0 = Math.hypot(e - PAD.e, s - PAD.s)
+    if (dp0 < PAD.r + 8) h += (h0 + 0.4 - h) * (1 - smooth(PAD.r, PAD.r + 8, dp0))
+    return h
+  }
   // Every segment of the passage shapes the ground, and their effects are combined (the highest bank, the
   // deepest cut) — each fading to nothing at its edges, so the ground is continuous everywhere. (Taking
   // only the nearest segment's width and floor, the ground jumped where the nearest one changed — 4 m of

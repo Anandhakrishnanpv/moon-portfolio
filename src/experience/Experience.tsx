@@ -1,7 +1,6 @@
 import { PhysicsQuery } from './physics/physicsQuery'
 import { MoonEvents } from './world/MoonEvents'
 import { WorldAudio } from './world/WorldAudio'
-import { Cave } from './world/Cave'
 import { AlienShip } from './world/AlienShip'
 import { Suspense, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -20,6 +19,7 @@ import { CameraRig } from './camera/CameraRig'
 import { WheelDust } from './vfx/WheelDust'
 import { WaypointGuide } from './vfx/WaypointGuide'
 import { useTour } from '../systems/tour/tour'
+import { Headlights } from './world/Headlights'
 import { SurfaceKeepers } from './world/SurfaceKeepers'
 import { PauseClock } from '../components/PauseMap'
 import { FrameClock } from '../app/frameClock'
@@ -38,8 +38,7 @@ import { Astronaut } from './astronaut/Astronaut'
 import { useOnFoot } from '../systems/player/onFoot'
 import { InteractionSystem } from '../systems/interaction/InteractionSystem'
 import { flag } from '../stores/profileFlags'
-import { InnerGate } from './inner/InnerGate'
-import { SurfaceOnly } from './inner/SurfaceOnly'
+import { SurfaceOnly } from './world/SurfaceOnly'
 
 const START: [number, number] = [0, 0]
 const START_HEADING = 0.35
@@ -92,11 +91,8 @@ export function Experience() {
             {/* The one starship, landed beside the Skills station (world/Starship.tsx). */}
             {/* (never hidden: its doorway's light counts in every material's shader) */}
             {!flag('nolife') && <Starship />}
-            {/* The hidden crater's cave, and the visitor that lands beside it (world/Cave.tsx, AlienShip.tsx). */}
-            {!flag('nocave') && <Cave pose={pose} />}
+            {/* The visitor that lands beside the hidden crater (world/AlienShip.tsx); the underground is archived. */}
             {!flag('nocave') && <AlienShip pose={pose} />}
-            {/* The hollow moon: the Throat, the Void and the inner world (inner/InnerGate.tsx, docs/HOLLOW-MOON.md). */}
-            {!flag('nocave') && !flag('noinner') && <InnerGate pose={pose} />}
           </Physics>
         )}
         {!flag('nostations') && <StationHologram />}
@@ -115,6 +111,8 @@ export function Experience() {
       {/* Keepers up on the surface, and the visitor's crew by its ship (world/SurfaceKeepers.tsx). */}
       {!flag('nolife') && !flag('nocave') && <SurfaceKeepers pose={player} />}
       <CameraRig pose={player} />
+      {/* The rover's headlights (on at night: world/daynight.ts). */}
+      <Headlights pose={pose} />
       {/* The world's sound: ambience, the cave, the story (systems/audio/worldAudio.ts). */}
       <WorldAudio />
       {/* The moon's hidden events: lights, a streak, a watcher, a whisper, a tremor (world/MoonEvents.tsx). */}

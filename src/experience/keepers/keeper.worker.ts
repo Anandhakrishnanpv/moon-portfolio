@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { meshBody } from './matronBody'
+import { meshBody } from './bodyMesh'
 import { KEEPER } from './keeperBody'
 
 // A Keeper's body, meshed off the main thread at two levels of detail: near, and further off.

@@ -1,4 +1,4 @@
-import type { Bone, BodySpec, Prim, V } from './matronBody'
+import type { Bone, BodySpec, Prim, V } from './bodyMesh'
 
 /**
  * The Keepers: the people of the nest, who keep it working. An original creature: tall (2.1 m) and spare, a long

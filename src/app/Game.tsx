@@ -10,6 +10,7 @@ import { Minimap, Objective } from '../components/Minimap'
 import { WaypointMarker } from '../components/WaypointMarker'
 import { MissionBanner, MissionDirector } from '../components/MissionBanner'
 import { MuteButton } from '../components/MuteButton'
+import { NightButton } from '../components/NightButton'
 import { Letterbox } from '../components/Letterbox'
 import { DevDashboard } from '../components/DevDashboard'
 import { dashTarget } from './devStats'
@@ -24,9 +25,6 @@ import { useReveal } from '../stores/reveal'
 import { useMap } from '../systems/map/pauseMap'
 import { PauseMap } from '../components/PauseMap'
 import { CollectToast } from '../components/CollectToast'
-import { HorrorOverlay } from '../components/HorrorOverlay'
-import { UnderHud } from '../components/UnderMap'
-import { HollowToast, MachinePrompt } from '../components/HollowToast'
 import { PhotoMode, RadioToast } from '../components/PhotoMode'
 import { Garage, RewardDirector } from '../components/Garage'
 import { useInteraction } from '../systems/interaction/interaction'
@@ -112,7 +110,7 @@ export default function Game() {
             camera={{ fov: 62, near: 0.25, far: 30000, position: [6, 2, 6] }}
           >
             <Experience />
-            {GPU.mobile && <MobileScene />}
+            <MobileScene />
             {/* Renders every frame: stall-free dynamic resolution, sharpened upscale, quality fallback. */}
             <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : GPU.mobile ? 0.8 : 0.9} sharpen={GPU.dedicated} />
             {debug && !flag('noperf') && (
@@ -136,10 +134,6 @@ export default function Game() {
         <WaypointMarker />
         <PauseMap />
         <CollectToast />
-        <HollowToast />
-        <MachinePrompt />
-        <UnderHud />
-        <HorrorOverlay />
         <PhotoMode />
         <Garage />
         <RewardDirector />
@@ -154,6 +148,7 @@ export default function Game() {
       {mode === 'work' && <Tour />}
       <SiteHeader />
       <MuteButton />
+      <NightButton />
       <Loader />
     </>
   )

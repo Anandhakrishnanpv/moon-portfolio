@@ -1081,3 +1081,21 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
 - On the surface (`world/SurfaceKeepers.tsx`): four parties of three or four out on the plains, surveying, sampling,
   mending and talking, moving between their own places; and the visitor's crew of six round its ship while it stands
   landed (the ramp's console, the hull, cargo to a stack beside it, a watch).
+
+## 2026-11-28: surface only; day and night; toward 144 FPS
+
+- **The underground is out of the game** (owner's request). Everything of it is kept: branch `archive/hollow-moon` and
+  tag `hollow-moon-final` (commit `a8d38cd`) hold the cave, the Hollow Moon, the nest, the Matron and her hunt, the
+  scares, the Keepers' colony, the machines, the under-map and every QA script for them; `docs/HOLLOW-MOON.md` and the
+  entries above describe them. To bring it back: `git checkout hollow-moon-final -- src/experience/inner …` (see
+  the branch), and set `CAVE_OPEN` in `world/cavePlace.ts`. The crater and the ship's pad stay on the surface; the
+  cave's mouth is no longer dug. The Keepers' body and rig moved to `experience/keepers/` (the surface parties and
+  the visitor's crew still use them).
+- **Day and night** (`world/daynight.ts`): L, the button beside the sound, or the touch menu. Night: the Sun below
+  the horizon (no sunlight, flare or shadow map), earthshine cool and dim, the fill down, the rover's headlights
+  (`world/Headlights.tsx`, one spotlight, always in the scene), the camera opened up. Remembered between visits.
+- **Toward 144 FPS**: the frame-rate controller now defends the screen's own refresh (measured at start, up to 144;
+  `?hz=` to test); the scene-graph savings (unmoved matrices kept, hidden branches skipped, specks and things under
+  the horizon not drawn: `app/mobileScene.tsx`) on computers too; on fast screens the anamorphic streak is off, the
+  bloom blurred once, and the shadow map drawn every other frame. Measured (1080p, GTX 1650, uncapped, production):
+  ~55–70 FPS at full resolution before, 105–120 after; 159 with the controller at 82% resolution.

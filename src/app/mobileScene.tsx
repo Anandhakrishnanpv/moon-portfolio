@@ -8,7 +8,7 @@ import { useMap } from '../systems/map/pauseMap'
 
 /**
  * A phone's processor is several times slower than a laptop's, and three.js spends most of a frame on the scene
- * graph: every object's matrix made again and every object submitted, seen or not. On phones only:
+ * graph: every object's matrix made again and every object submitted, seen or not (on computers too, toward 144 FPS):
  *  - hidden branches aren't walked, and an object that hasn't moved keeps its matrix (the numbers it was made
  *    from are compared, cheaper than making it);
  *  - what can't be seen isn't submitted: under this small moon's horizon, or a speck on a phone's screen. By
@@ -56,10 +56,10 @@ function slimMatrices() {
     for (let i = 0, l = c.length; i < l; i++) c[i].updateMatrixWorld(force)
   }
 }
-if (GPU.mobile) slimMatrices()
+slimMatrices()
 
 const GROUND = PLANET_R - 12 // (lower than the ground between: the real horizon is nearer)
-const SMALL = 0.007 // radius over distance: about five of a phone screen's points across
+const SMALL = GPU.mobile ? 0.007 : 0.0035 // radius over distance: a speck (five of a phone's points, two or three of a monitor's)
 const c = new THREE.Vector3()
 const e = new THREE.Vector3()
 

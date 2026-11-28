@@ -13,8 +13,8 @@ import { useTour } from '../systems/tour/tour'
 import { toggleMute, useMusic } from '../systems/audio/music'
 import { STATIONS } from '../content/stations'
 import { useOnFoot } from '../systems/player/onFoot'
-import { machines, useTech } from '../experience/inner/tech'
 import { switchMode } from './SiteShell'
+import { useDayNight } from '../experience/world/daynight'
 import '../styles/touch.css'
 
 /**
@@ -57,6 +57,8 @@ const ICON: Record<string, ReactNode> = {
   sound: <path d="M5 10v4h3l4 4V6L8 10zM15 9a4 4 0 010 6M17 6a8 8 0 010 12" />,
   muted: <path d="M5 10v4h3l4 4V6L8 10zM15 10l4 4M19 10l-4 4" />,
   full: <path d="M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4" />,
+  moon: <path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" />,
+  sun: <path d="M12 7a5 5 0 100 10 5 5 0 000-10zM12 2v2M12 20v2M2 12h2M20 12h2" />,
   page: <path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4" />,
 }
 const Icon = ({ name }: { name: string }) => (
@@ -228,15 +230,12 @@ function DriveTouch() {
   const auto = useAutodrive((s) => s.on)
   const driven = useDrive((s) => s.driven)
   const onFoot = useOnFoot((s) => s.onFoot)
-  const near = useTech((s) => s.near)
   const cine = useCinematic((s) => s.on)
-  useTech((s) => s.tick)
   const [menu, setMenu] = useState(false)
   // (fingers still down when these go — the map opening, the phone turned — must not keep driving)
   useEffect(() => () => controls.touch.release(), [])
   const st = STATIONS.find((s) => s.id === nearby)
-  const m = near ? machines.get(near) : null
-  const act = st ? `Open ${st.title}` : m ? `${m.verb[m.on && !m.act ? 1 : 0]} · ${m.label}` : null
+  const act = st ? `Open ${st.title}` : null
   return (
     <div className="touch" aria-label="Touch controls">
       <LookLayer />
@@ -278,6 +277,7 @@ function DriveTouch() {
 
 function Menu({ close }: { close: () => void }) {
   const muted = useMusic((s) => s.muted)
+  const night = useDayNight((s) => s.night)
   useEffect(() => {
     document.body.classList.add('is-touchmenu') // (the menu over the HUD)
     return () => document.body.classList.remove('is-touchmenu')
@@ -304,6 +304,7 @@ function Menu({ close }: { close: () => void }) {
         {item('radio', 'Next radio station', press('radio'), onFoot)}
         {item('reset', 'Reset rover', press('reset'), onFoot)}
         {item(muted ? 'muted' : 'sound', muted ? 'Sound on' : 'Sound off', () => toggleMute())}
+        {item(night ? 'sun' : 'moon', night ? 'Day' : 'Night', () => useDayNight.getState().toggle())}
         {canFullscreen() && item('full', full ? 'Leave full screen' : 'Full screen', () => toggleFullscreen())}
         {item('page', 'View the work', () => {
           close()

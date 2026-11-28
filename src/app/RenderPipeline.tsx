@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { timed } from '../utils/perfMarks'
 import { pipeline } from './pipelineState'
 import { GPU } from './gpu'
+import { dayNight, stepDayNight } from '../experience/world/daynight'
 import { gpuBegin, gpuEnd, gpuFrameMs, gpuPoll } from '../utils/gpuTimer'
 import { devStats, recordFrame } from './devStats'
 import { flag } from '../stores/profileFlags'
@@ -41,9 +42,10 @@ import { altitude } from '../experience/world/planet'
 
 // Never below 70% (at 50% the picture went visibly soft); past that, quality gives way instead.
 const MIN_SCALE = GPU.mobile ? 0.55 : 0.7
-const TARGET_MS = 1000 / 60 // defend 60 FPS
-const MISS_MS = TARGET_MS * 1.25 // a frame this long missed its refresh at 60 Hz
-const GPU_BUDGET = TARGET_MS * 0.75 // aimed-for GPU time per frame (room for the CPU and spikes)
+// The screen's own rate is defended (60 on most, up to 144 on fast ones: app/pipelineState.ts).
+let TARGET_MS = 1000 / 60
+let MISS_MS = TARGET_MS * 1.25 // a frame this long missed its refresh
+let GPU_BUDGET = TARGET_MS * 0.75 // aimed-for GPU time per frame (room for the CPU and spikes)
 
 const BLIT_VS = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`
 const BLIT_FS = /* glsl */ `
@@ -306,6 +308,11 @@ void main() {
     // Controller: the share of missed frames over the last 2 s (a sustained trend, not a burst).
     const c = ctl.current
     const ms = rawDt * 1000
+    if (Math.abs(TARGET_MS - 1000 / pipeline.hz) > 0.01) {
+      TARGET_MS = 1000 / pipeline.hz
+      MISS_MS = TARGET_MS * 1.25
+      GPU_BUDGET = TARGET_MS * 0.75
+    }
     c.t += rawDt
     c.frames.push({ t: c.t, miss: ms > MISS_MS })
     while (c.frames.length && c.t - c.frames[0].t > 2) c.frames.shift()
@@ -392,13 +399,16 @@ void main() {
       gl.setRenderTarget(b0)
       gl.render(blit.bright.scene, blit.cam)
       const lu = blit.blur.mat.uniforms
-      for (let k = 0; k < 2; k++) {
+      // (twice each way at 60 Hz; on a fast screen once, a little wider)
+      const passes = pipeline.hz > 75 ? 1 : 2
+      for (let k = 0; k < passes; k++) {
         lu.uTex.value = b0.texture
-        lu.uDir.value.set(1 / bw, 0)
+        const sp = passes === 1 ? 1.45 : 1
+        lu.uDir.value.set(sp / bw, 0)
         gl.setRenderTarget(b1)
         gl.render(blit.blur.scene, blit.cam)
         lu.uTex.value = b1.texture
-        lu.uDir.value.set(0, 1 / bh)
+        lu.uDir.value.set(0, sp / bh)
         gl.setRenderTarget(b0)
         gl.render(blit.blur.scene, blit.cam)
       }
@@ -420,12 +430,15 @@ void main() {
     u.uAspect.value = W / H
     const fl = flareAt(camera, rawDt)
     u.uSun.value.copy(fl.at)
-    u.uFlare.value = fl.strength
+    u.uFlare.value = fl.strength * (1 - dayNight.k)
+    // night: the camera opened up for the earthlit ground (the Sun's flare and glare gone with it)
+    stepDayNight(rawDt)
+    u.uExposure.value = 1.2 + 1.15 * dayNight.k
     u.uBlur.value = flag('nograde') || GPU.mobile ? 0 : speedFx.amount
     updateBars(rawDt)
     u.uBars.value = flag('nograde') ? 0 : cinema.bars
     u.uCave.value = flag('nograde') ? 0 : Math.min(1.6, cinema.cave * (1 - 0.75 * cinema.lab) + 0.55 * cinema.dread) // (the lit lab: the dark grade eased)
-    u.uStreak.value = flag('nograde') || flag('nobloom') || GPU.mobile ? 0 : 0.09 // (fourteen reads of every pixel: not on a phone)
+    u.uStreak.value = flag('nograde') || flag('nobloom') || GPU.mobile || pipeline.hz > 75 ? 0 : 0.09 // (fourteen reads of every pixel: not on a phone, nor on a fast screen)
     u.uTrip.value = story.trip
     u.uFlash.value = story.flash
     const tb = gpuBegin(ctx, 'blit')

@@ -1,0 +1,36 @@
+import { useEffect, useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
+import type { RoverPose } from '../rover/RoverVehicle'
+import { dayNight } from './daynight'
+
+/**
+ * The rover's headlights: one spotlight from its front, low and wide, reaching ~45 m (no shadow: the scene's one
+ * shadow is the Sun's). Always in the scene (off by day: a light added later recompiles every material); on at night.
+ */
+export function Headlights({ pose }: { pose: React.RefObject<RoverPose> }) {
+  const light = useMemo(() => {
+    const l = new THREE.SpotLight(0xfff1dc, 0, 46, 0.62, 0.55, 1.6)
+    l.castShadow = false
+    return l
+  }, [])
+  useEffect(() => () => light.dispose(), [light])
+  const ahead = useMemo(() => new THREE.Vector3(), [])
+  useFrame(() => {
+    const p = pose.current
+    if (!p.ready) return
+    light.intensity = 120 * dayNight.k
+    light.visible = true
+    const up = p.frame.up
+    light.position.copy(p.position).addScaledVector(p.forward, 1.9).addScaledVector(up, 1.25)
+    ahead.copy(p.position).addScaledVector(p.forward, 14).addScaledVector(up, -0.6)
+    light.target.position.copy(ahead)
+    light.target.updateMatrixWorld()
+  })
+  return (
+    <>
+      <primitive object={light} />
+      <primitive object={light.target} />
+    </>
+  )
+}

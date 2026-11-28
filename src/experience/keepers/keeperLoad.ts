@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { GPU } from '../../app/gpu'
-import type { BodyMesh } from './matronBody'
+import type { BodyMesh } from './bodyMesh'
 
 /** A Keeper's body, meshed once (in a worker) for all of them: near and far detail (keeper.ts). */
 let body: Promise<[BodyMesh, BodyMesh]> | null = null

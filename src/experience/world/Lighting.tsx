@@ -7,8 +7,10 @@ import { EARTH_DIR, SKY, SUN_DIR } from './constants'
 import { LOOK } from './look'
 import { skyFrame, updateSkyFrame } from './skyFrame'
 import { revealUniforms } from '../reveal/reveal'
-import { shadowPass } from '../inner/shadowProxy'
+import { shadowPass } from './shadowProxy'
 import { cinema } from './cinema'
+import { dayNight } from './daynight'
+import { pipeline } from '../../app/pipelineState'
 import { useTour } from '../../systems/tour/tour'
 import { tourFocus } from '../camera/tourCamera'
 
@@ -131,10 +133,17 @@ void main() {
     }
     scene.environmentIntensity = dark + 0.8 * cinema.lab + 0.12 * io
     if (hemi.current) hemi.current.intensity = LOOK.fill * (dark + 6 * cinema.lab + 0.72 * io + 1.2 * Math.max(0, cinema.inner - io))
-    if (earthLight.current) earthLight.current.intensity = SUN_INTENSITY * EARTHSHINE * dark
+    // night (world/daynight.ts): the Sun gone; earthshine, cool, carries the ground; the fill falls away
+    const night = dayNight.k
+    if (earthLight.current) {
+      earthLight.current.intensity = SUN_INTENSITY * (EARTHSHINE * dark * (1 - night) + 0.13 * night)
+      earthLight.current.color.setRGB(1 - 0.32 * night, 1 - 0.18 * night, 1)
+    }
+    scene.environmentIntensity *= 1 - 0.8 * night
+    if (hemi.current) hemi.current.intensity *= 1 - 0.72 * night
     // (all of it, deep in: the buried passage casts no sunlight shadow — world/Cave.tsx — so the ground
     // overhead is what keeps the Sun out)
-    l.intensity = SUN_INTENSITY * (1 - cinema.cave) + SUN_INTENSITY * 0.1 * io
+    l.intensity = (SUN_INTENSITY * (1 - cinema.cave) + SUN_INTENSITY * 0.1 * io) * (1 - night)
     l.shadow.camera.up.copy(skyFrame.frame.up) // (never parallel to the low Sun)
     // Shadows come up at the end of the opening (reveal/reveal.ts).
     l.shadow.intensity = revealUniforms.uRevealShadow.value
@@ -156,6 +165,10 @@ void main() {
       s.frames = Math.max(s.frames, 30)
     }
     if (s.frames <= 0) return
+    // (on a fast screen the shadow is drawn every other frame: 7 ms behind can't be seen; it's a sixth of the frame)
+    if (pipeline.hz > 75 && s.count % 2 === 1 && s.frames < 20) return
+    // (at night there's no sunlight to cast it)
+    if (dayNight.k > 0.999) return
     s.frames--
     s.drawn.copy(f)
     // Centre the shadow camera on the focus, snapped to whole shadow texels (no shimmering), and redraw.

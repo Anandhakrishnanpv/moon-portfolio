@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { cinema } from '../world/cinema'
+import { cinema } from './cinema'
 import { skipWhenHidden } from './skipHidden'
 
 /** What's on the moon's surface: not drawn while the player is in the hollow (all of it behind the crust). */

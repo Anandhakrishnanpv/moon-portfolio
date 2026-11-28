@@ -1,3 +1,4 @@
+import { dayNight } from '../world/daynight'
 import { useMemo, useRef } from 'react'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { createDeepSky, DEEP_SKY_SCALE } from './deepSky'
@@ -172,7 +173,8 @@ function Sun() {
     const k = revealUniforms.uRevealSky.value
     // (Scaled to nothing rather than hidden: hidden objects aren't precompiled, and compiling the Sun's
     // shaders the first time it came into view froze the game for a moment.)
-    if (g.current) g.current.scale.setScalar(k > 0.001 ? 0.3 + 0.7 * k : 1e-6)
+    // (night: gone below the horizon — scaled away the same way)
+    if (g.current) g.current.scale.setScalar(k > 0.001 && dayNight.k < 0.98 ? (0.3 + 0.7 * k) * (1 - dayNight.k) + 1e-6 : 1e-6)
   })
   return (
     <group ref={g} position={p}>

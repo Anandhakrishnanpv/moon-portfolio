@@ -24,7 +24,7 @@
  */
 
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
-import { CAVE_UP, caveShape, insideOnTube, localOf, MOUTH, TUBE } from '../world/cavePlace'
+import { CAVE_OPEN, CAVE_UP, caveShape, insideOnTube, localOf, MOUTH, TUBE } from '../world/cavePlace'
 
 export const MOON_RADIUS = 1737.4e3
 /** The little moon: 1.2 km round (3 km until 2026-11-11, then 1.5 km until 2026-11-20). Its centre is (0, −PLANET_R, 0): the landing point is on top. */
@@ -344,6 +344,7 @@ let caveH0: number | null = null
  * rover crossing above the cave drives on ground, not into the slot (physics/groundPatch.ts).
  */
 export function caveSlotWanted(x: number, y: number, z: number) {
+  if (!CAVE_OPEN) return false
   const r = Math.hypot(x, y + PLANET_R, z)
   const dx = x / r,
     dy = (y + PLANET_R) / r,
