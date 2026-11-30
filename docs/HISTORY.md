@@ -1134,3 +1134,20 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
   between the game and the page, are flown the same way (the curtain wipe is retired). The holographic rebuild at
   the start is retired too (`RevealDirector.tsx` now only compiles and hands over); the loader never shows once
   the moon was up. The mothership is kept out of the orbit view (it is drawn round the camera).
+
+## 2026-11-30: a real moon from orbit
+
+- The launch page's moon is a true sphere of its own (`experience/camera/OrbitMoon.tsx`): a surface made once
+  on the GPU into two cube maps (albedo: bright cratered highlands, dark maria in the old basins, fresh craters
+  with rays; normals: craters at nine scales with rims, ejecta, flat floors, central peaks), lit as regolith
+  (Lommel–Seeliger, a hard terminator, earthshine). It dissolves into the real terrain as the camera comes down.
+- One fixed camera path (`camera/CameraShot.tsx`), Window-to-Mars style: the scroll is followed smoothly
+  (`orbit.k`), the distance eased on a log scale, the globe turning slowly and unwinding as you dive, the view
+  turned from the globe to the ground ahead of the rover. Explore (or Enter) flies the same path, then lands.
+  The title fades as the camera descends.
+- Frame rate: from orbit only the sky, globe and rings are drawn (the world is left out of each render, put back
+  straight after); the world is drawn a few times behind the loader first so its buffers are uploaded then;
+  speck culling (`app/mobileScene.tsx`) runs from shader compile and is stricter high up; the resolution is held
+  lower while the dive brings the whole world into view; the launch sound's audio context is made ahead (it froze
+  the landing frame ~0.3 s). Headless GTX 1650, production build: orbit ~120 fps, dive 89–121, ground ~117.
+- QA: `scripts/qa/orbit.js` (orbit, dive steps, landing, fps).

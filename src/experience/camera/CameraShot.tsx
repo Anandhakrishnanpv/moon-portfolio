@@ -2,40 +2,113 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CENTRE, PLANET_R } from '../world/planet'
+import { SUN_DIR } from '../world/constants'
 import { useReveal } from '../../stores/reveal'
 import { useTour } from '../../systems/tour/tour'
 import { orbit } from '../../stores/orbit'
+import { pipeline } from '../../app/pipelineState'
 import { STATION_POS } from '../stations/stationPlace'
+import { OrbitMoon, type Globe } from './OrbitMoon'
 import type { RoverPose } from '../rover/RoverVehicle'
 
 /**
  * One shot, never a cut (after CameraRig, which places the camera for whatever is going on):
- *  - before the visitor starts, the camera holds off in orbit — the whole little moon turning slowly on the right of
- *    the screen, rings of orbits round it — and scrolling (the launch page's `orbit.dive`) carries it down toward
- *    the landing site;
- *  - from there into the game or the page, and between the game and the page whenever they switch, the camera
- *    flies from where it was to where the rig wants it, over a couple of seconds: round the moon (its distance
- *    from the centre eased, its direction swung), never through it; the view turned smoothly the whole way.
+ *  - before the visitor starts, the camera holds in orbit: the whole moon (OrbitMoon) on the right of the screen, lit
+ *    from the left, turning slowly on its axis, rings of orbits round it. Scrolling (the launch page's `orbit.dive`,
+ *    followed smoothly: `orbit.k`) carries the camera down one fixed path — the distance eased on a log scale, the
+ *    direction swung from the orbit's view over the landing site, the moon brought from the right to the middle, the
+ *    view turned from the globe to the ground ahead of the rover — and the globe dissolves into the real ground;
+ *  - from there into the game or the page, and between the game and the page whenever they switch, the camera flies
+ *    from where it was to where the rig wants it: round the moon (its distance from the centre eased, its direction
+ *    swung), never through it; the view turned smoothly the whole way.
  */
 const V3 = THREE.Vector3
 const R = PLANET_R
-const FAR = R * 4.4 // the orbit's distance from the centre
-const NEAR = R * 1.7 // where the scroll takes it before the dive
-const DIVE_S = 3.4
+const FAR = R * 5.6 // the orbit's distance from the centre (the whole moon in view, space round it)
+const NEAR = R * 1.34 // where the scroll ends: ~65 m over the landing site, behind the rover
+const SPIN = 0.028 // the globe's turn, rad/s (a turn in ~4 min)
 const SWITCH_S = 2.2
+const sstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+const wrapPi = (a: number) => a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math.PI * 2))
 
 export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
-  const { camera } = useThree()
-  const st = useRef({ t: 0, from: null as null | { p: THREE.Vector3; q: THREE.Quaternion }, u: 1, dur: DIVE_S, mode: useTour.getState().mode, started: useReveal.getState().started })
-  const v = useMemo(() => ({ a: new V3(), b: new V3(), c: new V3(), d: new V3(), m: new THREE.Matrix4(), q: new THREE.Quaternion(), site: new V3(), up: new V3(0, 1, 0) }), [])
-  // where the opening dives to: the rover's landing site
+  const { camera, scene, gl } = useThree()
+  const st = useRef({ warm: 0, t: 0, spin: 0.6, from: null as null | { p: THREE.Vector3; q: THREE.Quaternion }, u: 1, dur: 2.6, mode: useTour.getState().mode })
+  const v = useMemo(
+    () => ({
+      a: new V3(),
+      b: new V3(),
+      c: new V3(),
+      site: new V3(),
+      sun: SUN_DIR.clone().normalize(),
+      d0: new V3(),
+      dn: new V3(),
+      up0: new V3(),
+      right0: new V3(),
+      dir: new V3(),
+      tgt: new V3(),
+      up: new V3(),
+      q: new THREE.Quaternion(),
+      q2: new THREE.Quaternion(),
+      spinQ: new THREE.Quaternion(),
+      m: new THREE.Matrix4(),
+    }),
+    [],
+  )
+  const globe = useRef<Globe>(null)
+  // From orbit only the sky, the globe and its rings are drawn: the world below (a million and a half triangles,
+  // its stations' beams, the starship) is left out of each render while the globe covers it whole, and put back
+  // straight after (so nothing that sets what's visible ever sees it changed).
+  const cull = useRef({ on: false, list: [] as THREE.Object3D[], at: -9, hid: [] as THREE.Object3D[] })
   useEffect(() => {
-    v.site.copy(rover.current.position).sub(CENTRE).normalize()
-  }, [rover, v])
-  // the rings: two orbits round the moon, tilted, each with a light going round it
+    const c = cull.current
+    const keep = (o: THREE.Object3D) => o.userData.orbitKeep === true || (o as THREE.Light).isLight === true
+    const holds = (o: THREE.Object3D) => {
+      let f = false
+      o.traverse((x) => void (f ||= keep(x)))
+      return f
+    }
+    const walk = (o: THREE.Object3D) => {
+      for (const ch of o.children) {
+        if (keep(ch)) continue
+        if (holds(ch)) walk(ch)
+        else c.list.push(ch)
+      }
+    }
+    const before = scene.onBeforeRender
+    const after = scene.onAfterRender
+    scene.onBeforeRender = (...a) => {
+      before.apply(scene, a)
+      if (!c.on) return
+      const now = performance.now()
+      if (now - c.at > 1000) {
+        c.at = now
+        c.list.length = 0
+        walk(scene)
+      }
+      for (const o of c.list)
+        if (o.visible) {
+          o.visible = false
+          c.hid.push(o)
+        }
+    }
+    scene.onAfterRender = (...a) => {
+      for (const o of c.hid) o.visible = true
+      c.hid.length = 0
+      after.apply(scene, a)
+    }
+    return () => {
+      scene.onBeforeRender = before
+      scene.onAfterRender = after
+    }
+  }, [scene])
+  // the rings: orbits round the moon, tilted, each with a light going round it
   const rings = useMemo(() => {
     const g = new THREE.Group()
-    const mat = new THREE.LineBasicMaterial({ color: 0xd8e4ff, transparent: true, opacity: 0.35, depthWrite: false, fog: false })
+    const mat = new THREE.LineBasicMaterial({ color: 0xd8e4ff, transparent: true, opacity: 0.3, depthWrite: false, fog: false })
     const dots: THREE.Mesh[] = []
     for (const [r, tilt, yaw] of [
       [1.32, 0.42, 0.3],
@@ -48,19 +121,43 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
         pts.push(new V3(Math.cos(a) * r * R, 0, Math.sin(a) * r * R * (r > 1.8 ? 0.62 : 1)))
       }
       const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat)
+      line.renderOrder = 960
       const holder = new THREE.Group()
       holder.rotation.set(tilt, yaw, 0)
       holder.add(line)
       const dot = new THREE.Mesh(new THREE.SphereGeometry(R * 0.012, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a8, fog: false, transparent: true }))
       dot.userData.r = r
+      dot.renderOrder = 960
       holder.add(dot)
       dots.push(dot)
       g.add(holder)
     }
     g.position.copy(CENTRE)
-    g.renderOrder = 5
+    g.userData.orbitKeep = true
     return { g, mat, dots }
   }, [])
+
+  // The path's fixed ends, from where the rover stands: the orbit's view (between the landing site and the Sun, so
+  // the moon is gibbous, the terminator on its left, the site in view) and the last view over the site.
+  const framed = useRef(false)
+  const frame = () => {
+    const p = rover.current
+    v.site.copy(p.position).sub(CENTRE).normalize()
+    v.q.setFromUnitVectors(v.site, v.sun)
+    v.d0.copy(v.site).applyQuaternion(v.q2.identity().slerp(v.q, 0.5)).normalize()
+    // the screen's axes in orbit: the Sun to the right (the night side toward the words), a little above
+    const f = v.a.copy(v.d0).negate()
+    v.right0.copy(v.sun).addScaledVector(f, -f.dot(v.sun)).normalize().negate()
+    v.up0.crossVectors(v.right0, f).normalize()
+    const tilt = 0.32
+    v.b.copy(v.right0).multiplyScalar(Math.cos(tilt)).addScaledVector(v.up0, Math.sin(tilt))
+    v.up0.multiplyScalar(Math.cos(tilt)).addScaledVector(v.right0, -Math.sin(tilt)).normalize()
+    v.right0.copy(v.b).normalize()
+    // the end: over the site, a little behind the rover
+    const fwd = p.forward.lengthSq() > 0.5 ? p.forward : v.c.set(1, 0, 0)
+    v.dn.copy(v.site).multiplyScalar(Math.cos(0.3)).addScaledVector(fwd, -Math.sin(0.3)).normalize()
+    framed.current = p.ready
+  }
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
@@ -71,49 +168,85 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
     const mode = useTour.getState().mode
     // ── before the start: in orbit ──
     if (!started) {
-      orbit.ready = true
-      const k = orbit.dive * orbit.dive * (3 - 2 * orbit.dive)
-      const dist = THREE.MathUtils.lerp(FAR, NEAR, k)
-      // the moon turns under a camera that drifts round it; the scroll swings it over the landing site
-      const az = S.t * 0.035
-      v.a.set(Math.cos(az) * 0.82, 0.38, Math.sin(az) * 0.82).normalize()
-      v.a.lerp(v.site, k).normalize()
-      cam.position.copy(CENTRE).addScaledVector(v.a, dist)
-      // the moon sits to the right of the screen (the words have the left), coming to the middle as it dives
-      v.b.copy(CENTRE).sub(cam.position).normalize()
-      v.c.crossVectors(v.b, v.up).normalize()
-      v.d.copy(CENTRE).addScaledVector(v.c, -R * 1.25 * (1 - k))
+      if (!framed.current) frame()
+      orbit.globe = 1
+      // (the world drawn whole a few times first, behind the loader — its buffers sent to the GPU then, not in the
+      // middle of the dive — and only then left out while the globe covers it)
+      const compiled = useReveal.getState().compiled
+      if (compiled && S.warm < 8) S.warm++
+      orbit.ready = orbit.baked && S.warm >= 8
+      if (orbit.auto) orbit.dive = Math.min(1, orbit.dive + dt * 0.42)
+      orbit.k += (orbit.dive - orbit.k) * (1 - Math.exp(-dt * 2.6))
+      if (Math.abs(orbit.dive - orbit.k) < 0.0005) orbit.k = orbit.dive
+      const k = orbit.k
+      if (orbit.dive >= 1 && k > 0.985) orbit.landed = true
+      const ek = k * k * k * (k * (k * 6 - 15) + 10) // (smootherstep)
+      // the globe turns while the camera holds; the turn unwinds as it comes down (the site comes round to meet it)
+      S.spin = wrapPi(S.spin + dt * SPIN * (1 - sstep(0, 0.04, k)))
+      const spin = S.spin * (1 - sstep(0, 0.6, k))
+      v.spinQ.setFromAxisAngle(v.up0, spin)
+      globe.current?.spin(v.spinQ)
+      // the direction: from the orbit's view (swaying a breath, leaning with the pointer) to the last view
+      const free = 1 - sstep(0, 0.5, k)
+      const sway = (0.05 * Math.sin(S.t * 0.13) + orbit.px * 0.06) * free
+      const nod = (0.03 * Math.sin(S.t * 0.09 + 1.3) - orbit.py * 0.04) * free
+      v.dir.copy(v.d0).applyAxisAngle(v.up0, sway).applyAxisAngle(v.right0, nod)
+      v.q.setFromUnitVectors(v.dir, v.dn)
+      v.dir.applyQuaternion(v.q2.identity().slerp(v.q, ek)).normalize()
+      const dist = Math.exp(THREE.MathUtils.lerp(Math.log(FAR), Math.log(NEAR), ek))
+      cam.position.copy(CENTRE).addScaledVector(v.dir, dist)
+      // what it looks at: a point left of the centre (the moon on the right, the words on the left), then the site
+      v.tgt.copy(CENTRE).addScaledVector(v.right0, -R * 1.9 * (1 - sstep(0, 0.55, k)))
+      v.tgt.lerp(rover.current.position, sstep(0.3, 1, k))
+      // which way is up: the orbit's, then the rover's heading (the ground ahead at the top of the screen)
+      v.up.copy(v.up0).lerp(rover.current.forward, sstep(0.35, 1, k)).normalize()
+      cam.up.copy(v.up)
+      cam.lookAt(v.tgt)
       cam.up.set(0, 1, 0)
-      cam.lookAt(v.d)
-      if (Math.abs(cam.fov - 38) > 0.01) {
-        cam.fov = 38
+      const fov = THREE.MathUtils.lerp(34, 50, sstep(0.4, 1, k))
+      if (Math.abs(cam.fov - fov) > 0.01) {
+        cam.fov = fov
         cam.updateProjectionMatrix()
       }
-      rings.mat.opacity = 0.32 * (1 - k)
-      rings.g.visible = true
+      rings.mat.opacity = 0.28 * (1 - sstep(0, 0.4, k))
+      rings.g.visible = rings.mat.opacity > 0.002
       for (const d of rings.dots) {
         const r = d.userData.r as number
         const a = S.t * (0.25 / r)
         d.position.set(Math.cos(a) * r * R, 0, Math.sin(a) * r * R * (r > 1.8 ? 0.62 : 1))
+        ;(d.material as THREE.MeshBasicMaterial).opacity = rings.mat.opacity / 0.28
       }
-      // the stations on screen, for their labels
+      // the stations on screen, turned with the globe, for their labels
       const w = innerWidth,
         h = innerHeight
       cam.updateMatrixWorld()
       orbit.labels = STATION_POS.map((p) => {
-        v.a.copy(p).sub(CENTRE).normalize()
-        v.b.copy(cam.position).sub(p).normalize()
-        const facing = v.a.dot(v.b) > 0.12
-        v.c.copy(p).project(cam)
+        v.a.copy(p).sub(CENTRE).applyQuaternion(v.spinQ)
+        v.c.copy(v.a).add(CENTRE)
+        v.a.normalize()
+        v.b.copy(cam.position).sub(v.c).normalize()
+        const facing = v.a.dot(v.b) > 0.15
+        v.c.project(cam)
         return { x: (v.c.x * 0.5 + 0.5) * w, y: (0.5 - v.c.y * 0.5) * h, on: facing && Math.abs(v.c.x) < 1 && Math.abs(v.c.y) < 1 }
       })
+      const on = S.warm >= 8 && dist - R > R * 0.52
+      // (the shadow map, drawn while the world was left out, drawn again with it back)
+      if (cull.current.on && !on) gl.shadowMap.needsUpdate = true
+      cull.current.on = on
+      // (the whole world comes into view at once, from high up: fewer pixels until the camera has landed)
+      if (!on && orbit.ready) pipeline.hold = 1.2
       S.from = { p: cam.position.clone(), q: cam.quaternion.clone() }
       S.u = 0
-      S.dur = DIVE_S
-      S.started = false
+      // (from the end of the dive, a short glide into the rig; from high in orbit, a longer flight)
+      S.dur = THREE.MathUtils.lerp(4.2, 2.4, sstep(0.5, 1, k))
       S.mode = mode
+      globe.current?.seen(cam.position)
       return
     }
+    if (cull.current.on) gl.shadowMap.needsUpdate = true
+    cull.current.on = false
+    // once landed, the globe dissolves for good
+    if (orbit.globe > 0) orbit.globe = Math.max(0, orbit.globe - dt * 0.7)
     // ── a switch between the game and the page: fly from where it was ──
     if (mode !== S.mode) {
       S.mode = mode
@@ -125,25 +258,34 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       rings.mat.opacity = Math.max(0, rings.mat.opacity - dt * 0.6)
       if (rings.mat.opacity <= 0) rings.g.visible = false
     }
-    if (!S.from || S.u >= 1) return
+    if (!S.from || S.u >= 1) {
+      globe.current?.seen(cam.position)
+      return
+    }
+    if (orbit.globe > 0) pipeline.hold = 1.2
     // (the rig has placed the camera where it wants it this frame: the shot carries it there from `from`)
     S.u = Math.min(1, S.u + dt / S.dur)
     const e = S.u < 0.5 ? 4 * S.u * S.u * S.u : 1 - Math.pow(-2 * S.u + 2, 3) / 2
-    const toP = v.a.copy(cam.position)
     const toQ = v.q.copy(cam.quaternion)
     // round the moon: the direction from its centre swung, the distance eased (log), never through it
-    const f0 = S.from.p.clone().sub(CENTRE)
-    const f1 = toP.clone().sub(CENTRE)
+    const f0 = v.a.copy(S.from.p).sub(CENTRE)
+    const f1 = v.b.copy(cam.position).sub(CENTRE)
     const r0 = f0.length(),
       r1 = f1.length()
-    const dir = new THREE.Vector3().copy(f0).normalize()
-    const qd = new THREE.Quaternion().setFromUnitVectors(dir, f1.clone().normalize())
-    dir.applyQuaternion(new THREE.Quaternion().slerp(qd, e))
+    f0.normalize()
+    v.q2.setFromUnitVectors(f0, f1.normalize())
+    v.dir.copy(f0).applyQuaternion(v.spinQ.identity().slerp(v.q2, e))
     const r = Math.exp(THREE.MathUtils.lerp(Math.log(r0), Math.log(r1), e))
-    cam.position.copy(CENTRE).addScaledVector(dir, Math.max(r, R + 3))
+    cam.position.copy(CENTRE).addScaledVector(v.dir, Math.max(r, R + 3))
     cam.quaternion.copy(S.from.q).slerp(toQ, e)
     cam.updateMatrixWorld()
+    globe.current?.seen(cam.position)
     if (S.u >= 1) S.from = null
   })
-  return <primitive object={rings.g} />
+  return (
+    <>
+      <OrbitMoon ref={globe} />
+      <primitive object={rings.g} />
+    </>
+  )
 }

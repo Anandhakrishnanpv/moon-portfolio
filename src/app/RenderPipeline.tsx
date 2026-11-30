@@ -361,6 +361,10 @@ void main() {
         }
       }
     }
+    if (pipeline.hold > 0) {
+      pipeline.hold -= rawDt
+      if (!flag('fixres')) pipeline.scale = Math.min(pipeline.scale, pipeline.holdScale)
+    }
     const w = Math.max(1, Math.round(W * pipeline.scale)),
       h = Math.max(1, Math.round(H * pipeline.scale))
     rt.viewport.set(0, 0, w, h)

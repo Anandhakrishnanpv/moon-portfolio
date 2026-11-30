@@ -74,7 +74,9 @@ export function MobileScene() {
     [],
   )
   useFrame(({ camera }, dt) => {
-    if (useReveal.getState().stage !== 'done' || useMap.getState().open) return
+    // (from once every shader is compiled: the dive from orbit, before the start, sees the whole world too)
+    const rv = useReveal.getState()
+    if ((rv.stage !== 'done' && !rv.compiled) || useMap.getState().open) return
     const s = st.current
     // The list, made again now and then (stations, machines and chunks come and go).
     if ((s.next -= dt) <= 0) {
@@ -98,7 +100,11 @@ export function MobileScene() {
     e.copy(camera.position).sub(CENTRE)
     const er = e.length()
     const mine = Math.acos(Math.min(1, GROUND / Math.max(GROUND, er)))
-    for (let n = Math.ceil(L.length / 18); n > 0; n--) {
+    // (high over the ground — the dive from orbit, the tour's flights — a part a few pixels across is a speck too,
+    // and the camera moves fast: the whole list looked at in a few frames)
+    const high = er - PLANET_R > 25
+    const small = high ? SMALL * 3 : SMALL
+    for (let n = Math.ceil(L.length / (high ? 5 : 18)); n > 0; n--) {
       const k = L[s.at++ % L.length]
       const g = k.o.geometry
       if (!g.boundingSphere) g.computeBoundingSphere()
@@ -107,7 +113,7 @@ export function MobileScene() {
       c.copy(bs.center).applyMatrix4(k.o.matrixWorld)
       const r = bs.radius * k.o.matrixWorld.getMaxScaleOnAxis()
       const d = c.distanceTo(camera.position)
-      let out = d > r && r / d < SMALL
+      let out = d > r && r / d < small
       if (!out && er > PLANET_R - 8) {
         c.sub(CENTRE)
         const cr = c.length()

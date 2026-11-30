@@ -75,20 +75,40 @@ export function StartScreen() {
   // (latched: once it's up, the moon stays, even while closer ground streams in as the camera comes down)
   const [moonUp, setMoonUp] = useState(false)
   useEffect(() => {
-    if (loaded && !moonUp) setMoonUp(true)
+    if (!loaded || moonUp) return
+    // (and once the globe is made and the camera holds it: camera/OrbitMoon.tsx)
+    let raf = 0
+    const f = () => (orbit.ready ? setMoonUp(true) : (raf = requestAnimationFrame(f)))
+    f()
+    return () => cancelAnimationFrame(raf)
   }, [loaded, moonUp])
   const moon = out === 0 && moonUp && !flag('noorbit')
   const sig = out === 1 || (out === 0 && !moon)
+  const moonRef = useRef(moon)
+  moonRef.current = moon
   // scrolling down carries the camera toward the surface; all the way, and it lands (no cut: one shot)
   useEffect(() => {
     if (!moon || gone) return
     let lastY = -1
     const push = (d: number) => {
       if (launched.current) return
+      if (orbit.auto && d < 0) orbit.auto = false
       orbit.dive = Math.min(1, Math.max(0, orbit.dive + d))
-      if (orbit.dive >= 1) launchRef.current('explore')
     }
-    const wheel = (e: WheelEvent) => push(e.deltaY * 0.0009)
+    // (the camera follows the scroll smoothly: once it has come all the way down, the game takes over)
+    let raf = 0
+    const watch = () => {
+      raf = requestAnimationFrame(watch)
+      if (orbit.landed) launchRef.current('explore', true)
+    }
+    raf = requestAnimationFrame(watch)
+    const lean = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      orbit.px = (e.clientX / innerWidth) * 2 - 1
+      orbit.py = (e.clientY / innerHeight) * 2 - 1
+    }
+    addEventListener('pointermove', lean)
+    const wheel = (e: WheelEvent) => push((e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY) * 0.0007)
     const tdown = (e: PointerEvent) => void (lastY = e.clientY)
     const tmove = (e: PointerEvent) => {
       if (lastY < 0 || e.pointerType === 'mouse') return
@@ -101,6 +121,8 @@ export function StartScreen() {
     addEventListener('pointermove', tmove)
     addEventListener('pointerup', tup)
     return () => {
+      cancelAnimationFrame(raf)
+      removeEventListener('pointermove', lean)
       removeEventListener('wheel', wheel)
       removeEventListener('pointerdown', tdown)
       removeEventListener('pointermove', tmove)
@@ -134,8 +156,13 @@ export function StartScreen() {
     return () => clearInterval(id)
   }, [gone])
 
-  const launch = (mode: Mode = 'explore') => {
+  const launch = (mode: Mode = 'explore', now = false) => {
     if (launched.current) return
+    // from orbit, Explore flies the camera down first (the same path as scrolling); it lands, then the game starts
+    if (mode === 'explore' && !now && moonRef.current) {
+      orbit.auto = true
+      return
+    }
     launched.current = true
     if (mode === 'explore') void goLandscape()
     useTour.getState().setMode(mode)
@@ -146,6 +173,11 @@ export function StartScreen() {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     setTimeout(() => setGone(true), reduce ? 200 : LAUNCH_MS)
   }
+  useEffect(() => {
+    if (phase !== 'ready') return
+    const id = setTimeout(prepareWhoosh, 400)
+    return () => clearTimeout(id)
+  }, [phase])
   const launchRef = useRef(launch)
   launchRef.current = launch
   const advance = () => {
@@ -339,14 +371,29 @@ function Letters({ text, from = 0 }: { text: string; from?: number }) {
 }
 
 /** A short launch whoosh (noise swept up through a band-pass, plus a low thump), made on the fly. */
-function whoosh() {
+// (its audio context and noise made ahead, while the page waits: made at the moment of landing, they held that
+// frame up for a third of a second)
+let ready: { ac: AudioContext; buf: AudioBuffer } | null = null
+function prepareWhoosh() {
+  if (ready) return
   try {
     const ac = new AudioContext()
-    const t = ac.currentTime
     const len = ac.sampleRate * 1.1
     const buf = ac.createBuffer(1, len, ac.sampleRate)
     const d = buf.getChannelData(0)
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
+    ready = { ac, buf }
+  } catch {
+    // (no audio)
+  }
+}
+function whoosh() {
+  try {
+    prepareWhoosh()
+    if (!ready) return
+    const { ac, buf } = ready
+    void ac.resume()
+    const t = ac.currentTime
     const noise = ac.createBufferSource()
     noise.buffer = buf
     const bp = ac.createBiquadFilter()
@@ -371,7 +418,10 @@ function whoosh() {
     osc.connect(og).connect(ac.destination)
     osc.start(t + 0.6)
     osc.stop(t + 1.5)
-    setTimeout(() => void ac.close(), 2000)
+    setTimeout(() => {
+      void ac.close()
+      ready = null
+    }, 2000)
   } catch {
     // (no audio)
   }
@@ -442,6 +492,8 @@ function OrbitLabels() {
       raf = requestAnimationFrame(f)
       const el = box.current
       if (!el) return
+      // (how far down the camera is: the words give way to the ground as it comes, start.css)
+      ;(el.parentElement as HTMLElement).style.setProperty('--dive', orbit.k.toFixed(3))
       orbit.labels.forEach((l, i) => {
         const n = el.children[i] as HTMLElement | undefined
         if (!n) return

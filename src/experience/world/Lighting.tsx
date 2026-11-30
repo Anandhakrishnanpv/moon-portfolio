@@ -97,7 +97,10 @@ void main() {
         base.call(this, light)
       }
     const before = scene.onBeforeRender
-    scene.onBeforeRender = () => shadowPass(false)
+    scene.onBeforeRender = (...a) => {
+      before.apply(scene, a)
+      shadowPass(false)
+    }
     return () => {
       gl.shadowMap.autoUpdate = true
       scene.onBeforeRender = before

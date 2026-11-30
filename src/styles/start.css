@@ -967,6 +967,18 @@
   background: #9cc2ff;
   box-shadow: 0 0 0 3px rgb(156 194 255 / 0.25), 0 0 12px #9cc2ff;
 }
+/* coming down: the words give way to the ground (--dive: the camera's way down, 0…1) */
+.start.is-moon .start__lockup {
+  opacity: calc(1 - var(--dive, 0) * 1.7);
+  translate: 0 calc(var(--dive, 0) * -48px);
+}
+.start.is-moon .start__corner,
+.start.is-moon .start__play {
+  opacity: calc(1 - var(--dive, 0) * 1.25);
+}
+.start.is-moon .start__grade {
+  opacity: calc(1 - var(--dive, 0) * 0.7);
+}
 /* landing: the page lets go of the picture — the words drift away, nothing goes black */
 .start.is-moon.is-launch .start__fade {
   opacity: 0;

@@ -8,6 +8,10 @@ export const pipeline = {
   tier: 0, // quality fallbacks taken
   /** the screen's refresh rate (Hz), measured as the page starts; the frame rate aimed for, up to 144 */
   hz: 60,
+  /** seconds left of a capped resolution (`holdScale`): set ahead of a heavy moment the controller can't see coming
+   *  (the dive from orbit, where the whole world comes into view at once: camera/CameraShot.tsx) */
+  hold: 0,
+  holdScale: 0.5,
 }
 /** Measures the screen's refresh: the median frame time over a second of idle frames (the start page). */
 if (typeof requestAnimationFrame !== 'undefined') {
