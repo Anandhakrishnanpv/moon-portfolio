@@ -1151,3 +1151,18 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
   lower while the dive brings the whole world into view; the launch sound's audio context is made ahead (it froze
   the landing frame ~0.3 s). Headless GTX 1650, production build: orbit ~120 fps, dive 89–121, ground ~117.
 - QA: `scripts/qa/orbit.js` (orbit, dive steps, landing, fps).
+
+## 2026-12-01: the launch page no longer freezes while loading
+
+- Measured on this PC (headless, 1920 wide): the launch page froze for up to 53 s at once while loading, the moon
+  ready after 75–136 s. Causes, each fixed:
+  - Direct3D's shader compiler unrolled the fixed-count noise loops of two bake shaders (the orbit globe, the deep
+    sky) into programs that took 5–50 s to compile: loop counts now read through a uniform (`uZero`).
+  - Every scene shader was compiled outright behind the page (10–25 s): now in the background (`compileAsync`,
+    KHR_parallel_shader_compile, in `reveal/RevealDirector.tsx`, again every few seconds until the start), with the
+    world left out of every render until a pass begun after it was asked for has finished (`camera/OrbitCull.tsx`,
+    mounted with the canvas; `orbit.showWorld`). A material drawn while its program is still being made makes the
+    page wait for it.
+  - The two bakes compiled in the background with their render target bound (another program variant otherwise).
+  - The launch sound's audio context made at the first touch or key, not while loading.
+- After: no task over 0.85 s, the moon up after ~12 s. `scripts/qa/loadstalls.js`.

@@ -26,12 +26,14 @@ export const DEEP_SKY_SCALE = 0.085 // (a long exposure's sky over the sunlit gr
 
 const BAKE_FS = /* glsl */ `
 uniform vec3 uPole, uCentre, uN1, uN2, uN3, uG1, uM1, uM2, uM3, uM4, uM5;
+// (the loops' counts read through a uniform, uZero = 0: with fixed counts Direct3D's compiler unrolled every
+// fbm, ~60 of them, into a program that took 5–12 s to compile, the page frozen meanwhile)
+uniform int uZero;
 varying vec3 vD;
 ${TNOISE_GLSL}
 float fbm(vec3 p, int oct) {
   float a = 0.5, s = 0.0;
-  for (int i = 0; i < 8; i++) {
-    if (i >= oct) break;
+  for (int i = 0; i < oct + uZero; i++) {
     s += a * tnoise3(p);
     p = p * 2.03 + vec3(1.7, 9.2, 3.1);
     a *= 0.5;
@@ -41,8 +43,7 @@ float fbm(vec3 p, int oct) {
 // Ridged (filaments), 0…1.
 float ridged(vec3 p, int oct) {
   float a = 0.5, s = 0.0;
-  for (int i = 0; i < 7; i++) {
-    if (i >= oct) break;
+  for (int i = 0; i < oct + uZero; i++) {
     s += a * pow(1.0 - abs(tnoise3(p) * 2.0 - 1.0), 3.0);
     p = p * 2.1 + vec3(4.3, 1.1, 7.7);
     a *= 0.5;
@@ -247,6 +248,7 @@ export function createDeepSky(gl: THREE.WebGLRenderer, at: DeepSkyPlaces, size: 
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       ...noiseUniforms,
+      uZero: { value: 0 },
       uPole: { value: at.pole.clone().normalize() },
       uCentre: { value: at.centre.clone().normalize() },
       uN1: { value: at.nebulae[0].clone().normalize() },
@@ -270,12 +272,26 @@ export function createDeepSky(gl: THREE.WebGLRenderer, at: DeepSkyPlaces, size: 
   cube.updateMatrixWorld(true)
   const cams = cube.children as THREE.PerspectiveCamera[]
   let face = 0
+  // (its program made in the background first: drawn straight away, the page waited ~1 s for it)
+  let ready = false
+  let asked = false
   return {
     rt,
     done: false,
     /** Renders the next face; true once all six are done (and the mipmaps made). */
     step() {
       if (face >= 6) return true
+      if (!ready) {
+        if (!asked) {
+          asked = true
+          // (with its target bound: drawn into a target the program is another variant)
+          const prev = gl.getRenderTarget()
+          gl.setRenderTarget(rt, 0)
+          void gl.compileAsync(scene, cams[0]).then(() => (ready = true))
+          gl.setRenderTarget(prev)
+        }
+        return false
+      }
       const prev = gl.getRenderTarget(),
         prevFace = gl.getActiveCubeFace(),
         prevMip = gl.getActiveMipmapLevel()

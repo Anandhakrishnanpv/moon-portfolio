@@ -15,6 +15,15 @@ export const orbit = {
   /** the moon from orbit is made (OrbitMoon's cube maps) and the camera is holding it: it can be shown */
   ready: false,
   baked: false,
+  /** shaders being compiled in the background (reveal/RevealDirector.tsx): the world isn't drawn meanwhile */
+  compiling: false,
+  culling: false,
+  /** before the start: the world below is drawn (the camera low on its dive, or the warm-up frames); else only the
+   *  sky, the globe and the rings (camera/OrbitCull.tsx) */
+  showWorld: false,
+  /** a background compile pass asked for (time), and the start time of the last one finished */
+  passWanted: 0,
+  passDone: -1,
   /** how much of the globe is shown (1 before the start, fading to 0 once landed) */
   globe: 1,
   /** the pointer, -1…1 (the camera leans with it a little) */

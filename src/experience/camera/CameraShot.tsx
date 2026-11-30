@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CENTRE, PLANET_R } from '../world/planet'
@@ -35,8 +35,8 @@ const sstep = (a: number, b: number, x: number) => {
 const wrapPi = (a: number) => a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math.PI * 2))
 
 export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
-  const { camera, scene, gl } = useThree()
-  const st = useRef({ warm: 0, t: 0, spin: 0.6, from: null as null | { p: THREE.Vector3; q: THREE.Quaternion }, u: 1, dur: 2.6, mode: useTour.getState().mode })
+  const { camera, gl } = useThree()
+  const st = useRef({ wanted: false, askedAt: 0, warm: 0, t: 0, spin: 0.6, from: null as null | { p: THREE.Vector3; q: THREE.Quaternion }, u: 1, dur: 2.6, mode: useTour.getState().mode })
   const v = useMemo(
     () => ({
       a: new V3(),
@@ -59,52 +59,6 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
     [],
   )
   const globe = useRef<Globe>(null)
-  // From orbit only the sky, the globe and its rings are drawn: the world below (a million and a half triangles,
-  // its stations' beams, the starship) is left out of each render while the globe covers it whole, and put back
-  // straight after (so nothing that sets what's visible ever sees it changed).
-  const cull = useRef({ on: false, list: [] as THREE.Object3D[], at: -9, hid: [] as THREE.Object3D[] })
-  useEffect(() => {
-    const c = cull.current
-    const keep = (o: THREE.Object3D) => o.userData.orbitKeep === true || (o as THREE.Light).isLight === true
-    const holds = (o: THREE.Object3D) => {
-      let f = false
-      o.traverse((x) => void (f ||= keep(x)))
-      return f
-    }
-    const walk = (o: THREE.Object3D) => {
-      for (const ch of o.children) {
-        if (keep(ch)) continue
-        if (holds(ch)) walk(ch)
-        else c.list.push(ch)
-      }
-    }
-    const before = scene.onBeforeRender
-    const after = scene.onAfterRender
-    scene.onBeforeRender = (...a) => {
-      before.apply(scene, a)
-      if (!c.on) return
-      const now = performance.now()
-      if (now - c.at > 1000) {
-        c.at = now
-        c.list.length = 0
-        walk(scene)
-      }
-      for (const o of c.list)
-        if (o.visible) {
-          o.visible = false
-          c.hid.push(o)
-        }
-    }
-    scene.onAfterRender = (...a) => {
-      for (const o of c.hid) o.visible = true
-      c.hid.length = 0
-      after.apply(scene, a)
-    }
-    return () => {
-      scene.onBeforeRender = before
-      scene.onAfterRender = after
-    }
-  }, [scene])
   // the rings: orbits round the moon, tilted, each with a light going round it
   const rings = useMemo(() => {
     const g = new THREE.Group()
@@ -173,7 +127,7 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       // (the world drawn whole a few times first, behind the loader — its buffers sent to the GPU then, not in the
       // middle of the dive — and only then left out while the globe covers it)
       const compiled = useReveal.getState().compiled
-      if (compiled && S.warm < 8) S.warm++
+      if (orbit.showWorld && S.warm < 8) S.warm++
       orbit.ready = orbit.baked && S.warm >= 8
       if (orbit.auto) orbit.dive = Math.min(1, orbit.dive + dt * 0.42)
       orbit.k += (orbit.dive - orbit.k) * (1 - Math.exp(-dt * 2.6))
@@ -229,10 +183,20 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
         v.c.project(cam)
         return { x: (v.c.x * 0.5 + 0.5) * w, y: (0.5 - v.c.y * 0.5) * h, on: facing && Math.abs(v.c.x) < 1 && Math.abs(v.c.y) < 1 }
       })
-      const on = S.warm >= 8 && dist - R > R * 0.52
+      // The world is drawn only when it's to be seen — the warm-up frames (once the globe is made: the scene has
+      // mostly come in by then), and low on the dive — and only once a compile pass begun after that moment has
+      // finished: drawn with a program still being made, the page waits for it.
+      const want = compiled && ((orbit.baked && S.warm < 8) || dist - R <= R * 0.52)
+      if (want && !S.wanted) {
+        S.wanted = true
+        S.askedAt = performance.now()
+        orbit.passWanted = S.askedAt
+      } else if (!want) S.wanted = false
+      const on = !(want && orbit.passDone >= S.askedAt && !orbit.compiling)
       // (the shadow map, drawn while the world was left out, drawn again with it back)
-      if (cull.current.on && !on) gl.shadowMap.needsUpdate = true
-      cull.current.on = on
+      if (orbit.culling && !on) gl.shadowMap.needsUpdate = true
+      orbit.culling = on
+      orbit.showWorld = !on
       // (the whole world comes into view at once, from high up: fewer pixels until the camera has landed)
       if (!on && orbit.ready) pipeline.hold = 1.2
       S.from = { p: cam.position.clone(), q: cam.quaternion.clone() }
@@ -243,8 +207,9 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       globe.current?.seen(cam.position)
       return
     }
-    if (cull.current.on) gl.shadowMap.needsUpdate = true
-    cull.current.on = false
+    if (orbit.culling) gl.shadowMap.needsUpdate = true
+    orbit.culling = false
+    orbit.showWorld = true
     // once landed, the globe dissolves for good
     if (orbit.globe > 0) orbit.globe = Math.max(0, orbit.globe - dt * 0.7)
     // ── a switch between the game and the page: fly from where it was ──

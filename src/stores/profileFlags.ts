@@ -34,6 +34,7 @@ export const flag = (
     | 'skipstart'
     | 'nowebgl' // (testing: act as if the browser has no WebGL 2)
     | 'noorbit' // (the launch page without the moon from orbit)
+    | 'noglobe' // (profiling: the orbit's globe not made)
     | 'mobile' // (testing: the phone's graphics profile on a desktop)
     | 'touch' // (testing: show the touch controls on a desktop)
     | 'withstart' // (testing: show the start page even in headless Chrome)

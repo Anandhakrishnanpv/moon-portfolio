@@ -4,6 +4,7 @@ import { revealProgress, revealUniforms } from './reveal'
 import { useReveal } from '../../stores/reveal'
 import { controls } from '../../systems/input/controls'
 import { pipeline } from '../../app/pipelineState'
+import { orbit } from '../../stores/orbit'
 import type { RoverPose } from '../rover/RoverVehicle'
 
 /**
@@ -15,6 +16,7 @@ export function RevealDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
   const stage = useReveal((s) => s.stage)
   const setStage = useReveal((s) => s.setStage)
   const compiled = useRef(false)
+  const lastPass = useRef(0)
   const { gl, scene, camera } = useThree()
 
   useEffect(() => {
@@ -25,17 +27,30 @@ export function RevealDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
     const u = revealUniforms
     const p = pose.current
     if (p.ready) u.uRevealOrigin.value.copy(p.position)
-    // Behind the loader, compile every shader the scene can use (whatever is in view or not), so none
-    // compiles the first time it's seen — on Direct3D each took 0.1–0.8 s, a freeze mid-drive.
-    // (Not compileAsync: Chrome answers its readiness polls through the GPU process, which is busy compiling,
-    // so polling blocked the page for longer than compiling outright did — 17.7 s against ~7 s.)
-    if (p.ready && !compiled.current && stage !== 'done') {
-      compiled.current = true
-      // (into the render pipeline's buffer: drawing off-screen uses different shader variants)
+    // Behind the loader, compile every shader the scene can use (whatever is in view or not), so none compiles
+    // the first time it's seen — on Direct3D each took 0.1–0.8 s (up to seconds on a busy machine).
+    // In the background (KHR_parallel_shader_compile, compileAsync): the world isn't drawn meanwhile
+    // (camera/OrbitCull.tsx leaves it out until a pass has finished), so nothing waits on a program still being made
+    // and the launch page stays live. (Compiled outright, the page froze for 10–25 s.) Again every few seconds
+    // until the start, for what has been added since (stations, crews, machines).
+    // (into the render pipeline's buffer: drawing off-screen uses different shader variants)
+    const now = performance.now()
+    // (and straight away when the camera is about to show the world: `orbit.passWanted`)
+    const due = !compiled.current || orbit.passWanted > orbit.passDone || (orbit.k < 0.3 && now - lastPass.current > 3000)
+    if (p.ready && !useReveal.getState().started && !orbit.compiling && due) {
+      lastPass.current = now
+      orbit.compiling = true
       gl.setRenderTarget(pipeline.rt)
-      gl.compile(scene, camera)
+      const done = gl.compileAsync(scene, camera)
       gl.setRenderTarget(null)
-      useReveal.getState().setCompiled()
+      void done.then(() => {
+        orbit.compiling = false
+        orbit.passDone = now
+        if (!compiled.current) {
+          compiled.current = true
+          useReveal.getState().setCompiled()
+        }
+      })
     }
     if (stage === 'done') return
     // The opening is one shot from orbit (camera/CameraShot.tsx): the world is seen whole, as it is, from the first

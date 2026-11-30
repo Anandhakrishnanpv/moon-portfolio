@@ -5,6 +5,7 @@ import { CENTRE, PLANET_R } from '../world/planet'
 import { EARTH_DIR, SUN_DIR } from '../world/constants'
 import { GPU } from '../../app/gpu'
 import { orbit } from '../../stores/orbit'
+import { flag } from '../../stores/profileFlags'
 
 /**
  * The moon seen from orbit (the launch page's opening, camera/CameraShot.tsx): a true sphere, the size of the world's
@@ -20,7 +21,10 @@ import { orbit } from '../../stores/orbit'
  */
 const R = PLANET_R
 
+// (every loop's count is read from a uniform, \`uZero\` = 0: with fixed counts, Direct3D's compiler unrolled
+// them all, into a program that took ~50 s to compile — the page frozen while it did)
 const NOISE = /* glsl */ `
+uniform int uZero;
 vec3 hash33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float vnoise(vec3 p) {
@@ -31,7 +35,7 @@ float vnoise(vec3 p) {
 }
 float fbm(vec3 p, int oct) {
   float s = 0.0, a = 0.5, w = 0.0;
-  for (int i = 0; i < 8; i++) { if (i >= oct) break; s += a * vnoise(p); w += a; p = p * 2.07 + 17.3; a *= 0.5; }
+  for (int i = 0; i < oct + uZero; i++) { s += a * vnoise(p); w += a; p = p * 2.07 + 17.3; a *= 0.5; }
   return s / w;
 }`
 
@@ -60,7 +64,7 @@ const vec4 RAYC[NR] = vec4[NR](
 float mareAt(vec3 p) {
   float e = fbm(p * 3.1 + 4.0, 4) - 0.5;
   float m = 0.0;
-  for (int i = 0; i < NB; i++) {
+  for (int i = 0; i < NB + uZero; i++) {
     float th = acos(clamp(dot(p, BASIN[i].xyz), -1.0, 1.0));
     m = max(m, smoothstep(BASIN[i].w + 0.05, BASIN[i].w - 0.07, th + e * 0.22));
   }
@@ -71,9 +75,9 @@ float mareAt(vec3 p) {
 // craters at nine scales (each looked up in its own cell only: one whose rim would cross the cell is left out)
 float craters(vec3 p, float mare, inout float fresh) {
   float h = 0.0, f = 2.6;
-  for (int o = 0; o < 9; o++) {
+  for (int o = 0; o < 9 + uZero; o++) {
     float fo = float(o) / 8.0;
-    for (int g = 0; g < 2; g++) {
+    for (int g = 0; g < 2 + uZero; g++) {
       float gg = float(g);
       vec3 q = p * f + gg * vec3(0.5, 0.31, 0.77) + float(o) * 7.13;
       vec3 c = floor(q);
@@ -108,7 +112,7 @@ float craters(vec3 p, float mare, inout float fresh) {
 }
 float raysAt(vec3 p, inout float h) {
   float ray = 0.0;
-  for (int i = 0; i < NR; i++) {
+  for (int i = 0; i < NR + uZero; i++) {
     vec3 C = RAYC[i].xyz;
     float rc = RAYC[i].w;
     float th = acos(clamp(dot(p, C), -1.0, 1.0));
@@ -162,9 +166,10 @@ void main() {
     float e = 1.6 / uSize;
     vec3 t1 = normalize(cross(p, abs(p.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
     vec3 t2 = cross(p, t1);
-    float h0 = heightAt(p);
-    float h1 = heightAt(normalize(p + t1 * e));
-    float h2 = heightAt(normalize(p + t2 * e));
+    // (one call in a loop, not three inlined)
+    float hs[3];
+    for (int k = 0; k < 3 + uZero; k++) hs[k] = heightAt(normalize(p + (k == 1 ? t1 : k == 2 ? t2 : vec3(0.0)) * e));
+    float h0 = hs[0], h1 = hs[1], h2 = hs[2];
     vec3 n = normalize(p - 1.6 * ((h1 - h0) * t1 + (h2 - h0) * t2) / e);
     gl_FragColor = vec4(n * 0.5 + 0.5, 1.0);
     return;
@@ -245,7 +250,7 @@ export function OrbitMoon({ ref }: { ref?: React.Ref<Globe> }) {
     const mat = new THREE.ShaderMaterial({
       vertexShader: BAKE_VS,
       fragmentShader: BAKE_FS,
-      uniforms: { uFace: { value: 0 }, uMode: { value: 0 }, uSize: { value: size } },
+      uniforms: { uFace: { value: 0 }, uMode: { value: 0 }, uSize: { value: size }, uZero: { value: 0 } },
       depthTest: false,
       depthWrite: false,
     })
@@ -253,7 +258,7 @@ export function OrbitMoon({ ref }: { ref?: React.Ref<Globe> }) {
     quad.frustumCulled = false
     const scene = new THREE.Scene()
     scene.add(quad)
-    return { alb, nrm, mat, scene, cam: new THREE.Camera(), step: 0 }
+    return { alb, nrm, mat, scene, cam: new THREE.Camera(), step: 0, ready: false, asked: false }
   }, [size])
   const STRIPS = GPU.mobile ? 4 : 8
   const TOTAL = 6 * 2 * STRIPS
@@ -294,7 +299,8 @@ export function OrbitMoon({ ref }: { ref?: React.Ref<Globe> }) {
     },
     seen(cam) {
       const alt = cam.distanceTo(CENTRE) - R
-      const k = orbit.baked ? THREE.MathUtils.smoothstep(alt, R * 0.2, R * 0.5) * orbit.globe : 0
+      // (whole while the world below isn't drawn yet)
+      const k = orbit.baked ? (orbit.showWorld ? THREE.MathUtils.smoothstep(alt, R * 0.2, R * 0.5) : 1) * orbit.globe : 0
       globe.mat.uniforms.uFade.value = k
       globe.mesh.visible = k > 0.003
     },
@@ -314,6 +320,22 @@ export function OrbitMoon({ ref }: { ref?: React.Ref<Globe> }) {
 
   useFrame(() => {
     // made a strip at a time
+    if (flag('noglobe')) {
+      orbit.baked = true
+      return
+    }
+    // (its program made in the background first: drawn straight away, the page waited 1–5 s for it)
+    if (!bake.ready) {
+      if (!bake.asked) {
+        bake.asked = true
+        // (with its target bound: drawn into a target the program is another variant — no tone mapping, linear)
+        const prev = gl.getRenderTarget()
+        gl.setRenderTarget(bake.alb, 0)
+        void gl.compileAsync(bake.scene, bake.cam).then(() => (bake.ready = true))
+        gl.setRenderTarget(prev)
+      }
+      return
+    }
     if (bake.step < TOTAL) {
       const s = bake.step++
       const strip = s % STRIPS

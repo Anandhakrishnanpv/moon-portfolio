@@ -173,11 +173,17 @@ export function StartScreen() {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     setTimeout(() => setGone(true), reduce ? 200 : LAUNCH_MS)
   }
+  // (made at the visitor's first touch or key — a browser lets sound start only then anyway — not while the page
+  // loads: creating an audio context can take a while, and held the loading page up)
   useEffect(() => {
-    if (phase !== 'ready') return
-    const id = setTimeout(prepareWhoosh, 400)
-    return () => clearTimeout(id)
-  }, [phase])
+    const go = () => prepareWhoosh()
+    addEventListener('pointerdown', go, { once: true })
+    addEventListener('keydown', go, { once: true })
+    return () => {
+      removeEventListener('pointerdown', go)
+      removeEventListener('keydown', go)
+    }
+  }, [])
   const launchRef = useRef(launch)
   launchRef.current = launch
   const advance = () => {

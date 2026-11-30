@@ -18,6 +18,7 @@ import { InteractionPrompt, StationPanel } from '../components/StationUI'
 import { PRESETS, useSettings } from '../stores/settings'
 import { flag } from '../stores/profileFlags'
 import { MobileScene } from './mobileScene'
+import { OrbitCull } from '../experience/camera/OrbitCull'
 import { RenderPipeline } from './RenderPipeline'
 import { GPU } from './gpu'
 import { attachMouse } from '../systems/input/mouse'
@@ -109,6 +110,7 @@ export default function Game() {
             }}
             camera={{ fov: 62, near: 0.25, far: 30000, position: [6, 2, 6] }}
           >
+            <OrbitCull />
             <Experience />
             <MobileScene />
             {/* Renders every frame: stall-free dynamic resolution, sharpened upscale, quality fallback. */}
