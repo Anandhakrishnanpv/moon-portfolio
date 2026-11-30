@@ -6,6 +6,7 @@ import { SUN_DIR } from '../world/constants'
 import { useReveal } from '../../stores/reveal'
 import { useTour } from '../../systems/tour/tour'
 import { orbit } from '../../stores/orbit'
+import { fly, useFlight } from '../../systems/flight/flight'
 import { pipeline } from '../../app/pipelineState'
 import { STATION_POS } from '../stations/stationPlace'
 import { OrbitMoon, type Globe } from './OrbitMoon'
@@ -249,6 +250,15 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       return
     }
     S.wasStarted = true
+    if (useFlight.getState().on) return // (the rocket has the camera)
+    // back from the rocket: glide from its view to the rover's
+    if (fly.glideFrom) {
+      S.from = fly.glideFrom
+      fly.glideFrom = null
+      S.u = 0
+      S.dur = 2.4
+      S.mode = mode
+    }
     if (orbit.culling) gl.shadowMap.needsUpdate = true
     orbit.culling = false
     orbit.showWorld = true

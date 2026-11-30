@@ -15,6 +15,7 @@ import { useTour } from '../../systems/tour/tour'
 import { headingAt, headingDir, keepAbove, newFrame } from '../world/planet'
 import { skyFrame } from '../world/skyFrame'
 import { useReveal } from '../../stores/reveal'
+import { useFlight } from '../../systems/flight/flight'
 import { STATIONS } from '../../content/stations'
 import { stationLocal } from '../stations/stationPlace'
 import { ensureHologram } from '../stations/holoAnchor'
@@ -175,6 +176,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
 
   useFrame((_, rawDt) => {
     pollGamepad()
+    if (useFlight.getState().on) return // (the rocket has the camera: rocket/Rocket.tsx)
     const dt = Math.min(rawDt, 0.1)
     const p = pose.current
     const s = state.current

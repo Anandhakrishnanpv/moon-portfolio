@@ -7,6 +7,7 @@ import { NOISE_GLSL } from '../../shaders/common'
 import { GPU } from '../../app/gpu'
 import { revealUniforms } from '../reveal/reveal'
 import { skyFrame } from '../world/skyFrame'
+import { fly } from '../../systems/flight/flight'
 
 /**
  * The mothership: a deep-space station hanging in the sky, half veiled in a bank of nebular cloud.
@@ -763,11 +764,29 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
     }
     return out
   }, [])
-  const tmp = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), m: new THREE.Matrix4(), up: new THREE.Vector3(0, 1, 0) }), [])
+  const tmp = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), m: new THREE.Matrix4(), up: new THREE.Vector3(0, 1, 0), q: new THREE.Quaternion() }), [])
+  const root = useRef<THREE.Group>(null)
   ;(window as unknown as { __mother?: unknown }).__mother = place
 
-  useFrame(({ clock, gl }) => {
+  useFrame(({ clock, gl, camera }) => {
     const t = clock.elapsedTime
+    // Flying the rocket (rocket/Rocket.tsx), it has a true place, ~9.5 km off (fly.anchor): drawn where it is,
+    // at its true size once within DRAW_DISTANCE, and beyond that pulled in to DRAW_DISTANCE and shrunk to match
+    // (the same picture, the depth buffer kept). (The group rides with the sky, round the camera, turned by skyFrame.q.)
+    const g = root.current
+    if (g) {
+      if (fly.anchor) {
+        tmp.a.copy(fly.anchor).sub(camera.position)
+        const d = Math.max(1, tmp.a.length())
+        const draw = Math.min(d, DRAW_DISTANCE)
+        tmp.a.multiplyScalar(draw / d).applyQuaternion(tmp.q.copy(skyFrame.q).invert())
+        g.position.copy(tmp.a)
+        g.scale.setScalar(draw / d)
+      } else {
+        g.position.copy(place.pos)
+        g.scale.setScalar(SCALE)
+      }
+    }
     msTime.value = t
     const spin = (t * Math.PI * 2) / 240
     if (ringRef.current) ringRef.current.rotation.x = spin
@@ -807,7 +826,7 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
   })
 
   return (
-    <group position={place.pos} quaternion={place.q} scale={SCALE}>
+    <group ref={root} position={place.pos} quaternion={place.q} scale={SCALE}>
       {built.core.hull && <mesh geometry={built.core.hull} material={mats.hull} />}
       {built.core.glow && <mesh geometry={built.core.glow} material={mats.glow} />}
       {built.core.warm && <mesh geometry={built.core.warm} material={mats.warm} />}

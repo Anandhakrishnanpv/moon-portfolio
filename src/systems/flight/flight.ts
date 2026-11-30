@@ -1,0 +1,34 @@
+import { create } from 'zustand'
+import type * as THREE from 'three'
+
+/**
+ * The rocket (experience/rocket/Rocket.tsx): whether the visitor is flying it (key 2 switches between it and the
+ * rover), and its live readings for the flight HUD (components/FlightHud.tsx), written each frame by the rocket.
+ */
+export const useFlight = create<{ on: boolean; set: (on: boolean) => void }>((set) => ({
+  on: false,
+  set: (on) => set({ on }),
+}))
+
+export const fly = {
+  /** m/s, relative to the moon */
+  speed: 0,
+  /** m above the ground under it */
+  alt: 0,
+  /** m/s up (+) or down (−), along the local vertical */
+  climb: 0,
+  /** m to the mothership (0: not known yet) */
+  dist: 0,
+  /** 0…1, the main engine */
+  throttle: 0,
+  boost: false,
+  landed: true,
+  /** m from the rover to the rocket (for the "board" hint) */
+  roverDist: 1e9,
+  /** where the mothership really is, while flying (world m): the sky's picture of it made reachable (sky/Mothership.tsx) */
+  anchor: null as THREE.Vector3 | null,
+  /** the camera's pose as the rocket hands back to the rover: CameraShot glides on from it */
+  glideFrom: null as null | { p: THREE.Vector3; q: THREE.Quaternion },
+}
+
+if (import.meta.env.DEV) (globalThis as unknown as { __fly: typeof fly }).__fly = fly

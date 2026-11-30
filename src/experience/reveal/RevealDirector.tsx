@@ -41,8 +41,11 @@ export function RevealDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
     // (into the render pipeline's buffer: drawing off-screen uses different shader variants)
     const now = performance.now()
     // (and straight away when the camera is about to show the world: `orbit.passWanted`)
-    const due = !compiled.current || orbit.passWanted > orbit.passDone || (orbit.k < 0.3 && now - lastPass.current > 3000)
-    if (p.ready && !useReveal.getState().started && !orbit.compiling && due) {
+    // (the first pass whatever happens — started already, it's what lets the opening finish — the others only
+    // while the launch page is up)
+    const before = !useReveal.getState().started
+    const due = !compiled.current || (before && (orbit.passWanted > orbit.passDone || (orbit.k < 0.3 && now - lastPass.current > 3000)))
+    if (p.ready && !orbit.compiling && due) {
       lastPass.current = now
       orbit.compiling = true
       gl.setRenderTarget(pipeline.rt)

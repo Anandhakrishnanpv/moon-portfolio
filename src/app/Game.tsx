@@ -18,6 +18,7 @@ import { InteractionPrompt, StationPanel } from '../components/StationUI'
 import { PRESETS, useSettings } from '../stores/settings'
 import { flag } from '../stores/profileFlags'
 import { MobileScene } from './mobileScene'
+import { FlightHud } from '../components/FlightHud'
 import { OrbitCull } from '../experience/camera/OrbitCull'
 import { RenderPipeline } from './RenderPipeline'
 import { GPU } from './gpu'
@@ -146,6 +147,8 @@ export default function Game() {
         <InteractionPrompt />
         <StationPanel />
       </div>
+      {/* The rocket's instruments, or how to board it (components/FlightHud.tsx). */}
+      <FlightHud />
       <ModeEffects />
       {mode === 'work' && <Tour />}
       <SiteHeader />

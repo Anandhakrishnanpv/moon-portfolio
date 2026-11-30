@@ -1,0 +1,135 @@
+/* The rocket's instruments (components/FlightHud.tsx): the site's mono type, quiet, bottom left. */
+.flight {
+  position: fixed;
+  left: 28px;
+  bottom: 24px;
+  z-index: 40;
+  display: grid;
+  gap: 14px;
+  color: var(--ink);
+  font: 450 11px/1.3 var(--f-mono);
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
+}
+.flight__read {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: end;
+  gap: 28px;
+  padding: 14px 18px 18px;
+  border: 1px solid rgb(239 233 223 / 0.14);
+  border-radius: 10px;
+  background: rgb(6 7 10 / 0.55);
+}
+.flight__big {
+  margin: 0;
+  display: grid;
+}
+.flight__big b {
+  font: 300 44px/1 var(--f-mono);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.flight__big span {
+  color: rgb(239 233 223 / 0.55);
+  text-transform: uppercase;
+}
+.flight dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(96px, auto));
+  gap: 8px 22px;
+}
+.flight dt {
+  color: rgb(239 233 223 / 0.5);
+  text-transform: uppercase;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+}
+.flight dd {
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+/* the throttle: a bar along the foot of the panel */
+.flight__thr {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 8px;
+  height: 2px;
+  background: rgb(239 233 223 / 0.12);
+}
+.flight__thr::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  transform: scaleX(var(--thr, 0));
+  background: var(--accent);
+}
+.flight.is-boost .flight__thr::after {
+  background: #9cc2ff;
+  box-shadow: 0 0 10px #9cc2ff;
+}
+.flight__keys {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: rgb(239 233 223 / 0.62);
+  font-size: 10px;
+}
+.flight kbd,
+.flight-hint kbd {
+  display: inline-block;
+  min-width: 18px;
+  margin-right: 3px;
+  padding: 1px 5px;
+  border: 1px solid rgb(239 233 223 / 0.3);
+  border-radius: 4px;
+  font: inherit;
+  text-align: center;
+  color: var(--ink);
+}
+/* out of the rocket, near it: how to board */
+.flight-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 120px;
+  z-index: 40;
+  margin: 0;
+  translate: -50% 8px;
+  padding: 8px 14px;
+  border: 1px solid rgb(239 233 223 / 0.18);
+  border-radius: 999px;
+  background: rgb(6 7 10 / 0.6);
+  color: var(--ink);
+  font: 450 11px/1 var(--f-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.4s ease,
+    translate 0.4s ease;
+}
+.flight-hint.is-on {
+  opacity: 1;
+  translate: -50% 0;
+}
+/* flying: the rover's overlay steps aside */
+body[data-flying='1'] .game-ui {
+  display: none; /* (it's display: contents: no opacity of its own) */
+}
+@media (max-width: 760px) {
+  .flight {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+  }
+  .flight__keys {
+    display: none;
+  }
+}

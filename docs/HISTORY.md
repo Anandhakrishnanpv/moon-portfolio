@@ -1166,3 +1166,18 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
   - The two bakes compiled in the background with their render target bound (another program variant otherwise).
   - The launch sound's audio context made at the first touch or key, not while loading.
 - After: no task over 0.85 s, the moon up after ~12 s. `scripts/qa/loadstalls.js`.
+
+## 2026-12-01: back up to orbit, and a rocket to the mothership
+
+- Back up to orbit: in the game, scrolling out past the chase camera's farthest (16 m) climbs the camera from the
+  rover into the orbit's path, the launch page returning (`useReveal.unstart`, `orbit.rise`, CameraShot's glide);
+  scroll down to land again. The game's overlay steps aside (`body[data-started]`, `display: none`).
+- Fix: the first background shader pass runs even if the visitor starts first (it alone lets the opening finish;
+  without it an early start, or `?x=skipstart`, stayed loading).
+- The rocket (`experience/rocket/Rocket.tsx`, our own design: white body, orange band, ogive nose with a cabin, four
+  fins, four legs) stands beside the Certifications station. Key 2 switches between it and the rover, the camera
+  flown across (no cut). Newtonian flight: thrust along the nose (16 m/s², ×4.5 with Shift), the moon's gravity
+  falling off as 1/r², no drag; RCS turn with stability assist; X burns the RCS against the drift; lands on its legs.
+  Chase camera behind and above, the horizon level. Flying it, the mothership (`sky/Mothership.tsx`) is given its
+  true place ~9.5 km off (`fly.anchor`): drawn at true size within 1.5 km, so it can be flown to and seen up close.
+  Instruments: `components/FlightHud.tsx`; near the rocket, a "2 Board the rocket" hint. QA: `scripts/qa/rocket.js`.

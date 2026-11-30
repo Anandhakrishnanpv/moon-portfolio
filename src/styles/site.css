@@ -335,9 +335,8 @@ body.is-work .game-ui {
   display: none;
 }
 
-/* back up in orbit (scrolled out from the game): the game's overlay steps aside for the launch page */
+/* back up in orbit (scrolled out from the game): the game's overlay steps aside for the launch page
+   (display: none — the overlay is display: contents, so it has no opacity of its own) */
 body[data-started='0'] .game-ui {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.5s ease;
+  display: none;
 }
