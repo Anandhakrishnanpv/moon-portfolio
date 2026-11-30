@@ -10,6 +10,8 @@ export const orbit = {
   k: 0,
   /** the camera carries itself down (the Explore button, Enter): `dive` rises on its own */
   auto: false,
+  /** back from the game: `dive` falls on its own, the camera climbing back out (scrolling takes over) */
+  rise: false,
   /** the camera has come all the way down: the page hands over to the game */
   landed: false,
   /** the moon from orbit is made (OrbitMoon's cube maps) and the camera is holding it: it can be shown */

@@ -126,11 +126,22 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     [director],
   )
   // The wheel zooms (3–16 m).
+  const out = useRef(0)
   useEffect(() => {
     const el = gl.domElement
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
       const s = state.current
+      // Scrolling on out past the farthest takes the camera back up to orbit (the launch page's dive, reversed:
+      // camera/CameraShot.tsx), once a good push has gathered there — never from a nudge.
+      const rv = useReveal.getState()
+      if (e.deltaY > 0 && s.dist >= MAX_DIST - 0.01 && rv.started && rv.stage === 'done' && useTour.getState().mode === 'explore') {
+        out.current += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+        if (out.current > 420) {
+          out.current = 0
+          rv.unstart()
+        }
+      } else if (e.deltaY < 0) out.current = 0
       s.dist = THREE.MathUtils.clamp(s.dist * Math.exp(e.deltaY * 0.0012), MIN_DIST, MAX_DIST)
     }
     el.addEventListener('wheel', onWheel, { passive: false })

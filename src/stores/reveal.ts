@@ -9,6 +9,8 @@ interface Reveal {
   /** The visitor pressed PLAY on the start page; the world is handed over only after this (and loading). */
   started: boolean
   start: () => void
+  /** back up to orbit from the game (scrolling out past the chase camera's farthest: camera/CameraRig.tsx) */
+  unstart: () => void
   /** The 3D world mounts (and starts loading) once the start page's intro has played, so the intro stays smooth. */
   worldLoad: boolean
   loadWorld: () => void
@@ -30,6 +32,7 @@ export const useReveal = create<Reveal>((set) => ({
   setStage: (stage) => set({ stage }),
   started: SKIP_START,
   start: () => set({ started: true, worldLoad: true }),
+  unstart: () => set({ started: false }),
   worldLoad: SKIP_START,
   loadWorld: () => set({ worldLoad: true }),
   compiled: false,
@@ -41,4 +44,7 @@ export const useReveal = create<Reveal>((set) => ({
 if (typeof document !== 'undefined') {
   document.body.dataset.stage = useReveal.getState().stage
   useReveal.subscribe((s) => (document.body.dataset.stage = s.stage))
+  // (and whether the visitor is in: the game's overlay steps aside while the launch page is up, styles/site.css)
+  document.body.dataset.started = useReveal.getState().started ? '1' : '0'
+  useReveal.subscribe((s) => (document.body.dataset.started = s.started ? '1' : '0'))
 }

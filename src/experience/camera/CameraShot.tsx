@@ -36,7 +36,7 @@ const wrapPi = (a: number) => a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math
 
 export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
   const { camera, gl } = useThree()
-  const st = useRef({ wanted: false, askedAt: 0, warm: 0, t: 0, spin: 0.6, from: null as null | { p: THREE.Vector3; q: THREE.Quaternion }, u: 1, dur: 2.6, mode: useTour.getState().mode })
+  const st = useRef({ wasStarted: false, back: null as null | { p: THREE.Vector3; q: THREE.Quaternion }, backU: 1, wanted: false, askedAt: 0, warm: 0, t: 0, spin: 0.6, from: null as null | { p: THREE.Vector3; q: THREE.Quaternion }, u: 1, dur: 2.6, mode: useTour.getState().mode })
   const v = useMemo(
     () => ({
       a: new V3(),
@@ -53,6 +53,7 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       up: new V3(),
       q: new THREE.Quaternion(),
       q2: new THREE.Quaternion(),
+      q3: new THREE.Quaternion(),
       spinQ: new THREE.Quaternion(),
       m: new THREE.Matrix4(),
     }),
@@ -113,6 +114,23 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
     framed.current = p.ready
   }
 
+  // From a pose to where the camera has been put this frame, `e` of the way: round the moon (the direction from its
+  // centre swung, the distance eased on a log scale, never through it), the view turned smoothly.
+  const glide = (cam: THREE.Camera, p: THREE.Vector3, q: THREE.Quaternion, e: number) => {
+    const toQ = v.q.copy(cam.quaternion)
+    const f0 = v.a.copy(p).sub(CENTRE)
+    const f1 = v.b.copy(cam.position).sub(CENTRE)
+    const r0 = f0.length(),
+      r1 = f1.length()
+    f0.normalize()
+    v.q2.setFromUnitVectors(f0, f1.normalize())
+    v.dir.copy(f0).applyQuaternion(v.q3.identity().slerp(v.q2, e))
+    const r = Math.exp(THREE.MathUtils.lerp(Math.log(r0), Math.log(r1), e))
+    cam.position.copy(CENTRE).addScaledVector(v.dir, Math.max(r, R + 3))
+    cam.quaternion.copy(q).slerp(toQ, e)
+    cam.updateMatrixWorld()
+  }
+
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
     const S = st.current
@@ -123,6 +141,19 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
     // ── before the start: in orbit ──
     if (!started) {
       if (!framed.current) frame()
+      // back from the game: the camera glides from where it is up into the orbit's path, which climbs back out
+      if (S.wasStarted) {
+        S.wasStarted = false
+        S.back = { p: cam.position.clone(), q: cam.quaternion.clone() }
+        S.backU = 0
+        orbit.k = 1
+        orbit.dive = 1
+        orbit.rise = true // (climbing back out on its own, as the dive came down)
+        S.wanted = true // (the world is in view, its programs made: shown without waiting on a pass)
+        S.askedAt = 0
+        framed.current = false
+        frame()
+      }
       orbit.globe = 1
       // (the world drawn whole a few times first, behind the loader — its buffers sent to the GPU then, not in the
       // middle of the dive — and only then left out while the globe covers it)
@@ -130,6 +161,10 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       if (orbit.showWorld && S.warm < 8) S.warm++
       orbit.ready = orbit.baked && S.warm >= 8
       if (orbit.auto) orbit.dive = Math.min(1, orbit.dive + dt * 0.42)
+      if (orbit.rise) {
+        orbit.dive = Math.max(0, orbit.dive - dt * 0.38)
+        if (orbit.dive <= 0) orbit.rise = false
+      }
       orbit.k += (orbit.dive - orbit.k) * (1 - Math.exp(-dt * 2.6))
       if (Math.abs(orbit.dive - orbit.k) < 0.0005) orbit.k = orbit.dive
       const k = orbit.k
@@ -183,10 +218,21 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
         v.c.project(cam)
         return { x: (v.c.x * 0.5 + 0.5) * w, y: (0.5 - v.c.y * 0.5) * h, on: facing && Math.abs(v.c.x) < 1 && Math.abs(v.c.y) < 1 }
       })
+      S.from = { p: cam.position.clone(), q: cam.quaternion.clone() }
+      S.u = 0
+      // (from the end of the dive, a short glide into the rig; from high in orbit, a longer flight)
+      S.dur = THREE.MathUtils.lerp(4.2, 2.4, sstep(0.5, 1, k))
+      S.mode = mode
+      if (S.back) {
+        S.backU = Math.min(1, S.backU + dt / 2.2)
+        const u = S.backU
+        glide(cam, S.back.p, S.back.q, u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2)
+        if (u >= 1) S.back = null
+      }
       // The world is drawn only when it's to be seen — the warm-up frames (once the globe is made: the scene has
       // mostly come in by then), and low on the dive — and only once a compile pass begun after that moment has
       // finished: drawn with a program still being made, the page waits for it.
-      const want = compiled && ((orbit.baked && S.warm < 8) || dist - R <= R * 0.52)
+      const want = compiled && ((orbit.baked && S.warm < 8) || cam.position.distanceTo(CENTRE) - R <= R * 0.52)
       if (want && !S.wanted) {
         S.wanted = true
         S.askedAt = performance.now()
@@ -199,14 +245,10 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       orbit.showWorld = !on
       // (the whole world comes into view at once, from high up: fewer pixels until the camera has landed)
       if (!on && orbit.ready) pipeline.hold = 1.2
-      S.from = { p: cam.position.clone(), q: cam.quaternion.clone() }
-      S.u = 0
-      // (from the end of the dive, a short glide into the rig; from high in orbit, a longer flight)
-      S.dur = THREE.MathUtils.lerp(4.2, 2.4, sstep(0.5, 1, k))
-      S.mode = mode
       globe.current?.seen(cam.position)
       return
     }
+    S.wasStarted = true
     if (orbit.culling) gl.shadowMap.needsUpdate = true
     orbit.culling = false
     orbit.showWorld = true
@@ -231,19 +273,7 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
     // (the rig has placed the camera where it wants it this frame: the shot carries it there from `from`)
     S.u = Math.min(1, S.u + dt / S.dur)
     const e = S.u < 0.5 ? 4 * S.u * S.u * S.u : 1 - Math.pow(-2 * S.u + 2, 3) / 2
-    const toQ = v.q.copy(cam.quaternion)
-    // round the moon: the direction from its centre swung, the distance eased (log), never through it
-    const f0 = v.a.copy(S.from.p).sub(CENTRE)
-    const f1 = v.b.copy(cam.position).sub(CENTRE)
-    const r0 = f0.length(),
-      r1 = f1.length()
-    f0.normalize()
-    v.q2.setFromUnitVectors(f0, f1.normalize())
-    v.dir.copy(f0).applyQuaternion(v.spinQ.identity().slerp(v.q2, e))
-    const r = Math.exp(THREE.MathUtils.lerp(Math.log(r0), Math.log(r1), e))
-    cam.position.copy(CENTRE).addScaledVector(v.dir, Math.max(r, R + 3))
-    cam.quaternion.copy(S.from.q).slerp(toQ, e)
-    cam.updateMatrixWorld()
+    glide(cam, S.from.p, S.from.q, e)
     globe.current?.seen(cam.position)
     if (S.u >= 1) S.from = null
   })

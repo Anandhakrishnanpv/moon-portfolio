@@ -93,6 +93,7 @@ export function StartScreen() {
     const push = (d: number) => {
       if (launched.current) return
       if (orbit.auto && d < 0) orbit.auto = false
+      orbit.rise = false
       orbit.dive = Math.min(1, Math.max(0, orbit.dive + d))
     }
     // (the camera follows the scroll smoothly: once it has come all the way down, the game takes over)
@@ -148,6 +149,16 @@ export function StartScreen() {
   useEffect(() => {
     if (phase === 'loading' && loaded) setPhase('ready')
   }, [phase, loaded])
+
+  // Back from the game (scrolled out past the chase camera's farthest): the page again, ready to land once more.
+  useEffect(() => {
+    if (started || !gone) return
+    launched.current = false
+    orbit.auto = false
+    orbit.landed = false
+    setPhase('ready')
+    setGone(false)
+  }, [started, gone])
 
   // Tips in turn.
   useEffect(() => {

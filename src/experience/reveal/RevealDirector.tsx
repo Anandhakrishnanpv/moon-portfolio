@@ -22,6 +22,11 @@ export function RevealDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
   useEffect(() => {
     controls.setLock('reveal', stage !== 'done')
   }, [stage])
+  // (and while the launch page is up, back in orbit: no driving from there)
+  const started = useReveal((s) => s.started)
+  useEffect(() => {
+    controls.setLock('orbit', !started)
+  }, [started])
 
   useFrame(() => {
     const u = revealUniforms
