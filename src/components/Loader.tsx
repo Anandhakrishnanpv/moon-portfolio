@@ -4,6 +4,7 @@ import { useWorld } from '../stores/world'
 import { useReveal } from '../stores/reveal'
 import { flag } from '../stores/profileFlags'
 import { devStats } from '../app/devStats'
+import { orbit } from '../stores/orbit'
 
 /**
  * Loading: the rover model and textures (drei's loader progress) and the first ring of terrain chunks.
@@ -28,7 +29,8 @@ export function Loader() {
     devStats.loadSeconds = performance.now() / 1000
   }, [ready, done, setStage])
   return (
-    <div className={`loader${done ? ' is-done' : ''}`} aria-hidden={done}>
+    // (before the start, and when the world was there before PLAY, it never shows: the opening is one shot from orbit)
+    <div className={`loader${done || !started || ready || orbit.ready ? ' is-done' : ''}`} aria-hidden={done}>
       <p className="loader__label">MOON_POTO</p>
       <div className="loader__bar">
         <i style={{ width: `${total}%` }} />

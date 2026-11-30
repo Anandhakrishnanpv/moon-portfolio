@@ -1,3 +1,4 @@
+import { useReveal } from '../../stores/reveal'
 import { dayNight } from '../world/daynight'
 import { useMemo, useRef } from 'react'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
@@ -46,7 +47,12 @@ export function Sky() {
       {!flag('nosun') && <Sun />}
       {!flag('noearth') && <Earth />}
       {/* The mothership, in its cloud (Mothership.tsx). */}
-      {!flag('nomother') && <Mothership />}
+      {/* (not seen from orbit before the start: the sky is drawn round the camera, and out there it would hang in front of the moon) */}
+      {!flag('nomother') && (
+        <OnlyStarted>
+          <Mothership />
+        </OnlyStarted>
+      )}
     </group>
   )
 }
@@ -68,6 +74,14 @@ const PLANET_COLOUR: Record<string, [number, number, number]> = {
 }
 
 /** Stars and planets as points: brightness from magnitude, colour from temperature (or the planet's). */
+/** Its children, shrunk to nothing until the visitor starts (still compiled with the rest, being in the scene). */
+function OnlyStarted({ children }: { children: React.ReactNode }) {
+  const g = useRef<THREE.Group>(null)
+  useFrame(() => {
+    if (g.current) g.current.scale.setScalar(useReveal.getState().started ? 1 : 1e-6)
+  })
+  return <group ref={g}>{children}</group>
+}
 function StarsAndPlanets() {
   const geo = useMemo(() => {
     const items: { dir: THREE.Vector3; mag: number; col: [number, number, number] }[] = []

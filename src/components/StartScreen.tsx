@@ -8,6 +8,9 @@ import { goLandscape, useTouchDevice } from '../systems/input/touchDevice'
 import { OWNER } from '../content/work'
 import { DotNum } from './DotNum'
 import { SignalField } from './SignalField'
+import { orbit } from '../stores/orbit'
+import { flag } from '../stores/profileFlags'
+import { STATIONS } from '../content/stations'
 import '../styles/start.css'
 import '../styles/transmission.css'
 
@@ -41,7 +44,7 @@ const TOUCH_TIPS = [
   'The menu, top right, has photo mode, the garage and the radio.',
 ]
 /** The launch page's outputs: the signal (SignalField), the feed (the key art). */
-const OUTS = ['Signal', 'Feed']
+const OUTS = ['Moon', 'Signal', 'Feed']
 const CARD_MS = 1700
 const TIP_MS = 6000
 const LAUNCH_MS = 900
@@ -60,12 +63,50 @@ export function StartScreen() {
   // which output is on screen: the signal, or the camera's feed (the key art)
   const [out, setOut] = useState(0)
 
+
   const progress = useWorld((s) => s.assetProgress)
   const active = useWorld((s) => s.assetsActive)
   const terrain = useWorld((s) => s.terrainProgress)
   const loaded = !active && terrain > 0.98
   const pct = Math.min(100, Math.round((progress / 100) * 40 + terrain * 60))
   const status = progress < 100 ? 'Rover and lander' : terrain < 0.98 ? 'Lunar surface' : 'Ready'
+  // the moon itself, from orbit (the game's own scene: camera/CameraShot.tsx), once it's there to be seen; until
+  // then the signal stands in for it
+  // (latched: once it's up, the moon stays, even while closer ground streams in as the camera comes down)
+  const [moonUp, setMoonUp] = useState(false)
+  useEffect(() => {
+    if (loaded && !moonUp) setMoonUp(true)
+  }, [loaded, moonUp])
+  const moon = out === 0 && moonUp && !flag('noorbit')
+  const sig = out === 1 || (out === 0 && !moon)
+  // scrolling down carries the camera toward the surface; all the way, and it lands (no cut: one shot)
+  useEffect(() => {
+    if (!moon || gone) return
+    let lastY = -1
+    const push = (d: number) => {
+      if (launched.current) return
+      orbit.dive = Math.min(1, Math.max(0, orbit.dive + d))
+      if (orbit.dive >= 1) launchRef.current('explore')
+    }
+    const wheel = (e: WheelEvent) => push(e.deltaY * 0.0009)
+    const tdown = (e: PointerEvent) => void (lastY = e.clientY)
+    const tmove = (e: PointerEvent) => {
+      if (lastY < 0 || e.pointerType === 'mouse') return
+      push((lastY - e.clientY) * 0.003)
+      lastY = e.clientY
+    }
+    const tup = () => void (lastY = -1)
+    addEventListener('wheel', wheel, { passive: true })
+    addEventListener('pointerdown', tdown)
+    addEventListener('pointermove', tmove)
+    addEventListener('pointerup', tup)
+    return () => {
+      removeEventListener('wheel', wheel)
+      removeEventListener('pointerdown', tdown)
+      removeEventListener('pointermove', tmove)
+      removeEventListener('pointerup', tup)
+    }
+  }, [moon, gone])
 
   // Load the world as soon as the card hands over to the frame (loading busies the main thread: begun
   // under the card, it held the card's own timer up for seconds; the frame animates on the compositor).
@@ -105,6 +146,8 @@ export function StartScreen() {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     setTimeout(() => setGone(true), reduce ? 200 : LAUNCH_MS)
   }
+  const launchRef = useRef(launch)
+  launchRef.current = launch
   const advance = () => {
     if (phase === 'card') setPhase('loading')
     else if (phase === 'ready') launch()
@@ -144,7 +187,7 @@ export function StartScreen() {
   const prompt = device === 'gamepad' ? 'A' : device === 'touch' || (coarse && device === 'keyboard') ? null : 'Enter'
   return (
     <div
-      className={`start is-${phase}`}
+      className={`start is-${phase}${moon ? ' is-moon' : ''}`}
       role="dialog"
       aria-label={`${OWNER.name} — portfolio`}
       onPointerDown={phase === 'card' ? advance : undefined}
@@ -156,11 +199,12 @@ export function StartScreen() {
       }}
     >
       {/* The frame: the key art, graded, pushing in, shifting a little with the pointer — seen as a live feed. */}
-      <div className={`start__bg${out === 0 ? ' is-off' : ''}`} aria-hidden>
+      <div className={`start__bg${out !== 2 ? ' is-off' : ''}`} aria-hidden>
         <i />
       </div>
       {/* the signal: the moon's relief as a live, liquid signal (components/SignalField.tsx); OUT 01 */}
-      <SignalField on={out === 0 && phase !== 'card'} />
+      <SignalField on={sig && phase !== 'card'} />
+      {moon && <OrbitLabels />}
       <i className="start__grade" aria-hidden />
       <i className="start__monitor" aria-hidden />
       <div className="start__frame" aria-hidden>
@@ -191,12 +235,12 @@ export function StartScreen() {
         </div>
       </header>
       <p className="start__play" aria-hidden>
-        {out === 0 ? (coarse ? 'Drag to bend. Tap to melt.' : 'Move to bend. Click to melt.') : 'Feed 01 · Lunar surface · 20°11′ N 30°46′ E'}
+        {moon ? (coarse ? 'Swipe up to land' : 'Scroll to land') : sig ? (coarse ? 'Drag to bend. Tap to melt.' : 'Move to bend. Click to melt.') : 'Feed 01 · Lunar surface · 20°11′ N 30°46′ E'}
       </p>
       {/* Telemetry: what's coming down the line, live */}
       <Telemetry pct={pct} terrain={terrain} assets={progress} />
       {/* a note by hand, at the rover in the picture */}
-{out === 1 && (
+{out === 2 && (
       <p className="start__note" aria-hidden>
         <svg viewBox="0 0 140 90">
           <path d="M6 10 C 40 4, 92 18, 118 62 M118 62 l -12 -5 M118 62 l 2 -13" />
@@ -386,5 +430,37 @@ function Telemetry({ pct, terrain, assets }: { pct: number; terrain: number; ass
         </div>
       ))}
     </dl>
+  )
+}
+
+/** The stations on the moon from orbit, labelled where they are (orbit.labels, written by the scene). */
+function OrbitLabels() {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let raf = 0
+    const f = () => {
+      raf = requestAnimationFrame(f)
+      const el = box.current
+      if (!el) return
+      orbit.labels.forEach((l, i) => {
+        const n = el.children[i] as HTMLElement | undefined
+        if (!n) return
+        n.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px)`
+        n.style.opacity = l.on && orbit.dive < 0.85 ? '1' : '0'
+      })
+    }
+    f()
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  return (
+    <div className="start__labels" ref={box} aria-hidden>
+      {STATIONS.map((s, i) => (
+        <p key={s.id}>
+          <i />
+          <b>{s.id === 'start' ? 'Landing site' : s.title}</b>
+          <span>Station {String(i).padStart(2, '0')}</span>
+        </p>
+      ))}
+    </div>
   )
 }

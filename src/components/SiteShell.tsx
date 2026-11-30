@@ -10,9 +10,8 @@ import '../styles/site.css'
  *  - the cursor; the film grain.
  */
 
-const CURTAIN_MS = 560
 
-/** Switch between the game and the page behind the curtain. */
+/** Switch between the game and the page: the camera flies between them, nothing cuts. */
 export function switchMode(to: Mode, section?: number) {
   const t = useTour.getState()
   // (from a tap: the only time a browser lets a page go full screen)
@@ -22,21 +21,15 @@ export function switchMode(to: Mode, section?: number) {
     if (section !== undefined) t.goTo(section)
     return
   }
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-  useCurtain.set(true)
-  setTimeout(
-    () => {
-      useTour.getState().setMode(to)
-      if (to === 'work') useTour.getState().goTo(section ?? 0)
-      setTimeout(() => useCurtain.set(false), reduce ? 0 : 140)
-    },
-    reduce ? 0 : CURTAIN_MS,
-  )
+  // (no curtain: one shot — the camera flies from the one to the other, camera/CameraShot.tsx)
+  useTour.getState().setMode(to)
+  if (to === 'work') useTour.getState().goTo(section ?? 0)
 }
 
 // A tiny store for the curtain (outside React: switchMode is called from anywhere).
 const curtainSubs = new Set<(on: boolean) => void>()
-const useCurtain = {
+/** (kept for a wipe should one be wanted again; switchMode no longer uses it) */
+export const curtain = {
   on: false,
   set(on: boolean) {
     this.on = on

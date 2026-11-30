@@ -1120,3 +1120,17 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
 - **View the work** (`Tour.tsx`, `styles/tour.css`): chapter numbers in dots, the lead lit word by word as it comes
   into view, each chapter framed by crop marks.
 - QA: `scripts/qa/panels.js` (every panel pictured; `__openStation(id)` in test builds).
+
+## 2026-11-30: one shot, from orbit to the rover; the liquid signal
+
+- **The launch page's outputs** (OUT ▲▼): **01 Moon** — the game's own scene seen from orbit (`camera/CameraShot.tsx`):
+  the whole little moon turning on the right, rings of orbits round it, every station labelled where it stands
+  (`stores/orbit.ts`, `StartScreen.tsx` OrbitLabels); **02 Signal** — the moon's relief as a liquid iridescent signal
+  (`components/SignalField.tsx`, plain WebGL 2; move to bend, click to melt; it stands in until the moon is ready);
+  **03 Feed** — the key art.
+- **One shot, never a cut**: scrolling (or swiping up) carries the camera down from orbit toward the landing site,
+  and all the way down it lands — the camera flies round the moon's curve, down onto the rover, into the game, the
+  page's words drifting away; nothing goes black. Explore and View the work from the launch page, and every switch
+  between the game and the page, are flown the same way (the curtain wipe is retired). The holographic rebuild at
+  the start is retired too (`RevealDirector.tsx` now only compiles and hands over); the loader never shows once
+  the moon was up. The mothership is kept out of the orbit view (it is drawn round the camera).

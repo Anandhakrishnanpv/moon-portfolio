@@ -19,6 +19,7 @@ import { CameraRig } from './camera/CameraRig'
 import { WheelDust } from './vfx/WheelDust'
 import { WaypointGuide } from './vfx/WaypointGuide'
 import { useTour } from '../systems/tour/tour'
+import { CameraShot } from './camera/CameraShot'
 import { Headlights } from './world/Headlights'
 import { SurfaceKeepers } from './world/SurfaceKeepers'
 import { PauseClock } from '../components/PauseMap'
@@ -111,6 +112,8 @@ export function Experience() {
       {/* Keepers up on the surface, and the visitor's crew by its ship (world/SurfaceKeepers.tsx). */}
       {!flag('nolife') && !flag('nocave') && <SurfaceKeepers pose={player} />}
       <CameraRig pose={player} />
+      {/* One shot, never a cut: the orbit before the start, and every switch flown (camera/CameraShot.tsx). */}
+      <CameraShot rover={pose} />
       {/* The rover's headlights (on at night: world/daynight.ts). */}
       <Headlights pose={pose} />
       {/* The world's sound: ambience, the cave, the story (systems/audio/worldAudio.ts). */}
