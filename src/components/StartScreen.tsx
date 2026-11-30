@@ -7,6 +7,7 @@ import { useTour, type Mode } from '../systems/tour/tour'
 import { goLandscape, useTouchDevice } from '../systems/input/touchDevice'
 import { OWNER } from '../content/work'
 import { DotNum } from './DotNum'
+import { SignalField } from './SignalField'
 import '../styles/start.css'
 import '../styles/transmission.css'
 
@@ -39,6 +40,8 @@ const TOUCH_TIPS = [
   'Hold Turbo on the open plains: five stunt ramps wait there.',
   'The menu, top right, has photo mode, the garage and the radio.',
 ]
+/** The launch page's outputs: the signal (SignalField), the feed (the key art). */
+const OUTS = ['Signal', 'Feed']
 const CARD_MS = 1700
 const TIP_MS = 6000
 const LAUNCH_MS = 900
@@ -54,6 +57,8 @@ export function StartScreen() {
   const device = useDevice((s) => s.device)
   const coarse = useTouchDevice((s) => s.touch)
   const launched = useRef(false)
+  // which output is on screen: the signal, or the camera's feed (the key art)
+  const [out, setOut] = useState(0)
 
   const progress = useWorld((s) => s.assetProgress)
   const active = useWorld((s) => s.assetsActive)
@@ -151,9 +156,11 @@ export function StartScreen() {
       }}
     >
       {/* The frame: the key art, graded, pushing in, shifting a little with the pointer — seen as a live feed. */}
-      <div className="start__bg" aria-hidden>
+      <div className={`start__bg${out === 0 ? ' is-off' : ''}`} aria-hidden>
         <i />
       </div>
+      {/* the signal: the moon's relief as a live, liquid signal (components/SignalField.tsx); OUT 01 */}
+      <SignalField on={out === 0 && phase !== 'card'} />
       <i className="start__grade" aria-hidden />
       <i className="start__monitor" aria-hidden />
       <div className="start__frame" aria-hidden>
@@ -171,19 +178,32 @@ export function StartScreen() {
           <span>Mission elapsed</span>
           <MetClock />
         </p>
-        <p className="start__cap start__cap--r">
-          <i className="start__rec" /> Feed 01 · Lunar surface · 20°11′ N 30°46′ E
-        </p>
+        <div className="start__out">
+          <span>
+            Out {String(out + 1).padStart(2, '0')} <b>{OUTS[out]}</b>
+          </span>
+          <button type="button" aria-label="Previous output" onClick={() => setOut((o) => (o + OUTS.length - 1) % OUTS.length)}>
+            ▲
+          </button>
+          <button type="button" aria-label="Next output" onClick={() => setOut((o) => (o + 1) % OUTS.length)}>
+            ▼
+          </button>
+        </div>
       </header>
+      <p className="start__play" aria-hidden>
+        {out === 0 ? (coarse ? 'Drag to bend. Tap to melt.' : 'Move to bend. Click to melt.') : 'Feed 01 · Lunar surface · 20°11′ N 30°46′ E'}
+      </p>
       {/* Telemetry: what's coming down the line, live */}
       <Telemetry pct={pct} terrain={terrain} assets={progress} />
       {/* a note by hand, at the rover in the picture */}
+{out === 1 && (
       <p className="start__note" aria-hidden>
         <svg viewBox="0 0 140 90">
           <path d="M6 10 C 40 4, 92 18, 118 62 M118 62 l -12 -5 M118 62 l 2 -13" />
         </svg>
         <span>your rover. take the wheel</span>
       </p>
+      )}
 
       {/* The title block: the name first. */}
       <div className="start__lockup">
