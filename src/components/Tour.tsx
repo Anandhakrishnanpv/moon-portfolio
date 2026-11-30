@@ -1,3 +1,4 @@
+import { DotNum } from './DotNum'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTour, TOUR_STOPS } from '../systems/tour/tour'
 import { SECTION_CONTENT } from '../content/sections'
@@ -124,14 +125,20 @@ export function Tour() {
           <section key={id} className={`tour__sec tour__sec--${n % 2 ? 'right' : 'left'}`} aria-labelledby={`tour-${id}`}>
             <div className="tour__col">
               <p className="tour__kicker" data-reveal>
-                <span className="tour__idx">{String(n).padStart(2, '0')}</span>
+                <DotNum value={String(n).padStart(2, '0')} size={3.6} boot={false} className="tour__idx" label={`Chapter ${n}`} />
+                <span>Chapter {String(n).padStart(2, '0')}</span>
                 <span>{intro.kicker}</span>
               </p>
               <h2 id={`tour-${id}`} className="tour__title">
                 <Line>{intro.title}</Line>
               </h2>
-              <p className="tour__lead" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
-                {intro.lead}
+              {/* the lead lights up word by word as it comes into view */}
+              <p className="tour__lead tour__words" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
+                {intro.lead.split(' ').map((w, i) => (
+                  <span key={i} style={{ '--w': i } as React.CSSProperties}>
+                    {w}{' '}
+                  </span>
+                ))}
               </p>
               <div className="tour__body" data-reveal style={{ '--d': 2 } as React.CSSProperties}>
                 {id === 'projects' ? <CaseStudies /> : SECTION_CONTENT[id]}

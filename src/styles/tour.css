@@ -678,3 +678,41 @@
     gap: 6px;
   }
 }
+
+/* ── The transmission's language on the page (2026-11-30): chapter numbers in dot-matrix figures, the lead lit
+   word by word as it comes into view, each chapter's column in crop marks. (styles/transmission.css) */
+.tour__kicker .tour__idx {
+  height: 26px;
+  width: auto;
+  color: var(--accent);
+}
+.tour__words span {
+  color: rgb(236 233 227 / 0.18);
+  transition: color 0.5s ease;
+  transition-delay: calc(var(--w) * 45ms + 0.2s);
+}
+.tour__words.is-in span {
+  color: rgb(236 233 227 / 0.95);
+}
+.tour__col {
+  position: relative;
+}
+.tour__sec:not(.tour__hero) .tour__col::after {
+  content: '';
+  position: absolute;
+  inset: -28px -24px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--line-strong), var(--line-strong)) 0 0 / 18px 1px,
+    linear-gradient(var(--line-strong), var(--line-strong)) 0 0 / 1px 18px,
+    linear-gradient(var(--line-strong), var(--line-strong)) 100% 0 / 18px 1px,
+    linear-gradient(var(--line-strong), var(--line-strong)) 100% 0 / 1px 18px,
+    linear-gradient(var(--line-strong), var(--line-strong)) 0 100% / 18px 1px,
+    linear-gradient(var(--line-strong), var(--line-strong)) 0 100% / 1px 18px,
+    linear-gradient(var(--line-strong), var(--line-strong)) 100% 100% / 18px 1px,
+    linear-gradient(var(--line-strong), var(--line-strong)) 100% 100% / 1px 18px;
+  background-repeat: no-repeat;
+}
+.tour .cv-skills dd span {
+  display: inline-block;
+}

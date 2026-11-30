@@ -17,6 +17,10 @@
 .site > * {
   pointer-events: auto;
 }
+/* (a station's transmission has the whole screen: components/StationUI.tsx) */
+body.is-holo .site {
+  display: none;
+}
 /* In the game the HUD has the top left (the objective): only the switch shows, top right. */
 .site:not(.is-work) .site__brand {
   visibility: hidden;

@@ -1099,3 +1099,24 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
   the horizon not drawn: `app/mobileScene.tsx`) on computers too; on fast screens the anamorphic streak is off, the
   bloom blurred once, and the shadow map drawn every other frame. Measured (1080p, GTX 1650, uncapped, production):
   ~55–70 FPS at full resolution before, 105–120 after; 159 with the controller at 82% resolution.
+
+## 2026-11-30: the "Lunar Transmission" redesign
+
+- Studied five award-style portfolios (mayakhalil.com, paulfey.me, jaspreetsingh.xyz, d-a-d.gr, arcmarumo.com) and
+  blended what makes them work into an original direction of our own: the portfolio as a live transmission from
+  the moon — dot-matrix telemetry figures (`components/DotNum.tsx`), a mission clock, live readouts, scan lines and
+  crop marks, chapters, text lit word by word, notes drawn by hand, tags that hang and sway, case files set askew.
+- **Launch page** (`StartScreen.tsx`, `styles/start.css`): the key art inside a monitor's glass, the feed's bar (name,
+  mission elapsed time, feed and coordinates), telemetry down the right (signal, live frames a second, surface and
+  payload loading, gravity, light delay), a hand-drawn note at the rover, the loading figure in dot-matrix over a
+  row of ticks, the two ways in as channels CH01/CH02, the tips as a ticker along the foot.
+- **Station panels** (`StationUI.tsx`, `styles/transmission.css`): every section opens as a full-screen transmission
+  (switching on like a monitor): a bar (live, signal n/7, mission clock, Esc), an index of every signal down the
+  left ("No signal" for those not yet found), the chapter number ghosted huge in dots, the title in the display
+  serif, the lead lit word by word with a hand-drawn underline, and a layout per section — skills as hanging tags,
+  selected work as case files, timelines with dates down the left, contact as large links, the brief with a
+  portrait and a note. A ticker and the next step along the foot. (The in-world hologram panel is retired; the
+  projector's beam remains.)
+- **View the work** (`Tour.tsx`, `styles/tour.css`): chapter numbers in dots, the lead lit word by word as it comes
+  into view, each chapter framed by crop marks.
+- QA: `scripts/qa/panels.js` (every panel pictured; `__openStation(id)` in test builds).

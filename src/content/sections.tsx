@@ -53,13 +53,21 @@ export const SECTION_CONTENT: Record<string, ReactNode> = {
   skills: (
     <dl className="cv-skills">
       <dt>Programming languages</dt>
-      <dd>Python, Java, MySQL</dd>
+      <dd>
+        <span>Python</span>, <span>Java</span>, <span>MySQL</span>
+      </dd>
       <dt>Cloud &amp; platforms</dt>
-      <dd>Amazon Web Services, Android Studio, Figma, VS Code, Linux</dd>
+      <dd>
+        <span>Amazon Web Services</span>, <span>Android Studio</span>, <span>Figma</span>, <span>VS Code</span>, <span>Linux</span>
+      </dd>
       <dt>Technologies &amp; frameworks</dt>
-      <dd>Machine Learning, Deep Learning</dd>
+      <dd>
+        <span>Machine Learning</span>, <span>Deep Learning</span>
+      </dd>
       <dt>Version control &amp; concepts</dt>
-      <dd>Git, GitHub, Object-Oriented Programming (OOP), The Software Development Life Cycle (SDLC)</dd>
+      <dd>
+        <span>Git</span>, <span>GitHub</span>, <span>Object-Oriented Programming (OOP)</span>, <span>The Software Development Life Cycle (SDLC)</span>
+      </dd>
     </dl>
   ),
 

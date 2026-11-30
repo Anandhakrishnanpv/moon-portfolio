@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useRef, useState } from 'react'
 import { STATIONS } from '../content/stations'
 import { useInteraction } from '../systems/interaction/interaction'
 import { SECTION_CONTENT } from '../content/sections'
 import { INTROS, OWNER } from '../content/work'
-import { useHoloSlots } from '../experience/stations/holoAnchor'
 import { useWaypoint } from '../systems/interaction/waypoint'
 import { useAutodrive } from '../systems/autodrive/autopilot'
-import { HoloAstronaut, NavIcon } from './HoloArt'
+import { HoloAstronaut } from './HoloArt'
+import { DotNum } from './DotNum'
 import { Key } from './Key'
 import '../styles/holo.css'
+import '../styles/transmission.css'
 
 /** "E Open About": shown while the rover is in reach of a station and no panel is open. */
 export function InteractionPrompt() {
@@ -41,17 +41,6 @@ export function InteractionPrompt() {
  * when it opens and stays inside it (Tab cycles), ↑/↓ change section, Esc or Close shuts it.
  */
 const LEAVE_MS = 420
-const FLAT_QUERY = '(max-width: 760px), (max-aspect-ratio: 1/1), (pointer: coarse) and (max-height: 600px)'
-function useFlat() {
-  const [flat, setFlat] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(FLAT_QUERY).matches)
-  useEffect(() => {
-    const m = matchMedia(FLAT_QUERY)
-    const on = () => setFlat(m.matches)
-    m.addEventListener('change', on)
-    return () => m.removeEventListener('change', on)
-  }, [])
-  return flat
-}
 const num = (i: number) => String(i).padStart(2, '0')
 const titleOf = (id: string) => (id === 'start' ? 'Mission brief' : (INTROS[id]?.title ?? STATIONS.find((s) => s.id === id)?.title ?? id))
 
@@ -60,9 +49,6 @@ export function StationPanel() {
   const close = useInteraction((s) => s.close)
   const discovered = useInteraction((s) => s.discovered)
   const next = useWaypoint((s) => s.next)
-  const main = useHoloSlots((s) => s.main)
-  const ctaSlot = useHoloSlots((s) => s.cta)
-  const flat = useFlat()
   const overlay = useRef<HTMLDivElement>(null)
   const closeBtn = useRef<HTMLButtonElement>(null)
   const [shownStation, setShownStation] = useState<string | null>(open)
@@ -89,6 +75,11 @@ export function StationPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
+  // (QA: open any station's panel, every one received: scripts/qa/panels.js)
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    ;(window as unknown as { __openStation?: unknown }).__openStation = (id: string) => useInteraction.setState({ open: id, discovered: STATIONS.map((x) => x.id) })
+  }, [])
   useEffect(() => {
     document.body.classList.toggle('is-holo', !!open)
     return () => document.body.classList.remove('is-holo')
@@ -99,7 +90,7 @@ export function StationPanel() {
     setSwitched(true)
   }
   const available = STATIONS.filter((s) => s.id === open || discovered.includes(s.id))
-  const mounted = flat || !!main
+  const mounted = true
 
   useEffect(() => {
     if (!open || !mounted) return
@@ -121,7 +112,7 @@ export function StationPanel() {
         return
       }
       if (e.key !== 'Tab') return
-      const roots = [overlay.current, flat ? null : main, flat ? null : ctaSlot].filter(Boolean) as HTMLElement[]
+      const roots = [overlay.current].filter(Boolean) as HTMLElement[]
       const f = roots.flatMap((r) => [
         ...r.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input, textarea, select, [tabindex]:not([tabindex="-1"])'),
       ])
@@ -149,153 +140,141 @@ export function StationPanel() {
     close()
     useAutodrive.getState().set(true)
   }
-  // Tilt toward the pointer: the layers' depths do the rest.
-  const tilt = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (flat) return
-    const r = e.currentTarget.getBoundingClientRect()
-    const x = (e.clientX - r.left) / r.width - 0.5,
-      y = (e.clientY - r.top) / r.height - 0.5
-    e.currentTarget.style.setProperty('--ry', `${(x * 7).toFixed(2)}deg`)
-    e.currentTarget.style.setProperty('--rx', `${(-y * 6).toFixed(2)}deg`)
-  }
-  const untilt = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.style.setProperty('--ry', '0deg')
-    e.currentTarget.style.setProperty('--rx', '0deg')
-  }
-
-  const card: ReactNode = (
-    <div className={`hwrap${leaving ? ' is-leaving' : ''}${flat ? ' hwrap--flat' : ''}`} key={st.id} onPointerMove={tilt} onPointerLeave={untilt}>
-      <section className={`hc${shown.id === 'start' ? ' hc--profile' : ''}`} aria-labelledby="holo-title">
-        {/* Depth, back to front. */}
-        <i className="hc__plate" aria-hidden />
-        <i className="hc__grid" aria-hidden />
-        <span className="hc__num" aria-hidden>
-          {num(idx)}
-        </span>
-        <i className="hc__corners" aria-hidden>
-          <i />
-          <i />
-          <i />
-          <i />
-        </i>
-        <button ref={closeBtn} type="button" className="hc__close" onClick={close} aria-label="Close (Esc)" data-cursor="Close">
-          <span className="hc__esc">Esc</span>
+  const nextSt = next >= 0 ? STATIONS[next] : null
+  const lead = shown.id === 'start' ? 'Seven stations, one moon. Each signal on the horizon is a section of this portfolio — drive to it, open it, read on.' : (intro?.lead ?? '')
+  const words = lead.split(' ')
+  return (
+    <div ref={overlay} className={`tx${leaving ? ' is-leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby="tx-title">
+      <i className="tx__scan" aria-hidden />
+      <i className="tx__marks" aria-hidden>
+        <i />
+        <i />
+        <i />
+        <i />
+      </i>
+      {/* the feed's bar: live, which transmission, the clock, where */}
+      <header className="tx__bar">
+        <p className="tx__live">
+          <i /> Live transmission
+        </p>
+        <p className="tx__count">
+          Signal <b>{num(idx)}</b> / {num(STATIONS.length - 1)} · {found} received
+        </p>
+        <Clock />
+        <button ref={closeBtn} type="button" className="tx__close" onClick={close} aria-label="Close (Esc)" data-cursor="Close">
+          <span>Esc</span>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M7 7l10 10M17 7L7 17" />
           </svg>
         </button>
-        <div className={`hc__content${switched ? ' is-switch' : ''}`} key={shown.id}>
+      </header>
+
+      <div className={`tx__main tx--${shown.id}${switched ? ' is-switch' : ''}`} key={shown.id}>
+        <DotNum value={num(idx)} size={22} className="tx__ghost" />
+        <header className="tx__head">
+          <p className="tx__chapter">
+            <DotNum value={num(idx)} size={3.2} label={`Chapter ${idx}`} />
+            <span>Chapter {num(idx)}</span>
+            <span>{shown.id === 'start' ? 'Landing site' : (intro?.kicker ?? 'Station')}</span>
+          </p>
+          <h2 id="tx-title" className="tx__title">
+            {shown.id === 'start' ? (
+              <>
+                {OWNER.first} <em>{OWNER.last}</em>
+              </>
+            ) : (
+              titleOf(shown.id)
+            )}
+          </h2>
+          {/* the lead lights up word by word, as it's spoken */}
+          <p className="tx__lead">
+            {words.map((w, i) => (
+              <span key={i} style={{ '--w': i } as React.CSSProperties}>
+                {w}{' '}
+              </span>
+            ))}
+            <svg className="tx__scribble" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M2 14 C 60 4, 120 18, 180 9 S 270 6, 298 12" />
+            </svg>
+          </p>
+        </header>
+        <div className="tx__body panel__body">
           {shown.id === 'start' ? (
-            <div className="hprofile">
-              <div className="hportrait">
-                <i className="hportrait__ring" />
-                <i className="hportrait__ring hportrait__ring--b" />
+            <div className="tx__profile">
+              <div className="tx__portrait">
                 <HoloAstronaut />
+                <span className="tx__note">
+                  <svg viewBox="0 0 120 60" aria-hidden="true">
+                    <path d="M118 8 C 80 6, 40 20, 14 50 M14 50 l 2 -12 M14 50 l 11 -4" />
+                  </svg>
+                  that's me, suited up
+                </span>
               </div>
-              <div className="hprofile__text">
-                <p className="hc__kicker">
-                  <b>{num(idx)}</b> Landing site · Mission brief
-                </p>
-                <h2 id="holo-title" className="hprofile__name">
-                  {OWNER.first} <em>{OWNER.last}</em>
-                </h2>
-                <p className="hprofile__role">{OWNER.role}</p>
-                <p className="hprofile__lead">Seven stations, one moon. Each signal on the horizon is a section of this portfolio — drive to it, open it, read on.</p>
-                <p className="hprofile__tag">
+              <div>
+                <p className="tx__role">{OWNER.role}</p>
+                <div className="tx__tags">
                   <span>Design</span>
                   <span>Build</span>
                   <span>Ship</span>
-                </p>
+                </div>
+                {SECTION_CONTENT.start}
               </div>
             </div>
           ) : (
-            <>
-              <header className="hc__head">
-                <p className="hc__kicker">
-                  <b>{num(idx)}</b> {intro?.kicker ?? 'Station'}
-                </p>
-                <h2 id="holo-title">{titleOf(shown.id)}</h2>
-                {intro?.lead && <p className="hc__lead">{intro.lead}</p>}
-              </header>
-              <div className="hc__body panel__body">{SECTION_CONTENT[shown.id]}</div>
-            </>
+            SECTION_CONTENT[shown.id]
           )}
         </div>
-        <i className="hc__scan" aria-hidden />
-        <i className="hc__sheen" aria-hidden />
-      </section>
-      <nav className="hr" aria-label="Sections">
-        <p className="hr__head">
-          <span>Signals</span>
-          <span>
-            {found}/{STATIONS.length}
-          </span>
-        </p>
-        <i className="hr__bar" aria-hidden>
-          <i style={{ transform: `scaleX(${found / STATIONS.length})` }} />
-        </i>
+      </div>
+
+      {/* the index: every signal, received or not */}
+      <nav className="tx__index" aria-label="Sections">
         {STATIONS.map((s, i) => {
           const ok = s.id === open || discovered.includes(s.id)
           const cur = s.id === shown.id
           return (
-            <button
-              key={s.id}
-              type="button"
-              className={`hr__item${cur ? ' is-current' : ''}${ok ? '' : ' is-locked'}`}
-              disabled={!ok}
-              aria-current={cur ? 'true' : undefined}
-              onClick={() => pick(s.id)}
-              style={{ '--i': i } as React.CSSProperties}
-              data-cursor={ok ? 'Open' : undefined}
-            >
-              <span className="hr__num">{num(i)}</span>
-              <span className="hr__label">{ok ? titleOf(s.id) : 'Undiscovered'}</span>
-              <NavIcon id={ok ? s.id : 'lock'} />
+            <button key={s.id} type="button" className={`tx__item${cur ? ' is-current' : ''}${ok ? '' : ' is-locked'}`} disabled={!ok} aria-current={cur ? 'true' : undefined} onClick={() => pick(s.id)} style={{ '--i': i } as React.CSSProperties} data-cursor={ok ? 'Open' : undefined}>
+              <DotNum value={num(i)} size={2.6} boot={false} />
+              <span>{ok ? titleOf(s.id) : 'No signal'}</span>
             </button>
           )
         })}
       </nav>
+
+      <footer className="tx__foot">
+        <p className="tx__ticker" aria-hidden="true">
+          <span>
+            {Array.from({ length: 2 }, (_, r) => (
+              <b key={r}>
+                {STATIONS.map((s, i) => `${num(i)} ${titleOf(s.id)}`).join('  ·  ')}  ·  20°11′ N 30°46′ E  ·  {OWNER.name}  ·  {'  '}
+              </b>
+            ))}
+          </span>
+        </p>
+        <button type="button" className="tx__cta" onClick={next >= 0 ? goNext : close} data-cursor="Go">
+          <span className="tx__cta-k">{nextSt ? `Next · ${num(next)}` : 'All signals found'}</span>
+          <span className="tx__cta-t">{nextSt ? (st.id === 'start' ? 'Begin the tour' : `Drive to ${titleOf(nextSt.id)}`) : 'Back to the rover'}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h13M13 6l6 6-6 6" />
+          </svg>
+        </button>
+      </footer>
     </div>
   )
-  const nextSt = next >= 0 ? STATIONS[next] : null
-  const cta: ReactNode = (
-    <button type="button" className={`hcta${leaving ? ' is-leaving' : ''}`} onClick={next >= 0 ? goNext : close} data-cursor="Go">
-      <span className="hcta__k">{nextSt ? `Next · ${num(next)}` : 'All signals found'}</span>
-      <span className="hcta__t">{nextSt ? (st.id === 'start' ? 'Begin the tour' : `Drive to ${titleOf(nextSt.id)}`) : 'Back to the rover'}</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M5 12h13M13 6l6 6-6 6" />
-      </svg>
-    </button>
-  )
+}
 
-  return (
-    <>
-      <div ref={overlay} className={`holo${leaving ? ' is-leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby="holo-title">
-        <header className="htop" aria-hidden="true">
-          <p className="htop__live">
-            <i /> Live signal
-          </p>
-          <p className="htop__where">
-            Station <b>{num(idx)}</b> <span>/ {num(STATIONS.length - 1)}</span>
-          </p>
-          <p className="htop__dots">
-            {STATIONS.map((s) => (
-              <i key={s.id} className={`${s.id === shown.id ? 'is-current' : ''} ${s.id === open || discovered.includes(s.id) ? 'is-found' : ''}`} />
-            ))}
-          </p>
-        </header>
-        {flat && (
-          <div className="holo__flat">
-            {card}
-            {cta}
-          </div>
-        )}
-        <p className="holo__hint">
-          <Key action="sections" /> sections <span>·</span> <Key action="exit" /> back to the rover
-        </p>
-      </div>
-      {!flat && main && createPortal(card, main)}
-      {!flat && ctaSlot && createPortal(cta, ctaSlot)}
-    </>
-  )
+/** Mission elapsed time since the page opened: T+ hh:mm:ss, ticking. */
+function Clock() {
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const t0 = performance.now() - (performance.now() % 1000)
+    const tick = () => {
+      const s = Math.floor((performance.now() - t0) / 1000)
+      const p = (n: number) => String(n).padStart(2, '0')
+      if (ref.current) ref.current.textContent = `T+ ${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`
+    }
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [])
+  return <span className="tx__clock" ref={ref} />
 }

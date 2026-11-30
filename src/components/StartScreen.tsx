@@ -6,7 +6,9 @@ import { useDevice } from '../systems/input/device'
 import { useTour, type Mode } from '../systems/tour/tour'
 import { goLandscape, useTouchDevice } from '../systems/input/touchDevice'
 import { OWNER } from '../content/work'
+import { DotNum } from './DotNum'
 import '../styles/start.css'
+import '../styles/transmission.css'
 
 /**
  * The start, as a film's title sequence:
@@ -148,22 +150,39 @@ export function StartScreen() {
         el.style.setProperty('--py', `${((e.clientY / innerHeight - 0.5) * -12).toFixed(1)}px`)
       }}
     >
-      {/* The frame: the key art, graded, pushing in, shifting a little with the pointer. */}
+      {/* The frame: the key art, graded, pushing in, shifting a little with the pointer — seen as a live feed. */}
       <div className="start__bg" aria-hidden>
         <i />
       </div>
       <i className="start__grade" aria-hidden />
+      <i className="start__monitor" aria-hidden />
       <div className="start__frame" aria-hidden>
         <i />
         <i />
         <i />
         <i />
       </div>
-      <p className="start__cap start__cap--l" aria-hidden>
-        <b>{OWNER.monogram}</b> {OWNER.name}
-      </p>
-      <p className="start__cap start__cap--r" aria-hidden>
-        <i className="start__rec" /> Lunar surface · 20°11′ N 30°46′ E
+      {/* The feed's bar: who, the mission clock, where */}
+      <header className="start__feed" aria-hidden>
+        <p className="start__cap">
+          <b>{OWNER.monogram}</b> {OWNER.name}
+        </p>
+        <p className="start__met">
+          <span>Mission elapsed</span>
+          <MetClock />
+        </p>
+        <p className="start__cap start__cap--r">
+          <i className="start__rec" /> Feed 01 · Lunar surface · 20°11′ N 30°46′ E
+        </p>
+      </header>
+      {/* Telemetry: what's coming down the line, live */}
+      <Telemetry pct={pct} terrain={terrain} assets={progress} />
+      {/* a note by hand, at the rover in the picture */}
+      <p className="start__note" aria-hidden>
+        <svg viewBox="0 0 140 90">
+          <path d="M6 10 C 40 4, 92 18, 118 62 M118 62 l -12 -5 M118 62 l 2 -13" />
+        </svg>
+        <span>your rover. take the wheel</span>
       </p>
 
       {/* The title block: the name first. */}
@@ -190,21 +209,17 @@ export function StartScreen() {
 
       {/* The foot: loading, then the two ways in. */}
       <div className="start__corner" aria-live="polite">
-        <i className="start__bar" aria-hidden>
-          <i style={{ transform: `scaleX(${pct / 100})` }} />
-        </i>
-        <p className="start__tip" key={tip}>
-          <b>Tip</b> {coarse ? TOUCH_TIPS[tip % TOUCH_TIPS.length] : TIPS[tip]}
-        </p>
         {phase === 'ready' || phase === 'launch' ? (
           <div className="start__ways">
             <button type="button" className="start__way" onClick={() => launch('work')} data-cursor="Read">
+              <DotNum value="CH02" size={2.6} boot={false} className="start__ch" />
               <b>
                 View the work <span aria-hidden>↓</span>
               </b>
               <small>Scroll the portfolio · 2 min</small>
             </button>
             <button type="button" className="start__way is-primary" onClick={() => launch('explore')} autoFocus data-cursor="Drive">
+              <DotNum value="CH01" size={2.6} boot={false} className="start__ch" />
               <b>
                 Explore the moon {prompt && <kbd>{prompt}</kbd>}
               </b>
@@ -214,13 +229,26 @@ export function StartScreen() {
         ) : (
           <div className="start__loading">
             <span className="start__count" aria-label={`${pct}% loaded`}>
-              {String(pct).padStart(3, '0')}
-              <small>%</small>
+              <DotNum value={`${String(pct).padStart(3, '0')}%`} size={9} boot={false} />
             </span>
-            <span className="start__status">{status}</span>
+            <span className="start__status">
+              <i /> {status}
+            </span>
           </div>
         )}
+        {/* the loader: a row of ticks, lit as it comes */}
+        <i className="start__ticks" aria-hidden style={{ '--p': pct / 100 } as React.CSSProperties} />
       </div>
+      <p className="start__ticker" aria-hidden>
+        <span key={coarse ? 't' : 'k'}>
+          {[0, 1].map((r) => (
+            <b key={r}>{(coarse ? TOUCH_TIPS : TIPS).join('   ✦   ')}   ✦   </b>
+          ))}
+        </span>
+      </p>
+      <span className="sr-only" role="status">
+        {(coarse ? TOUCH_TIPS[tip % TOUCH_TIPS.length] : TIPS[tip])}
+      </span>
 
       {/* The opening card. */}
       <div className="start__card" aria-hidden={phase !== 'card'}>
@@ -283,4 +311,60 @@ function whoosh() {
   } catch {
     // (no audio)
   }
+}
+
+/** Mission elapsed time since the page opened: T+ hh:mm:ss. */
+function MetClock() {
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const t0 = performance.now()
+    const p = (n: number) => String(n).padStart(2, '0')
+    const tick = () => {
+      const s = Math.floor((performance.now() - t0) / 1000)
+      if (ref.current) ref.current.textContent = `T+ ${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`
+    }
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [])
+  return <b ref={ref} />
+}
+
+/** The feed's readouts, live: the signal (what's loaded), frames a second, the ground and the hardware coming in. */
+function Telemetry({ pct, terrain, assets }: { pct: number; terrain: number; assets: number }) {
+  const fps = useRef<HTMLElement>(null)
+  useEffect(() => {
+    let raf = 0,
+      n = 0,
+      t = performance.now()
+    const f = (now: number) => {
+      raf = requestAnimationFrame(f)
+      n++
+      if (now - t > 500) {
+        if (fps.current) fps.current.textContent = String(Math.round((n * 1000) / (now - t)))
+        n = 0
+        t = now
+      }
+    }
+    raf = requestAnimationFrame(f)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  const rows: [string, React.ReactNode][] = [
+    ['Signal', (0.6 + 0.4 * (pct / 100)).toFixed(3)],
+    ['Frames', <b ref={fps}>60</b>],
+    ['Surface', `${Math.round(terrain * 100)}%`],
+    ['Payload', `${Math.round(assets)}%`],
+    ['Gravity', '1.62 m/s²'],
+    ['Light delay', '1.28 s'],
+  ]
+  return (
+    <dl className="start__tele" aria-hidden>
+      {rows.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  )
 }

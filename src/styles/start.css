@@ -528,3 +528,302 @@
 .start__title .sunword .ch:last-child {
   background-position: 100% 0;
 }
+
+/* ── The feed (2026-11-30): the key art seen as a live transmission ─────────────────────────────────────
+   A monitor's glass over it (rounded inner edge, scan lines, a slow glare), the feed's bar (who, the mission
+   clock, where), telemetry down the right, a note by hand at the rover, a dot-matrix loading figure over a row
+   of ticks, the two ways in as channels, and the tips running along the foot. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.start__monitor {
+  position: absolute;
+  inset: clamp(8px, 1.2vw, 16px);
+  z-index: 1;
+  border-radius: clamp(14px, 2vw, 28px);
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1px rgb(239 233 223 / 0.12),
+    0 0 0 100vmax #040506,
+    inset 0 0 120px 30px rgb(0 0 0 / 0.65);
+  background:
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.14) 0 1px, transparent 1px 3px),
+    linear-gradient(115deg, transparent 0 58%, rgb(255 255 255 / 0.035) 62%, transparent 70%);
+  opacity: 0;
+  transition: opacity 1.2s ease 0.3s;
+}
+.start:not(.is-card) .start__monitor {
+  opacity: 1;
+}
+.start__monitor::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(transparent, rgb(156 194 255 / 0.04), transparent) 0 -40% / 100% 30% no-repeat;
+  animation: start-roll 8s linear infinite;
+}
+@keyframes start-roll {
+  to {
+    background-position: 0 140%;
+  }
+}
+/* the corner brackets: inside the glass */
+.start__frame {
+  inset: clamp(20px, 2.4vw, 36px) !important;
+}
+/* the bar */
+.start__feed {
+  position: absolute;
+  top: clamp(22px, 2.6vw, 38px);
+  left: clamp(34px, 4vw, 70px);
+  right: clamp(34px, 4vw, 70px);
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  opacity: 0;
+  transition: opacity 0.9s ease 0.6s;
+}
+.start:not(.is-card) .start__feed {
+  opacity: 1;
+}
+.start__feed .start__cap {
+  position: static;
+}
+.start__feed .start__cap--r {
+  justify-self: end;
+}
+.start__met {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin: 0;
+  font: 450 9.5px/1 var(--f-mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgb(239 233 223 / 0.45);
+}
+.start__met b {
+  font: 400 17px/1 var(--f-mono);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+/* telemetry */
+.start__tele {
+  position: absolute;
+  right: clamp(34px, 4vw, 70px);
+  top: 24%;
+  z-index: 3;
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  width: 190px;
+  font: 450 10px/1 var(--f-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 0.9s ease 0.9s;
+}
+.start:not(.is-card) .start__tele {
+  opacity: 1;
+}
+.start__tele div {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px dashed rgb(239 233 223 / 0.16);
+}
+.start__tele dt {
+  color: rgb(239 233 223 / 0.45);
+}
+.start__tele dd {
+  margin: 0;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.start__tele dd b {
+  font-weight: inherit;
+}
+/* the note by hand, at the rover */
+.start__note {
+  position: absolute;
+  left: 60%;
+  top: 52%;
+  z-index: 3;
+  margin: 0;
+  display: grid;
+  pointer-events: none;
+  rotate: -5deg;
+  color: var(--accent);
+  font: 400 italic 21px/1 var(--f-display);
+  font-variation-settings: 'SOFT' 100, 'WONK' 1;
+  opacity: 0;
+  transition: opacity 0.6s ease 2.2s;
+}
+.start:not(.is-card) .start__note {
+  opacity: 1;
+}
+.start__note svg {
+  width: 120px;
+  height: 78px;
+  margin: 6px 0 0 70px;
+  overflow: visible;
+  order: 2;
+}
+.start__note path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 260;
+  stroke-dashoffset: 260;
+}
+.start:not(.is-card) .start__note path {
+  animation: tx-draw 1.3s cubic-bezier(0.6, 0, 0.2, 1) 2.5s forwards;
+}
+/* the loading figure, in dots */
+.start__count .dotnum {
+  width: auto;
+  height: clamp(46px, 6.6vw, 82px);
+  color: var(--ink);
+}
+.start__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.start__status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: tx-rec 1.2s steps(2, end) infinite;
+}
+.start__bar {
+  display: none;
+}
+/* the ticks: a row of them, lit as the world comes in */
+.start__ticks {
+  grid-column: 1 / -1;
+  order: 9;
+  display: block;
+  height: 12px;
+  background:
+    linear-gradient(90deg, var(--accent) calc(var(--p) * 100%), transparent 0) 0 0 / 100% 100% no-repeat,
+    transparent;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 6px);
+  mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 6px);
+  box-shadow: inset 0 0 0 100px rgb(239 233 223 / 0.12);
+  transition: --p 0.4s;
+}
+.start.is-ready .start__ticks,
+.start.is-launch .start__ticks {
+  --p: 1 !important;
+}
+/* the ways in, as channels */
+.start__way .start__ch {
+  height: 15px;
+  width: auto;
+  margin-bottom: 4px;
+  opacity: 0.85;
+}
+.start__way {
+  position: relative;
+  overflow: hidden;
+}
+.start__way::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 3px);
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.start__way:hover::after {
+  opacity: 1;
+  animation: start-glitch 0.25s steps(3) 1;
+}
+@keyframes start-glitch {
+  33% {
+    translate: 2px 0;
+  }
+  66% {
+    translate: -2px 0;
+  }
+}
+/* the tips, running along the foot */
+.start__ticker {
+  position: absolute;
+  left: clamp(34px, 4vw, 70px);
+  right: clamp(34px, 4vw, 70px);
+  bottom: clamp(18px, 2vw, 28px);
+  z-index: 3;
+  margin: 0;
+  overflow: hidden;
+  font: 450 10px/1 var(--f-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: pre;
+  color: rgb(239 233 223 / 0.42);
+  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+  opacity: 0;
+  transition: opacity 0.9s ease 1s;
+}
+.start:not(.is-card) .start__ticker {
+  opacity: 1;
+}
+.start__ticker span {
+  display: inline-flex;
+  animation: tx-tick 70s linear infinite;
+}
+.start__ticker b {
+  font-weight: inherit;
+}
+.start__tip {
+  display: none !important;
+}
+.start__corner {
+  bottom: clamp(52px, 6vw, 84px) !important;
+}
+@media (max-width: 900px) {
+  .start__tele,
+  .start__note,
+  .start__met {
+    display: none;
+  }
+  .start__feed {
+    grid-template-columns: 1fr auto;
+  }
+}
+@media (max-height: 520px) {
+  .start__tele,
+  .start__note,
+  .start__met,
+  .start__ticker {
+    display: none;
+  }
+  .start__corner {
+    bottom: var(--edge-b, 16px) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .start__monitor::after,
+  .start__ticker span {
+    animation: none;
+  }
+}
+@media (max-height: 520px) {
+  .start__way .start__ch,
+  .start__subtitle {
+    display: none;
+  }
+}
