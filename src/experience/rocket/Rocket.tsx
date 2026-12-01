@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CENTRE, PLANET_R, altitude, chartPoint, frameAt, groundPoint, keepAbove } from '../world/planet'
 import { MOON_GRAVITY } from '../world/constants'
 import { STATIONS } from '../../content/stations'
@@ -14,7 +15,7 @@ import { controls } from '../../systems/input/controls'
 import type { RoverPose } from '../rover/RoverVehicle'
 
 /**
- * The rocket: a small crewed lander-ascent vehicle of our own design, standing on four legs beside the
+ * The rocket: a two-stage heavy lander of our own design, ~33 m tall, standing on four legs beside the
  * Certifications station. Key 2 hands the controls (and the camera, flown across: no cut) from the rover to it and
  * back.
  *
@@ -29,98 +30,245 @@ import type { RoverPose } from '../rover/RoverVehicle'
  * Keys: Space thrust · Shift boost · W/S pitch · A/D yaw · Q/E roll · X retro (RCS against the drift) · 2 rover.
  */
 const STATION = STATIONS.find((s) => s.id === 'certifications')!
-const SPOT = { x: STATION.x - 17, z: STATION.z + 13 } // (chart m: beside the station, clear of its pad)
+const SPOT = { x: STATION.x - 24, z: STATION.z + 19 } // (chart m: beside the station, clear of its pad and ring)
 const MAIN = 16 // m/s² from the main engine at full throttle (~10× the surface gravity: it leaps)
 const BOOST = 4.5 // × with Shift, for the long run out to the mothership
 const RCS = 2.4 // rad/s² of turn
 const MAX_W = 1.5 // rad/s
 const RETRO = 7 // m/s² from the RCS thrusters, against the drift (X)
-const COM = 6 // m: the centre of mass above the feet
-const H = 15.2 // m: the whole stack
+const COM = 11 // m: the centre of mass above the feet (the stack is ~33 m)
 const TRUE_DISTANCE = 9500
 
-// ── The model: body, nose, interstage band, engine bell, fins, legs, windows (metres, feet at y = 0) ──
+// ── The model (metres, feet at y = 0): a two-stage heavy lander of our own design, ~33 m from the pads to the
+// escape tower's tip. Cream hull, ink roll pattern and interstage, a signal-yellow band, coral fins and escape motor,
+// gold-foil thrust section, five engine bells, grid fins, RCS quads, a ring of cabin windows, four big legs.
+// Hundreds of parts, merged into one mesh per finish: a handful of draw calls for the whole stack.
+const R0 = 2.1
 function buildRocket() {
   const g = new THREE.Group()
-  const white = new THREE.MeshStandardMaterial({ color: 0xe9e5dc, roughness: 0.42, metalness: 0.08 })
-  const dark = new THREE.MeshStandardMaterial({ color: 0x2b2e34, roughness: 0.38, metalness: 0.65 })
-  const accent = new THREE.MeshStandardMaterial({ color: 0xff6a2b, roughness: 0.5, metalness: 0.1 })
-  const steel = new THREE.MeshStandardMaterial({ color: 0x9aa1a8, roughness: 0.3, metalness: 0.9 })
-  const glass = new THREE.MeshStandardMaterial({ color: 0x0b1626, roughness: 0.08, metalness: 0.4, emissive: new THREE.Color(0x3b6dff), emissiveIntensity: 0.35 })
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number, f?: (m: THREE.Mesh) => void) => {
-    const m = new THREE.Mesh(geo, mat)
-    m.position.y = y
-    m.castShadow = true
-    m.receiveShadow = true
-    f?.(m)
-    g.add(m)
-    return m
+  const std = (color: number, roughness: number, metalness: number, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
+    new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra })
+  const M = {
+    cream: std(0xf2ead6, 0.5, 0.05),
+    ink: std(0x1a1d2b, 0.42, 0.35),
+    yellow: std(0xffc93a, 0.45, 0.1),
+    coral: std(0xff5b4a, 0.48, 0.08),
+    gold: std(0xc99a3e, 0.32, 1),
+    steel: std(0x9aa3ad, 0.3, 0.9),
+    bell: std(0x2a2d35, 0.34, 0.75, { side: THREE.DoubleSide }),
+    glass: std(0x0b1a24, 0.08, 0.4, { emissive: new THREE.Color(0x29c7b8), emissiveIntensity: 0.55 }),
   }
-  const R0 = 1.15
-  // engine: the bell, its throat, the thrust structure
-  add(new THREE.CylinderGeometry(0.42, 0.98, 1.5, 32, 1, true), dark, 1.55, (m) => ((m.material as THREE.Material).side = THREE.DoubleSide))
-  add(new THREE.CylinderGeometry(0.5, 0.42, 0.5, 24), steel, 2.5)
-  add(new THREE.CylinderGeometry(R0 * 0.92, 0.6, 0.7, 32), dark, 2.95)
-  // the body: lower tank (white), a band, the upper stage, the cabin
-  add(new THREE.CylinderGeometry(R0, R0, 5.2, 40), white, 5.9)
-  add(new THREE.CylinderGeometry(R0 + 0.02, R0 + 0.02, 0.36, 40), accent, 8.3)
-  add(new THREE.CylinderGeometry(R0, R0, 2.4, 40), white, 9.68)
-  add(new THREE.CylinderGeometry(R0 + 0.015, R0 + 0.015, 0.12, 40), dark, 10.94)
-  // the nose: an ogive (lathe), the cabin in its lower half
-  const prof: THREE.Vector2[] = []
-  for (let i = 0; i <= 24; i++) {
-    const t = i / 24
-    const r = R0 * Math.sqrt(Math.max(0, 1 - t * t)) * (1 - 0.08 * t)
-    prof.push(new THREE.Vector2(Math.max(0.02, r), t * (H - 11)))
+  type K = keyof typeof M
+  const parts: Record<K, THREE.BufferGeometry[]> = { cream: [], ink: [], yellow: [], coral: [], gold: [], steel: [], bell: [], glass: [] }
+  const o = new THREE.Object3D()
+  const Y = new THREE.Vector3(0, 1, 0)
+  const ONE = new THREE.Vector3(1, 1, 1)
+  /** a part: geometry, finish, placed by position and rotation */
+  const put = (geo: THREE.BufferGeometry, k: K, x: number, y: number, z: number, q?: THREE.Quaternion | THREE.Euler) => {
+    o.position.set(x, y, z)
+    if (q instanceof THREE.Quaternion) o.quaternion.copy(q)
+    else if (q) o.quaternion.setFromEuler(q)
+    else o.quaternion.identity()
+    o.scale.copy(ONE)
+    o.updateMatrix()
+    const gg = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(o.matrix)
+    parts[k].push(gg)
   }
-  add(new THREE.LatheGeometry(prof, 40), white, 11)
-  add(new THREE.SphereGeometry(0.09, 12, 8), accent, H - 0.02)
-  // cabin windows: a row of four, round
+  /** a rod from a to b */
+  const rod = (a: THREE.Vector3, b: THREE.Vector3, r: number, k: K, seg = 8) => {
+    const m = a.clone().add(b).multiplyScalar(0.5)
+    put(new THREE.CylinderGeometry(r, r, a.distanceTo(b), seg), k, m.x, m.y, m.z, new THREE.Quaternion().setFromUnitVectors(Y, b.clone().sub(a).normalize()))
+  }
+  const ring = (y: number, r: number, tube: number, k: K) => put(new THREE.TorusGeometry(r, tube, 6, 64), k, 0, y, 0, new THREE.Euler(Math.PI / 2, 0, 0))
+  const cyl = (y0: number, y1: number, rb: number, rt: number, k: K, seg = 48) => put(new THREE.CylinderGeometry(rt, rb, y1 - y0, seg), k, 0, (y0 + y1) / 2, 0)
+  const at = (a: number, r: number, y: number) => new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r)
+  const face = (a: number) => new THREE.Quaternion().setFromAxisAngle(Y, a)
+
+  // engines: a centre bell and four round it, their throats
+  put(new THREE.CylinderGeometry(0.5, 1.05, 2.0, 32, 1, true), 'bell', 0, 2.2, 0)
+  put(new THREE.CylinderGeometry(0.55, 0.5, 0.5, 20), 'steel', 0, 3.45, 0)
   for (let i = 0; i < 4; i++) {
-    const a = -0.55 + i * 0.37
-    add(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 20), glass, 11.75, (m) => {
-      const out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a))
-      m.position.set(out.x * (R0 * 0.93 - 0.02), 11.75, out.z * (R0 * 0.93 - 0.02))
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), out)
-    })
+    const p = at((i * Math.PI) / 2 + Math.PI / 4, 1.3, 2.45)
+    put(new THREE.CylinderGeometry(0.34, 0.72, 1.5, 28, 1, true), 'bell', p.x, p.y, p.z)
+    put(new THREE.CylinderGeometry(0.38, 0.34, 0.4, 16), 'steel', p.x, 3.4, p.z)
   }
-  // a hatch outline and a ladder
-  add(new THREE.BoxGeometry(0.62, 1.0, 0.04), dark, 9.75, (m) => (m.position.z = R0 + 0.005))
-  for (let y = 3.6; y < 9.2; y += 0.42) add(new THREE.BoxGeometry(0.5, 0.04, 0.04), steel, y, (m) => (m.position.z = R0 + 0.12))
-  // fins: four, swept
+  // heat shield, the gold-foil thrust section, the skirt
+  cyl(3.55, 3.8, R0 * 0.96, R0 * 0.96, 'ink')
+  cyl(3.8, 5.2, R0 * 0.97, R0, 'gold', 40)
+  cyl(5.2, 5.6, R0 + 0.04, R0 + 0.04, 'ink')
+  // the booster tank: cream, ring frames, the roll pattern (two bands of alternating ink quadrants)
+  cyl(5.6, 16.6, R0, R0, 'cream', 64)
+  for (const y of [5.6, 8.3, 11, 13.7, 16.6]) ring(y, R0 + 0.02, 0.05, 'ink')
+  for (let b = 0; b < 2; b++)
+    for (let qd = 0; qd < 2; qd++)
+      put(new THREE.CylinderGeometry(R0 + 0.012, R0 + 0.012, 2.6, 24, 1, true, (qd * 2 + b) * (Math.PI / 2), Math.PI / 2), 'ink', 0, 9.65 + b * 2.7, 0)
+  // a cable raceway, and stringers round the thrust section
+  const ra = 0.55
+  put(new THREE.BoxGeometry(0.22, 10.6, 0.16), 'steel', Math.sin(ra) * (R0 + 0.08), 11.1, Math.cos(ra) * (R0 + 0.08), face(ra))
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2
+    const p = at(a, R0 * 0.985, 4.5)
+    put(new THREE.BoxGeometry(0.07, 1.3, 0.06), 'ink', p.x, p.y, p.z, face(a))
+  }
+  // fins: four big swept coral fins with ink tips
   const fin = new THREE.Shape()
   fin.moveTo(0, 0)
-  fin.lineTo(1.25, -0.6)
-  fin.lineTo(1.25, 0.2)
-  fin.lineTo(0, 2.6)
+  fin.lineTo(2.3, -1.2)
+  fin.lineTo(2.3, 0.4)
+  fin.lineTo(0, 5.0)
   fin.closePath()
-  const finGeo = new THREE.ExtrudeGeometry(fin, { depth: 0.08, bevelEnabled: false })
-  finGeo.translate(0, 0, -0.04)
+  const finGeo = new THREE.ExtrudeGeometry(fin, { depth: 0.16, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 1 })
+  finGeo.translate(0, 0, -0.08)
+  const tipGeo = new THREE.BoxGeometry(0.14, 1.7, 0.26)
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2
+    const p = at(a, R0 - 0.04, 5.0)
+    put(finGeo, 'coral', p.x, p.y, p.z, face(a - Math.PI / 2))
+    const tp = at(a, R0 + 2.3, 4.6)
+    put(tipGeo, 'ink', tp.x, tp.y, tp.z, face(a))
+  }
+  // grid fins at the top of the booster: lattice panels on hinge arms
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2 + Math.PI / 4
-    add(finGeo, i % 2 ? white : accent, 3.4, (m) => {
-      m.rotation.y = -a
-      m.position.set(Math.cos(a) * (R0 - 0.02), 3.4, Math.sin(a) * (R0 - 0.02))
-    })
+    const c = at(a, R0 + 0.7, 15.6)
+    const q = face(a)
+    const lx = new THREE.Vector3(1, 0, 0).applyQuaternion(q)
+    put(new THREE.BoxGeometry(1.3, 0.08, 1.0), 'ink', c.x, c.y + 0.55, c.z, q)
+    put(new THREE.BoxGeometry(1.3, 0.08, 1.0), 'ink', c.x, c.y - 0.55, c.z, q)
+    for (let k = -2; k <= 2; k++) {
+      const p = c.clone().addScaledVector(lx, k * 0.31)
+      put(new THREE.BoxGeometry(0.05, 1.1, 0.95), 'ink', p.x, p.y, p.z, q)
+    }
+    for (let k = -1; k <= 1; k++) put(new THREE.BoxGeometry(1.3, 0.04, 0.95), 'steel', c.x, c.y + k * 0.3, c.z, q)
+    rod(at(a, R0 + 0.05, 15.6), at(a, R0 + 0.22, 15.6), 0.12, 'steel')
   }
-  // legs: struts out from under the fins to round pads
+  // interstage: ink, with vents
+  cyl(16.6, 18.4, R0, R0, 'ink', 48)
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2
+    const p = at(a, R0 + 0.02, 17.5)
+    put(new THREE.BoxGeometry(0.42, 0.9, 0.06), 'steel', p.x, p.y, p.z, face(a))
+  }
+  // the upper stage: cream, a signal-yellow band, frames, RCS quads
+  cyl(18.4, 23.3, R0, R0, 'cream', 64)
+  cyl(21.0, 21.7, R0 + 0.02, R0 + 0.02, 'yellow', 64)
+  for (const y of [18.4, 23.3]) ring(y, R0 + 0.02, 0.05, 'ink')
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2 + Math.PI / 4
-    const top = new THREE.Vector3(Math.cos(a) * R0 * 0.95, 3.3, Math.sin(a) * R0 * 0.95)
-    const foot = new THREE.Vector3(Math.cos(a) * 3.0, 0.12, Math.sin(a) * 3.0)
-    const len = top.distanceTo(foot)
-    const strut = add(new THREE.CylinderGeometry(0.07, 0.09, len, 10), steel, 0)
-    strut.position.copy(top).add(foot).multiplyScalar(0.5)
-    strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(foot).normalize())
-    const brace = add(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 8), steel, 0)
-    const mid = top.clone().lerp(foot, 0.55)
-    const root = new THREE.Vector3(Math.cos(a) * R0 * 0.9, 2.2, Math.sin(a) * R0 * 0.9)
-    brace.position.copy(mid).add(root).multiplyScalar(0.5)
-    brace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), mid.clone().sub(root).normalize())
-    brace.scale.y = mid.distanceTo(root) / 1.9
-    add(new THREE.CylinderGeometry(0.42, 0.48, 0.14, 20), dark, 0.07, (m) => m.position.set(foot.x, 0.07, foot.z))
+    const p = at(a, R0 + 0.16, 22.6)
+    const q = face(a)
+    put(new THREE.BoxGeometry(0.55, 0.55, 0.32), 'ink', p.x, p.y, p.z, q)
+    const tan = new THREE.Vector3(1, 0, 0).applyQuaternion(q)
+    for (const d of [0.32, -0.32]) {
+      const n = p.clone().addScaledVector(tan, d)
+      put(new THREE.ConeGeometry(0.09, 0.2, 10), 'steel', n.x, n.y, n.z, new THREE.Quaternion().setFromUnitVectors(Y, tan.clone().multiplyScalar(Math.sign(d))))
+    }
+    put(new THREE.ConeGeometry(0.09, 0.2, 10), 'steel', p.x, p.y + 0.34, p.z)
   }
+  // the cabin: a cone frustum, ink tiles at its base, a ring of six windows, a hatch
+  const rb = R0,
+    rt = 1.15,
+    c0 = 23.3,
+    c1 = 27.3
+  cyl(c0, c0 + 0.3, rb + 0.03, rb - 0.04, 'ink', 64)
+  cyl(c0 + 0.3, c1, rb - 0.04, rt, 'cream', 64)
+  const slope = (rb - rt) / (c1 - c0)
+  const Z = new THREE.Vector3(0, 0, 1)
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6
+    const y = 24.8
+    const p = at(a, rb - slope * (y - c0) + 0.02, y)
+    const q = new THREE.Quaternion().setFromUnitVectors(Z, new THREE.Vector3(Math.sin(a), slope, Math.cos(a)).normalize())
+    put(new THREE.CircleGeometry(0.3, 24), 'glass', p.x, p.y, p.z, q)
+    put(new THREE.TorusGeometry(0.33, 0.05, 6, 24), 'steel', p.x, p.y, p.z, q)
+  }
+  {
+    const q = new THREE.Quaternion().setFromUnitVectors(Z, new THREE.Vector3(0, slope, 1).normalize())
+    const r = rb - slope * (26 - c0) + 0.03
+    put(new THREE.BoxGeometry(0.9, 1.1, 0.06), 'ink', 0, 26.0, r, q)
+    put(new THREE.BoxGeometry(0.3, 0.06, 0.08), 'yellow', 0, 26.15, r + 0.05, q)
+  }
+  // docking collar, the escape tower (a truss), its coral motor, nozzles and spike
+  cyl(c1, c1 + 0.5, 0.8, 0.75, 'steel', 32)
+  const tb = c1 + 0.5,
+    tt = tb + 2.6
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2 + Math.PI / 4
+    rod(at(a, 0.7, tb), at(a, 0.32, tt), 0.05, 'ink')
+    rod(at(a, 0.7, tb), at(a + Math.PI / 2, 0.5, tb + 1.3), 0.035, 'ink')
+  }
+  ring(tb + 1.3, 0.5, 0.04, 'ink')
+  cyl(tt, tt + 1.9, 0.36, 0.36, 'coral', 24)
+  for (let i = 0; i < 4; i++) {
+    const p = at((i * Math.PI) / 2, 0.36, tt + 0.35)
+    put(new THREE.ConeGeometry(0.1, 0.35, 10), 'ink', p.x, p.y, p.z, new THREE.Quaternion().setFromUnitVectors(Y, new THREE.Vector3(p.x, -0.6, p.z).normalize()))
+  }
+  put(new THREE.ConeGeometry(0.36, 1.0, 24), 'cream', 0, tt + 2.4, 0)
+  rod(new THREE.Vector3(0, tt + 2.85, 0), new THREE.Vector3(0, tt + 3.6, 0), 0.03, 'steel')
+  // legs: a main strut (telescoping lower half), two side braces, a hinge housing, a big footpad
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2 + Math.PI / 4
+    const top = at(a, R0 * 0.98, 5.1)
+    const foot = at(a, 5.6, 0.45)
+    const knee = top.clone().lerp(foot, 0.5)
+    rod(top, knee, 0.17, 'ink', 12)
+    rod(knee.clone().lerp(top, 0.1), foot, 0.22, 'steel', 12)
+    put(new THREE.BoxGeometry(0.7, 0.7, 0.5), 'ink', top.x, top.y, top.z, face(a))
+    for (const s of [-1, 1]) rod(at(a + s * 0.42, R0 * 0.98, 3.75), top.clone().lerp(foot, 0.72), 0.08, 'steel')
+    put(new THREE.CylinderGeometry(0.85, 1.0, 0.24, 28), 'ink', foot.x, 0.12, foot.z)
+    put(new THREE.CylinderGeometry(0.3, 0.6, 0.3, 20), 'steel', foot.x, 0.38, foot.z)
+  }
+  // an umbilical plate at the back
+  {
+    const p = at(Math.PI, R0 + 0.06, 6.6)
+    put(new THREE.BoxGeometry(0.8, 1.2, 0.12), 'ink', p.x, p.y, p.z, face(Math.PI))
+  }
+
+  for (const k of Object.keys(parts) as K[]) {
+    if (!parts[k].length) continue
+    const m = new THREE.Mesh(mergeGeometries(parts[k]), M[k])
+    m.castShadow = k !== 'glass'
+    m.receiveShadow = true
+    g.add(m)
+  }
+  // the markings: a mission patch and a stacked "AP-01", painted down the booster's front
+  g.add(markings())
   return g
+}
+
+function markings() {
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 1024
+  const x = c.getContext('2d')!
+  const disc = (cx: number, cy: number, r: number, col: string) => {
+    x.fillStyle = col
+    x.beginPath()
+    x.arc(cx, cy, r, 0, Math.PI * 2)
+    x.fill()
+  }
+  // the patch: an ink ring, a yellow field, a crescent moon, a coral star
+  disc(128, 140, 104, '#1a1d2b')
+  disc(128, 140, 88, '#ffc93a')
+  disc(118, 140, 52, '#f2ead6')
+  disc(142, 124, 46, '#ffc93a')
+  disc(176, 92, 10, '#ff5b4a')
+  // the name, stacked
+  x.fillStyle = '#1a1d2b'
+  x.font = '900 150px "Arial Black", "Helvetica Neue", sans-serif'
+  x.textAlign = 'center'
+  x.textBaseline = 'middle'
+  ;['A', 'P', '–', '0', '1'].forEach((ch, i) => x.fillText(ch, 128, 330 + i * 150))
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  const geo = new THREE.CylinderGeometry(R0 + 0.02, R0 + 0.02, 7.2, 24, 1, true, -0.32, 0.64)
+  const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.5, metalness: 0.05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
+  const m = new THREE.Mesh(geo, mat)
+  m.position.y = 12.4
+  m.rotation.y = -0.9 // (clear of the raceway)
+  m.receiveShadow = true
+  return m
 }
 
 // The exhaust: a hot core inside a longer, cooler plume, flickering; its length the throttle.
@@ -156,18 +304,17 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
         fog: false,
       })
       const m = new THREE.Mesh(geo, mat)
-      m.position.y = 0.82
+      m.position.y = 1.2
       m.frustumCulled = false
       return m
     }
     const g = new THREE.Group()
-    const core = mk(0.62, 2.6, 0xfff6e0, 0xffa040)
-    const plume = mk(1.0, 7, 0xffd9a0, 0x3a5cff)
+    const core = mk(1.0, 4.6, 0xfff6e0, 0xffb347)
+    const plume = mk(2.3, 14, 0xffe2a8, 0x29c7b8)
     g.add(plume, core)
-    const light = new THREE.PointLight(0xffb070, 0, 40, 2)
-    light.position.y = -1
-    g.add(light)
-    return { g, core, plume, light }
+    // (no light of its own: a light switched on adds to the scene's count, and every material in the world
+    // recompiles — the first burn froze the game for seconds)
+    return { g, core, plume }
   }, [])
   useEffect(() => void model.add(flame.g), [model, flame])
 
@@ -309,8 +456,7 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     const flick = 0.9 + 0.1 * Math.sin(clock.elapsedTime * 47)
     flame.core.scale.set(1, (0.4 + fk) * flick, 1)
     flame.plume.scale.set(1 + fk * 0.2, (0.3 + fk * 1.4) * flick, 1 + fk * 0.2)
-    flame.g.visible = fk > 0.01
-    flame.light.intensity = fk * 60
+    // (always drawn, at zero when the engine is off: compiled with the world, never on the first burn)
     // readings
     const up = t.up.copy(st.p).sub(CENTRE).normalize()
     fly.speed = st.v.length()
@@ -326,19 +472,19 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     // ── the camera: a chase above and behind, steady, leaning into the turns; flown over from where it was ──
     const N = t.n.set(0, 1, 0).applyQuaternion(st.q)
     const T = t.c.set(0, 0, -1).applyQuaternion(st.q) // the rocket's "top" (the side away from its ladder)
-    const centre = t.top.copy(st.p).addScaledVector(N, 7)
+    const centre = t.top.copy(st.p).addScaledVector(N, 14)
     // offset: behind the tail and above, more behind as it goes faster; smoothed in the rocket's frame (no lag at speed)
     // (and lifted along the local vertical, so the moon stays in the picture: level with the rocket as it climbs
     // straight up, above and behind as it flies over the ground)
     const U = t.up.copy(st.p).sub(CENTRE).normalize()
-    const back = (st.landed ? 3 : 10) + Math.min(14, fly.speed * 0.06)
-    t.a.copy(T).multiplyScalar(16).addScaledVector(N, -back).addScaledVector(U, 6 + 0.5 * back)
+    const back = (st.landed ? 6 : 20) + Math.min(26, fly.speed * 0.1)
+    t.a.copy(T).multiplyScalar(48).addScaledVector(N, -back).addScaledVector(U, 12 + 0.5 * back)
     st.off.lerp(t.a, 1 - Math.exp(-rawDt * 3.5))
     // (up is the moon's up, wherever the rocket points: the horizon stays level, as a chase camera keeps it)
     st.up.lerp(U, 1 - Math.exp(-rawDt * 3)).normalize()
     camera.position.copy(centre).add(st.off)
     keepAbove(camera.position, 2.5)
-    const lookAt = t.a.copy(centre).addScaledVector(N, st.landed ? 0 : 3).add(t.b.copy(st.v).multiplyScalar(0.05).clampLength(0, 4))
+    const lookAt = t.a.copy(centre).addScaledVector(N, st.landed ? 0 : 6).add(t.b.copy(st.v).multiplyScalar(0.05).clampLength(0, 4))
     camera.up.copy(st.up)
     camera.lookAt(lookAt)
     const cam = camera as THREE.PerspectiveCamera

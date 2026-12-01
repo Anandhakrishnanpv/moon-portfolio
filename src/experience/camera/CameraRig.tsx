@@ -126,24 +126,26 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       }),
     [director],
   )
-  // The wheel zooms (3–16 m).
+  // The wheel: scrolling up pulls the camera back and up (3–16 m), scrolling down brings it in — the same sense as
+  // the launch page, where scrolling down lands. Scrolling on up past the farthest takes the camera back up to orbit
+  // (the dive reversed: camera/CameraShot.tsx), once a deliberate push has gathered there — never from a nudge.
   const out = useRef(0)
   useEffect(() => {
     const el = gl.domElement
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
+      if (useFlight.getState().on) return // (the rocket has the camera)
       const s = state.current
-      // Scrolling on out past the farthest takes the camera back up to orbit (the launch page's dive, reversed:
-      // camera/CameraShot.tsx), once a good push has gathered there — never from a nudge.
+      const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY // + down, − up
       const rv = useReveal.getState()
-      if (e.deltaY > 0 && s.dist >= MAX_DIST - 0.01 && rv.started && rv.stage === 'done' && useTour.getState().mode === 'explore') {
-        out.current += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
-        if (out.current > 420) {
+      if (d < 0 && s.dist >= MAX_DIST - 0.01 && rv.started && rv.stage === 'done' && useTour.getState().mode === 'explore') {
+        out.current -= d
+        if (out.current > 260) {
           out.current = 0
           rv.unstart()
         }
-      } else if (e.deltaY < 0) out.current = 0
-      s.dist = THREE.MathUtils.clamp(s.dist * Math.exp(e.deltaY * 0.0012), MIN_DIST, MAX_DIST)
+      } else if (d > 0) out.current = 0
+      s.dist = THREE.MathUtils.clamp(s.dist * Math.exp(-d * 0.0012), MIN_DIST, MAX_DIST)
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
