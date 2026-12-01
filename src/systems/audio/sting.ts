@@ -1,4 +1,5 @@
 import { useMusic } from './music'
+import { audioCtx, audioOut } from './engine'
 
 /**
  * Short musical stings for the missions (systems/missions/missions.ts), synthesised (no audio files): a
@@ -6,13 +7,9 @@ import { useMusic } from './music'
  * rover's own sounds; silent when muted. The audio context is made on first use (always after the
  * visitor has interacted: missions begin once the world is handed over).
  */
-let ctx: AudioContext | null = null
+// (the shared engine: audio/engine.ts)
 export function audio() {
-  if (ctx) return ctx
-  const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  if (!AC) return null
-  ctx = new AC()
-  return ctx
+  return audioCtx()
 }
 
 function tone(c: AudioContext, out: AudioNode, freq: number, at: number, dur: number, gain: number, type: OscillatorType = 'sine') {
@@ -41,10 +38,10 @@ export function sting(kind: 'start' | 'passed' | 'gate' | 'count' | 'go') {
     fb = c.createGain()
   d.delayTime.value = 0.23
   fb.gain.value = 0.28
-  out.connect(c.destination)
+  out.connect(audioOut())
   out.connect(d)
   d.connect(fb).connect(d)
-  d.connect(c.destination)
+  d.connect(audioOut())
   if (kind === 'gate') {
     // A time-trial gate: a quick bright double ping.
     tone(c, out, 880, t, 0.35, 0.22)

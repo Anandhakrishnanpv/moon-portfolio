@@ -13,6 +13,7 @@
 import { soundLevel, useMusic, whenSoundAllowed } from './music'
 import { callout } from '../callouts'
 import { roverInput, wheelContacts } from '../../experience/rover/telemetry'
+import { audioCtx, audioOut, noiseBuffer as engineNoise } from './engine'
 
 const MASTER = 0.45
 
@@ -27,19 +28,8 @@ type Graph = {
 }
 let g: Graph | null = null
 
-function noiseBuffer(ctx: AudioContext, seconds: number, brown: boolean) {
-  const b = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate)
-  const d = b.getChannelData(0)
-  let last = 0
-  for (let i = 0; i < d.length; i++) {
-    const w = Math.random() * 2 - 1
-    if (brown) {
-      last = (last + 0.02 * w) / 1.02
-      d[i] = last * 3.5
-    } else d[i] = w
-  }
-  return b
-}
+// (long enough not to be heard looping, with a seamless wrap: audio/engine.ts)
+const noiseBuffer = (ctx: AudioContext, seconds: number, brown: boolean) => engineNoise(ctx, Math.max(8, seconds), brown)
 
 function loop(ctx: AudioContext, buf: AudioBuffer) {
   const s = ctx.createBufferSource()
@@ -50,12 +40,11 @@ function loop(ctx: AudioContext, buf: AudioBuffer) {
 }
 
 function build(): Graph | null {
-  const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  if (!AC) return null
-  const ctx = new AC()
+  const ctx = audioCtx()
+  if (!ctx) return null
   const master = ctx.createGain()
   master.gain.value = MASTER * soundLevel()
-  master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination)
+  master.connect(audioOut())
   const osc = (type: OscillatorType, f: number, level: number, to: AudioNode) => {
     const o = ctx.createOscillator()
     o.type = type

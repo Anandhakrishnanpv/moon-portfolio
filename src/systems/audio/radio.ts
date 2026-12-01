@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { soundLevel, useMusic } from './music'
 import { audio } from './sting'
+import { audioOut, noiseBuffer as engineNoise } from './engine'
 
 /**
  * The rover's radio (N, or the D-pad's right): three stations made up as it plays — nothing is
@@ -62,12 +63,7 @@ const CHORDS = [
 const ARP = [0, 2, 4, 7, 4, 2, 9, 7, 0, 4, 7, 9, 12, 9, 7, 4]
 const PENTA = [57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 86]
 
-function noiseBuffer(c: AudioContext) {
-  const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
-  const d = b.getChannelData(0)
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-  return b
-}
+const noiseBuffer = (c: AudioContext) => engineNoise(c, 8)
 let noise: AudioBuffer | null = null
 
 /** Schedules the playing station's notes up to 0.4 s ahead. */
@@ -147,7 +143,7 @@ function tune() {
   if (!out) {
     out = c.createGain()
     out.gain.value = level()
-    out.connect(c.destination)
+    out.connect(audioOut())
     useMusic.subscribe(() => out && out.gain.setTargetAtTime(level(), c.currentTime, 0.1))
   }
   if (bus) {

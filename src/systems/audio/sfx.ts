@@ -1,11 +1,11 @@
 import { soundLevel } from './music'
+import { audioCtx, audioOut } from './engine'
 
 /**
  * The comic words' sounds (systems/callouts.ts): synthesised, no files — a pop, a whoosh, a chime, a thud. Quiet,
  * short, under the volume and mute (music.ts). The context is made on first use (always after a gesture).
  */
-let ctx: AudioContext | null = null
-const ac = () => (ctx ??= new AudioContext())
+const ac = () => audioCtx()
 
 export type Sfx = 'pop' | 'whoosh' | 'chime' | 'thud'
 
@@ -14,11 +14,12 @@ export function sfx(kind: Sfx) {
   if (level <= 0) return
   try {
     const c = ac()
+    if (!c) return
     if (c.state === 'suspended') void c.resume()
     const t = c.currentTime
     const out = c.createGain()
     out.gain.value = 0.22 * level
-    out.connect(c.destination)
+    out.connect(audioOut())
     const env = (g: GainNode, a: number, peak: number, d: number) => {
       g.gain.setValueAtTime(0.0001, t)
       g.gain.exponentialRampToValueAtTime(peak, t + a)

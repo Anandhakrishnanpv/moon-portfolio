@@ -15,6 +15,7 @@ import '../styles/start.css'
 import '../styles/transmission.css'
 import { Wordmark } from './Wordmark'
 import { Emblem } from './Emblem'
+import { audioCtx, audioOut } from '../systems/audio/engine'
 
 /**
  * The start, as a film's title sequence:
@@ -434,7 +435,8 @@ let ready: { ac: AudioContext; buf: AudioBuffer } | null = null
 function prepareWhoosh() {
   if (ready) return
   try {
-    const ac = new AudioContext()
+    const ac = audioCtx()
+    if (!ac) return
     const len = ac.sampleRate * 1.1
     const buf = ac.createBuffer(1, len, ac.sampleRate)
     const d = buf.getChannelData(0)
@@ -462,7 +464,7 @@ function whoosh() {
     g.gain.setValueAtTime(0.0001, t)
     g.gain.exponentialRampToValueAtTime(0.28, t + 0.55)
     g.gain.exponentialRampToValueAtTime(0.0001, t + 1.05)
-    noise.connect(bp).connect(g).connect(ac.destination)
+    noise.connect(bp).connect(g).connect(audioOut())
     noise.start(t)
     const osc = ac.createOscillator()
     osc.type = 'sine'
@@ -472,11 +474,11 @@ function whoosh() {
     og.gain.setValueAtTime(0.0001, t + 0.6)
     og.gain.exponentialRampToValueAtTime(0.45, t + 0.66)
     og.gain.exponentialRampToValueAtTime(0.0001, t + 1.4)
-    osc.connect(og).connect(ac.destination)
+    osc.connect(og).connect(audioOut())
     osc.start(t + 0.6)
     osc.stop(t + 1.5)
+    // (the shared engine stays open: closing it, as the whoosh once did with its own, would silence the game)
     setTimeout(() => {
-      void ac.close()
       ready = null
     }, 2000)
   } catch {

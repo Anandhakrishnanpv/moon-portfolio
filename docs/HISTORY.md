@@ -1449,3 +1449,13 @@ styles/comic.css and overriding it):
   you and past you — drives there at speed and rejoins its route beyond (a plain push from someone dead ahead had it
   crawl, then circle you). Only right in front (within ~5 m, or 3 m anywhere) does it stop; if you stay, it backs off
   after 2.5 s and plans a fresh route from where it is. tests/npc.test.ts checks it never comes within 2.5 m.
+
+## 2026-12-02: one audio engine
+
+The sounds made up to five AudioContexts of their own (the rover, the world, the stings and radio, the game's
+words, the launch whoosh), each mixing straight to the speakers with nothing limiting the sum: crackle and
+clipping when they overlapped, and on phones extra contexts that failed to start or were cut. Now one engine
+(systems/audio/engine.ts): a single context at 48 kHz with a low-latency hint, a master bus, a soft limiter in
+front of the speakers, resumed on any touch or key and when the tab returns. The background noise loops are 8 s
+with a crossfaded seam (the 2–3 s ones were heard repeating, and clicked at the wrap). The launch whoosh no longer
+closes its context (with one engine, that would have silenced the game).
