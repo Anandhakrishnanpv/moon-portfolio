@@ -7,6 +7,7 @@ import { EARTH_DIR, SUN_DIR } from '../world/constants'
 import { GPU } from '../../app/gpu'
 import { orbit } from '../../stores/orbit'
 import { flag } from '../../stores/profileFlags'
+import { asset } from '../../utils/asset'
 
 /**
  * The moon seen from orbit (the launch page's opening, camera/CameraShot.tsx): a true sphere, the size of the world's
@@ -210,6 +211,11 @@ uniform vec3 uEarth;
 uniform float uFade;
 uniform float uGain;
 uniform mat3 uRot;
+// NASA's maps of the real Moon (public/textures/moon, the CGI Moon Kit: LROC colour, relief from LOLA elevation),
+// equirectangular; once loaded they replace the procedural cube maps
+uniform sampler2D uColMap;
+uniform sampler2D uNrmMap;
+uniform float uReal;
 varying vec3 vDir;
 varying vec3 vWorld;
 #include <logdepthbuf_pars_fragment>
@@ -219,6 +225,21 @@ void main() {
   vec3 d = uRot * o;
   vec3 a = textureCube(uAlb, o).rgb * 0.24; // (the Moon's albedo: ~0.07 in the maria, ~0.15–0.2 in the highlands)
   vec3 n = uRot * normalize(textureCube(uNrm, o).xyz * 2.0 - 1.0);
+  if (uReal > 0.5) {
+    // longitude and latitude (the wrap's seam: of two equal longitudes, the one whose derivative is smooth here)
+    // (turned so the Moon's near side — its familiar face, the maria — is what the start page shows: the orbit view
+    // looks at longitude ~114° of this frame)
+    float u = atan(o.x, o.z) / 6.2831853 + 0.5 - 0.3172;
+    float u2 = fract(u + 0.5) - 0.5;
+    float uu = fwidth(u) <= fwidth(u2) + 1e-6 ? u : u2;
+    float v = asin(clamp(o.y, -1.0, 1.0)) / 3.1415927 + 0.5;
+    vec2 uv = vec2(uu, v);
+    a = texture2D(uColMap, uv).rgb * 0.3;
+    vec3 tn = texture2D(uNrmMap, uv).xyz * 2.0 - 1.0;
+    vec3 east = normalize(vec3(o.z, 0.0, -o.x) + vec3(1e-5, 0.0, 0.0));
+    vec3 north = cross(o, east);
+    n = uRot * normalize(east * tn.x + north * tn.y + o * tn.z);
+  }
   vec3 V = normalize(cameraPosition - vWorld);
   float mu0 = max(dot(n, uSun), 0.0);
   float mu = max(dot(n, V), 0.0);
@@ -278,6 +299,9 @@ export function OrbitMoon({ ref }: { ref?: React.Ref<Globe> }) {
         uFade: { value: 1 },
         uGain: { value: 3.4 * 1.2 },
         uRot: { value: new THREE.Matrix3() },
+        uColMap: { value: null as THREE.Texture | null },
+        uNrmMap: { value: null as THREE.Texture | null },
+        uReal: { value: 0 },
       },
       transparent: true,
       // drawn over whatever is there (the coarse far terrain, the stations' beams), its own depth written for the rings
@@ -291,6 +315,30 @@ export function OrbitMoon({ ref }: { ref?: React.Ref<Globe> }) {
     mesh.userData.orbitKeep = true
     mesh.frustumCulled = false
     mesh.visible = false
+    // the real Moon's maps (4096×2048; 1024 on a phone): loaded in the background, switched in when both are here
+    const big = !GPU.mobile
+    const loader = new THREE.TextureLoader()
+    const maps: THREE.Texture[] = []
+    const got = () => {
+      if (maps.length < 2 || flag('noreal')) return
+      mat.uniforms.uReal.value = 1
+    }
+    loader.load(asset(`textures/moon/moon-color${big ? '' : '-1k'}.jpg`), (t) => {
+      t.colorSpace = THREE.SRGBColorSpace
+      t.anisotropy = 8
+      t.wrapS = THREE.RepeatWrapping
+      mat.uniforms.uColMap.value = t
+      maps.push(t)
+      got()
+    })
+    loader.load(asset(`textures/moon/moon-normal${big ? '' : '-1k'}.jpg`), (t) => {
+      t.colorSpace = THREE.NoColorSpace
+      t.anisotropy = 8
+      t.wrapS = THREE.RepeatWrapping
+      mat.uniforms.uNrmMap.value = t
+      maps.push(t)
+      got()
+    })
     return { mesh, mat }
   }, [bake])
 

@@ -39,6 +39,7 @@ export const flag = (
     | 'nocomic' // (the comic edition's ink, banded tones and print slip off: the photographic look)
     | 'noink' // (the ink outlines off)
     | 'notoon' // (the banded tones and halftone off)
+    | 'noreal' // (the globe without NASA's Moon maps: the procedural one)
     | 'cel' // (the world cel-shaded: off by default)
     | 'comic' // (the world's comic ink and grade: off by default)
     | 'nocel' // (smooth light: the cel shading off, app/celShading.ts)

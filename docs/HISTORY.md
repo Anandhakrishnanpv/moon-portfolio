@@ -1380,3 +1380,11 @@ here; the occasional longer pause left in testing is not page work (no long task
 Toward the owner's "feels like the actual Moon": small craters no longer perfect circles (the rim's radius wanders
 with direction), mostly old and worn (age skewed old; only the youngest keep crisp bright ejecta), the grit and fine
 bumps higher so the low Sun picks out their shadows, more pebbles, and a stronger salt-and-pepper in the soil's tone.
+
+## 2026-12-01: the real Moon on the globe (NASA)
+
+The round globe (the start page's orbit view, and from the air) now wears NASA's maps of the real Moon: the
+Scientific Visualization Studio's CGI Moon Kit (https://svs.gsfc.nasa.gov/4720, public domain) — the LROC colour
+map, and a normal map derived from the LOLA elevation map (ldem_16) — at 4096×2048 (1024 on phones; ~4.3 MB),
+public/textures/moon with a CREDITS.txt. Equirectangular, sampled with a seam-free longitude, turned so the near
+side faces the start page; the procedural cube maps stay as the fallback until both load (`?x=noreal` keeps them).

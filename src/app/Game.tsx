@@ -95,8 +95,8 @@ export default function Game() {
             aria-hidden="true"
             // (paused behind the pause map: no frames drawn, the GPU idle)
             frameloop={mapOpen || waiting ? 'never' : 'always'}
-            onCreated={({ gl, scene }) => {
-              if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene }) // (QA scripts: renderer stats, scene)
+            onCreated={({ gl, scene, camera }) => {
+              if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __camera: camera }) // (QA scripts: renderer stats, scene)
               // Shader error checks only in development: in production they made the browser wait for each
               // shader to finish compiling, one at a time (getProgramInfoLog: ~7 s of loading on Direct3D).
               gl.debug.checkShaderErrors = import.meta.env.DEV
