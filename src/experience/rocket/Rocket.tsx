@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { callout } from '../../systems/callouts'
 import { earn, LIVERIES, useAchievements } from '../../systems/progress/achievements'
 import { hangarWorld } from '../sky/Mothership'
+import { CylinderCollider, BallCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier'
 import { CENTRE, PLANET_R, altitude, chartPoint, frameAt, groundPoint, keepAbove } from '../world/planet'
 import { MOON_GRAVITY } from '../world/constants'
 import { STATIONS } from '../../content/stations'
@@ -41,6 +42,17 @@ const MAX_W = 1.5 // rad/s
 const RETRO = 7 // m/s² from the RCS thrusters, against the drift (X)
 const COM = 11 // m: the centre of mass above the feet (the stack is ~33 m)
 const TRUE_DISTANCE = 9500
+/** Landing pads (chart m): set down on one for a score — closer to the middle and softer is better. */
+export const PADS = [
+  { id: 'north', name: 'North Pad', x: 40, z: -230 },
+  { id: 'east', name: 'East Pad', x: 260, z: 60 },
+  { id: 'west', name: 'West Pad', x: -230, z: 170 },
+]
+const PAD_R = 12
+const FUEL_MAIN = 1 / 150 // of the tank per second at full throttle
+const FUEL_BOOST = 1 / 38
+/** the rocket's state, for its collider inside the physics world (RocketCollider) */
+export const rocketLive = { p: null as THREE.Vector3 | null, q: null as THREE.Quaternion | null }
 
 // ── The model (metres, feet at y = 0): a two-stage heavy lander of our own design, ~33 m from the pads to the
 // escape tower's tip. Cream hull, ink roll pattern and interstage, a signal-yellow band, coral fins and escape motor,
@@ -336,6 +348,43 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     apply()
     return useAchievements.subscribe((s, o) => s.livery !== o.livery && apply())
   }, [model])
+  // the landing pads: a ring of yellow beacons on the ground and a light column, seen from the air
+  const pads = useMemo(
+    () =>
+      PADS.map((d) => {
+        const p = chartPoint(d.x, d.z)
+        groundPoint(p, p, 1)
+        return { ...d, p, up: frameAt(p).up.clone() }
+      }),
+    [],
+  )
+  if (import.meta.env.DEV) (globalThis as unknown as { __pads: typeof pads }).__pads = pads
+  const padMarks = useMemo(() => {
+    const g = new THREE.Group()
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffd23f, toneMapped: false })
+    const colMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, toneMapped: false, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending })
+    const bump = new THREE.CylinderGeometry(0.35, 0.5, 0.5, 8)
+    const col = new THREE.CylinderGeometry(0.8, 0.8, 400, 12, 1, true)
+    col.translate(0, 200, 0)
+    for (const pd of pads) {
+      const f = frameAt(pd.p)
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2
+        const q = chartPoint(PADS.find((x) => x.id === pd.id)!.x + Math.cos(a) * PAD_R, PADS.find((x) => x.id === pd.id)!.z + Math.sin(a) * PAD_R)
+        groundPoint(q, q, 1)
+        const m = new THREE.Mesh(bump, mat)
+        m.position.copy(q)
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), f.up)
+        g.add(m)
+      }
+      const c = new THREE.Mesh(col, colMat)
+      c.position.copy(pd.p)
+      c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), f.up)
+      c.frustumCulled = false
+      g.add(c)
+    }
+    return g
+  }, [pads])
   // the docking beacon: a ring at the mothership's hangar mouth while flying (drawn pulled in with the ship's
   // picture: sky/Mothership.tsx)
   const beacon = useMemo(() => {
@@ -423,14 +472,18 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     // the touch stick: up pitches over, sideways yaws (analogue)
     const ts = on ? controls.touch.state() : { throttle: 0, steer: 0 }
     // throttle spools up and down (a real engine isn't a switch)
-    const want = on && has('Space') ? 1 : 0
+    const gp = controls.pad()
+    const padOn = on && gp.connected
+    const want = on && fly.fuel > 0 ? Math.max(has('Space') ? 1 : 0, padOn ? Math.max(0, gp.throttle) : 0) : 0
     st.throttle += (want - st.throttle) * (1 - Math.exp(-dt * 7))
     if (st.throttle < 0.002) st.throttle = 0
-    const boost = on && has('ShiftLeft', 'ShiftRight')
+    const boost = on && fly.fuel > 0 && (has('ShiftLeft', 'ShiftRight') || (padOn && gp.turbo))
     // turn input, in the rocket's own frame: x pitch, y roll, z yaw
     const ix = on ? THREE.MathUtils.clamp((has('KeyW', 'ArrowUp') ? 1 : 0) - (has('KeyS', 'ArrowDown') ? 1 : 0) + ts.throttle, -1, 1) : 0
     const iz = on ? THREE.MathUtils.clamp((has('KeyD', 'ArrowRight') ? 1 : 0) - (has('KeyA', 'ArrowLeft') ? 1 : 0) - ts.steer, -1, 1) : 0
-    const iy = on ? (has('KeyE') ? 1 : 0) - (has('KeyQ') ? 1 : 0) : 0
+    const iy = on ? THREE.MathUtils.clamp((has('KeyE') ? 1 : 0) - (has('KeyQ') ? 1 : 0) + (padOn ? gp.lookX : 0), -1, 1) : 0
+    const ixp = padOn ? -gp.lookY : 0
+    const izp = padOn ? -gp.steer : 0
     // docked in the mothership's hangar: held there (the ship's frame) until Space takes it out
     const mouth = on && fly.anchor ? hangarWorld(st.mouth, st.out) : null
     if (st.docked) {
@@ -461,7 +514,7 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
       const acc = t.b.copy(CENTRE).sub(com).multiplyScalar(gk / r)
       acc.addScaledVector(N, st.throttle * MAIN * (boost ? BOOST : 1))
       // retro: the RCS pushing against the drift
-      if (on && has('KeyX') && !st.landed) {
+      if (on && (has('KeyX') || (padOn && gp.throttle < -0.3)) && !st.landed) {
         const sp = st.v.length()
         if (sp > 0.05) acc.addScaledVector(st.v, -Math.min(RETRO, sp / h) / sp)
       }
@@ -469,9 +522,9 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
       st.p.addScaledVector(st.v, h)
       // the turn: torque from the keys; let go, the stability assist takes the turn out
       const turn = (inp: number, w: number) => (inp !== 0 ? inp * RCS : -Math.sign(w) * Math.min(Math.abs(w) / h, RCS * 1.6))
-      st.w.x += turn(ix, st.w.x) * h
+      st.w.x += turn(THREE.MathUtils.clamp(ix + ixp, -1, 1), st.w.x) * h
       st.w.y += turn(iy, st.w.y) * h
-      st.w.z += turn(iz, st.w.z) * h
+      st.w.z += turn(THREE.MathUtils.clamp(iz + izp, -1, 1), st.w.z) * h
       st.w.clampLength(0, MAX_W)
       if (!st.landed) {
         t.q.setFromAxisAngle(t.c.copy(st.w).normalize(), st.w.length() * h)
@@ -501,6 +554,12 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
         else if (st.v.lengthSq() < 0.01) st.v.set(0, 0, 0)
       }
     }
+    // fuel: burnt by the engine (boost four times as fast), topped up on the ground and in the hangar
+    if (on) fly.fuel = Math.max(0, fly.fuel - st.throttle * (boost ? FUEL_BOOST : FUEL_MAIN) * dt)
+    if (st.landed || st.docked) fly.fuel = Math.min(1, fly.fuel + dt / (st.docked ? 2 : 14))
+    if (on && fly.fuel <= 0 && st.throttle > 0.05) callout('OUT OF FUEL!', 'coral', { gap: 6, y: 30 })
+    rocketLive.p = st.p
+    rocketLive.q = st.q
     // the model, and its flame
     const g = group.current
     if (g) {
@@ -525,6 +584,27 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
       if (!st.wasLanded && st.landed) {
         callout(st.hitSpeed > 6 ? 'CRUNCH!' : 'TOUCHDOWN!', st.hitSpeed > 6 ? 'coral' : 'teal', { y: 34 })
         if (st.maxAlt > 100 && st.hitSpeed < 5) earn('soft-landing')
+        // on a pad: a score for how close to the middle, and how soft
+        if (st.maxAlt > 30) {
+          let best = { d: 1e9, i: -1 }
+          pads.forEach((pp, i) => {
+            const d = pp.p.distanceTo(st.p)
+            if (d < best.d) best = { d, i }
+          })
+          if (best.i >= 0 && best.d < PAD_R) {
+            const score = Math.round(1000 * (1 - best.d / PAD_R) * (1 - Math.min(st.hitSpeed, 8) / 16))
+            fly.score = score
+            callout(best.d < 2.5 ? 'BULLSEYE!' : 'ON THE PAD!', 'yellow', { size: 1.2, y: 28 })
+            callout(`${score} PTS`, 'teal', { size: 0.9, y: 40, gap: 0 })
+            earn('pinpoint')
+            try {
+              const k = 'moon_poto.pad.' + PADS[best.i].id
+              if (score > Number(localStorage.getItem(k) || 0)) localStorage.setItem(k, String(score))
+            } catch {
+              // (no storage)
+            }
+          }
+        }
         st.maxAlt = 0
       }
       if (!st.landed) st.maxAlt = Math.max(st.maxAlt, Math.max(0, altitude(st.p, 1)))
@@ -551,6 +631,7 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     fly.boost = boost
     fly.landed = st.landed
     fly.dist = fly.anchor ? fly.anchor.distanceTo(st.p) : 0
+    fly.pad = pads.reduce((m, pp) => Math.min(m, pp.p.distanceTo(st.p)), 1e9)
     fly.roverDist = rover.current.ready ? rover.current.position.distanceTo(st.p) : 1e9
 
     // the beacon at the hangar, pulled in with the ship's picture (its scale: what the ship is drawn at)
@@ -616,6 +697,34 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
         <primitive object={model} />
       </group>
       <primitive object={beacon.g} />
+      <primitive object={padMarks} />
     </>
+  )
+}
+
+/**
+ * The rocket in the physics world (inside <Physics>, experience/Experience.tsx): a kinematic body following it, a
+ * cylinder for the stack and a ball at each foot — the rover bumps into it instead of driving through.
+ */
+export function RocketCollider() {
+  const body = useRef<RapierRigidBody>(null)
+  useFrame(() => {
+    const b = body.current
+    if (!b || !rocketLive.p || !rocketLive.q) return
+    b.setNextKinematicTranslation(rocketLive.p)
+    b.setNextKinematicRotation(rocketLive.q)
+  })
+  const feet = [0, 1, 2, 3].map((i) => {
+    const a = (i * Math.PI) / 2 + Math.PI / 4
+    return [Math.sin(a) * 5.6, 0.6, Math.cos(a) * 5.6] as [number, number, number]
+  })
+  return (
+    <RigidBody ref={body} type="kinematicPosition" colliders={false}>
+      <CylinderCollider args={[14, R0 + 0.1]} position={[0, 16, 0]} />
+      <CylinderCollider args={[1.8, R0 * 1.2]} position={[0, 3.6, 0]} />
+      {feet.map((f, i) => (
+        <BallCollider key={i} args={[0.9]} position={f} />
+      ))}
+    </RigidBody>
   )
 }

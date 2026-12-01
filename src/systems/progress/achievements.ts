@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { callout } from '../callouts'
+import { sfx } from '../audio/sfx'
 
 /**
  * Achievements: the moon's goals, earned by playing and remembered on this device. The game menu's Progress tab
@@ -24,6 +24,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'high-flyer', title: 'High Flyer', how: 'Climb 1 km above the moon' },
   { id: 'soft-landing', title: 'Feather Touch', how: 'Land the rocket gently after a real flight' },
   { id: 'docked', title: 'Welcome Aboard', how: "Fly into the mothership's hangar" },
+  { id: 'pinpoint', title: 'Pinpoint', how: 'Land the rocket on one of the three landing pads' },
   { id: 'orbit', title: 'The Long View', how: 'Scroll up from the rover all the way back to orbit' },
   { id: 'photo', title: 'Say Cheese', how: 'Save a photo in photo mode (P)' },
 ]
@@ -86,7 +87,7 @@ export function earn(id: string) {
   if (s.earned.includes(id) || !ACHIEVEMENTS.some((a) => a.id === id)) return
   useAchievements.setState({ earned: [...s.earned, id], toast: { id, key: ++toastKey } })
   save()
-  callout('ACHIEVEMENT!', 'teal', { size: 0.8, y: 22, gap: 0.5 })
+  sfx('chime') // (the toast is the word for it: components/ProgressDirector.tsx)
 }
 
 export const completion = (earned: string[]) => Math.round((earned.length / ACHIEVEMENTS.length) * 100)

@@ -32,6 +32,11 @@ export const fly = {
   /** m to the mothership's hangar mouth while flying (0: not known), and whether the rocket is docked in it */
   dock: 0,
   docked: false,
+  /** 0…1: the tank (the main engine burns it, boost four times as fast; refilled on the ground and when docked) */
+  fuel: 1,
+  /** the nearest landing pad's distance (m) and the last pad landing's score */
+  pad: 0,
+  score: 0,
   /** keys held by the on-screen flight controls (components/TouchControls.tsx), read with the keyboard's */
   touchKeys: new Set<string>(),
 }

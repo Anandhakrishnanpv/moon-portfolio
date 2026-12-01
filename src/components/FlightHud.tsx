@@ -37,6 +37,10 @@ export function FlightHud() {
         if (dock.current) dock.current.hidden = !fly.docked
         set('state', fly.landed ? 'Landed' : fly.throttle > 0.05 ? (fly.boost ? 'Boost' : 'Burn') : 'Coasting')
         el.style.setProperty('--thr', fly.throttle.toFixed(3))
+        el.style.setProperty('--fuel', fly.fuel.toFixed(3))
+        el.classList.toggle('is-low', fly.fuel < 0.2)
+        set('pad', fly.pad < 1e8 ? fmt(fly.pad) : '—')
+        set('fuel', `${Math.round(fly.fuel * 100)}%`)
         el.classList.toggle('is-boost', fly.boost && fly.throttle > 0.05)
       }
       if (hint.current) hint.current.classList.toggle('is-on', fly.roverDist < 70)
@@ -70,6 +74,14 @@ export function FlightHud() {
           <div>
             <dt>Hangar</dt>
             <dd data-k="dist">—</dd>
+          </div>
+          <div>
+            <dt>Fuel</dt>
+            <dd data-k="fuel" className="flight__fuel">100%</dd>
+          </div>
+          <div>
+            <dt>Nearest pad</dt>
+            <dd data-k="pad">—</dd>
           </div>
           <div>
             <dt>Engine</dt>

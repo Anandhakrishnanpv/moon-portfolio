@@ -83,10 +83,10 @@ export const SECTION_CONTENT: Record<string, ReactNode> = {
           <li>
             Machine learning–based intrusion detection system using the CIC-IDS 2018 dataset, with an end-to-end pipeline in Python, Pandas, and Scikit-learn
           </li>
-          <li>Optimized an SVM classifier with GridSearchCV to achieve 92% detection accuracy</li>
-          <li>Improved minority attack detection by 25% using SMOTE</li>
-          <li>Reduced feature dimensionality by 40% with PCA</li>
-          <li>Visualized patterns across 15+ network attack categories using Matplotlib</li>
+          <li>Optimized an SVM classifier with GridSearchCV to achieve <b className="cv-stat">92%</b> detection accuracy</li>
+          <li>Improved minority attack detection by <b className="cv-stat">25%</b> using SMOTE</li>
+          <li>Reduced feature dimensionality by <b className="cv-stat">40%</b> with PCA</li>
+          <li>Visualized patterns across <b className="cv-stat">15+</b> network attack categories using Matplotlib</li>
         </ul>
       </section>
       <section className="cv-entry" aria-labelledby="cv-pos">

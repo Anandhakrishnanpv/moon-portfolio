@@ -157,3 +157,25 @@ body[data-flying='1'] .game-ui > :not(.touch) {
     display: none;
   }
 }
+
+/* fuel: a bar under the reading, red when low */
+.flight__fuel {
+  position: relative;
+  padding-bottom: 6px;
+}
+.flight__fuel::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 64px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #2fd8c4 0 calc(var(--fuel, 1) * 100%), rgb(247 240 221 / 0.15) 0);
+}
+.flight.is-low .flight__fuel {
+  color: #ff5b4a;
+}
+.flight.is-low .flight__fuel::after {
+  background: linear-gradient(90deg, #ff5b4a 0 calc(var(--fuel, 1) * 100%), rgb(247 240 221 / 0.15) 0);
+}

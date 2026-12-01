@@ -1245,3 +1245,22 @@ with no material changes:
 - **Docking with the mothership**: a teal beacon ring at the hangar's mouth while flying (drawn with the ship's
   pulled-in picture), the HUD's "Hangar" distance; within 190 m and under 45 m/s the rocket docks — held in the
   hangar, DOCKED!, a "Welcome aboard" panel with a Contact button; Space undocks (not again until 400 m out).
+
+## 2026-12-01: the suggestions list — polish, more game, sharing, deploy setup
+
+- **Comic pages**: the project cards are inked panels with a yellow CASE tab and a coloured drop; each point is a
+  numbered panel in a strip, the figures (92%, 25%, 40%, 15+) drawn big in Bangers (the words unchanged). Timeline
+  cards inked, section headings lettered. The pause map's legend and keys inked; the twins' radio in a speech
+  bubble; saved photos come out in a comic frame (cream border, name caption, SNAP! burst).
+- **Sounds** for the comic words (systems/audio/sfx.ts, synthesised): pop, whoosh, chime, thud; under the volume.
+- **The rocket**: solid (a kinematic collider: the rover bumps it), a **fuel** tank (boost burns four times as fast;
+  refilled on the ground and in the hangar; OUT OF FUEL!), **three landing pads** (yellow beacon rings and light
+  columns) scored on touchdown — closer and softer is better, BULLSEYE!, best kept per pad, the Pinpoint
+  achievement — and a **controller**: RT thrust, LT retro, RB boost, left stick yaw, right stick pitch and roll,
+  D-pad left to board.
+- **Patches glint**: within 45 m a patch's column grows and pulses, GLINT!
+- **The first minute, guided** (components/Coach.tsx): four tips in a comic caption box, each moving on when done.
+- **The finale**: every station reached, the cinematic camera opens on Earth over the horizon, MISSION COMPLETE!,
+  with Get in touch and Keep exploring.
+- **Sharing**: a 1200×630 comic preview image (public/og.jpg) for links on LinkedIn, WhatsApp and the like.
+- **Reduced motion**: no print slip. **Deploy setup**: netlify.toml, vercel.json, docs/DEPLOY.md.

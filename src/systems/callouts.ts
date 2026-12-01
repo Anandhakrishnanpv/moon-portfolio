@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { sfx, type Sfx } from './audio/sfx'
 
 /**
  * Comic sound-effect words over the action (components/Callouts.tsx): THUD on a hard landing, WHOOSH on a boost,
@@ -39,4 +40,7 @@ export function callout(text: string, tone: Tone = 'yellow', o: { gap?: number; 
     size: o.size ?? 1,
   }
   useCallouts.setState((s) => ({ list: [...s.list.slice(-2), c] }))
+  // its sound (the rover's own landing thump is its audio's: roverAudio.ts)
+  const sound: Record<string, Sfx> = { 'POP!': 'pop', 'WHOOSH!': 'whoosh', 'LIFT-OFF!': 'whoosh', 'CRUNCH!': 'thud', 'TOUCHDOWN!': 'thud', 'SIGNAL!': 'chime', 'ACHIEVEMENT!': 'chime', 'DOCKED!': 'chime', 'STUNT!': 'pop', 'UNDOCKED!': 'whoosh', 'GLINT!': 'pop', 'BULLSEYE!': 'chime', 'ON THE PAD!': 'chime', 'MISSION COMPLETE!': 'chime' }
+  if (sound[text]) sfx(sound[text])
 }

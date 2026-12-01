@@ -411,3 +411,160 @@ html .start__ways.is-early .start__way {
     }
   }
 }
+
+
+/* ── Station panels as comic pages (styles/transmission.css underneath) ─────────────────────────────── */
+html .tx--projects .tx__body {
+  gap: 34px;
+}
+html .tx--projects .cv-entry {
+  padding: 56px 24px 24px;
+  border: 2.5px solid var(--c-paper);
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at center, rgb(255 210 63 / 0.1) 1.1px, transparent 1.6px) 0 0 / 7px 7px,
+    var(--c-ink);
+  box-shadow: 8px 8px 0 var(--c-teal);
+}
+html .tx--projects .cv-entry:nth-child(2) {
+  box-shadow: 8px 8px 0 var(--c-coral);
+}
+html .tx--projects .cv-entry:hover {
+  border-color: var(--c-yellow);
+}
+html .tx--projects .cv-entry::before {
+  top: -14px;
+  left: 18px;
+  padding: 6px 10px;
+  border: 2px solid var(--c-ink);
+  background: var(--c-yellow);
+  color: var(--c-ink);
+  font: 400 16px/1 var(--f-display);
+  letter-spacing: 0.08em;
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 0.75);
+  rotate: -3deg;
+}
+html .tx--projects .cv-entry h3 {
+  font: 400 clamp(26px, 2.6vw, 36px) / 1 var(--f-display);
+  letter-spacing: 0.03em;
+  color: var(--c-paper);
+  text-shadow: 3px 3px 0 var(--c-coral);
+}
+html .tx--projects .cv-entry .cv-meta {
+  display: inline-block;
+  padding: 4px 9px;
+  border: 1.5px solid rgb(247 240 221 / 0.5);
+  border-radius: 999px;
+  font-size: 12px;
+}
+/* the points as a strip of panels, numbered */
+html .tx--projects .cv-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  counter-reset: beat;
+}
+html .tx--projects .cv-list li {
+  position: relative;
+  margin: 0;
+  padding: 30px 12px 12px;
+  border: 2px solid rgb(247 240 221 / 0.75);
+  border-radius: 4px;
+  background: var(--c-ink-2);
+  font-size: 13.5px;
+  line-height: 1.4;
+  counter-increment: beat;
+}
+html .tx--projects .cv-list li:first-child {
+  grid-column: 1 / -1;
+}
+html .tx--projects .cv-list li::before {
+  content: counter(beat);
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--c-ink);
+  border-radius: 50%;
+  background: var(--c-teal);
+  color: var(--c-ink);
+  font: 700 11px/1 var(--f-mono);
+  translate: none;
+}
+html .cv-stat {
+  display: block;
+  margin: 2px 0 4px;
+  font: 400 34px/0.95 var(--f-display);
+  letter-spacing: 0.03em;
+  color: var(--c-yellow);
+  text-shadow: 3px 3px 0 var(--c-coral);
+}
+/* timelines and lists elsewhere: inked cards */
+html .tx__body .cv-items > li {
+  border: 2px solid rgb(247 240 221 / 0.35);
+  border-radius: 8px;
+  background: rgb(16 17 27 / 0.6);
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 0.6);
+}
+html .tx__body .cv-items > li:hover {
+  border-color: var(--c-yellow);
+}
+html .tx__body h3 {
+  font-family: var(--f-display);
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  color: var(--c-yellow);
+}
+
+/* ── The pause map: inked chips ─────────────────────────────────────────────────────────────────────── */
+html .pmap__legend,
+html .pmap__keys {
+  border: 2px solid var(--c-paper);
+  border-radius: 12px;
+  background: var(--c-ink);
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 0.75);
+}
+html .pmap__title {
+  font-family: var(--f-display);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--c-paper);
+  text-shadow: 3px 3px 0 var(--c-coral);
+}
+
+/* ── The twins' radio: speech bubbles ───────────────────────────────────────────────────────────────── */
+html .twin-radio {
+  padding: 12px 18px 14px;
+  border: 2.5px solid var(--c-ink);
+  border-radius: 22px;
+  background: var(--c-paper);
+  color: var(--c-ink);
+  text-shadow: none;
+  box-shadow: 5px 5px 0 rgb(0 0 0 / 0.7);
+}
+html .twin-radio::after {
+  /* the tail */
+  content: '';
+  position: absolute;
+  left: 28%;
+  bottom: -16px;
+  width: 22px;
+  height: 18px;
+  background: var(--c-paper);
+  border-right: 2.5px solid var(--c-ink);
+  border-bottom: 2.5px solid var(--c-ink);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  translate: 0 -2px;
+}
+html .twin-radio__who {
+  color: rgb(16 17 27 / 0.75);
+  font-weight: 700;
+}
+html .twin-radio__text {
+  font-weight: 600;
+}

@@ -257,6 +257,7 @@ void main() {
 
 /** the comic edition's live amounts (the plates' slip, smoothed) */
 const comicFx = { misreg: 0 }
+const REDUCED_MOTION = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msaa: number; initialScale?: number; sharpen?: boolean }) {
   const { gl, scene, camera } = useThree()
@@ -525,7 +526,8 @@ void main() {
     u.uInkPx.value = Math.max(1.5, (H / 1080) * 2.2 * pipeline.scale)
     u.uDotPx.value = Math.max(3.5, (H / 1080) * 5.5)
     comicFx.misreg += ((fly.boost && fly.throttle > 0.4 && useFlight.getState().on ? 1 : 0) - comicFx.misreg) * (1 - Math.exp(-rawDt * 6))
-    u.uMisreg.value = comic * comicFx.misreg
+    // (no slipping plates for those who've asked their system for less motion)
+    u.uMisreg.value = REDUCED_MOTION ? 0 : comic * comicFx.misreg
     u.uTrip.value = story.trip
     u.uFlash.value = story.flash
     const tb = gpuBegin(ctx, 'blit')

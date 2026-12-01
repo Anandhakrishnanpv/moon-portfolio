@@ -20,7 +20,7 @@ import { WheelDust } from './vfx/WheelDust'
 import { WaypointGuide } from './vfx/WaypointGuide'
 import { useTour } from '../systems/tour/tour'
 import { CameraShot } from './camera/CameraShot'
-import { Rocket } from './rocket/Rocket'
+import { Rocket, RocketCollider } from './rocket/Rocket'
 import { Headlights } from './world/Headlights'
 import { SurfaceKeepers } from './world/SurfaceKeepers'
 import { PauseClock } from '../components/PauseMap'
@@ -88,6 +88,8 @@ export function Experience() {
           <Physics gravity={[0, 0, 0]} timeStep={PHYSICS_STEP} interpolate paused={photo}>
             <RoverVehicle start={START} heading={START_HEADING} pose={pose} />
             <PhysicsQuery />
+            {/* the rocket, solid (rocket/Rocket.tsx) */}
+            {!flag('norocket') && <RocketCollider />}
             <SurfaceOnly>
               {!flag('nostations') && <Stations />}
               <Ramps />

@@ -74,3 +74,6 @@ export const useInteraction = create<InteractionState>((set, get) => ({
     if (get().open) set({ open: null })
   },
 }))
+
+// (for the QA scripts: open a station's panel directly)
+if (import.meta.env.DEV) (globalThis as unknown as { __interaction: typeof useInteraction }).__interaction = useInteraction

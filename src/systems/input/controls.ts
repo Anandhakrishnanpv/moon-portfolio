@@ -113,12 +113,22 @@ export function pollGamepad() {
     if (down && !pad.nav[i]) dispatchEvent(new KeyboardEvent('keydown', { key }))
     pad.nav[i] = down
   }
+  // D-pad left: to the rocket and back (as key 2: experience/rocket/Rocket.tsx).
+  const dl = b(14) > 0.5
+  if (dl && !pad.nav[14]) {
+    dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2', key: '2' }))
+    dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit2', key: '2' }))
+  }
+  pad.nav[14] = dl
   // A controller in use: the prompts show its buttons (systems/input/device.ts).
   if (g.buttons.some((x) => x.value > 0.5) || g.axes.some((x) => Math.abs(x) > 0.4)) noteInput('gamepad')
 }
 
 export const controls = {
   held: held as Readonly<Record<HeldAction, boolean>>,
+  /** the controller as it is, unaffected by locks (the rocket flies on it: RT thrust, LT retro, RB boost, left stick
+   *  yaw, right stick pitch and roll) */
+  pad: () => pad as Readonly<typeof pad>,
   /** −1…1: forward minus reverse. */
   throttle: () => (locked() ? 0 : clamp1((held.forward ? 1 : 0) - (held.back ? 1 : 0) + pad.throttle + (touch.turbo && touch.throttle > -0.2 ? 1 : touch.throttle))),
   /** −1…1: left minus right (positive turns left, counter-clockwise seen from above). */

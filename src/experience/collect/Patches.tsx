@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { callout } from '../../systems/callouts'
 import * as THREE from 'three'
 import { PATCHES } from '../../content/patches'
 import { usePatches } from '../../systems/collect/patches'
@@ -14,6 +15,7 @@ import type { RoverPose } from '../rover/RoverVehicle'
  * mesh (the badge, both faces) and one of the light columns; a found one is scaled to nothing.
  */
 const REACH = 2.8 // m
+const glinted = new Set<number>() // (the patches whose glint has been called out)
 const SIZE = 0.85 // m across
 
 function badge() {
@@ -132,11 +134,19 @@ export function Patches({ player }: { player: React.RefObject<RoverPose> }) {
         usePatches.getState().find(i)
         sting('passed')
       }
+      // near one (45 m): its column grows and pulses, and the word for it once
+      const d = pl.ready ? pl.position.distanceTo(b.p) : 1e9
+      const near = gone ? 0 : 1 - THREE.MathUtils.smoothstep(d, 18, 45)
+      if (near > 0.05 && !glinted.has(i)) {
+        glinted.add(i)
+        callout('GLINT!', 'pink', { size: 0.75, gap: 4 })
+      }
       m.s.setScalar(gone ? 0 : 1)
       m.p.copy(b.p).addScaledVector(b.up, 1.05 + 0.12 * Math.sin(t * 1.6 + i))
       m.spin.setFromAxisAngle(m.y, t * 1.2 + i)
       m.q.copy(b.q).multiply(m.spin)
       disc.setMatrixAt(i, m.m.compose(m.p, m.q, m.s))
+      m.s.set(gone ? 0 : 1 + near * 0.6, gone ? 0 : 1 + near * (1.8 + 0.5 * Math.sin(t * 5)), gone ? 0 : 1 + near * 0.6)
       column.setMatrixAt(i, m.m.compose(b.p, b.q, m.s))
     }
     disc.instanceMatrix.needsUpdate = true

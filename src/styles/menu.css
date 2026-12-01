@@ -606,3 +606,33 @@ html .gmenu-btn[aria-expanded='true'] {
   border-radius: 4px;
   font: 600 10px/1 var(--f-mono);
 }
+
+/* the coach: a comic caption box at the foot (components/Coach.tsx) */
+.coach {
+  position: fixed;
+  left: 50%;
+  bottom: max(92px, calc(env(safe-area-inset-bottom) + 80px));
+  z-index: 7;
+  max-width: min(560px, calc(100vw - 32px));
+  margin: 0;
+  padding: 10px 16px 11px;
+  border: 2.5px solid var(--c-ink);
+  background: var(--c-yellow);
+  color: var(--c-ink);
+  box-shadow: 5px 5px 0 rgb(0 0 0 / 0.7);
+  font: 600 14px/1.35 var(--f-sans);
+  translate: -50% 0;
+  pointer-events: none;
+  animation: gmenu-pop 0.4s var(--press) both;
+}
+.coach b {
+  margin-right: 6px;
+  font: 400 17px/1 var(--f-display);
+  letter-spacing: 0.06em;
+}
+.finale {
+  right: auto;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 8px 8px 0 var(--c-coral);
+}

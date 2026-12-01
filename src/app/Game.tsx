@@ -13,6 +13,7 @@ import { MuteButton } from '../components/MuteButton'
 import { GameMenu } from '../components/GameMenu'
 import { Callouts } from '../components/Callouts'
 import { ProgressDirector } from '../components/ProgressDirector'
+import { Coach, Finale } from '../components/Coach'
 import { NightButton } from '../components/NightButton'
 import { Letterbox } from '../components/Letterbox'
 import { DevDashboard } from '../components/DevDashboard'
@@ -163,6 +164,9 @@ export default function Game() {
       <Callouts />
       {/* achievements: watched, announced (components/ProgressDirector.tsx) */}
       <ProgressDirector />
+      {/* the first minute, guided; and the finale (components/Coach.tsx) */}
+      <Coach />
+      <Finale />
       <Loader />
     </>
   )

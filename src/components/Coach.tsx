@@ -1,0 +1,140 @@
+import { useEffect, useRef, useState } from 'react'
+import { useReveal } from '../stores/reveal'
+import { useDrive } from '../stores/drive'
+import { useInteraction } from '../systems/interaction/interaction'
+import { useTour } from '../systems/tour/tour'
+import { useFlight } from '../systems/flight/flight'
+import { useTouchDevice } from '../systems/input/touchDevice'
+import { useAchievements } from '../systems/progress/achievements'
+import { useCinematic } from '../experience/camera/cinematic'
+import { STATIONS } from '../content/stations'
+import { callout } from '../systems/callouts'
+import { useGameMenu } from './GameMenu'
+
+/**
+ * The first minute, guided: a comic caption box at the foot of the screen with one thing to do at a time — head
+ * for the beam, open the station, the map and autodrive, the rocket — each step moving on when it's done, the whole
+ * run remembered on the device (a returning visitor isn't coached twice). And the finale: every station reached,
+ * the cinematic camera opens on Earth over the horizon, MISSION COMPLETE, the completion and the way to Contact.
+ */
+const KEY = 'moon_poto.coach'
+const loadStep = () => {
+  try {
+    return Number(localStorage.getItem(KEY) || 0)
+  } catch {
+    return 0
+  }
+}
+const saveStep = (n: number) => {
+  try {
+    localStorage.setItem(KEY, String(n))
+  } catch {
+    // (no storage)
+  }
+}
+
+export function Coach() {
+  const started = useReveal((s) => s.started && s.stage === 'done')
+  const mode = useTour((s) => s.mode)
+  const driven = useDrive((s) => s.driven)
+  const open = useInteraction((s) => s.open)
+  const seen = useInteraction((s) => s.discovered.length)
+  const flying = useFlight((s) => s.on)
+  const touch = useTouchDevice((s) => s.touch)
+  const [step, setStep] = useState(loadStep)
+  const [opened, setOpened] = useState(false)
+
+  // a station panel opened and closed again: step 2 done
+  useEffect(() => {
+    if (open) setOpened(true)
+  }, [open])
+  useEffect(() => {
+    const next = (n: number) => {
+      if (n > step) {
+        setStep(n)
+        saveStep(n)
+      }
+    }
+    if (step === 0 && driven) next(1)
+    if (step === 1 && opened && !open) next(2)
+    if (step === 2 && seen >= 3) next(3)
+    if (step === 3 && flying) next(4)
+  }, [step, driven, opened, open, seen, flying])
+
+  const cine = useCinematic((s) => s.on)
+  if (!started || mode !== 'explore' || open || flying || cine || step >= 4) return null
+  const tips = [
+    touch ? 'Drag the stick to drive. Head for the light beam: your first station.' : 'Drive with W A S D. Head for the light beam: your first station.',
+    touch ? 'In the ring? Tap Open to read the station.' : 'In the ring? Press E to open the station.',
+    touch ? 'Lost? Map, top right. Auto drives you to the next station.' : 'Tab: the map. Q: autodrive to the next station. Esc: your progress.',
+    touch ? 'A rocket stands by Certifications. Drive up and tap Board.' : 'A rocket stands by Certifications. Press 2 to fly it.',
+  ]
+  return (
+    <p className="coach" role="status" aria-live="polite" key={step}>
+      <b>Tip {step + 1}/4</b> {tips[step]}
+    </p>
+  )
+}
+
+/** Every station reached: the finale. */
+export function Finale() {
+  const all = useAchievements((s) => s.earned.includes('all-signals'))
+  const [shown, setShown] = useState(false)
+  const timer = useRef(0)
+  const [done, setDone] = useState(() => {
+    try {
+      return localStorage.getItem('moon_poto.finale') === '1'
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    if (!all || done) return
+    // (the timer below is cleared only on unmount: setting `done` must not cancel it)
+    try {
+      localStorage.setItem('moon_poto.finale', '1')
+    } catch {
+      // (no storage)
+    }
+    // the cinematic camera, opening on Earth over the horizon
+    const c = useCinematic.getState()
+    useCinematic.setState({ prefer: 'earth' })
+    if (!c.on) c.toggle()
+    callout('MISSION COMPLETE!', 'yellow', { size: 1.25, y: 26, gap: 0 })
+    timer.current = window.setTimeout(() => {
+      setDone(true)
+      setShown(true)
+    }, 1600)
+  }, [all, done])
+  useEffect(() => () => clearTimeout(timer.current), [])
+  if (!shown) return null
+  const close = () => {
+    setShown(false)
+    if (useCinematic.getState().on) useCinematic.getState().toggle()
+  }
+  return (
+    <div className="dock-panel finale" role="dialog" aria-label="Mission complete">
+      <h2>Mission complete!</h2>
+      <p>
+        You reached all {STATIONS.length} stations on the moon. That's the whole portfolio, read the fun way. Thanks for
+        driving it.
+      </p>
+      <p>There's more to find: twelve mission patches, five stunt jumps, three landing pads, and a mothership's hangar.</p>
+      <div className="dock-panel__row">
+        <button
+          type="button"
+          className="gmenu__copy"
+          onClick={() => {
+            close()
+            useGameMenu.getState().set(true, 'contact')
+          }}
+        >
+          Get in touch
+        </button>
+        <button type="button" className="gmenu__toggle" onClick={close}>
+          Keep exploring
+        </button>
+      </div>
+    </div>
+  )
+}
