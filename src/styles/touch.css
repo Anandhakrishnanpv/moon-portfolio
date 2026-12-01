@@ -710,3 +710,177 @@ body.is-touch .hc__close {
   display: flex;
   gap: 10px;
 }
+
+
+/* ── The phone, redesigned (2026-12-01): comic controls round the thumbs, the view kept clear ───────────────
+   Top left: the minimap and a compact objective; top right: rocket, map, menu; bottom left: the stick; bottom
+   right: Turbo, Brake, Auto; the action (Open a station) a yellow pill just left of the thumb's pad; the
+   speedometer small in the bottom corner by the stick; tips a chip at the top that leaves on its own. */
+html body.is-touch .touch__btn {
+  border: 2px solid var(--c-paper);
+  background: var(--c-ink);
+  color: var(--c-paper);
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 0.75);
+  font: 700 11px/1 var(--f-sans);
+}
+html body.is-touch .touch__btn:active,
+html body.is-touch .touch__btn.is-on {
+  background: var(--c-teal);
+  border-color: var(--c-ink);
+  color: var(--c-ink);
+  scale: 0.94;
+}
+html body.is-touch .touch__btn.is-big,
+html body.is-touch .touch__btn--turbo {
+  background: var(--c-yellow);
+  border-color: var(--c-ink);
+  color: var(--c-ink);
+  box-shadow: 4px 4px 0 var(--c-coral);
+}
+html body.is-touch .touch__btn--rocket {
+  background: var(--c-coral);
+  border-color: var(--c-ink);
+  color: var(--c-ink);
+}
+html body.is-touch .touch__top .touch__btn {
+  width: 46px;
+  height: 46px;
+}
+html body.is-touch .touch__stick {
+  border: 2px solid rgb(247 240 221 / 0.55);
+  background: rgb(16 17 27 / 0.35);
+}
+html body.is-touch .touch__knob {
+  background: var(--c-paper);
+  box-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+}
+/* the action: a comic pill by the pad, with its arrow */
+html body.is-touch .touch__act {
+  right: calc(var(--edge-r) + 196px);
+  bottom: calc(var(--edge-b) + 8px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(40vw, 300px);
+  min-height: 48px;
+  padding: 0 14px 0 18px;
+  border: 2.5px solid var(--c-ink);
+  border-radius: 14px;
+  background: var(--c-yellow);
+  color: var(--c-ink);
+  font: 700 15px/1.15 var(--f-sans);
+  text-align: left;
+  box-shadow: 4px 4px 0 var(--c-coral);
+  animation: act-in 0.35s var(--press) both, act-nudge 1.8s 0.6s ease-in-out infinite;
+}
+html body.is-touch .touch__act svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+html body.is-touch .touch__act:active {
+  translate: 3px 3px;
+  box-shadow: 1px 1px 0 var(--c-coral);
+}
+@keyframes act-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+}
+@keyframes act-nudge {
+  50% {
+    transform: translateX(3px);
+  }
+}
+/* the objective: compact, one line of what to do */
+html body.is-touch .objective {
+  max-width: min(42vw, 360px);
+}
+html body.is-touch .objective__label {
+  font-size: 10px;
+}
+html body.is-touch .objective__text {
+  font-size: 14px;
+  margin-top: 2px;
+}
+html body.is-touch .objective__how {
+  display: none;
+}
+html body.is-touch .objective__goal {
+  margin-top: 6px;
+  padding: 4px 9px;
+  font-size: 11px;
+}
+html body.is-touch .objective__goal b {
+  font-size: 14px;
+}
+html body.is-touch .objective__esc {
+  display: none;
+}
+/* the speedometer: small, bottom centre out of the rover's way (just above the edge) */
+html body.is-touch .hud.speedo {
+  left: 50%;
+  right: auto;
+  bottom: max(4px, env(safe-area-inset-bottom));
+  translate: -50% 0;
+  scale: 0.72;
+  transform-origin: 50% 100%;
+}
+html body.is-touch .speedo__value span,
+html .speedo__value span {
+  text-shadow: none;
+}
+/* the tip: a chip under the top bar's middle, not a banner over the view */
+html body.is-touch .coach.is-touch,
+html .coach.is-touch {
+  top: max(10px, env(safe-area-inset-top));
+  bottom: auto;
+  max-width: min(44vw, 380px);
+  padding: 7px 11px 8px;
+  font-size: 12.5px;
+  line-height: 1.3;
+  pointer-events: auto;
+  cursor: pointer;
+}
+html .coach.is-touch b {
+  font-size: 14px;
+}
+/* the board-the-rocket key hint is for keyboards */
+html body.is-touch .flight-hint {
+  display: none;
+}
+/* the achievement toast and the comic words, smaller on a short screen */
+@media (max-height: 520px) {
+  html .ach-toast {
+    top: 8px;
+    min-width: 0;
+    max-width: min(60vw, 420px);
+    padding: 8px 12px 10px;
+  }
+  html .ach-toast__title {
+    font-size: 22px;
+  }
+  html .ach-toast__how {
+    font-size: 11.5px;
+  }
+  html .callout {
+    font-size: calc(clamp(30px, 6vw, 56px) * var(--s, 1));
+  }
+  html .dock-panel {
+    width: min(340px, calc(100vw - 32px));
+    padding: 12px 14px 14px;
+    max-height: calc(100vh - 24px);
+    overflow: auto;
+  }
+  html .dock-panel h2 {
+    font-size: 30px;
+  }
+  html .dock-panel p {
+    font-size: 12.5px;
+  }
+}
+/* (the goal chip shows the progress: the mission count would wrap onto a line of its own) */
+html body.is-touch .objective__progress {
+  display: none;
+}

@@ -48,6 +48,8 @@ const ICON: Record<string, ReactNode> = {
   out: <path d="M13 5a1.6 1.6 0 11-3.2 0A1.6 1.6 0 0113 5zM11.5 9v6M11.5 10L8 13M11.5 10l4 2M11.5 15l-3 5M11.5 15l3 5" />,
   in: <path d="M4 15h16l-2-5H8zM9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />,
   map: <path d="M4 7l5-2 6 2 5-2v12l-5 2-6-2-5 2zM9 5v12M15 7v12" />,
+  rocket: <path d="M12 2.5c3 2.4 4.4 5.6 4.4 9.6v4.4H7.6v-4.4c0-4 1.4-7.2 4.4-9.6zM12 9.4a1.6 1.6 0 100 3.2 1.6 1.6 0 000-3.2zM7.6 13.4L4.6 16.6v2.6l3-1.6M16.4 13.4l3 3.2v2.6l-3-1.6M10.2 19.4L12 22l1.8-2.6" />,
+  go: <path d="M9 5l7 7-7 7" />,
   menu: <path d="M5 8h14M5 12h14M5 16h14" />,
   close: <path d="M7 7l10 10M17 7L7 17" />,
   camera: <path d="M4 8h10v8H4zM14 11l6-3v8l-6-3z" />,
@@ -247,7 +249,6 @@ function DriveTouch() {
         {!onFoot && <Hold what="brake" icon="brake" label="Brake" />}
         {!onFoot && <Press name="auto" action="autodrive" icon="auto" label="Auto" on={auto} />}
       </div>
-      {!act && <BoardRocket />}
       {act && (
         <button
           type="button"
@@ -257,7 +258,8 @@ function DriveTouch() {
             controls.touch.press('interact')
           }}
         >
-          {act}
+          <span>{act}</span>
+          <Icon name="go" />
         </button>
       )}
       <div className="touch__top">
@@ -266,6 +268,17 @@ function DriveTouch() {
             <Icon name="camera" />
           </button>
         )}
+        <button
+          type="button"
+          className="touch__btn touch__btn--rocket"
+          aria-label="Fly the rocket"
+          onPointerDown={() => {
+            buzz()
+            toggleRocket()
+          }}
+        >
+          <Icon name="rocket" />
+        </button>
         <button type="button" className="touch__btn" aria-label="Map" onClick={() => controls.touch.press('map')}>
           <Icon name="map" />
         </button>
@@ -344,28 +357,6 @@ function PhotoTouch() {
 const toggleRocket = () => {
   dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2', key: '2' }))
   dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit2', key: '2' }))
-}
-
-/** Near the rocket: a button to board it. */
-function BoardRocket() {
-  const [near, setNear] = useState(false)
-  useEffect(() => {
-    const id = setInterval(() => setNear(fly.roverDist < 70), 300)
-    return () => clearInterval(id)
-  }, [])
-  if (!near) return null
-  return (
-    <button
-      type="button"
-      className="touch__act"
-      onPointerDown={() => {
-        buzz()
-        toggleRocket()
-      }}
-    >
-      Board the rocket
-    </button>
-  )
 }
 
 /** A held flight key (the rocket reads fly.touchKeys alongside the keyboard). */

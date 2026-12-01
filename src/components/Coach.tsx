@@ -44,6 +44,13 @@ export function Coach() {
   const touch = useTouchDevice((s) => s.touch)
   const [step, setStep] = useState(loadStep)
   const [opened, setOpened] = useState(false)
+  // (on a touch screen a tip shows for a few seconds, then gets out of the way; a tap dismisses it sooner)
+  const [hidden, setHidden] = useState(-1)
+  useEffect(() => {
+    if (!touch) return
+    const id = setTimeout(() => setHidden(step), 7000)
+    return () => clearTimeout(id)
+  }, [step, touch])
 
   // a station panel opened and closed again: step 2 done
   useEffect(() => {
@@ -63,15 +70,15 @@ export function Coach() {
   }, [step, driven, opened, open, seen, flying])
 
   const cine = useCinematic((s) => s.on)
-  if (!started || mode !== 'explore' || open || flying || cine || step >= 4) return null
+  if (!started || mode !== 'explore' || open || flying || cine || step >= 4 || hidden === step) return null
   const tips = [
     touch ? 'Drag the stick to drive. Head for the light beam: your first station.' : 'Drive with W A S D. Head for the light beam: your first station.',
     touch ? 'In the ring? Tap Open to read the station.' : 'In the ring? Press E to open the station.',
     touch ? 'Lost? Map, top right. Auto drives you to the next station.' : 'Tab: the map. Q: autodrive to the next station. Esc: your progress.',
-    touch ? 'A rocket stands by Certifications. Drive up and tap Board.' : 'A rocket stands by Certifications. Press 2 to fly it.',
+    touch ? 'Tap the rocket button, top right, to fly the rocket.' : 'A rocket stands by Certifications. Press 2 to fly it.',
   ]
   return (
-    <p className="coach" role="status" aria-live="polite" key={step}>
+    <p className={`coach${touch ? ' is-touch' : ''}`} role="status" aria-live="polite" key={step} onClick={() => setHidden(step)}>
       <b>Tip {step + 1}/4</b> {tips[step]}
     </p>
   )

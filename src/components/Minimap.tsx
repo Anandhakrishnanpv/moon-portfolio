@@ -446,7 +446,7 @@ function Goal() {
       <b>
         {signals}/{STATIONS.length}
       </b>
-      signals · <b>{pct}%</b> complete <kbd>Esc</kbd>
+      signals · <b>{pct}%</b> complete <kbd className="objective__esc">Esc</kbd>
     </button>
   )
 }

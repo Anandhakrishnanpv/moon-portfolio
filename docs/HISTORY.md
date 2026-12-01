@@ -1292,3 +1292,15 @@ symbol wherever it's written — titles, buttons, labels, the HUD, body text, th
 - 81 words, 43 symbols (the 19 before, and: antenna, wheel, pin, lens, speaker, drop, flame, star, badge, ramp,
   stop, steering wheel, flag, briefcase, code, close, mail, phone, cloud, lock, wrench, sun, globe, planet, eye).
   Out: public/fonts/{bangers,bricolage,geist-mono}-wl.woff2 (~35–53 KB each), served as 'Bangers WL' etc.
+
+## 2026-12-01: the phone, redesigned
+
+- The tip no longer sits across the middle of the screen: on a touch screen it's a small chip at the top that
+  goes after 7 s (or a tap).
+- The action (Open a station) is a yellow comic button with an arrow, just left of the thumb's pad, nudging.
+- A rocket button (coral, top right, beside map and menu) flies the rocket from anywhere — before, the only way
+  was within 70 m of it, and the hint said "press 2".
+- The controls inked like the rest of the comic edition: paper-lined ink buttons with a hard drop, Turbo and
+  Thrust yellow. The objective compact (one line, the goal chip, no Esc key, no mission count); the
+  speedometer smaller at the bottom edge, its doubled "KM/H" fixed; the toast, the comic words and the
+  docked/finale panels smaller on a short screen; the keyboard's "2 Board the rocket" hint hidden.
