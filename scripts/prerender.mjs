@@ -16,7 +16,7 @@ try {
   // Preload the start page's display fonts (the name in Fraunces, roman and italic; the counter in Geist
   // Mono), so the name doesn't wait for the stylesheet to be parsed first.
   const fonts = readdirSync('dist/assets').filter((f) =>
-    /^(fraunces-latin-full-(normal|italic)|geist-mono-latin-wght-normal)-.*\.woff2$/.test(f),
+    /^(bangers-latin-400-normal|bricolage-grotesque-latin-wght-normal|geist-mono-latin-wght-normal)-.*.woff2$/.test(f),
   )
   const preload = fonts.map((f) => `<link rel="preload" as="font" type="font/woff2" href="/assets/${f}" crossorigin />`).join('')
   writeFileSync(file, page.replace('<!--portfolio-->', html).replace('<!--preload-fonts-->', preload))

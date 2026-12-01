@@ -1181,3 +1181,19 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
   Chase camera behind and above, the horizon level. Flying it, the mothership (`sky/Mothership.tsx`) is given its
   true place ~9.5 km off (`fly.anchor`): drawn at true size within 1.5 km, so it can be flown to and seen up close.
   Instruments: `components/FlightHud.tsx`; near the rocket, a "2 Board the rocket" hint. QA: `scripts/qa/rocket.js`.
+
+## 2026-12-01: a bigger rocket, scroll up to orbit, and the comic edition
+
+- **The rocket froze the game on the first burn.** The flame carried a point light; switching it on changed the
+  scene's light count, and every material in the world recompiled (1–3 s of nothing, so the rocket seemed dead).
+  The light is gone and the flame is always drawn (at zero when the engine is off): the first burn's worst frame
+  is now ~40 ms.
+- **A new rocket, ~33 m:** five engine bells, gold-foil thrust section, a roll pattern, grid fins, interstage vents,
+  RCS quads, a ring of cabin windows, a hatch, an escape tower with its motor, four big legs, an "AP-01" mission
+  patch. Cream, ink, signal yellow, coral, teal glass. Hundreds of parts merged into one mesh per finish (8 draw
+  calls). Moved a little further from Certifications; its chase camera and physics rescaled to suit.
+- **Scrolling up from the rover** (the wheel away from you) now pulls the camera back, and pushing on past the
+  farthest climbs back to the moon from orbit; scrolling down comes back in, as on the launch page.
+- **The comic edition** (styles/comic.css, loaded last): Bangers for titles, Bricolage Grotesque for text; four
+  inks — yellow, coral, teal, pink — over ink-indigo; ink-outlined panels with hard offset shadows and halftone,
+  lettering with a coloured drop, buttons that press in. Replaces the all-orange accent.

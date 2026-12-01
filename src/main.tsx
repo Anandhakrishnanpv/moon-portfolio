@@ -6,6 +6,7 @@ import { PortfolioDocument } from './content/PortfolioDocument'
 import './styles/fonts'
 import './styles/global.css'
 import './styles/portfolio.css'
+import './styles/comic.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
