@@ -1425,3 +1425,15 @@ From the owner's recording: scrolling down from orbit stuck and flickered, then 
   two ways in (View the work, Explore the moon) and scrolling to land, as before. Coming back from the game returns to
   the moon page.
 - The feed (the key-art output) and the output switch are gone; no orbit lines round the moon.
+
+## 2026-12-01: the editorial edition (replacing the comic look)
+
+A mission-archive art direction after the typography-led Awwwards winners (styles/editorial.css, loaded after
+styles/comic.css and overriding it):
+- Type: Instrument Serif for display (large, tight; the "P V" in italic gold), Geist for text, Geist Mono for data and
+  captions. The word-logo fonts and Bangers are no longer used anywhere (page or canvas).
+- Colour: near-black, warm off-white, one accent (pale sunlit gold #d8b87a); the photographic Moon carries the rest.
+- Hairline outlines and sharp corners; no hard drop shadows, lettering outlines, halftone or bursts. Buttons outline,
+  the primary solid off-white. The game's words are a quiet mono caption that fades.
+- The signal page monochrome; a mission emblem (components/Emblem.tsx: ring, crescent, track, star, initials) in the
+  start bar, the site header and as the favicon.

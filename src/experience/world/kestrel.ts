@@ -47,7 +47,7 @@ function decal(kind: 'number' | 'chevrons') {
     g.fillStyle = CREAM
     g.fillRect(10, 26, 6, 76)
     g.fillStyle = '#1b1b1f'
-    g.font = `700 84px 'Bricolage WL', 'Geist Variable', 'Arial Black', sans-serif`
+    g.font = `700 84px 'Geist Variable', 'Arial Black', sans-serif`
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.fillText('8', 150, 68)

@@ -1,3 +1,4 @@
+import { Emblem } from './Emblem'
 import { useEffect } from 'react'
 import { switchMode } from './SiteShell'
 import { useTour, TOUR_STOPS } from '../systems/tour/tour'
@@ -58,7 +59,7 @@ export function SiteHeader() {
         data-cursor="View"
       >
         <span className="site__mono" aria-hidden>
-          {OWNER.monogram}
+          <Emblem className="site__emblem" />
         </span>
         <span className="site__who">
           <b>{OWNER.name}</b>

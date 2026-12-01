@@ -351,7 +351,7 @@ export function Minimap() {
       g.fill()
       g.stroke()
       g.fillStyle = '#ffffff'
-      g.font = `600 ${10 * dpr}px 'Bricolage WL', 'Geist Variable', ui-sans-serif, sans-serif`
+      g.font = `600 ${10 * dpr}px 'Geist Variable', ui-sans-serif, sans-serif`
       g.textAlign = 'center'
       g.textBaseline = 'middle'
       g.fillText('N', nx, ny + 0.5 * dpr)

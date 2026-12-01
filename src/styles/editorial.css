@@ -1,0 +1,408 @@
+/* ── The editorial edition (2026-12-01): a mission archive, replacing the comic look ──────────────────────
+   Near-black space, warm off-white type, one accent (pale sunlit gold); the photographic Moon carries the colour.
+   Type: Instrument Serif for display (large, tight), Geist for text and interface, Geist Mono for data and captions.
+   Hairline rules and outlines, sharp corners, no hard drop shadows, no lettering outlines, no bursts; motion is
+   fades and eased reveals. Loaded after styles/comic.css: its tokens are redefined here, and its decorations
+   (drops, strokes, bursts, halftone) undone with `html body` rules that outrank the components' own sheets. */
+:root {
+  --c-ink: #0a0b10;
+  --c-ink-2: #13141b;
+  --c-paper: #ece7dc;
+  --c-yellow: #d8b87a; /* the accent: pale sunlit gold */
+  --c-coral: #d8b87a;
+  --c-pink: #d8b87a;
+  --c-teal: #a9b0bd; /* (a cool grey where the comic edition used teal) */
+  --c-blue: #a9b0bd;
+  --f-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  --f-sans: 'Geist Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --f-mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Mono', monospace;
+  --accent: #d8b87a;
+  --accent-ink: #0a0b10;
+  --sun: linear-gradient(100deg, #f1dcae 0%, #d8b87a 60%, #b8935a 100%);
+  --hair: 1px solid rgb(236 231 220 / 0.18);
+  --hair-strong: 1px solid rgb(236 231 220 / 0.42);
+  --panel-bg: rgb(10 11 16 / 0.82);
+  --panel-line: 1px solid rgb(236 231 220 / 0.18);
+  --panel-drop: none;
+}
+html ::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* ── Display type: large, tight, quiet ───────────────────────────────────────────────────────────────── */
+html body .start__title,
+html body .tour__name,
+html body .tour__title,
+html body .tour__big,
+html body .tx__title,
+html body .gmenu__title,
+html body .dock-panel h2,
+html body .curtain__name {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: -0.025em;
+  text-shadow: none !important;
+  -webkit-text-stroke: 0;
+}
+html body .start__title {
+  font-size: clamp(40px, 8.2vw, 168px);
+  line-height: 0.92;
+  color: var(--c-paper);
+}
+html body .start__title .sunword,
+html body .sunword {
+  font-style: italic;
+  background: none;
+  color: var(--accent);
+}
+html body .start__title .sunword .ch {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: var(--accent);
+  -webkit-text-stroke: 0;
+  filter: none;
+  padding: 0 0.02em;
+  margin: 0;
+}
+html body .tour__name em,
+html body .tour__big em {
+  font-style: italic;
+  color: var(--accent);
+}
+html body .start__eyebrow,
+html body .tour__kicker,
+html body .tx__chapter {
+  font-family: var(--f-mono);
+  letter-spacing: 0.18em;
+  color: rgb(236 231 220 / 0.62);
+}
+html body .start__eyebrow span + span::before {
+  height: 1px;
+  background: rgb(236 231 220 / 0.35);
+}
+html body .start__subtitle b {
+  color: var(--c-paper);
+  font-weight: 500;
+}
+html body .gmenu__h,
+html body .gmenu__keys h3,
+html body .gmenu__pics legend,
+html body .tx__body h3,
+html body .tx--projects .cv-entry h3 {
+  font-family: var(--f-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  text-shadow: none !important;
+  color: var(--c-paper);
+}
+
+/* ── Buttons: hairline outlines, sharp corners, a solid primary ───────────────────────────────────────── */
+html body .start__way {
+  border: var(--hair-strong);
+  border-radius: 2px;
+  background: rgb(10 11 16 / 0.72);
+  box-shadow: none !important;
+  transform: none !important;
+  transition:
+    background 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease;
+}
+html body .start__way:hover {
+  background: rgb(236 231 220 / 0.08);
+  border-color: var(--c-paper);
+  color: var(--c-paper);
+}
+html body .start__way.is-primary,
+html body .start__way.is-primary:hover {
+  border-color: var(--c-paper);
+  background: var(--c-paper);
+  color: var(--c-ink);
+}
+html body .start__way.is-primary:hover {
+  background: #fff;
+}
+html body .start__way b {
+  font: 400 26px/1 var(--f-display);
+  letter-spacing: -0.01em;
+}
+html body .start__way small {
+  font: 500 11px/1.3 var(--f-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+html body .start__page,
+html body .gmenu__links a,
+html body .gmenu__tab,
+html body .gmenu__toggle,
+html body .gmenu__choice,
+html body .objective__goal,
+html body .site__switch,
+html body .mute,
+html body .gmenu-btn,
+html body .touch__btn,
+html body .touch__act,
+html body .hcta,
+html body .tx__cta,
+html body .gmenu__resume,
+html body .gmenu__copy {
+  box-shadow: none !important;
+  transform: none !important;
+  translate: none;
+}
+html body .site__switch {
+  border: var(--hair-strong);
+  background: rgb(10 11 16 / 0.72);
+}
+html body .site__thumb {
+  background: var(--c-paper);
+  box-shadow: none !important;
+}
+html body .gmenu__resume,
+html body .gmenu__copy,
+html body .hcta,
+html body .tx__cta {
+  border: 1px solid var(--c-paper);
+  border-radius: 2px;
+  background: var(--c-paper);
+  color: var(--c-ink);
+  font: 500 14px/1 var(--f-sans);
+  letter-spacing: 0;
+}
+html body .gmenu__tab,
+html body .gmenu__toggle,
+html body .gmenu__choice,
+html body .gmenu__links a,
+html body .start__page,
+html body .objective__goal {
+  border: var(--hair-strong);
+  border-radius: 2px;
+}
+html body .gmenu__tab[aria-selected='true'],
+html body .gmenu__toggle[aria-pressed='true'],
+html body .gmenu__choice[aria-pressed='true'] {
+  background: var(--c-paper);
+  border-color: var(--c-paper);
+  color: var(--c-ink);
+}
+html body .gmenu__choice b {
+  font-family: var(--f-display);
+  font-weight: 400;
+}
+
+/* ── Panels: hairlines, no drops ──────────────────────────────────────────────────────────────────────── */
+html body .gmenu__panel,
+html body .dock-panel,
+html body .ach-toast,
+html body .flight__read,
+html body .tx--projects .cv-entry,
+html body .tx__body .cv-items > li,
+html body .pmap__legend,
+html body .pmap__keys {
+  border: var(--hair);
+  border-radius: 3px;
+  background: var(--panel-bg);
+  box-shadow: none !important;
+}
+html body .gmenu__panel {
+  background: #0b0c11;
+}
+html body .gmenu {
+  background: rgb(5 6 9 / 0.72);
+}
+html body .flight__read::before {
+  display: none;
+}
+html body .ach-toast {
+  color: var(--c-paper);
+}
+html body .ach-toast__kicker {
+  color: var(--accent);
+}
+html body .ach-toast__title {
+  font: 400 24px/1 var(--f-display);
+}
+html body .ach-toast__how em {
+  color: var(--accent);
+}
+html body .gmenu__ach li.is-got {
+  background: transparent;
+  border: 1px solid var(--accent);
+  color: var(--c-paper);
+  box-shadow: none;
+}
+html body .gmenu__ach li b,
+html body .gmenu__pct b,
+html body .flight__big b,
+html body .speedo__value,
+html body .start__early-pct,
+html body .cv-stat {
+  font-family: var(--f-display);
+  font-weight: 400;
+  text-shadow: none !important;
+  letter-spacing: -0.01em;
+}
+html body .gmenu__pct b,
+html body .cv-stat,
+html body .flight__big b {
+  color: var(--c-paper);
+}
+html body .speedo__value {
+  color: var(--c-paper);
+}
+html body .speedo__fill {
+  background: var(--c-paper);
+}
+html body .gmenu__ring-fill {
+  stroke: var(--accent);
+}
+html body .gmenu kbd,
+html body .coach kbd,
+html body .flight kbd {
+  border: 1px solid rgb(236 231 220 / 0.55);
+  border-radius: 2px;
+  background: transparent;
+  box-shadow: none !important;
+}
+/* projects: hairline cards, a mono case tag, numbered points as a quiet list */
+html body .tx--projects .cv-entry::before {
+  top: 18px;
+  left: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: 500 11px/1 var(--f-mono);
+  letter-spacing: 0.2em;
+  box-shadow: none;
+  rotate: none;
+}
+html body .tx--projects .cv-entry h3 {
+  font-size: clamp(26px, 2.4vw, 34px);
+}
+html body .tx--projects .cv-list li {
+  border: 0;
+  border-top: var(--hair);
+  border-radius: 0;
+  background: none;
+  padding: 26px 0 8px;
+}
+html body .tx--projects .cv-list li::before {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: 500 11px/1 var(--f-mono);
+  left: 0;
+}
+html body .cv-stat {
+  font-size: 40px;
+}
+/* the twins' radio: a quiet caption, not a bubble */
+html body .twin-radio {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--c-paper);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.85), 0 0 16px rgb(0 0 0 / 0.6);
+}
+html body .twin-radio::after {
+  display: none;
+}
+html body .twin-radio__who {
+  color: var(--accent);
+}
+
+/* ── The game's words: a quiet mono caption, not a burst ──────────────────────────────────────────────── */
+html body .callout {
+  font: 500 13px/1 var(--f-mono) !important;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--c-paper) !important;
+  -webkit-text-stroke: 0;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.9), 0 0 12px rgb(0 0 0 / 0.6);
+  transform: translate(-50%, -50%);
+  left: 50% !important;
+  top: 22% !important;
+  animation: callout-quiet 1.6s ease both;
+}
+html body .callout::before {
+  display: none;
+}
+@keyframes callout-quiet {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  75% {
+    opacity: 1;
+  }
+}
+
+/* ── The touch controls: outline, the primary solid ───────────────────────────────────────────────────── */
+html body.is-touch .touch__btn {
+  border: 1px solid rgb(236 231 220 / 0.55);
+  background: rgb(10 11 16 / 0.6);
+  color: var(--c-paper);
+}
+html body.is-touch .touch__btn.is-big,
+html body.is-touch .touch__btn--turbo {
+  border-color: var(--c-paper);
+  background: var(--c-paper);
+  color: var(--c-ink);
+}
+html body.is-touch .touch__act {
+  border: 1px solid var(--c-paper);
+  border-radius: 2px;
+  background: var(--c-paper);
+  color: var(--c-ink);
+  animation: none;
+}
+
+/* ── The signal page: monochrome, calm ────────────────────────────────────────────────────────────────── */
+html body .start__signal {
+  filter: grayscale(1) brightness(0.8) contrast(1.15);
+}
+html body .start__ticks {
+  opacity: 0.6;
+}
+html body .start__boot-pct {
+  color: var(--c-paper);
+}
+html body .start__boot-bar {
+  height: 1px;
+  background: linear-gradient(90deg, var(--c-paper) 0 calc(var(--p, 0) * 100%), rgb(236 231 220 / 0.14) 0);
+}
+
+/* the cursor */
+html body .cursor-ring {
+  border-color: rgb(236 231 220 / 0.7);
+  border-width: 1px;
+}
+html body .cursor-dot {
+  background: var(--accent);
+}
+
+/* ── The mission emblem (components/Emblem.tsx) ───────────────────────────────────────────────────────── */
+.emblem {
+  display: inline-block;
+  width: 1.9em;
+  height: 1.9em;
+  vertical-align: middle;
+  margin-right: 0.5em;
+}
+html body .site__mono {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+}
+.site__emblem {
+  width: 100%;
+  height: 100%;
+}

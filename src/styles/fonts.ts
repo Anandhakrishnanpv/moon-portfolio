@@ -8,6 +8,6 @@
  */
 import '@fontsource-variable/geist/wght.css'
 import '@fontsource-variable/geist-mono/wght.css'
-// the comic edition (styles/comic.css): Bangers for titles, Bricolage Grotesque for text and interface
-import '@fontsource/bangers/latin-400.css'
-import '@fontsource-variable/bricolage-grotesque/wght.css'
+// the editorial edition (styles/editorial.css): Instrument Serif for display, Geist for text, Geist Mono for data
+import '@fontsource/instrument-serif/latin-400.css'
+import '@fontsource/instrument-serif/latin-400-italic.css'

@@ -7,6 +7,7 @@ import './styles/fonts'
 import './styles/global.css'
 import './styles/portfolio.css'
 import './styles/comic.css'
+import './styles/editorial.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

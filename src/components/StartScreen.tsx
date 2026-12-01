@@ -14,6 +14,7 @@ import { STATIONS } from '../content/stations'
 import '../styles/start.css'
 import '../styles/transmission.css'
 import { Wordmark } from './Wordmark'
+import { Emblem } from './Emblem'
 
 /**
  * The start, as a film's title sequence:
@@ -306,7 +307,7 @@ export function StartScreen() {
       {/* The feed's bar: who, the mission clock, where */}
       <header className="start__feed" aria-hidden>
         <p className="start__cap">
-          <b>{OWNER.monogram}</b> {OWNER.name}
+          <Emblem /> {OWNER.name}
         </p>
         <p className="start__met">
           <span>Mission elapsed</span>
