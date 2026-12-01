@@ -93,9 +93,9 @@ float regolithBump(vec3 p, float fw) {
   k = 1.0 - smoothstep(0.02, 0.06, fw);
   if (k > 0.0) h += (tnoise3(p * 7.0) - 0.5) * 0.014 * k;
   k = 1.0 - smoothstep(0.0015, 0.004, fw);
-  if (k > 0.0) h += (tnoise3(p * 45.0) - 0.5) * 0.0025 * k; // grit
+  if (k > 0.0) h += (tnoise3(p * 45.0) - 0.5) * 0.004 * k; // grit
   k = 1.0 - smoothstep(0.006, 0.018, fw);
-  if (k > 0.0) h += (tnoise3(p * 19.0) - 0.5) * 0.005 * k;
+  if (k > 0.0) h += (tnoise3(p * 19.0) - 0.5) * 0.008 * k;
   // "Elephant hide": the soft, wrinkled ridges the regolith creeps into on slopes (Apollo surface photos):
   // ridged noise, a few centimetres high, ~0.7–1.5 m apart.
   k = 1.0 - smoothstep(0.02, 0.08, fw);
@@ -108,8 +108,8 @@ float regolithBump(vec3 p, float fw) {
     vec3 c = floor(q);
     vec3 o = vec3(hash13(c + 1.7), hash13(c + 9.1), hash13(c + 4.4)) * 0.7 + 0.15;
     float rad = 0.1 + 0.16 * hash13(c + 5.3);
-    float peb = step(0.5, hash13(c + 3.1)) * smoothstep(rad, 0.0, length(fract(q) - o));
-    h += peb * rad * 0.12 * pf;
+    float peb = step(0.35, hash13(c + 3.1)) * smoothstep(rad, 0.0, length(fract(q) - o));
+    h += peb * rad * 0.18 * pf;
   }
 #endif
   return h;
@@ -131,10 +131,12 @@ vec2 craterCell(vec3 p, float cell, float seed, float k, inout vec3 grad) {
   vec3 o = vec3(hash13(c + seed + 1.3), hash13(c + seed + 2.9), hash13(c + seed + 4.7)) * (1.0 - 3.4 * r) + 1.7 * r;
   vec3 fo = f - o;
   float len = length(fo);
-  float x = len / r;
+  // (real craters aren't circles: the rim wanders a little with direction — slumps, overlaps, the target's grain)
+  float wob = 1.0 + 0.16 * (tnoise3(fo / max(len, 1e-4) * 1.8 + c * 3.1 + seed) - 0.5) + 0.06 * (tnoise3(fo / max(len, 1e-4) * 5.0 + c) - 0.5);
+  float x = len / (r * wob);
   if (x > 1.7) return vec2(0.0);
   float R = r * cell;
-  float age = h0 / 0.5; // 0 fresh … 1 old
+  float age = sqrt(h0 / 0.5); // 0 fresh … 1 old (most worn: few stay crisp for long)
   float depth = R * mix(0.32, 0.18, hash13(c + seed + 5.9));
   float w = mix(0.22, 0.45, age);
   float fade = 1.0 - smoothstep(1.4, 1.7, x);
@@ -145,7 +147,7 @@ vec2 craterCell(vec3 p, float cell, float seed, float k, inout vec3 grad) {
   float e = exp(-pow((x - 1.0) / w, 2.0));
   float rim = R * 0.08 * e * fade;
   float worn = mix(1.0, 0.22, age);
-  float fresh = smoothstep(0.35, 0.0, age) * (1.0 - smoothstep(0.7, 1.6, x));
+  float fresh = smoothstep(0.22, 0.0, age) * (1.0 - smoothstep(0.7, 1.6, x));
   // dh/dx, then x's gradient in the world (the lattice is the world turned and scaled).
   float dbowl = x < 1.0 ? mix(2.0 * x, 6.0 * x * (1.0 - x), a8) * depth : 0.0;
   float drim = R * 0.08 * e * (-2.0 * (x - 1.0) / (w * w)) * fade;
@@ -229,7 +231,7 @@ float hbTerrain = regolithBump(vWorld, fw) + trackBump(trk, tp, fw);
     float d = length(fract(cq) - (vec3(hash13(cc + 1.1), hash13(cc + 5.9), hash13(cc + 8.3)) * 0.6 + 0.2));
     clod = (hsh < 0.3 ? -1.0 : hsh > 0.86 ? 0.9 : 0.0) * smoothstep(r, r * 0.35, d) * k;
   }
-  float a = 0.085 * (0.92 + 0.16 * m) * (1.0 + 0.28 * clod) + speck * 0.028 + grit * 0.034;
+  float a = 0.085 * (0.9 + 0.2 * m) * (1.0 + 0.34 * clod) + speck * 0.034 + grit * 0.042;
   a = mix(a, 0.2, vShade.y * 0.85); // immature, bright ejecta around young craters
   a = mix(a, 0.15, clamp(crat.y, 0.0, 1.0) * 0.6); // and round the fresh small ones
   a *= 1.0 - 0.1 * clamp(trk.r, 0.0, 1.0) * smoothstep(0.0, 0.3, trk.a) * (1.0 - 0.7 * smoothstep(0.03, 0.12, fw)); // compacted regolith: a little darker (faint from afar)
@@ -271,6 +273,6 @@ for (int i = 0; i < 8; i++) {
 gl_FragColor = revealGround(gl_FragColor, vWorld, fw);`,
       )
   }
-  mat.customProgramCacheKey = () => 'lunar-regolith-v24' + (GPU.dedicated ? '' : '-lite')
+  mat.customProgramCacheKey = () => 'lunar-regolith-v25' + (GPU.dedicated ? '' : '-lite')
   return mat
 }

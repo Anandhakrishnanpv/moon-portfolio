@@ -1374,3 +1374,9 @@ here; the occasional longer pause left in testing is not page work (no long task
 - Nothing under 11 px (52 styles raised); one `<h1>` (the text portfolio's), the start page's and the tour's name
   as `<h2>`; with reduced motion asked for, the camera's flights (the dive, back to orbit, switches) go ~5x quicker;
   an llms.txt.
+
+## 2026-12-01: the regolith, more real
+
+Toward the owner's "feels like the actual Moon": small craters no longer perfect circles (the rim's radius wanders
+with direction), mostly old and worn (age skewed old; only the youngest keep crisp bright ejecta), the grit and fine
+bumps higher so the low Sun picks out their shadows, more pebbles, and a stronger salt-and-pepper in the soil's tone.
