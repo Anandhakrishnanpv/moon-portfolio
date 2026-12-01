@@ -1,3 +1,6 @@
 Moon colour and relief: NASA Scientific Visualization Studio, "CGI Moon Kit" (https://svs.gsfc.nasa.gov/4720),
 from LRO LROC (colour) and LOLA (elevation) data. Public domain. Resized for the web; the normal map is derived
 from the elevation (scripts are in the project history).
+
+Ground detail (regolith-detail.jpg): from NASA Photojournal PIA12884, LROC NAC (NASA/GSFC/Arizona State University),
+the sunlit part, high-passed and made seamless.

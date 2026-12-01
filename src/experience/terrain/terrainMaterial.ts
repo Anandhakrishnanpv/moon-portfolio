@@ -6,6 +6,18 @@ import { REVEAL_GLSL, revealUniforms } from '../reveal/reveal'
 import { stationUniforms } from '../stations/stationGlow'
 import { GPU } from '../../app/gpu'
 import { PLANET_R } from './heightfield'
+import { asset } from '../../utils/asset'
+
+/** Real regolith from orbit (public/textures/moon/regolith-detail.jpg: an LROC NAC close-up, NASA/GSFC/ASU,
+ *  high-passed and seamless), mixed into the ground's tone at two scales. Mid-grey until it loads. */
+const regolithTex = (() => {
+  const t = new THREE.TextureLoader().load(asset('textures/moon/regolith-detail.jpg'))
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.colorSpace = THREE.NoColorSpace
+  t.anisotropy = 8
+  return t
+})()
+const regolithUniforms = { uRegolith: { value: regolithTex } }
 
 /**
  * Lunar regolith. three's physically based material, with:
@@ -24,7 +36,7 @@ export function createTerrainMaterial(): THREE.MeshStandardMaterial {
   // game camera hardly resolves, and a large share of the terrain's cost there.
   if (!GPU.dedicated) mat.defines = { LITE: '' }
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, trackUniforms, revealUniforms, stationUniforms, noiseUniforms) // shared objects
+    Object.assign(shader.uniforms, trackUniforms, revealUniforms, stationUniforms, noiseUniforms, regolithUniforms) // shared objects
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -75,6 +87,17 @@ ${NOISE_GLSL}
 ${TNOISE_GLSL}
 ${PERTURB_GLSL}
 ${REVEAL_GLSL}
+uniform sampler2D uRegolith;
+// The real regolith photo, projected from the three axes (blended by the ground's up: the moon is round) at a
+// scale s (m per tile), turned per axis so the tiles' grain doesn't line up; −0.5…0.5.
+float regolithPhoto(vec3 p, vec3 up, float s) {
+  vec3 w = pow(abs(up), vec3(6.0));
+  w /= (w.x + w.y + w.z);
+  float x = texture2D(uRegolith, p.yz / s + vec2(0.31, 0.77)).r;
+  float y = texture2D(uRegolith, mat2(0.8, -0.6, 0.6, 0.8) * p.xz / s).r;
+  float z = texture2D(uRegolith, p.xy / s + vec2(0.53, 0.19)).r;
+  return x * w.x + y * w.y + z * w.z - 0.5;
+}
 uniform vec4 uStationPos[8]; // x, y, z (world), radius
 uniform float uStationGlow[8];
 // Detail height (m) of the regolith surface (3D noise on the world position: the ground is a sphere),
@@ -236,6 +259,14 @@ float hbTerrain = regolithBump(vWorld, fw) + trackBump(trk, tp, fw);
   a = mix(a, 0.15, clamp(crat.y, 0.0, 1.0) * 0.6); // and round the fresh small ones
   a *= 1.0 - 0.1 * clamp(trk.r, 0.0, 1.0) * smoothstep(0.0, 0.3, trk.a) * (1.0 - 0.7 * smoothstep(0.03, 0.12, fw)); // compacted regolith: a little darker (faint from afar)
   a *= 1.0 + clamp(crat.x * 1.4, -0.18, 0.0); // crater floors a little darker
+  // the real regolith (an LROC close-up): its small craters, boulders and texture at ~24 m and ~3 m a tile, each
+  // scale faded before it would shimmer
+  {
+    vec3 upG = normalize(vWorld - vec3(0.0, ${(-PLANET_R).toFixed(3)}, 0.0));
+    float big = regolithPhoto(vWorld, upG, 24.0) * (1.0 - smoothstep(0.08, 0.35, fw));
+    float fine = regolithPhoto(vWorld * 1.0 + 7.3, upG, 3.2) * (1.0 - smoothstep(0.006, 0.03, fw));
+    a *= 1.0 + 0.55 * big + 0.35 * fine;
+  }
   // Colour: near-neutral grey with the faintest warmth; fresh material a touch cooler.
   vec3 tint = mix(vec3(1.0, 0.975, 0.945), vec3(0.975, 0.98, 1.0), clamp(vShade.y + crat.y * 0.5, 0.0, 1.0));
   diffuseColor.rgb = tint * a;
@@ -273,6 +304,6 @@ for (int i = 0; i < 8; i++) {
 gl_FragColor = revealGround(gl_FragColor, vWorld, fw);`,
       )
   }
-  mat.customProgramCacheKey = () => 'lunar-regolith-v25' + (GPU.dedicated ? '' : '-lite')
+  mat.customProgramCacheKey = () => 'lunar-regolith-v26' + (GPU.dedicated ? '' : '-lite')
   return mat
 }

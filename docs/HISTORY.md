@@ -1388,3 +1388,10 @@ Scientific Visualization Studio's CGI Moon Kit (https://svs.gsfc.nasa.gov/4720, 
 map, and a normal map derived from the LOLA elevation map (ldem_16) — at 4096×2048 (1024 on phones; ~4.3 MB),
 public/textures/moon with a CREDITS.txt. Equirectangular, sampled with a seam-free longitude, turned so the near
 side faces the start page; the procedural cube maps stay as the fallback until both load (`?x=noreal` keeps them).
+
+## 2026-12-01: real regolith in the ground
+
+The ground's tone now carries a real lunar surface: NASA Photojournal PIA12884 (an LROC NAC close-up, NASA/GSFC/ASU),
+its sunlit part high-passed (the photo's own broad shading removed) and made seamless
+(public/textures/moon/regolith-detail.jpg, 1024 px, ~330 KB). Projected from the three axes on the round ground at
+~24 m and ~3.2 m a tile, each faded before it would shimmer, mixed into the albedo over the procedural soil.
