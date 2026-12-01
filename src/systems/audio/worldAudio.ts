@@ -727,7 +727,8 @@ export function updateWorldAudio(dt: number, camera: THREE.Camera) {
   updateSiteSounds(camera, t)
   for (const fn of extra) fn({ ctx: c, master: g.master, verbIn: g.verbIn, noise: g.noise, brown: g.brown }, t, dt, camera)
   // Beds.
-  g.bed.gain.setTargetAtTime(0.5 * (1 - cave) * (1 - S.trip * 0.7), t, 0.4)
+  // (the constant outdoor bed — drone, hum, the suit's air hiss — is off: the owner heard it as background noise)
+  g.bed.gain.setTargetAtTime(0, t, 0.4)
   g.cave.gain.setTargetAtTime(0.45 * cave * (1 - S.trip * 0.5), t, 0.5)
   g.verbIn.gain.setTargetAtTime(0.35 + 0.65 * cave, t, 0.5)
   g.caveWhistle.frequency.setTargetAtTime(380 + 120 * Math.sin(t * 0.13) + 60 * Math.sin(t * 0.37), t, 0.5)

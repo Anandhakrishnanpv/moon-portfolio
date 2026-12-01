@@ -1395,3 +1395,8 @@ The ground's tone now carries a real lunar surface: NASA Photojournal PIA12884 (
 its sunlit part high-passed (the photo's own broad shading removed) and made seamless
 (public/textures/moon/regolith-detail.jpg, 1024 px, ~330 KB). Projected from the three axes on the round ground at
 ~24 m and ~3.2 m a tile, each faded before it would shimmer, mixed into the albedo over the procedural soil.
+
+## 2026-12-01: no background hiss
+
+The constant outdoor sound bed (a low drone, a hum and the suit-air hiss) is off; the occasional world sounds and
+the rover's own stay.
