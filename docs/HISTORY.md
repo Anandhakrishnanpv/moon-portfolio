@@ -1264,3 +1264,15 @@ with no material changes:
   with Get in touch and Keep exploring.
 - **Sharing**: a 1200×630 comic preview image (public/og.jpg) for links on LinkedIn, WhatsApp and the like.
 - **Reduced motion**: no print slip. **Deploy setup**: netlify.toml, vercel.json, docs/DEPLOY.md.
+
+## 2026-12-01: word logos
+
+"Word as image" (expressive typography): in each key word one letter — never the first or last, so it still
+reads — is a symbol of what the word means (content/wordGlyphs.ts, components/Wordmark.tsx): ABOUT's O an
+astronaut, SKILLS' I a lightning bolt, WORK's O a gear, PROJECTS' O a light bulb, EXPERIENCE's I a rising arrow,
+EDUCATION's I in a mortarboard, CERTIFICATIONS' O a medal, CONTACT's O an @, MISSION's O a target, EXPLORE's O a
+compass, MOON's O a crescent, PAUSED's U the pause bars, PROGRESS' O a ring, CONTROLS' O a D-pad, SETTINGS' I a
+slider, COMPLETE's O a tick, ABOARD's and ROCKET's O a porthole, ACHIEVEMENTS' I a trophy. Drawn as SVG in the
+text's colour, leaning with the comic lettering, with its coloured drop; screen readers get the plain word. Used at
+display sizes only (station and tour titles, the start page's ways in, the menu's title and headings, the docked and
+finale panels, the station names in the world): in small labels the symbols read as typos.

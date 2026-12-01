@@ -5,6 +5,7 @@ import { SECTION_CONTENT } from '../content/sections'
 import { CASE_STUDIES, INTROS, OWNER } from '../content/work'
 import { switchMode } from './SiteShell'
 import '../styles/tour.css'
+import { Wordmark } from './Wordmark'
 
 /**
  * "View the Work": the portfolio as a page scrolled over the live world (systems/tour/tour.ts). Each
@@ -130,7 +131,9 @@ export function Tour() {
                 <span>{intro.kicker}</span>
               </p>
               <h2 id={`tour-${id}`} className="tour__title">
-                <Line>{intro.title}</Line>
+                <Line>
+                  <Wordmark text={intro.title} className="is-display" />
+                </Line>
               </h2>
               {/* the lead lights up word by word as it comes into view */}
               <p className="tour__lead tour__words" data-reveal style={{ '--d': 1 } as React.CSSProperties}>

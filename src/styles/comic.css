@@ -568,3 +568,59 @@ html .twin-radio__who {
 html .twin-radio__text {
   font-weight: 600;
 }
+
+
+/* ── Word logos (components/Wordmark.tsx, content/wordGlyphs.ts): a letter swapped for a symbol of the word ── */
+.wm {
+  white-space: nowrap;
+}
+.wm__g {
+  display: inline-block;
+  height: 0.74em;
+  width: auto;
+  margin: 0 0.035em;
+  vertical-align: -0.04em;
+  overflow: visible;
+}
+.wm__g.is-small {
+  height: 0.54em;
+}
+.wm__stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wm__fill {
+  fill: currentColor;
+}
+.wm__faint {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.7;
+  opacity: 0.3;
+}
+/* in the comic lettering (Bangers: heavy, leaning, every letter a capital): heavier lines, the same lean, the
+   capital's height, and the lettering's coloured drop under the symbol too */
+.wm.is-display .wm__g {
+  height: 0.7em;
+  transform: skewX(-8deg);
+  filter: drop-shadow(0.05em 0.05em 0 var(--wm-drop, transparent));
+}
+.wm.is-display .wm__g.is-small {
+  height: 0.7em;
+}
+.wm.is-display .wm__stroke,
+.wm.is-display .wm__faint {
+  stroke-width: 3.6;
+}
+html .start__title .wm__g,
+html .tour__title .wm__g,
+html .tour__name .wm__g,
+html .tx__title .wm__g,
+html .gmenu__title .wm__g,
+html .dock-panel h2 .wm__g,
+html .tx--projects h3 .wm__g {
+  --wm-drop: var(--c-coral);
+}

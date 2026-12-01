@@ -13,6 +13,7 @@ import { flag } from '../stores/profileFlags'
 import { STATIONS } from '../content/stations'
 import '../styles/start.css'
 import '../styles/transmission.css'
+import { Wordmark } from './Wordmark'
 
 /**
  * The start, as a film's title sequence:
@@ -347,14 +348,14 @@ export function StartScreen() {
             <button type="button" className="start__way" onClick={() => launch('work')} data-cursor="Read">
               <DotNum value="CH02" size={2.6} boot={false} className="start__ch" />
               <b>
-                View the work <span aria-hidden>↓</span>
+                <Wordmark text="View the work" className="is-display" /> <span aria-hidden>↓</span>
               </b>
               <small>Scroll the portfolio · 2 min</small>
             </button>
             <button type="button" className="start__way is-primary" onClick={() => launch('explore')} autoFocus data-cursor="Drive">
               <DotNum value="CH01" size={2.6} boot={false} className="start__ch" />
               <b>
-                Explore the moon {prompt && <kbd>{prompt}</kbd>}
+                <Wordmark text="Explore the moon" all className="is-display" /> {prompt && <kbd>{prompt}</kbd>}
               </b>
               <small>Drive the rover · {coarse ? 'touch controls' : 'keyboard or controller'}</small>
             </button>

@@ -10,6 +10,7 @@ import { DotNum } from './DotNum'
 import { Key } from './Key'
 import '../styles/holo.css'
 import '../styles/transmission.css'
+import { Wordmark } from './Wordmark'
 
 /** "E Open About": shown while the rover is in reach of a station and no panel is open. */
 export function InteractionPrompt() {
@@ -183,7 +184,7 @@ export function StationPanel() {
                 {OWNER.first} <em>{OWNER.last}</em>
               </>
             ) : (
-              titleOf(shown.id)
+              <Wordmark text={titleOf(shown.id)} className="is-display" />
             )}
           </h2>
           {/* the lead lights up word by word, as it's spoken */}

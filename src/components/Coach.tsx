@@ -10,6 +10,7 @@ import { useCinematic } from '../experience/camera/cinematic'
 import { STATIONS } from '../content/stations'
 import { callout } from '../systems/callouts'
 import { useGameMenu } from './GameMenu'
+import { Wordmark } from './Wordmark'
 
 /**
  * The first minute, guided: a comic caption box at the foot of the screen with one thing to do at a time — head
@@ -114,7 +115,9 @@ export function Finale() {
   }
   return (
     <div className="dock-panel finale" role="dialog" aria-label="Mission complete">
-      <h2>Mission complete!</h2>
+      <h2>
+        <Wordmark text="Mission complete!" all className="is-display" />
+      </h2>
       <p>
         You reached all {STATIONS.length} stations on the moon. That's the whole portfolio, read the fun way. Thanks for
         driving it.

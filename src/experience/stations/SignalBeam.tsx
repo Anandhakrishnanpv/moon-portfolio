@@ -1,3 +1,4 @@
+import { GLYPHS, splitWord } from '../../content/wordGlyphs'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -143,10 +144,10 @@ export function SignalBeam({ id, index }: { id: string; index: number }) {
       // the name in comic lettering, with a coloured drop (styles/comic.css)
       g.font = `400 116px 'Bangers', Impact, sans-serif`
       const name = (discovered || warm ? STATIONS[index].title : 'Undiscovered').toUpperCase()
-      g.fillStyle = warm ? '#ff5b4a' : '#1b1d2e'
-      g.fillText(name, 82, Hh / 2 + 90, W - 96)
-      g.fillStyle = discovered || warm ? '#f7f0dd' : 'rgba(247, 240, 221, 0.62)'
-      g.fillText(name, 76, Hh / 2 + 84, W - 96)
+      // (a found station's name as its word logo: one letter a symbol of the word, content/wordGlyphs.ts)
+      const word = discovered || warm
+      drawWord(g, name, 82, Hh / 2 + 90, 116, W - 96, warm ? '#ff5b4a' : '#1b1d2e', word)
+      drawWord(g, name, 76, Hh / 2 + 84, 116, W - 96, discovered || warm ? '#f7f0dd' : 'rgba(247, 240, 221, 0.62)', word)
       tag.tex.needsUpdate = true
     }
     draw()
@@ -206,4 +207,39 @@ export function SignalBeam({ id, index }: { id: string; index: number }) {
       <sprite ref={label} material={tag.spriteMat} position={[0, LABEL_Y, 0]} center={new THREE.Vector2(0, 0.5)} renderOrder={5} />
     </group>
   )
+}
+
+/** Draws a word in the current font at (x, baseline y), its key letter swapped for its symbol (if `logo`), squeezed
+ *  to `max` wide as fillText would. */
+function drawWord(g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, max: number, color: string, logo: boolean) {
+  const parts = logo ? splitWord(text) : [text]
+  const cap = size * 0.7
+  const k = cap / 24
+  const width = (p: (typeof parts)[number]) => (typeof p === 'string' ? g.measureText(p).width : (GLYPHS[p.glyph].w + 3) * k + size * 0.06)
+  const total = parts.reduce((a, p) => a + width(p), 0)
+  const sx = total > max ? max / total : 1
+  g.save()
+  g.translate(x, y)
+  g.scale(sx, 1)
+  g.fillStyle = g.strokeStyle = color
+  let cx = 0
+  for (const p of parts) {
+    if (typeof p === 'string') g.fillText(p, cx, 0)
+    else {
+      const gl = GLYPHS[p.glyph]
+      g.save()
+      g.translate(cx + size * 0.03 + 1.5 * k, -cap)
+      g.transform(1, 0, -0.14, 1, 0, 0) // (the lettering's lean)
+      g.scale(k, k)
+      g.lineWidth = 3.6
+      g.lineCap = g.lineJoin = 'round'
+      for (const d of gl.fill ?? []) g.fill(new Path2D(d))
+      for (const d of gl.stroke ?? []) g.stroke(new Path2D(d))
+      g.globalAlpha *= 0.3
+      for (const d of gl.faint ?? []) g.stroke(new Path2D(d))
+      g.restore()
+    }
+    cx += width(p)
+  }
+  g.restore()
 }

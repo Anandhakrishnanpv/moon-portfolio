@@ -17,6 +17,7 @@ import { useStunts } from '../systems/stunts/stunts'
 import { STATIONS } from '../content/stations'
 import { PATCHES } from '../content/patches'
 import { STUNT_JUMPS } from '../content/stunts'
+import { Wordmark } from './Wordmark'
 
 /**
  * The game menu, as in any game: Esc (or the ☰ button by the sound switch) — and the Esc that lets go of a
@@ -120,7 +121,9 @@ function Menu({ tab }: { tab: Tab }) {
     <div className="gmenu" role="dialog" aria-modal="true" aria-label="Menu" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className="gmenu__panel" ref={box}>
         <header className="gmenu__head">
-          <h2 className="gmenu__title">Paused</h2>
+          <h2 className="gmenu__title">
+            <Wordmark text="Paused" className="is-display" />
+          </h2>
           <button type="button" className="gmenu__resume" onClick={close}>
             Resume <kbd>Esc</kbd>
           </button>
@@ -338,7 +341,7 @@ function Progress() {
         </ul>
       </div>
       <h3 className="gmenu__h">
-        Achievements · {earned.length}/{ACHIEVEMENTS.length}
+        <Wordmark text="Achievements" className="is-display" /> · {earned.length}/{ACHIEVEMENTS.length}
       </h3>
       <ul className="gmenu__ach">
         {ACHIEVEMENTS.map((a) => (
@@ -348,7 +351,9 @@ function Progress() {
           </li>
         ))}
       </ul>
-      <h3 className="gmenu__h">Rocket livery</h3>
+      <h3 className="gmenu__h">
+        <Wordmark text="Rocket livery" className="is-display" />
+      </h3>
       <div className="gmenu__choices gmenu__liveries">
         {LIVERIES.map((l) => {
           const open = liveryUnlocked(l, earned)

@@ -4,6 +4,7 @@ import { useReveal } from '../stores/reveal'
 import { useTour } from '../systems/tour/tour'
 import '../styles/flight.css'
 import { useGameMenu } from './GameMenu'
+import { Wordmark } from './Wordmark'
 
 /**
  * The rocket's instruments while it's flown (experience/rocket/Rocket.tsx): speed, altitude and climb, the
@@ -91,7 +92,9 @@ export function FlightHud() {
         <i className="flight__thr" aria-hidden />
       </div>
       <div className="dock-panel" ref={dock} hidden role="status">
-        <h2>Welcome aboard!</h2>
+        <h2>
+          <Wordmark text="Welcome aboard!" className="is-display" />
+        </h2>
         <p>
           You flew a rocket off a little moon and into a mothership's hangar. Thanks for exploring this far: if you'd
           like to work together, the contact details are one click away.
