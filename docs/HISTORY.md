@@ -1328,3 +1328,17 @@ the whole long page out again mid-frame (~300 ms of forced layout over a few sec
 The positions are now measured once (and again on any size change: ResizeObserver, fonts arriving) and the
 scroll position read in the scroll event. With the freeze after landing fixed, the tour scrolls at ~50–58 fps
 here; the occasional longer pause left in testing is not page work (no long task, no slow GL call).
+
+## 2026-12-01: cel shading, and a round moon from the air
+
+- **Cel shading in the world** (app/celShading.ts): an original take on the hand-inked, cel-shaded comic style.
+  Three.js's shared direct-light code is patched before any shader compiles, so sunlight on every lit surface (the
+  rover, rocket, stations, rocks and the ground's own lunar lighting) falls in three tones (lit, half-lit, shadow)
+  with a soft edge wide enough not to alias on the ground's fine normals; the sky, stars, beams and holograms are
+  their own unlit shaders and stay as they are. Ink outlines bolder (full strength, ~2.8 px at 1080p) and reaching
+  further (fading 180-900 m), the colour a little richer, the lens flare held back. `?x=nocel` turns it off.
+- **The moon round from the rocket**: the moon is small (191 m), so from a few hundred metres up its craters and
+  hills made a lumpy outline and the far ground was coarse. Flying, the orbit view's globe (a true sphere, its
+  surface baked at 1024 px a face: maria, craters at nine scales, rays) fades in from 60 m up and has the view to
+  itself from 160 m, the ground, rocks and pad marks left undrawn; coming down it dissolves back into the real
+  ground. The pads' light columns slimmer and fainter.

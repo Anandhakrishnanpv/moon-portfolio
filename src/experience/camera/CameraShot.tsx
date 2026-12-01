@@ -10,6 +10,7 @@ import { fly, useFlight } from '../../systems/flight/flight'
 import { pipeline } from '../../app/pipelineState'
 import { STATION_POS } from '../stations/stationPlace'
 import { OrbitMoon, type Globe } from './OrbitMoon'
+const IDENT_Q = new THREE.Quaternion()
 import type { RoverPose } from '../rover/RoverVehicle'
 
 /**
@@ -250,7 +251,12 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       return
     }
     S.wasStarted = true
-    if (useFlight.getState().on) return // (the rocket has the camera)
+    if (useFlight.getState().on) {
+      // (the rocket has the camera; climbing, the round globe takes over from the ground: OrbitMoon.flight)
+      globe.current?.spin(IDENT_Q)
+      globe.current?.flight(cam.position)
+      return
+    }
     // back from the rocket: glide from its view to the rover's
     if (fly.glideFrom) {
       S.from = fly.glideFrom

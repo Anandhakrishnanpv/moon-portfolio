@@ -362,10 +362,10 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
   const padMarks = useMemo(() => {
     const g = new THREE.Group()
     const mat = new THREE.MeshBasicMaterial({ color: 0xffd23f, toneMapped: false })
-    const colMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, toneMapped: false, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending })
+    const colMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, toneMapped: false, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending })
     const bump = new THREE.CylinderGeometry(0.35, 0.5, 0.5, 8)
-    const col = new THREE.CylinderGeometry(0.8, 0.8, 400, 12, 1, true)
-    col.translate(0, 200, 0)
+    const col = new THREE.CylinderGeometry(0.45, 0.45, 160, 12, 1, true)
+    col.translate(0, 80, 0)
     for (const pd of pads) {
       const f = frameAt(pd.p)
       for (let i = 0; i < 16; i++) {
@@ -644,6 +644,8 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
       beacon.g.scale.setScalar(k * pulse * (st.docked ? 0.0001 : 1))
       ;(beacon.disc.material as THREE.MeshBasicMaterial).opacity = 0.1 + 0.06 * Math.sin(clock.elapsedTime * 3)
     } else beacon.g.scale.setScalar(1e-6)
+    // (the pads' marks go with the ground once the round globe has taken over, high up: camera/OrbitMoon.tsx)
+    padMarks.visible = fly.high < 0.9
     if (!on) return
     // ── the camera: a chase above and behind, steady, leaning into the turns; flown over from where it was ──
     const N = t.n.set(0, 1, 0).applyQuaternion(st.q)

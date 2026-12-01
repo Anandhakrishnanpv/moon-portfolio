@@ -31,6 +31,8 @@ export const fly = {
   glideFrom: null as null | { p: THREE.Vector3; q: THREE.Quaternion },
   /** m to the mothership's hangar mouth while flying (0: not known), and whether the rocket is docked in it */
   dock: 0,
+  /** 0…1: how far the round globe has taken over from the ground below (camera/OrbitMoon.tsx), climbing */
+  high: 0,
   docked: false,
   /** 0…1: the tank (the main engine burns it, boost four times as fast; refilled on the ground and when docked) */
   fuel: 1,

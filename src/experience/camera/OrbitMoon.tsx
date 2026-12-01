@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CENTRE, PLANET_R } from '../world/planet'
+import { fly } from '../../systems/flight/flight'
 import { EARTH_DIR, SUN_DIR } from '../world/constants'
 import { GPU } from '../../app/gpu'
 import { orbit } from '../../stores/orbit'
@@ -237,6 +238,8 @@ export interface Globe {
   spin(q: THREE.Quaternion): void
   /** where the camera is now (once it's placed for the frame): the globe seen while it's high, dissolving into the ground below as it comes down */
   seen(cam: THREE.Vector3): void
+  /** flying the rocket: the globe takes over from the ground as it climbs (60–160 m up) — round, and detailed */
+  flight(cam: THREE.Vector3): void
 }
 
 export function OrbitMoon({ ref }: { ref?: React.Ref<Globe> }) {
@@ -303,6 +306,20 @@ export function OrbitMoon({ ref }: { ref?: React.Ref<Globe> }) {
       const k = orbit.baked ? (orbit.showWorld ? THREE.MathUtils.smoothstep(alt, R * 0.2, R * 0.5) : 1) * orbit.globe : 0
       globe.mat.uniforms.uFade.value = k
       globe.mesh.visible = k > 0.003
+      globe.mat.depthFunc = THREE.AlwaysDepth
+      fly.high = 0
+    },
+    flight(cam) {
+      // The moon is small (191 m): seen from a rocket a few hundred metres up, its craters and hills bump its
+      // outline into a lumpy rock, and the far ground is coarse. From 60 m up the globe — a true sphere, its
+      // surface baked at 1024² a face — fades in over the ground, and has it to itself from 160 m (the ground
+      // and rocks then hidden: experience/Experience.tsx). Depth-tested here (the rocket in front of it).
+      const alt = cam.distanceTo(CENTRE) - R
+      const k = orbit.baked ? THREE.MathUtils.smoothstep(alt, 60, 160) : 0
+      fly.high = k
+      globe.mat.uniforms.uFade.value = k
+      globe.mesh.visible = k > 0.003
+      globe.mat.depthFunc = THREE.LessEqualDepth
     },
   }), [globe, m4])
 

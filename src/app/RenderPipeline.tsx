@@ -156,9 +156,9 @@ float ink(vec2 uv) {
   // silhouettes: a neighbour much farther (the line on the near object's side); creases: the depth bending
   float jump = (max(max(n, s), max(e, w)) - c) / c;
   float lap = abs(n + s + e + w - 4.0 * c) / c;
-  float k = max(smoothstep(0.05, 0.14, jump), 0.3 * smoothstep(0.08, 0.25, lap));
-  // (near things only — the rover, rocket, stations, rocks close by: the far ground and the horizon stay clean)
-  return k * (1.0 - smoothstep(60.0, 220.0, c));
+  float k = max(smoothstep(0.045, 0.12, jump), 0.45 * smoothstep(0.07, 0.22, lap));
+  // (bold up close, thinning with distance: silhouettes and the horizon inked, the far ground's texture not)
+  return k * (1.0 - smoothstep(180.0, 900.0, c) * 0.85);
 }
 // Banded tones: brightness in four steps, the darker transitions in halftone dots (on a 45° screen), the lighter
 // ones a short soft step; the hue kept.
@@ -240,7 +240,12 @@ void main() {
   if (uGrade > 0.5) c += flare(vUv);
   vec3 o = srgb(aces(c));
   if (uToon > 0.01) o = mix(o, toon(o, gl_FragCoord.xy), uToon);
-  if (uInk > 0.01) o = mix(o, vec3(0.063, 0.067, 0.106), ink(uv) * uInk);
+  if (uInk > 0.01) {
+    // the comic grade: colour a little richer and flatter before the ink goes on
+    float lo = dot(o, vec3(0.2126, 0.7152, 0.0722));
+    o = clamp(mix(vec3(lo), o, 1.18), 0.0, 1.0);
+    o = mix(o, vec3(0.05, 0.05, 0.08), ink(uv) * uInk);
+  }
   if (uGrade > 0.5) o = grade(o, vUv);
   if (uInkDebug > 0.5) o = vec3(ink(uv), fract(lin(uv) / 10.0), lin(uv) / 200.0);
   if (uTrip > 0.001) {
@@ -505,7 +510,8 @@ void main() {
     u.uAspect.value = W / H
     const fl = flareAt(camera, rawDt)
     u.uSun.value.copy(fl.at)
-    u.uFlare.value = fl.strength * (1 - dayNight.k)
+    // (the comic edition: the lens's flare held back — a drawn world has no lens)
+    u.uFlare.value = fl.strength * (1 - dayNight.k) * (flag('nocomic') ? 1 : 0.55)
     // night: the camera opened up for the earthlit ground (the Sun's flare and glare gone with it)
     stepDayNight(rawDt)
     u.uExposure.value = 1.2 + 1.15 * dayNight.k
@@ -522,10 +528,10 @@ void main() {
     const pc = camera as THREE.PerspectiveCamera
     u.uNear.value = pc.near
     u.uFar.value = pc.far
-    u.uInk.value = comic * surf * (flag('noink') ? 0 : 0.7)
+    u.uInk.value = comic * surf * (flag('noink') ? 0 : 1)
     // (the banded tones and halftone over the whole frame read as a photo filter: off; ?x=toon brings them back)
     u.uToon.value = comic * surf * (flag('toon') ? 0.8 : 0)
-    u.uInkPx.value = Math.max(1.5, (H / 1080) * 2.2 * pipeline.scale)
+    u.uInkPx.value = Math.max(1.8, (H / 1080) * 2.8 * pipeline.scale)
     u.uDotPx.value = Math.max(3.5, (H / 1080) * 5.5)
     comicFx.misreg += ((fly.boost && fly.throttle > 0.4 && useFlight.getState().on ? 1 : 0) - comicFx.misreg) * (1 - Math.exp(-rawDt * 6))
     // (no slipping plates for those who've asked their system for less motion)

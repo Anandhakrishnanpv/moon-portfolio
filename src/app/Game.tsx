@@ -2,6 +2,7 @@ import { Canvas } from '@react-three/fiber'
 import { lazy, Suspense, useEffect } from 'react'
 import { useProgress } from '@react-three/drei'
 import * as THREE from 'three'
+import './celShading' // (before any shader compiles: the world's light in three tones)
 import { Experience } from '../experience/Experience'
 import { Loader } from '../components/Loader'
 import { Hud } from '../components/Hud'

@@ -42,6 +42,7 @@ import { InteractionSystem } from '../systems/interaction/InteractionSystem'
 import { flag } from '../stores/profileFlags'
 import { SurfaceOnly } from './world/SurfaceOnly'
 import { Later } from './Later'
+import { fly } from '../systems/flight/flight'
 
 const START: [number, number] = [0, 0]
 const START_HEADING = 0.35
@@ -76,8 +77,11 @@ export function Experience() {
     <>
       <Lighting focus={focus} />
       <SurfaceOnly>
-        {!flag('noterrain') && <Terrain />}
-        {!flag('norocks') && <RocksAround pose={player} />}
+        {/* (hidden once the rocket is high enough that the round globe has taken over: camera/OrbitMoon.tsx) */}
+        <HiddenWhenHigh>
+          {!flag('noterrain') && <Terrain />}
+          {!flag('norocks') && <RocksAround pose={player} />}
+        </HiddenWhenHigh>
       </SurfaceOnly>
       <Suspense fallback={null}>
         <SurfaceOnly>
@@ -162,4 +166,13 @@ function RocksAround({ pose }: { pose: React.RefObject<RoverPose> }) {
     }
   })
   return <Rocks center={cell} />
+}
+
+/** The ground and its rocks, left undrawn while the rocket is high and the round globe stands in for them. */
+function HiddenWhenHigh({ children }: { children: React.ReactNode }) {
+  const g = useRef<THREE.Group>(null)
+  useFrame(() => {
+    if (g.current) g.current.visible = fly.high < 0.985
+  })
+  return <group ref={g}>{children}</group>
 }
