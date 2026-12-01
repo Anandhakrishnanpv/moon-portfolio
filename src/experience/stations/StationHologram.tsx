@@ -6,6 +6,7 @@ import { STATIONS } from '../../content/stations'
 import { useInteraction } from '../../systems/interaction/interaction'
 import { view } from '../../systems/interaction/view'
 import { clearHologram, ensureHologram, holoAnchor, holoLight, holoSignal, useHoloSlots } from './holoAnchor'
+import { asset } from '../../utils/asset'
 
 /**
  * A station's hologram, projected into the world while its panel is open: a showcase in the manner of a
@@ -193,7 +194,7 @@ export function StationHologram() {
   const globe = useRef<THREE.Mesh>(null)
   const orbits = useRef<THREE.Group>(null)
   const sats = useRef<THREE.Mesh[]>([])
-  const earth = useLoader(THREE.TextureLoader, '/textures/sky/earth-day-2k.jpg')
+  const earth = useLoader(THREE.TextureLoader, asset('textures/sky/earth-day-2k.jpg'))
   const { size, camera } = useThree()
 
   const mats = useMemo(() => {

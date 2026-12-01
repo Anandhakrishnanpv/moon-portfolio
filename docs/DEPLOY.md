@@ -17,3 +17,11 @@ The site is a static build (`npm run build` → `dist/`), so any static host wor
 - Share previews: `index.html` points `og:image` at `/og.jpg`. Some sites (LinkedIn) want an absolute address:
   once the domain is known, change it to `https://<your-domain>/og.jpg` (and `twitter:image`).
 - Check it on a real phone and on a laptop with integrated graphics.
+
+## GitHub Pages (live)
+The repository https://github.com/Anandhakrishnanpv/moon-portfolio publishes itself to
+https://anandhakrishnanpv.github.io/moon-portfolio/ on every push to master (.github/workflows/pages.yml).
+The site is served from a folder there, so the build takes it from BASE_PATH (vite.config.ts), public files are
+addressed through `asset()` (src/utils/asset.ts) and the share image has an absolute address in index.html.
+Building for a folder on Windows in Git Bash: set MSYS_NO_PATHCONV=1, or Git Bash rewrites /moon-portfolio/ into a
+Windows path.

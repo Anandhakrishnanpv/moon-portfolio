@@ -13,6 +13,7 @@ import { TWINS, type Who } from '../../content/twins'
 import { SITES } from '../stations/Sites'
 import { CENTRE, groundHeight, PLANET_R } from '../world/planet'
 import { shadowWake } from '../world/Lighting'
+import { asset } from '../../utils/asset'
 
 /**
  * The twins (systems/npc/twins.ts): two Perseverance-class rovers, Percy in white and Opti in orange, on
@@ -33,8 +34,8 @@ import { shadowWake } from '../world/Lighting'
  *  - the SuperCam laser from the mast head to the rock (a red beam and a flickering spot).
  * Solid: a kinematic body each. Their shadows come from a coarse copy (shadow only).
  */
-const URL = '/models/npc/perseverance.glb'
-const SHADOW_URL = '/models/npc/perseverance-shadow.glb'
+const URL = asset('models/npc/perseverance.glb')
+const SHADOW_URL = asset('models/npc/perseverance-shadow.glb')
 setSiteOffsets((i) => SITES[STATIONS[i].id]?.at)
 
 type Geo = THREE.BufferGeometry

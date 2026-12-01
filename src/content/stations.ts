@@ -1,3 +1,4 @@
+import { asset } from '../utils/asset'
 /**
  * The stations: one per portfolio section, set down across the valley. Each is a small surface
  * instrument package (experience/stations) the rover drives up to; pressing E there opens its section.
@@ -20,7 +21,7 @@ export interface StationDef {
 
 export const STATIONS: StationDef[] = [
   // The landing point: the lunar lander the rover drove off, and the first stop. The rover starts here.
-  { id: 'start', title: 'Building our portfolio', x: 7, z: -6, landmark: { url: '/models/lander/lander.glb', height: 7, offset: [7, -5], yaw: 0.6 } },
+  { id: 'start', title: 'Building our portfolio', x: 7, z: -6, landmark: { url: asset('models/lander/lander.glb'), height: 7, offset: [7, -5], yaw: 0.6 } },
   // Then the waypoints, in this order (systems/interaction/waypoint.ts).
   // (×0.8 with the moon on 2026-11-20, then checked for flat ground: tests/interaction.test.ts)
   { id: 'about', title: 'About', x: -16, z: -11 },

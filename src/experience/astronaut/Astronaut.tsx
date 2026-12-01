@@ -19,6 +19,7 @@ import { STATION_POS, stationLocal } from '../stations/stationPlace'
 import { scatter, type Rock } from '../terrain/rockScatter'
 import { hapticEvents } from '../../systems/input/haptics'
 import { SHIP_KEEP_OUT } from '../world/shipPlace'
+import { asset } from '../../utils/asset'
 
 /**
  * The astronaut on foot. F (D-pad up, the touch button) gets out of the rover — the astronaut steps down on
@@ -33,7 +34,7 @@ import { SHIP_KEEP_OUT } from '../world/shipPlace'
  * Writes `pose` (the same shape as the rover's) for the camera, interactions and HUD while on foot.
  * The figure faces local +Z in its own frame; its group turns it to the heading.
  */
-export const ASTRO_URL = '/models/astronaut/astronaut.glb'
+export const ASTRO_URL = asset('models/astronaut/astronaut.glb')
 let sharedGeo: AstroGeometry | null = null
 let sharedMats: ReturnType<typeof makeAstroFinishes> | null = null
 // (no preload: mounted after landing, experience/Later.tsx — off the first load)

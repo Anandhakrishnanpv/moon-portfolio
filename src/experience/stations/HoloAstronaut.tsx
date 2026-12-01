@@ -9,6 +9,7 @@ import { stationGlow } from './stationGlow'
 import { STATION_POS, STATION_QUAT } from './stationPlace'
 import { useInteraction } from '../../systems/interaction/interaction'
 import { STATIONS } from '../../content/stations'
+import { asset } from '../../utils/asset'
 
 /**
  * The station's guide: a holographic astronaut projected over the station's pad — the owner's astronaut
@@ -57,7 +58,7 @@ function holoMaterial() {
   })
 }
 
-const LITE_URL = '/models/astronaut/astronaut-lite.glb' // (the light copy: eight guides, one per station)
+const LITE_URL = asset('models/astronaut/astronaut-lite.glb') // (the light copy: eight guides, one per station)
 let liteGeo: AstroGeometry | null = null
 useGLTF.preload(LITE_URL)
 

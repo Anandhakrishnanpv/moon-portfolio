@@ -7,12 +7,13 @@ import { ANTENNA, CAMERA_HEAD, CONCENTRIC, FINISH, MIRRORED_HUB, HANDS, ROVER_LE
 import { createRoverMaterials } from './roverMaterials'
 import { GPU } from '../../app/gpu'
 import { useOnFoot } from '../../systems/player/onFoot'
+import { asset } from '../../utils/asset'
 
 // Full detail (226k triangles) on a dedicated GPU; a lighter build (126k, 1 cm error — the same at the
 // game camera's distance) on integrated graphics, where the rover was the second-largest cost.
-const ROVER_URL = GPU.dedicated ? '/models/rover/rover.glb' : '/models/rover/rover-lite.glb'
+const ROVER_URL = asset(GPU.dedicated ? 'models/rover/rover.glb' : 'models/rover/rover-lite.glb')
 /** A coarse copy (42k triangles, same parts) that casts the rover's shadow: scripts/rover-build.mjs. */
-export const ROVER_SHADOW_URL = '/models/rover/rover-shadow.glb'
+export const ROVER_SHADOW_URL = asset('models/rover/rover-shadow.glb')
 const MODEL_LENGTH = 0.98 // the model's length in its own units (docs/rover-inspection.json)
 export const ROVER_SCALE = ROVER_LENGTH_M / MODEL_LENGTH
 

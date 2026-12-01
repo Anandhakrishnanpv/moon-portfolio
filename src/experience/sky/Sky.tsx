@@ -16,6 +16,7 @@ import { skyFrame } from '../world/skyFrame'
 import { FIGURES, P_FIGURE } from './constellations'
 import { MORE_FIGURES } from './constellationsMore'
 import { Mothership } from './Mothership'
+import { asset } from '../../utils/asset'
 
 /**
  * The lunar sky at the epoch (world/constants.ts), every body where it really was (sky/ephemeris.ts):
@@ -421,7 +422,7 @@ function glareTexture(): THREE.Texture {
 }
 
 function Earth() {
-  const day = useLoader(THREE.TextureLoader, '/textures/sky/earth-day-2k.jpg')
+  const day = useLoader(THREE.TextureLoader, asset('textures/sky/earth-day-2k.jpg'))
   day.colorSpace = THREE.SRGBColorSpace
   day.anisotropy = 8
   // Drawn 3.5× its true size: Earth looms close over the little moon.
