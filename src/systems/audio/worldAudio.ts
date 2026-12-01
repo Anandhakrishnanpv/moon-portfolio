@@ -13,7 +13,7 @@
  * Silent when muted (M); starts once the visitor has interacted with the page.
  */
 import * as THREE from 'three'
-import { useMusic } from './music'
+import { soundLevel, useMusic } from './music'
 import { story, type Phase } from '../../experience/world/story'
 import { cinema } from '../../experience/world/cinema'
 
@@ -80,9 +80,9 @@ function build(): G | null {
   if (!AC) return null
   const ctx = new AC()
   const master = ctx.createGain()
-  master.gain.value = useMusic.getState().muted ? 0 : MASTER
+  master.gain.value = MASTER * soundLevel()
   master.connect(ctx.destination)
-  useMusic.subscribe((s) => master.gain.setTargetAtTime(s.muted ? 0 : MASTER, ctx.currentTime, 0.1))
+  useMusic.subscribe(() => master.gain.setTargetAtTime(MASTER * soundLevel(), ctx.currentTime, 0.1))
   const verb = ctx.createConvolver()
   verb.buffer = impulse(ctx, 3.2)
   const verbIn = ctx.createGain()

@@ -60,6 +60,8 @@ export function StartScreen() {
   const device = useDevice((s) => s.device)
   const coarse = useTouchDevice((s) => s.touch)
   const launched = useRef(false)
+  // a way in chosen while the moon is still loading: taken as soon as it's ready (the buttons show at once)
+  const [pending, setPending] = useState<Mode | null>(null)
   // which output is on screen: the signal, or the camera's feed (the key art)
   const [out, setOut] = useState(0)
 
@@ -160,6 +162,14 @@ export function StartScreen() {
     setGone(false)
   }, [started, gone])
 
+  // A way in chosen early: taken once the world is ready.
+  useEffect(() => {
+    if (!pending || !loaded || gone) return
+    // (chosen while loading: straight in as soon as the world is ready — no waiting on the moon from orbit)
+    setPending(null)
+    launchRef.current(pending, true)
+  }, [pending, loaded, gone])
+
   // Tips in turn.
   useEffect(() => {
     if (gone) return
@@ -169,6 +179,10 @@ export function StartScreen() {
 
   const launch = (mode: Mode = 'explore', now = false) => {
     if (launched.current) return
+    if (!loaded) {
+      setPending(mode)
+      return
+    }
     // from orbit, Explore flies the camera down first (the same path as scrolling); it lands, then the game starts
     if (mode === 'explore' && !now && moonRef.current) {
       orbit.auto = true
@@ -199,7 +213,7 @@ export function StartScreen() {
   launchRef.current = launch
   const advance = () => {
     if (phase === 'card') setPhase('loading')
-    else if (phase === 'ready') launch()
+    else if (phase === 'ready' || phase === 'loading') launch()
   }
 
   useEffect(() => {
@@ -322,8 +336,14 @@ export function StartScreen() {
 
       {/* The foot: loading, then the two ways in. */}
       <div className="start__corner" aria-live="polite">
-        {phase === 'ready' || phase === 'launch' ? (
-          <div className="start__ways">
+        {phase !== 'card' && !loaded && (
+          <p className="start__early">
+            <span className="start__early-pct">{pct}%</span> {pending ? (pending === 'work' ? 'Opening the work as soon as the moon is ready' : 'Landing as soon as the surface is ready') : status}
+            <a href="#portfolio" className="start__page">Read as a page now</a>
+          </p>
+        )}
+        {phase !== 'card' ? (
+          <div className={`start__ways${loaded ? '' : ' is-early'}`}>
             <button type="button" className="start__way" onClick={() => launch('work')} data-cursor="Read">
               <DotNum value="CH02" size={2.6} boot={false} className="start__ch" />
               <b>

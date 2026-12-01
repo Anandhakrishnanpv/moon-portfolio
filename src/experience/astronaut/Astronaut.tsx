@@ -36,7 +36,7 @@ import { SHIP_KEEP_OUT } from '../world/shipPlace'
 export const ASTRO_URL = '/models/astronaut/astronaut.glb'
 let sharedGeo: AstroGeometry | null = null
 let sharedMats: ReturnType<typeof makeAstroFinishes> | null = null
-useGLTF.preload(ASTRO_URL)
+// (no preload: mounted after landing, experience/Later.tsx — off the first load)
 const WALK = 1.5 // m/s
 const RUN = 3.1 // m/s
 const ACCEL = 3.5 // m/s²

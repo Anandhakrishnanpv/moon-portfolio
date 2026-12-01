@@ -140,15 +140,18 @@ export function SignalBeam({ id, index }: { id: string; index: number }) {
       g.fillStyle = 'rgba(239, 233, 223, 0.7)'
       const kicker = warm ? 'Next signal' : discovered ? 'Station' : 'Signal'
       g.fillText(`—  ${kicker.toUpperCase()}`, 80 + g.measureText(num).width + 18, Hh / 2 - 22)
-      g.fillStyle = discovered || warm ? '#efe9df' : 'rgba(239, 233, 223, 0.6)'
-      g.font = `italic 340 112px 'Fraunces Variable', Georgia, serif`
-      const name = discovered || warm ? STATIONS[index].title : 'Undiscovered'
-      g.fillText(name, 76, Hh / 2 + 84, W - 90)
+      // the name in comic lettering, with a coloured drop (styles/comic.css)
+      g.font = `400 116px 'Bangers', Impact, sans-serif`
+      const name = (discovered || warm ? STATIONS[index].title : 'Undiscovered').toUpperCase()
+      g.fillStyle = warm ? '#ff5b4a' : '#1b1d2e'
+      g.fillText(name, 82, Hh / 2 + 90, W - 96)
+      g.fillStyle = discovered || warm ? '#f7f0dd' : 'rgba(247, 240, 221, 0.62)'
+      g.fillText(name, 76, Hh / 2 + 84, W - 96)
       tag.tex.needsUpdate = true
     }
     draw()
     void document.fonts?.ready.then(draw)
-    void document.fonts?.load(`italic 340 112px 'Fraunces Variable'`).then(draw)
+    void document.fonts?.load(`400 116px 'Bangers'`).then(draw)
     return () => {
       live = false
     }

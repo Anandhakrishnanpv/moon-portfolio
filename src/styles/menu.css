@@ -1,0 +1,349 @@
+/* The game menu (components/GameMenu.tsx), in the comic edition's language (styles/comic.css): an ink panel with
+   a paper line and a hard drop, Bangers headings, buttons that press in. */
+.gmenu-btn {
+  right: 120px;
+}
+html .gmenu-btn,
+html .mute {
+  border: 2px solid var(--c-paper);
+  background: var(--c-ink-2);
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 0.8);
+}
+html .gmenu-btn[aria-expanded='true'] {
+  background: var(--c-yellow);
+  color: var(--c-ink);
+  border-color: var(--c-ink);
+}
+
+.gmenu {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background:
+    radial-gradient(circle at center, rgb(255 210 63 / 0.1) 1.1px, transparent 1.6px) 0 0 / 8px 8px,
+    rgb(6 7 14 / 0.62);
+  animation: gmenu-in 0.22s var(--ease-out) both;
+  font-family: var(--f-sans);
+  color: var(--c-paper);
+}
+@keyframes gmenu-in {
+  from {
+    opacity: 0;
+  }
+}
+.gmenu__panel {
+  width: min(760px, 100%);
+  max-height: min(86vh, 760px);
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  border: 2.5px solid var(--c-paper);
+  border-radius: 18px;
+  background: var(--c-ink);
+  box-shadow: 8px 8px 0 var(--c-coral);
+  overflow: hidden;
+  animation: gmenu-pop 0.32s var(--press) both;
+}
+@keyframes gmenu-pop {
+  from {
+    transform: translateY(14px) scale(0.97);
+  }
+}
+.gmenu__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px 14px;
+  border-bottom: 2px solid rgb(247 240 221 / 0.14);
+}
+.gmenu__title {
+  margin: 0;
+  font: 400 44px/0.9 var(--f-display);
+  letter-spacing: 0.03em;
+  color: var(--c-paper);
+  text-shadow: 3px 3px 0 var(--c-coral);
+}
+.gmenu__resume,
+.gmenu__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border: 2.5px solid var(--c-ink);
+  border-radius: 12px;
+  background: var(--c-yellow);
+  color: var(--c-ink);
+  font: 400 21px/1 var(--f-display);
+  letter-spacing: 0.04em;
+  box-shadow: 4px 4px 0 var(--c-coral);
+  cursor: pointer;
+  transition:
+    transform 0.2s var(--press),
+    box-shadow 0.2s var(--press);
+}
+.gmenu__resume:hover,
+.gmenu__copy:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--c-coral);
+}
+.gmenu__resume:active,
+.gmenu__copy:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--c-coral);
+}
+.gmenu__resume kbd {
+  font: 600 11px/1 var(--f-mono);
+  padding: 3px 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 5px;
+}
+.gmenu__tabs {
+  display: flex;
+  gap: 8px;
+  padding: 14px 24px 0;
+}
+.gmenu__tab {
+  padding: 9px 16px 8px;
+  border: 2px solid rgb(247 240 221 / 0.35);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c-paper);
+  font: 700 14px/1 var(--f-sans);
+  cursor: pointer;
+  transition:
+    background var(--t-fast),
+    border-color var(--t-fast);
+}
+.gmenu__tab:hover {
+  border-color: var(--c-paper);
+}
+.gmenu__tab[aria-selected='true'] {
+  background: var(--c-teal);
+  border-color: var(--c-ink);
+  color: var(--c-ink);
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 0.7);
+}
+.gmenu__body {
+  padding: 18px 24px 24px;
+  overflow: auto;
+}
+.gmenu :focus-visible {
+  outline: 2px solid var(--c-yellow);
+  outline-offset: 3px;
+}
+
+/* controls */
+.gmenu__cols {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 20px 32px;
+}
+.gmenu__keys h3,
+.gmenu__pics legend {
+  margin: 0 0 10px;
+  font: 400 24px/1 var(--f-display);
+  letter-spacing: 0.04em;
+  color: var(--c-yellow);
+}
+.gmenu__keys dl {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.gmenu__keys dl > div {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 12px;
+  align-items: center;
+  font-size: 14px;
+}
+.gmenu__keys dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.gmenu kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 3px 7px;
+  border: 1.5px solid var(--c-paper);
+  border-radius: 6px;
+  background: var(--c-ink-2);
+  box-shadow: 2px 2px 0 rgb(0 0 0 / 0.8);
+  font: 600 11.5px/1.2 var(--f-mono);
+  text-align: center;
+  color: var(--c-paper);
+}
+.gmenu__keys dd {
+  margin: 0;
+  color: rgb(247 240 221 / 0.82);
+}
+.gmenu__note {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: rgb(247 240 221 / 0.62);
+}
+
+/* settings */
+.gmenu__settings {
+  display: grid;
+  gap: 16px;
+}
+.gmenu__row {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-weight: 600;
+}
+.gmenu__ctl {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.gmenu__ctl output {
+  min-width: 52px;
+  font: 600 13px/1 var(--f-mono);
+  color: var(--c-yellow);
+}
+.gmenu input[type='range'] {
+  flex: 1;
+  accent-color: var(--c-yellow);
+  min-height: 24px;
+}
+.gmenu__toggle {
+  min-width: 64px;
+  padding: 7px 12px;
+  border: 2px solid var(--c-paper);
+  border-radius: 10px;
+  background: var(--c-ink-2);
+  color: var(--c-paper);
+  font: 700 13px/1 var(--f-sans);
+  cursor: pointer;
+}
+.gmenu__toggle[aria-pressed='true'] {
+  background: var(--c-teal);
+  color: var(--c-ink);
+  border-color: var(--c-ink);
+}
+.gmenu__pics {
+  grid-template-columns: 1fr;
+}
+.gmenu__choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.gmenu__choice {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 2px solid rgb(247 240 221 / 0.4);
+  border-radius: 12px;
+  background: var(--c-ink-2);
+  color: var(--c-paper);
+  text-align: left;
+  cursor: pointer;
+}
+.gmenu__choice b {
+  font: 400 20px/1 var(--f-display);
+  letter-spacing: 0.04em;
+}
+.gmenu__choice small {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgb(247 240 221 / 0.66);
+}
+.gmenu__choice[aria-pressed='true'] {
+  border-color: var(--c-ink);
+  background: var(--c-yellow);
+  color: var(--c-ink);
+  box-shadow: 4px 4px 0 var(--c-coral);
+}
+.gmenu__choice[aria-pressed='true'] small {
+  color: rgb(16 17 27 / 0.75);
+}
+
+/* contact */
+.gmenu__contact {
+  display: grid;
+  gap: 16px;
+}
+.gmenu__who {
+  margin: 0;
+  font-size: 15px;
+  color: rgb(247 240 221 / 0.8);
+}
+.gmenu__who b {
+  color: var(--c-paper);
+}
+.gmenu__mail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+.gmenu__mail a {
+  font: 750 clamp(19px, 2.6vw, 26px) / 1.1 var(--f-sans);
+  letter-spacing: -0.01em;
+  color: var(--c-paper);
+  text-decoration: underline 3px var(--c-teal);
+  text-underline-offset: 6px;
+}
+.gmenu__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gmenu__links a {
+  display: inline-block;
+  padding: 9px 14px;
+  border: 2px solid var(--c-paper);
+  border-radius: 999px;
+  color: var(--c-paper);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 var(--c-teal);
+  transition:
+    transform 0.2s var(--press),
+    box-shadow 0.2s var(--press);
+}
+.gmenu__links a:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 var(--c-teal);
+}
+
+@media (max-width: 640px) {
+  .gmenu__cols,
+  .gmenu__row,
+  .gmenu__choices {
+    grid-template-columns: 1fr;
+  }
+  .gmenu__keys dl > div {
+    grid-template-columns: 120px 1fr;
+  }
+  .gmenu__title {
+    font-size: 34px;
+  }
+  .gmenu__head,
+  .gmenu__tabs,
+  .gmenu__body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gmenu,
+  .gmenu__panel {
+    animation: none;
+  }
+}

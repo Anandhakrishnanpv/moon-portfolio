@@ -120,14 +120,38 @@
   translate: -50% 0;
 }
 /* flying: the rover's overlay steps aside */
-body[data-flying='1'] .game-ui {
-  display: none; /* (it's display: contents: no opacity of its own) */
+body[data-flying='1'] .game-ui > :not(.touch) {
+  display: none; /* (.game-ui is display: contents: no opacity of its own; the touch controls switch to flying) */
 }
 @media (max-width: 760px) {
   .flight {
     left: 16px;
     right: 16px;
     bottom: 16px;
+  }
+  .flight__keys {
+    display: none;
+  }
+}
+/* on a phone or a short screen: the instruments small, top left, out of the rocket's way; no key list */
+@media (pointer: coarse), (max-height: 520px) {
+  .flight {
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    right: auto;
+    bottom: auto;
+  }
+  .flight__read {
+    gap: 14px;
+    padding: 8px 12px 12px;
+  }
+  html .flight__big b {
+    font-size: 30px;
+  }
+  .flight dl {
+    grid-template-columns: repeat(2, minmax(72px, auto));
+    gap: 4px 12px;
+    font-size: 10px;
   }
   .flight__keys {
     display: none;

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { useMusic } from './music'
+import { soundLevel, useMusic } from './music'
 import { audio } from './sting'
 
 /**
@@ -136,7 +136,7 @@ function schedule() {
 }
 
 function level() {
-  return useMusic.getState().muted || !inRover ? 0 : VOLUME
+  return !inRover ? 0 : VOLUME * soundLevel()
 }
 
 /** Switches to the station now chosen: the old one fades out, the new one starts on the next beat. */

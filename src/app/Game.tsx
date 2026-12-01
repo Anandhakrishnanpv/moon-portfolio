@@ -10,6 +10,8 @@ import { Minimap, Objective } from '../components/Minimap'
 import { WaypointMarker } from '../components/WaypointMarker'
 import { MissionBanner, MissionDirector } from '../components/MissionBanner'
 import { MuteButton } from '../components/MuteButton'
+import { GameMenu } from '../components/GameMenu'
+import { Callouts } from '../components/Callouts'
 import { NightButton } from '../components/NightButton'
 import { Letterbox } from '../components/Letterbox'
 import { DevDashboard } from '../components/DevDashboard'
@@ -154,6 +156,10 @@ export default function Game() {
       <SiteHeader />
       <MuteButton />
       <NightButton />
+      {/* Esc: resume, controls, settings, contact (components/GameMenu.tsx) */}
+      <GameMenu />
+      {/* comic sound-effect words over the action (components/Callouts.tsx) */}
+      <Callouts />
       <Loader />
     </>
   )

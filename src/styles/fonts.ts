@@ -6,8 +6,6 @@
  *  - Geist — text and interface: body copy, the HUD, buttons. Neutral, precise.
  *  - Geist Mono — labels, indices and data: section numbers, dates, the loading counter, the speedo.
  */
-import '@fontsource-variable/fraunces/full.css'
-import '@fontsource-variable/fraunces/full-italic.css'
 import '@fontsource-variable/geist/wght.css'
 import '@fontsource-variable/geist-mono/wght.css'
 // the comic edition (styles/comic.css): Bangers for titles, Bricolage Grotesque for text and interface

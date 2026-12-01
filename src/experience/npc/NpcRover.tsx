@@ -408,5 +408,4 @@ function RoverRig({ who, geo }: { who: Who; geo: ReturnType<typeof buildGeometry
   )
 }
 
-useGLTF.preload(URL)
-useGLTF.preload(SHADOW_URL)
+// (no preload: mounted after landing, experience/Later.tsx — off the first load)

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { callout } from '../../systems/callouts'
 import { CENTRE, PLANET_R, altitude, chartPoint, frameAt, groundPoint, keepAbove } from '../world/planet'
 import { MOON_GRAVITY } from '../world/constants'
 import { STATIONS } from '../../content/stations'
@@ -325,7 +326,7 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), f.up)
     // turned so its ladder faces the station
     q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 2.2))
-    return { p, v: new THREE.Vector3(), q, w: new THREE.Vector3(), throttle: 0, landed: true, keys: new Set<string>(), cam: null as null | { p: THREE.Vector3; q: THREE.Quaternion; u: number }, off: new THREE.Vector3(), up: new THREE.Vector3(), fov: 62 }
+    return { p, v: new THREE.Vector3(), q, w: new THREE.Vector3(), throttle: 0, landed: true, keys: new Set<string>(), cam: null as null | { p: THREE.Vector3; q: THREE.Quaternion; u: number }, off: new THREE.Vector3(), up: new THREE.Vector3(), fov: 62, wasLanded: true, wasBoost: false, hitSpeed: 0 }
   }, [])
   const t = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), n: new THREE.Vector3(), top: new THREE.Vector3(), up: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), m: new THREE.Matrix4() }), [])
   const group = useRef<THREE.Group>(null)
@@ -380,15 +381,18 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     const dt = paused ? 0 : Math.min(rawDt, 0.05)
     const on = useFlight.getState().on
     const k = st.keys
-    const has = (...c: string[]) => c.some((x) => k.has(x))
+    const tk = fly.touchKeys
+    const has = (...c: string[]) => c.some((x) => k.has(x) || tk.has(x))
+    // the touch stick: up pitches over, sideways yaws (analogue)
+    const ts = on ? controls.touch.state() : { throttle: 0, steer: 0 }
     // throttle spools up and down (a real engine isn't a switch)
     const want = on && has('Space') ? 1 : 0
     st.throttle += (want - st.throttle) * (1 - Math.exp(-dt * 7))
     if (st.throttle < 0.002) st.throttle = 0
     const boost = on && has('ShiftLeft', 'ShiftRight')
     // turn input, in the rocket's own frame: x pitch, y roll, z yaw
-    const ix = on ? (has('KeyW', 'ArrowUp') ? 1 : 0) - (has('KeyS', 'ArrowDown') ? 1 : 0) : 0
-    const iz = on ? (has('KeyD', 'ArrowRight') ? 1 : 0) - (has('KeyA', 'ArrowLeft') ? 1 : 0) : 0
+    const ix = on ? THREE.MathUtils.clamp((has('KeyW', 'ArrowUp') ? 1 : 0) - (has('KeyS', 'ArrowDown') ? 1 : 0) + ts.throttle, -1, 1) : 0
+    const iz = on ? THREE.MathUtils.clamp((has('KeyD', 'ArrowRight') ? 1 : 0) - (has('KeyA', 'ArrowLeft') ? 1 : 0) - ts.steer, -1, 1) : 0
     const iy = on ? (has('KeyE') ? 1 : 0) - (has('KeyQ') ? 1 : 0) : 0
     // fixed small steps: steady at any frame rate
     const n = Math.max(1, Math.ceil(dt / (1 / 240)))
@@ -457,6 +461,15 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     flame.core.scale.set(1, (0.4 + fk) * flick, 1)
     flame.plume.scale.set(1 + fk * 0.2, (0.3 + fk * 1.4) * flick, 1 + fk * 0.2)
     // (always drawn, at zero when the engine is off: compiled with the world, never on the first burn)
+    // the words for it (components/Callouts.tsx): lift-off, touchdown (how hard), a boost lit
+    if (on) {
+      if (st.wasLanded && !st.landed) callout('LIFT-OFF!', 'yellow', { size: 1.1, y: 30 })
+      if (!st.wasLanded && st.landed) callout(st.hitSpeed > 6 ? 'CRUNCH!' : 'TOUCHDOWN!', st.hitSpeed > 6 ? 'coral' : 'teal', { y: 34 })
+      if (boost && st.throttle > 0.4 && !st.wasBoost) callout('WHOOSH!', 'pink', { size: 1.15, gap: 3 })
+    }
+    st.wasLanded = st.landed
+    st.wasBoost = boost && st.throttle > 0.4
+    if (!st.landed) st.hitSpeed = Math.max(0, -st.v.dot(t.up.copy(st.p).sub(CENTRE).normalize()))
     // readings
     const up = t.up.copy(st.p).sub(CENTRE).normalize()
     fly.speed = st.v.length()

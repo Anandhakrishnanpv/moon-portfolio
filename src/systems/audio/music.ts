@@ -14,7 +14,32 @@ try {
   // (no storage: unmuted)
 }
 
-export const useMusic = create<{ muted: boolean }>(() => ({ muted }))
+let volume = 1
+try {
+  const v = Number(localStorage.getItem('moon_poto.volume'))
+  if (localStorage.getItem('moon_poto.volume') !== null && v >= 0 && v <= 1) volume = v
+} catch {
+  // (no storage: full volume)
+}
+
+/** `volume` (0…1) is the game menu's slider (components/GameMenu.tsx), under mute. */
+export const useMusic = create<{ muted: boolean; volume: number }>(() => ({ muted, volume }))
+
+/** What every sound's master gain is multiplied by: 0 when muted, else the volume. */
+export const soundLevel = () => {
+  const s = useMusic.getState()
+  return s.muted ? 0 : s.volume
+}
+
+export function setVolume(v: number) {
+  volume = Math.min(1, Math.max(0, v))
+  try {
+    localStorage.setItem('moon_poto.volume', String(volume))
+  } catch {
+    // (no storage)
+  }
+  useMusic.setState({ volume })
+}
 
 /** Runs on the first gesture that allows sound (the rover's sounds start then). */
 const onStart: (() => void)[] = []

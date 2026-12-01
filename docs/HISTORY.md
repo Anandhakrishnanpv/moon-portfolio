@@ -1197,3 +1197,20 @@ The surface is unchanged. Inside (details, measurements and what is not done: `d
 - **The comic edition** (styles/comic.css, loaded last): Bangers for titles, Bricolage Grotesque for text; four
   inks — yellow, coral, teal, pink — over ink-indigo; ink-outlined panels with hard offset shadows and halftone,
   lettering with a coloured drop, buttons that press in. Replaces the all-orange accent.
+
+## 2026-12-01: Phase 1 — speed and UX
+
+From the research round (Awwwards weighs usability at 30%; recruiters judge a portfolio in seconds):
+- **The start page's ways in show at once** (3.6 s, were 13.8 s), with the loading count beside them and a
+  "Read as a page now" link to the text portfolio. A way chosen while loading is taken as soon as the surface
+  is ready (straight in, without waiting on the moon from orbit).
+- **Less to download before landing** (6.8 MB, was 9.9 MB): the NPC rovers and the astronaut on foot load
+  after landing (experience/Later.tsx). The old Fraunces font is gone; station labels are lettered in Bangers.
+- **A game menu** (Esc, the ☰ button, or the Esc that lets go of a captured mouse): Resume; Controls (rover,
+  rocket, controller); Settings — sound on/off and volume, look sensitivity, invert vertical look, picture
+  (Auto / Balanced / Performance caps the render resolution), all remembered on the device; Contact — copy
+  the email, LinkedIn, GitHub, phone, the portfolio as a page.
+- **Comic sound-effect words** (components/Callouts.tsx): THUD! / KA-BOOM! on landing a jump, LIFT-OFF!,
+  TOUCHDOWN! or CRUNCH!, WHOOSH! on a boost, POP! on a patch, STUNT!, SIGNAL! on a new station.
+- **The rocket on a touch screen**: the stick pitches and yaws, Thrust / Boost / Retro / roll buttons, a
+  "Board the rocket" button near it, a back button; its instruments go small and top left on phones.

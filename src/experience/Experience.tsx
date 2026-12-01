@@ -41,6 +41,7 @@ import { useOnFoot } from '../systems/player/onFoot'
 import { InteractionSystem } from '../systems/interaction/InteractionSystem'
 import { flag } from '../stores/profileFlags'
 import { SurfaceOnly } from './world/SurfaceOnly'
+import { Later } from './Later'
 
 const START: [number, number] = [0, 0]
 const START_HEADING = 0.35
@@ -92,7 +93,12 @@ export function Experience() {
               <Ramps />
             </SurfaceOnly>
             {/* The twins: two Perseverance-class rovers on their own survey, with a story (npc/NpcRover.tsx). */}
-            {!flag('nonpc') && <NpcRovers />}
+            {/* (loaded after landing: not needed for the first view, and ~2 MB off the wait) */}
+            {!flag('nonpc') && (
+              <Later>
+                <NpcRovers />
+              </Later>
+            )}
             {/* The one starship, landed beside the Skills station (world/Starship.tsx). */}
             {/* (never hidden: its doorway's light counts in every material's shader) */}
             {!flag('nolife') && <Starship />}
@@ -104,7 +110,12 @@ export function Experience() {
         {!flag('norover') && !flag('nodust') && <WheelDust />}
         {!flag('norover') && !flag('notracks') && <WheelTracks pose={pose} />}
       </Suspense>
-      {!flag('norover') && <Astronaut pose={foot} rover={pose} />}
+      {/* (the astronaut on foot: loaded after landing — nobody walks before then) */}
+      {!flag('norover') && (
+        <Later>
+          <Astronaut pose={foot} rover={pose} />
+        </Later>
+      )}
       <group visible={!work}>
         <WaypointGuide player={player} rover={pose} />
       </group>

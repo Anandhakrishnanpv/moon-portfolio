@@ -13,6 +13,7 @@ import { useTour } from '../systems/tour/tour'
 import { toggleMute, useMusic } from '../systems/audio/music'
 import { STATIONS } from '../content/stations'
 import { useOnFoot } from '../systems/player/onFoot'
+import { fly, useFlight } from '../systems/flight/flight'
 import { switchMode } from './SiteShell'
 import { useDayNight } from '../experience/world/daynight'
 import '../styles/touch.css'
@@ -76,9 +77,10 @@ export function TouchControls() {
   const garage = useRewards((s) => s.open)
   const work = useTour((s) => s.mode === 'work')
   const photo = usePhoto((s) => s.on)
+  const flying = useFlight((s) => s.on)
   const shown = touch && turned && stage === 'done' && !open && !map && !garage && !work
   if (!shown) return null
-  return photo ? <PhotoTouch /> : <DriveTouch />
+  return photo ? <PhotoTouch /> : flying ? <FlightTouch /> : <DriveTouch />
 }
 
 /** The look layer: one finger looks, two pinch (the zoom). */
@@ -245,6 +247,7 @@ function DriveTouch() {
         {!onFoot && <Hold what="brake" icon="brake" label="Brake" />}
         {!onFoot && <Press name="auto" action="autodrive" icon="auto" label="Auto" on={auto} />}
       </div>
+      {!act && <BoardRocket />}
       {act && (
         <button
           type="button"
@@ -331,6 +334,95 @@ function PhotoTouch() {
       <div className="touch__top">
         <button type="button" className="touch__btn" aria-label="Leave photo mode" onClick={() => usePhoto.setState({ on: false })}>
           <Icon name="close" />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Key 2, on a screen: the rocket and back (experience/rocket/Rocket.tsx listens for it). */
+const toggleRocket = () => {
+  dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2', key: '2' }))
+  dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit2', key: '2' }))
+}
+
+/** Near the rocket: a button to board it. */
+function BoardRocket() {
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    const id = setInterval(() => setNear(fly.roverDist < 70), 300)
+    return () => clearInterval(id)
+  }, [])
+  if (!near) return null
+  return (
+    <button
+      type="button"
+      className="touch__act"
+      onPointerDown={() => {
+        buzz()
+        toggleRocket()
+      }}
+    >
+      Board the rocket
+    </button>
+  )
+}
+
+/** A held flight key (the rocket reads fly.touchKeys alongside the keyboard). */
+function FlyHold({ code, label, icon, big }: { code: string; label: string; icon: string; big?: boolean }) {
+  const [on, setOn] = useState(false)
+  const set = (v: boolean) => {
+    if (v) fly.touchKeys.add(code)
+    else fly.touchKeys.delete(code)
+    setOn(v)
+  }
+  useEffect(() => () => void fly.touchKeys.delete(code), [code])
+  return (
+    <button
+      type="button"
+      className={`touch__btn${big ? ' is-big' : ''}${on ? ' is-on' : ''}`}
+      aria-label={label}
+      onPointerDown={(e) => {
+        capture(e)
+        buzz()
+        set(true)
+      }}
+      onPointerUp={() => set(false)}
+      onPointerCancel={() => set(false)}
+      onLostPointerCapture={() => set(false)}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <Icon name={icon} />
+      <span>{label}</span>
+    </button>
+  )
+}
+
+/** Flying the rocket: the stick pitches and yaws; Thrust (big), Boost, Retro and roll held on the right. */
+function FlightTouch() {
+  useEffect(
+    () => () => {
+      controls.touch.release()
+      fly.touchKeys.clear()
+    },
+    [],
+  )
+  return (
+    <div className="touch is-flight" aria-label="Rocket touch controls">
+      <LookLayer />
+      <Stick hint={false} />
+      <div className="touch__pad">
+        <FlyHold code="Space" label="Thrust" icon="turbo" big />
+        <FlyHold code="ShiftLeft" label="Boost" icon="turbo" />
+        <FlyHold code="KeyX" label="Retro" icon="brake" />
+      </div>
+      <div className="touch__roll">
+        <FlyHold code="KeyQ" label="Roll ⟲" icon="auto" />
+        <FlyHold code="KeyE" label="Roll ⟳" icon="auto" />
+      </div>
+      <div className="touch__top">
+        <button type="button" className="touch__btn" aria-label="Back to the rover" onClick={toggleRocket}>
+          <Icon name="in" />
         </button>
       </div>
     </div>

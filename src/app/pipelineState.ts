@@ -12,6 +12,8 @@ export const pipeline = {
    *  (the dive from orbit, where the whole world comes into view at once: camera/CameraShot.tsx) */
   hold: 0,
   holdScale: 0.5,
+  /** the player's picture setting (systems/settings/prefs.ts): the most of the full resolution drawn */
+  userMax: 1,
 }
 /** Measures the screen's refresh: the median frame time over a second of idle frames (the start page). */
 if (typeof requestAnimationFrame !== 'undefined') {

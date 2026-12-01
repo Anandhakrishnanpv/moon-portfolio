@@ -29,6 +29,8 @@ export const fly = {
   anchor: null as THREE.Vector3 | null,
   /** the camera's pose as the rocket hands back to the rover: CameraShot glides on from it */
   glideFrom: null as null | { p: THREE.Vector3; q: THREE.Quaternion },
+  /** keys held by the on-screen flight controls (components/TouchControls.tsx), read with the keyboard's */
+  touchKeys: new Set<string>(),
 }
 
 if (import.meta.env.DEV) (globalThis as unknown as { __fly: typeof fly }).__fly = fly

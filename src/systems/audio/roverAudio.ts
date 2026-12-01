@@ -10,7 +10,8 @@
  *  - Small parts: clicks and rattles of loose parts, more often the rougher the ground.
  * Muted with M or the speaker button.
  */
-import { useMusic, whenSoundAllowed } from './music'
+import { soundLevel, useMusic, whenSoundAllowed } from './music'
+import { callout } from '../callouts'
 import { roverInput, wheelContacts } from '../../experience/rover/telemetry'
 
 const MASTER = 0.45
@@ -53,7 +54,7 @@ function build(): Graph | null {
   if (!AC) return null
   const ctx = new AC()
   const master = ctx.createGain()
-  master.gain.value = useMusic.getState().muted ? 0 : MASTER
+  master.gain.value = MASTER * soundLevel()
   master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination)
   const osc = (type: OscillatorType, f: number, level: number, to: AudioNode) => {
     const o = ctx.createOscillator()
@@ -130,8 +131,8 @@ whenSoundAllowed(() => {
   if (!g) g = build()
   void g?.ctx.resume()
 })
-useMusic.subscribe((s) => {
-  if (g) g.master.gain.setTargetAtTime(s.muted ? 0 : MASTER, g.ctx.currentTime, 0.1)
+useMusic.subscribe(() => {
+  if (g) g.master.gain.setTargetAtTime(MASTER * soundLevel(), g.ctx.currentTime, 0.1)
 })
 
 /** A big hit: a thump (a falling low sine), the spring's creak and the impact's crack. */
@@ -244,7 +245,11 @@ export function updateRoverAudio(dt: number) {
 
   // Landing a jump, or a big hit to a spring.
   if (on === 0) air += dt
-  if (on > 0 && lastOn === 0 && air > 0.25) thump(Math.min(1, 0.4 + air * 0.5))
+  if (on > 0 && lastOn === 0 && air > 0.25) {
+    thump(Math.min(1, 0.4 + air * 0.5))
+    // a real jump landed: the word for it (components/Callouts.tsx)
+    if (air > 0.7) callout(air > 1.6 ? 'KA-BOOM!' : 'THUD!', air > 1.6 ? 'coral' : 'yellow', { size: Math.min(1.4, 0.9 + air * 0.2) })
+  }
   else if (hit > 0.9) thump(Math.min(1, (hit - 0.9) * 0.6 + 0.25))
   else if (hit > 0.45 && Math.random() < 0.3) creak(Math.min(0.5, hit * 0.4))
   if (on > 0) air = 0

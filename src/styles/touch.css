@@ -688,3 +688,25 @@ body.is-touch .hc__close {
     display: none;
   }
 }
+
+/* Flying the rocket (TouchControls.tsx FlightTouch): Thrust big in the corner, Boost and Retro round it; roll
+   above, left of the pad. */
+.touch.is-flight .touch__pad > :nth-child(1) {
+  right: 0;
+  bottom: 0;
+}
+.touch.is-flight .touch__pad > :nth-child(2) {
+  right: 98px;
+  bottom: 0;
+}
+.touch.is-flight .touch__pad > :nth-child(3) {
+  right: 84px;
+  bottom: 74px;
+}
+.touch__roll {
+  position: absolute;
+  right: calc(var(--edge-r) + 196px);
+  bottom: var(--edge-b);
+  display: flex;
+  gap: 10px;
+}

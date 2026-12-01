@@ -145,6 +145,8 @@ export const controls = {
     touch.brake,
   /** Touch input (components/TouchControls.tsx): the stick, the held buttons, look drags and presses. */
   touch: {
+    /** the stick as it is (the rocket flies on it: experience/rocket/Rocket.tsx) */
+    state: () => ({ throttle: touch.throttle, steer: touch.steer }),
     stick(throttle: number, steer: number) {
       touch.throttle = clamp1(throttle)
       touch.steer = clamp1(steer)

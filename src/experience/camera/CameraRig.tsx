@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import { revealProgress } from '../reveal/reveal'
 import { useAutodrive } from '../../systems/autodrive/autopilot'
 import { mouse } from '../../systems/input/mouse'
+import { usePrefs } from '../../systems/settings/prefs'
 import { controls as input, pollGamepad } from '../../systems/input/controls'
 import { Director, useCinematic } from './cinematic'
 import { TourCamera } from './tourCamera'
@@ -304,12 +305,14 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     const aiming = mouse.locked && mouse.aim
     const LOW = cinema.cave > 0.3 ? -0.42 : -0.15 // (underground you can look up at the roof)
     let looked = false
+    const prefs = usePrefs.getState()
+    const inv = prefs.invertY ? -1 : 1
     if (mouse.locked) {
       const m = mouse.take()
       if (m.dx || m.dy) {
-        const sens = aiming ? 0.0013 : 0.0022
+        const sens = (aiming ? 0.0013 : 0.0022) * prefs.sensitivity
         s.yaw -= m.dx * sens
-        s.pitch = THREE.MathUtils.clamp(s.pitch + m.dy * sens, LOW, MAX_PITCH)
+        s.pitch = THREE.MathUtils.clamp(s.pitch + m.dy * sens * inv, LOW, MAX_PITCH)
         looked = true
       }
     }
@@ -318,8 +321,8 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     if (pinch !== 1) s.dist = THREE.MathUtils.clamp(s.dist * pinch, MIN_DIST, MAX_DIST)
     const tl = input.touch.takeLook()
     if (tl.dx || tl.dy) {
-      s.yaw -= tl.dx * 0.005
-      s.pitch = THREE.MathUtils.clamp(s.pitch + tl.dy * 0.004, LOW, MAX_PITCH)
+      s.yaw -= tl.dx * 0.005 * prefs.sensitivity
+      s.pitch = THREE.MathUtils.clamp(s.pitch + tl.dy * 0.004 * prefs.sensitivity * inv, LOW, MAX_PITCH)
       looked = true
     }
     const pad = input.look()
