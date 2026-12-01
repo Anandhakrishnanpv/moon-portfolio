@@ -1405,3 +1405,14 @@ the rover's own stay.
 
 Scrolling back up from the rover left the mouse captured by the game (no cursor on the start page). The start page
 now lets the capture go when it returns, and a click on the start page never captures the mouse.
+
+## 2026-12-01: the dive no longer sticks or jumps
+
+From the owner's recording: scrolling down from orbit stuck and flickered, then the game jumped to the ground.
+- The start page's "loaded" wasn't latched: ground streaming in as the camera dives dropped the live progress, so
+  the page flicked back to "loading" mid-dive. It's latched now (once ready, ready).
+- Until the surface has first loaded the dive holds at 60%: landing earlier queued a launch that fired later from
+  wherever the camera was (from orbit, after a scroll back up: the jump). An Explore chosen while loading now flies
+  the dive when ready instead of cutting in.
+- Once the world has been shown on a descent it stays shown: a later background compile pass hid it again, and the
+  picture flicked between the globe and the ground.

@@ -40,7 +40,7 @@ const wrapPi = (a: number) => a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math
 
 export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
   const { camera, gl } = useThree()
-  const st = useRef({ wasStarted: false, back: null as null | { p: THREE.Vector3; q: THREE.Quaternion }, backU: 1, wanted: false, askedAt: 0, warm: 0, t: 0, spin: 0.6, from: null as null | { p: THREE.Vector3; q: THREE.Quaternion }, u: 1, dur: 2.6, mode: useTour.getState().mode })
+  const st = useRef({ shown: false, wasStarted: false, back: null as null | { p: THREE.Vector3; q: THREE.Quaternion }, backU: 1, wanted: false, askedAt: 0, warm: 0, t: 0, spin: 0.6, from: null as null | { p: THREE.Vector3; q: THREE.Quaternion }, u: 1, dur: 2.6, mode: useTour.getState().mode })
   const v = useMemo(
     () => ({
       a: new V3(),
@@ -242,7 +242,11 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
         S.askedAt = performance.now()
         orbit.passWanted = S.askedAt
       } else if (!want) S.wanted = false
-      const on = !(want && orbit.passDone >= S.askedAt && !orbit.compiling)
+      // (once the world has been shown on this descent it stays: a later background compile pass hiding it again
+      // made the picture flick between the globe and the ground while scrolling)
+      if (!want) S.shown = false
+      const on = !(want && (S.shown || (orbit.passDone >= S.askedAt && !orbit.compiling)))
+      if (!on) S.shown = true
       // (the shadow map, drawn while the world was left out, drawn again with it back)
       if (orbit.culling && !on) gl.shadowMap.needsUpdate = true
       orbit.culling = on

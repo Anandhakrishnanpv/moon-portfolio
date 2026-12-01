@@ -70,7 +70,12 @@ export function StartScreen() {
   const progress = useWorld((s) => s.assetProgress)
   const active = useWorld((s) => s.assetsActive)
   const terrain = useWorld((s) => s.terrainProgress)
-  const loaded = !active && terrain > 0.98
+  // (latched: once the world is ready it stays so — ground streaming in as the camera dives lowers the live progress
+  // again, which held the dive back and flicked the loading line on and off while scrolling)
+  const ready = !active && terrain > 0.98
+  const [loadedOnce, setLoadedOnce] = useState(ready)
+  if (ready && !loadedOnce) setLoadedOnce(true)
+  const loaded = ready || loadedOnce
   const pct = Math.min(100, Math.round((progress / 100) * 40 + terrain * 60))
   const status = progress < 100 ? 'Rover and lander' : terrain < 0.98 ? 'Lunar surface' : 'Ready'
   // the moon itself, from orbit (the game's own scene: camera/CameraShot.tsx), once it's there to be seen; until
@@ -89,6 +94,8 @@ export function StartScreen() {
   const sig = out === 1 || (out === 0 && !moon)
   const moonRef = useRef(moon)
   moonRef.current = moon
+  const loadedRef = useRef(loaded)
+  loadedRef.current = loaded
   // scrolling down carries the camera toward the surface; all the way, and it lands (no cut: one shot)
   useEffect(() => {
     if (!moon || gone) return
@@ -97,7 +104,9 @@ export function StartScreen() {
       if (launched.current) return
       if (orbit.auto && d < 0) orbit.auto = false
       orbit.rise = false
-      orbit.dive = Math.min(1, Math.max(0, orbit.dive + d))
+      // (until the surface has loaded, the dive holds well above it: landing early queued a launch that fired
+      // later from wherever the camera was — from orbit, after a scroll back up, a sudden jump to the ground)
+      orbit.dive = Math.min(loadedRef.current ? 1 : 0.6, Math.max(0, orbit.dive + d))
     }
     // (the camera follows the scroll smoothly: once it has come all the way down, the game takes over)
     let raf = 0
@@ -168,8 +177,13 @@ export function StartScreen() {
   // A way in chosen early: taken once the world is ready.
   useEffect(() => {
     if (!pending || !loaded || gone) return
-    // (chosen while loading: straight in as soon as the world is ready — no waiting on the moon from orbit)
     setPending(null)
+    // Explore with the moon up: the dive flies the camera down (one shot, as scrolling does); otherwise straight in
+    if (pending === 'explore' && moonRef.current) {
+      orbit.rise = false
+      orbit.auto = true
+      return
+    }
     launchRef.current(pending, true)
   }, [pending, loaded, gone])
 
