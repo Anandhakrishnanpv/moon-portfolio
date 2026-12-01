@@ -4,6 +4,9 @@ import { useEffect, useMemo, useRef } from 'react'
 import { speedFx } from '../experience/camera/speedFx'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { useReveal } from '../stores/reveal'
+import { orbit } from '../stores/orbit'
+import { fly, useFlight } from '../systems/flight/flight'
 import { timed } from '../utils/perfMarks'
 import { pipeline } from './pipelineState'
 import { GPU } from './gpu'
@@ -65,6 +68,16 @@ uniform float uStreak; // the anamorphic streak's strength
 uniform float uTrip; // the hallucination (world/story.ts): the picture breathes, doubles, splits, shifts colour
 uniform float uFlash; // a white-out (0…1)
 uniform float uBlur; // speed: radial motion blur and colour fringe toward the edges (camera/speedFx.ts)
+// The comic edition (styles/comic.css, in the world too): ink outlines where the depth breaks, the tones flattened
+// into a few bands with halftone dots between the darker ones, and print misregistration (the colour plates
+// slipping) on a boost.
+uniform sampler2D uDepth; uniform float uNear, uFar;
+uniform float uInk; // 0…1, the outlines
+uniform float uToon; // 0…1, the banded tones and halftone
+uniform float uMisreg; // 0…1, the plates' slip
+uniform float uDotPx; // the halftone cell, in screen pixels
+uniform float uInkPx; // the line's reach, in buffer pixels
+uniform float uInkDebug;
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // A soft disc (a flare ghost) of radius r at c, in aspect-corrected screen space.
@@ -130,6 +143,38 @@ vec3 aces(vec3 c) { // three.js's ACESFilmicToneMapping
   return clamp(OUT * RRTAndODTFit(IN * c), 0.0, 1.0);
 }
 vec3 tap(vec2 uv) { return texture2D(uTex, min(uv, uScale - uTexel * 0.5)).rgb; }
+float lin(vec2 uv) {
+  float d = texture2D(uDepth, clamp(uv, uTexel * 0.5, uScale - uTexel * 0.5)).r;
+  return uNear * uFar / (uFar - d * (uFar - uNear));
+}
+// The ink: where the depth bends sharply (the Laplacian, relative to the distance: flat ground and smooth slopes
+// give none, silhouettes and the horizon a line), thinning out with distance.
+float ink(vec2 uv) {
+  vec2 o = uTexel * uInkPx;
+  float c = lin(uv);
+  float n = lin(uv + vec2(0.0, o.y)), s = lin(uv - vec2(0.0, o.y)), e = lin(uv + vec2(o.x, 0.0)), w = lin(uv - vec2(o.x, 0.0));
+  // silhouettes: a neighbour much farther (the line on the near object's side); creases: the depth bending
+  float jump = (max(max(n, s), max(e, w)) - c) / c;
+  float lap = abs(n + s + e + w - 4.0 * c) / c;
+  float k = max(smoothstep(0.035, 0.11, jump), 0.6 * smoothstep(0.05, 0.2, lap));
+  return k * (1.0 - smoothstep(900.0, 5000.0, c));
+}
+// Banded tones: brightness in four steps, the darker transitions in halftone dots (on a 45° screen), the lighter
+// ones a short soft step; the hue kept.
+vec3 toon(vec3 o, vec2 frag) {
+  float l = dot(o, vec3(0.2126, 0.7152, 0.0722));
+  if (l < 0.004) return o;
+  const float N = 4.0;
+  float x = l * N, b = floor(x), f = x - b;
+  vec2 g = mat2(0.7071, -0.7071, 0.7071, 0.7071) * (frag / uDotPx);
+  float r = length(fract(g) - 0.5);
+  float rad = sqrt(f) * 0.62;
+  float aa = 0.9 / uDotPx;
+  float on = b < 2.0 ? 1.0 - smoothstep(rad - aa, rad + aa, r) : smoothstep(0.35, 0.65, f);
+  float l2 = (b + mix(0.15, 1.0, on) * (0.25 + 0.75 * step(0.02, f))) / N;
+  l2 = max(l2, l * 0.35); // (never all the way to black: the ground keeps a trace of its texture)
+  return o * (min(l2, 1.0) / l);
+}
 vec3 srgb(vec3 c) { return mix(pow(c, vec3(1.0 / 2.4)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
 void main() {
   vec2 uv = vUv * uScale;
@@ -174,6 +219,12 @@ void main() {
     c.r = mix(c.r, tap(uv + ca).r, 0.35);
     c.b = mix(c.b, tap(uv - ca).b, 0.35);
   }
+  // The plates slipping (a boost): red one way, blue the other, over the whole frame.
+  if (uMisreg > 0.01) {
+    vec2 m = vec2(uTexel.x, -uTexel.y) * 3.5 * uMisreg;
+    c.r = tap(uv + m).r;
+    c.b = tap(uv - m).b;
+  }
   c += texture2D(uBloom, vUv).rgb * uBloomK;
   // Anamorphic streak: bright lights drawn out sideways in a cold blue line, as through a cinema lens.
   if (uStreak > 0.0) {
@@ -187,7 +238,10 @@ void main() {
   }
   if (uGrade > 0.5) c += flare(vUv);
   vec3 o = srgb(aces(c));
+  if (uToon > 0.01) o = mix(o, toon(o, gl_FragCoord.xy), uToon);
+  if (uInk > 0.01) o = mix(o, vec3(0.063, 0.067, 0.106), ink(uv) * uInk);
   if (uGrade > 0.5) o = grade(o, vUv);
+  if (uInkDebug > 0.5) o = vec3(ink(uv), fract(lin(uv) / 10.0), lin(uv) / 200.0);
   if (uTrip > 0.001) {
     // Colour drifting toward the alien's (chartreuse) and violet in slow turns, saturation up, a pulsing
     // dark at the edges like a heartbeat.
@@ -200,6 +254,9 @@ void main() {
   o = mix(o, vec3(1.0, 0.99, 0.96), uFlash);
   gl_FragColor = vec4(o, 1.0);
 }`
+
+/** the comic edition's live amounts (the plates' slip, smoothed) */
+const comicFx = { misreg: 0 }
 
 export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msaa: number; initialScale?: number; sharpen?: boolean }) {
   const { gl, scene, camera } = useThree()
@@ -224,6 +281,15 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
         uFlash: { value: 0 },
         uBloom: { value: null },
         uBloomK: { value: 0 },
+        uDepth: { value: null },
+        uNear: { value: 0.25 },
+        uFar: { value: 30000 },
+        uInk: { value: 0 },
+        uToon: { value: 0 },
+        uMisreg: { value: 0 },
+        uDotPx: { value: 5 },
+        uInkPx: { value: 1 },
+        uInkDebug: { value: new URLSearchParams(location.search).has('inkdebug') ? 1 : 0 },
       },
       vertexShader: BLIT_VS,
       fragmentShader: BLIT_FS,
@@ -304,6 +370,8 @@ void main() {
     if (!rt || rt.width !== W || rt.height !== H || rt.samples !== pipeline.msaa) {
       rt?.dispose()
       rt = pipeline.rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: pipeline.msaa, depthBuffer: true })
+      // (the depth kept as a texture: the comic edition's ink lines are drawn from it)
+      rt.depthTexture = new THREE.DepthTexture(W, H, THREE.FloatType)
     }
     // Controller: the share of missed frames over the last 2 s (a sustained trend, not a burst).
     const c = ctl.current
@@ -444,6 +512,20 @@ void main() {
     u.uBars.value = flag('nograde') ? 0 : cinema.bars
     u.uCave.value = flag('nograde') ? 0 : Math.min(1.6, cinema.cave * (1 - 0.75 * cinema.lab) + 0.55 * cinema.dread) // (the lit lab: the dark grade eased)
     u.uStreak.value = flag('nograde') || flag('nobloom') || GPU.mobile || pipeline.hz > 75 ? 0 : 0.09 // (fourteen reads of every pixel: not on a phone, nor on a fast screen)
+    // The comic edition: ink and banded tones on the surface (from orbit the moon stays as it is, the ink coming
+    // in over the last of the dive); the plates slip with the rocket's boost.
+    const surf = useReveal.getState().started ? 1 : THREE.MathUtils.smoothstep(orbit.k, 0.82, 1)
+    const comic = flag('nocomic') ? 0 : 1
+    u.uDepth.value = rt.depthTexture
+    const pc = camera as THREE.PerspectiveCamera
+    u.uNear.value = pc.near
+    u.uFar.value = pc.far
+    u.uInk.value = comic * surf * (flag('noink') ? 0 : 0.92)
+    u.uToon.value = comic * surf * (flag('notoon') ? 0 : 0.8)
+    u.uInkPx.value = Math.max(1.5, (H / 1080) * 2.2 * pipeline.scale)
+    u.uDotPx.value = Math.max(3.5, (H / 1080) * 5.5)
+    comicFx.misreg += ((fly.boost && fly.throttle > 0.4 && useFlight.getState().on ? 1 : 0) - comicFx.misreg) * (1 - Math.exp(-rawDt * 6))
+    u.uMisreg.value = comic * comicFx.misreg
     u.uTrip.value = story.trip
     u.uFlash.value = story.flash
     const tb = gpuBegin(ctx, 'blit')

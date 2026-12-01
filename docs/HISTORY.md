@@ -1214,3 +1214,19 @@ From the research round (Awwwards weighs usability at 30%; recruiters judge a po
   TOUCHDOWN! or CRUNCH!, WHOOSH! on a boost, POP! on a patch, STUNT!, SIGNAL! on a new station.
 - **The rocket on a touch screen**: the stick pitches and yaws, Thrust / Boost / Retro / roll buttons, a
   "Board the rocket" button near it, a back button; its instruments go small and top left on phones.
+
+## 2026-12-01: Phase 2 — the comic look in the 3D world
+
+Done in the final image pass (app/RenderPipeline.tsx), so every object, the terrain and the sky get it at once,
+with no material changes:
+- **Ink outlines** from the depth buffer (now kept as a texture): a line where a neighbour is much farther
+  (silhouettes, the horizon, the rover's dish, the rocket), lighter lines where the depth creases; about 2 px,
+  thinning out past ~1 km.
+- **Banded tones**: brightness in four steps, the hue kept; the two darker transitions drawn as halftone dots
+  on a 45° screen, the lighter ones as a short soft step.
+- **Print misregistration** on the rocket's boost: the red and blue plates slip 3.5 px apart.
+- From orbit the moon stays photographic; the comic look comes in over the last of the dive (and goes again on
+  the way back up).
+- Cost on the GTX 1650: none measurable (91 fps with, 85 without, both at full resolution). Not measured on the
+  Iris Xe (the test browser could not be moved onto it). Flags: `?x=nocomic`, `?x=noink`, `?x=notoon`;
+  `?inkdebug` shows the ink and depth.
