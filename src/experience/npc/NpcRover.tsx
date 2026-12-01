@@ -164,6 +164,8 @@ export function NpcRovers() {
       <TwinsBrain />
       <RoverRig who="percy" geo={geo} />
       <RoverRig who="opti" geo={geo} />
+      <RoverRig who="vega" geo={geo} />
+      <RoverRig who="juno" geo={geo} />
     </>
   )
 }

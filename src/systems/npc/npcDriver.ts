@@ -197,7 +197,7 @@ export function bearing(n: Npc, to: THREE.Vector3) {
 }
 
 /** Push the wanted direction `dir` (in place) away from obstacles near its way. */
-function avoid(n: Npc, dir: THREE.Vector3, others: Npc[]) {
+function avoid(n: Npc, dir: THREE.Vector3, others: Npc[], player: THREE.Vector3 | null = null) {
   const push = (p: THREE.Vector3, r: number) => {
     tmp2.copy(n.pos).sub(p)
     tmp2.addScaledVector(n.up, -tmp2.dot(n.up))
@@ -207,7 +207,9 @@ function avoid(n: Npc, dir: THREE.Vector3, others: Npc[]) {
     dir.addScaledVector(tmp2, (((reach - d) / 8) * 1.6) / d)
   }
   for (const o of obstacles) push(o.p, o.r)
-  for (const o of others) if (o !== n) push(o.pos, 2.5) // (its brother: keep a rover's length)
+  for (const o of others) if (o !== n) push(o.pos, 2.5) // (the others: keep a rover's length)
+  // the player on its road: a wide berth — it drives round them, back onto its route beyond
+  if (player) push(player, 4.5)
   dir.addScaledVector(n.up, -dir.dot(n.up)).normalize()
 }
 
@@ -230,7 +232,8 @@ export function stepNpc(n: Npc, dt: number, world: NpcWorld) {
   if (player && n.mode !== 'science' && n.mode !== 'planning') {
     tmp.copy(player).sub(n.pos)
     const d = tmp.length()
-    blocked = d < 5 || (d < 11 && tmp.dot(n.fwd) / Math.max(d, 1e-3) > 0.35)
+    // (only right in front or very close: further out it steers round — `avoid` takes the player too)
+    blocked = d < 3.2 || (d < 5.5 && tmp.dot(n.fwd) / Math.max(d, 1e-3) > 0.6)
   }
 
   // ── What to do ──
@@ -281,7 +284,8 @@ export function stepNpc(n: Npc, dt: number, world: NpcWorld) {
     if (blocked) {
       if (n.mode !== 'yielding') setMode(n, 'yielding')
       steerTo = null
-      if (n.modeT > 7) setMode(n, 'reversing')
+      // (still in the way: back off and plan a fresh route from where it is)
+      if (n.modeT > 2.5) setMode(n, 'reversing')
     } else {
       if (n.mode === 'yielding') setMode(n, 'driving')
       want = left < 12 ? Math.max(0.5, n.cfg.cruise * (left / 12)) : n.cfg.cruise
@@ -304,7 +308,7 @@ export function stepNpc(n: Npc, dt: number, world: NpcWorld) {
     } else n.look = along(r, Math.min(r.length, n.at + 14), new THREE.Vector3())
   } else if (n.mode === 'reversing') {
     want = -0.8
-    if (n.modeT > 3) replan(n)
+    if (n.modeT > 1.6) replan(n)
   } else if (n.mode === 'science') {
     // Look across the site, unstow the arm and place the turret on a rock ahead-right, fire the laser at
     // it, stow the arm, move on.
@@ -340,7 +344,7 @@ export function stepNpc(n: Npc, dt: number, world: NpcWorld) {
   let turn = 0
   if (steerTo && steerTo.lengthSq() > 1e-6) {
     steerTo.addScaledVector(n.up, -steerTo.dot(n.up)).normalize()
-    avoid(n, steerTo, world.others)
+    avoid(n, steerTo, world.others, world.player)
     const ang = bearing(n, steerTo)
     if (n.mode === 'turning' || (Math.abs(ang) > 1.1 && Math.abs(n.speed) < 0.4)) {
       if (n.mode === 'driving') setMode(n, 'turning')

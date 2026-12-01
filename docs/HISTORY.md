@@ -1437,3 +1437,14 @@ styles/comic.css and overriding it):
   the primary solid off-white. The game's words are a quiet mono caption that fades.
 - The signal page monochrome; a mission emblem (components/Emblem.tsx: ring, crescent, track, star, initials) in the
   start bar, the site header and as the favicon.
+
+## 2026-12-01: four rovers on the moon
+
+- Two more Perseverance-class rovers, the relay (content/twins.ts): Vega, the mapper (pale blue-grey), runs every
+  station in order; Juno, the courier (gold), runs them the other way round. With Percy and Opti every loop takes in
+  all seven stations, by the planner's routes (round crater walls and steep ground). They greet you as they pass,
+  have lines at their sites and when they go round you, and show on the minimap.
+- Faster: Percy 2.0 -> 2.8 m/s, Opti 2.7 -> 3.5, Vega 3.1, Juno 3.4; shorter stops at the sites.
+- Round the player, not stuck behind: the player is an obstacle they steer wide of (4.5 m) and rejoin their route
+  beyond; only right in front (within ~5 m, or 3 m anywhere) do they stop, and if you stay they back off after 2.5 s
+  and plan a fresh route from where they are.

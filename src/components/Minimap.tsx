@@ -280,7 +280,7 @@ export function Minimap() {
         blip(g, GLYPHS[s.id] ?? GLYPHS.start, xy[0], xy[1], 15 * dpr, found.includes(s.id) ? '#f4f1ea' : 'rgba(200, 204, 212, 0.5)', upright)
       })
       // The twins: vehicles in their colours, the way they face.
-      for (const who of ['percy', 'opti'] as Who[]) {
+      for (const who of ['percy', 'opti', 'vega', 'juno'] as Who[]) {
         const npc = TWIN_NPCS[who]
         if (!npc.ready) continue
         const xy = at(npc.pos, false, 8)

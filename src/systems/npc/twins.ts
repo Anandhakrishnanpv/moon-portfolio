@@ -17,10 +17,15 @@ import { GREET, MEETINGS, SCIENCE, SHOW, TAG, TAG_END, VISIT, YIELD, type Line, 
  * Lines play as radio captions (components/RadioCaptions.tsx) when the player is within earshot.
  */
 
-export const percy = createNpc({ id: 'percy', order: [3, 5, 1, 6, 2, 7, 4], start: [0, -26, 18], cruise: 2.0, science: 16 })
-export const opti = createNpc({ id: 'opti', order: [6, 2, 4, 7, 1, 5, 3], start: [0, 18, -26], cruise: 2.7, science: 9 })
-export const TWIN_NPCS: Record<Who, Npc> = { percy, opti }
-const BOTH = [percy, opti]
+// (every loop takes in all seven stations; speeds up a little since 2026-12-01)
+export const percy = createNpc({ id: 'percy', order: [3, 5, 1, 6, 2, 7, 4], start: [0, -26, 18], cruise: 2.8, science: 10 })
+export const opti = createNpc({ id: 'opti', order: [6, 2, 4, 7, 1, 5, 3], start: [0, 18, -26], cruise: 3.5, science: 6 })
+// the relay: the mapper round the stations in order, the courier the other way round
+export const vega = createNpc({ id: 'vega', order: [1, 2, 3, 4, 5, 6, 7], start: [3, -16, 14], cruise: 3.1, science: 5 })
+export const juno = createNpc({ id: 'juno', order: [7, 6, 5, 4, 3, 2, 1], start: [5, -15, -14], cruise: 3.4, science: 4 })
+export const TWIN_NPCS: Record<Who, Npc> = { percy, opti, vega, juno }
+const BOTH = [percy, opti, vega, juno]
+const RELAY = [vega, juno]
 
 /** The radio caption now: who speaks and what (null: silence). */
 export const useRadio = create<{ who: Who | null; text: string; key: number }>(() => ({ who: null, text: '', key: 0 }))
@@ -41,7 +46,7 @@ export const story = {
   percyBeat: { kind: 'none' } as Beat,
   meetCool: 40, // s until they may meet again
   visitCool: 150,
-  playerCool: { percy: 0, opti: 0 } as Record<Who, number>,
+  playerCool: { percy: 0, opti: 0, vega: 0, juno: 0 } as Record<Who, number>,
   asideCool: 0,
   meetings: 0,
   queue: [] as { at: number; who: Who; text: string }[],
@@ -70,6 +75,8 @@ export function stepTwins(dt: number, player: THREE.Vector3 | null) {
   story.visitCool -= dt
   story.playerCool.percy -= dt
   story.playerCool.opti -= dt
+  story.playerCool.vega -= dt
+  story.playerCool.juno -= dt
   story.asideCool -= dt
   const world = { player, others: BOTH }
   const d = percy.pos.distanceTo(opti.pos)
@@ -170,7 +177,15 @@ export function stepTwins(dt: number, player: THREE.Vector3 | null) {
   }
 
   // ── Asides: at a site, waiting for the player ──
-  for (const who of ['percy', 'opti'] as Who[]) {
+  // the relay: a greeting when you come near (they don't stop: they've a loop to run)
+  for (const n of RELAY) {
+    const who = n.cfg.id as Who
+    if (story.playerCool[who] <= 0 && near(n, 14) && heard(who)) {
+      say(who, pick(GREET[who]))
+      story.playerCool[who] = 75
+    }
+  }
+  for (const who of ['percy', 'opti', 'vega', 'juno'] as Who[]) {
     const n = TWIN_NPCS[who]
     if (story.asideCool > 0 || !heard(who)) continue
     if (n.mode === 'science' && n.modeT > 2 && n.modeT < 2 + dt * 1.5) {
@@ -184,6 +199,8 @@ export function stepTwins(dt: number, player: THREE.Vector3 | null) {
 
   stepNpc(percy, dt, world)
   stepNpc(opti, dt, world)
+  stepNpc(vega, dt, world)
+  stepNpc(juno, dt, world)
 
   // ── The radio: due lines, if within earshot ──
   for (let i = 0; i < story.queue.length; i++) {
@@ -208,3 +225,6 @@ function end() {
   story.beat = { kind: 'none' }
   story.meetCool = 150
 }
+
+// (for the QA scripts)
+if (import.meta.env.DEV) (globalThis as unknown as { __twins: typeof TWIN_NPCS }).__twins = TWIN_NPCS
