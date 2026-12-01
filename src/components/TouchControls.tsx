@@ -13,7 +13,7 @@ import { useTour } from '../systems/tour/tour'
 import { toggleMute, useMusic } from '../systems/audio/music'
 import { STATIONS } from '../content/stations'
 import { useOnFoot } from '../systems/player/onFoot'
-import { fly, useFlight } from '../systems/flight/flight'
+import { fly, useFlight, ROCKET_FLIGHT } from '../systems/flight/flight'
 import { switchMode } from './SiteShell'
 import { useDayNight } from '../experience/world/daynight'
 import '../styles/touch.css'
@@ -268,17 +268,19 @@ function DriveTouch() {
             <Icon name="camera" />
           </button>
         )}
-        <button
-          type="button"
-          className="touch__btn touch__btn--rocket"
-          aria-label="Fly the rocket"
-          onPointerDown={() => {
-            buzz()
-            toggleRocket()
-          }}
-        >
-          <Icon name="rocket" />
-        </button>
+        {ROCKET_FLIGHT && (
+          <button
+            type="button"
+            className="touch__btn touch__btn--rocket"
+            aria-label="Fly the rocket"
+            onPointerDown={() => {
+              buzz()
+              toggleRocket()
+            }}
+          >
+            <Icon name="rocket" />
+          </button>
+        )}
         <button type="button" className="touch__btn" aria-label="Map" onClick={() => controls.touch.press('map')}>
           <Icon name="map" />
         </button>

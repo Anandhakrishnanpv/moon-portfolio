@@ -1,7 +1,6 @@
 import { story } from '../experience/world/story'
 import { cinema, updateBars } from '../experience/world/cinema'
 import { useEffect, useMemo, useRef } from 'react'
-import { speedFx } from '../experience/camera/speedFx'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useReveal } from '../stores/reveal'
@@ -515,7 +514,8 @@ void main() {
     // night: the camera opened up for the earthlit ground (the Sun's flare and glare gone with it)
     stepDayNight(rawDt)
     u.uExposure.value = 1.2 + 1.15 * dayNight.k
-    u.uBlur.value = flag('nograde') || GPU.mobile ? 0 : speedFx.amount
+    // (the speed's radial blur: off, the owner's call 2026-12-01)
+    u.uBlur.value = 0
     updateBars(rawDt)
     u.uBars.value = flag('nograde') ? 0 : cinema.bars
     u.uCave.value = flag('nograde') ? 0 : Math.min(1.6, cinema.cave * (1 - 0.75 * cinema.lab) + 0.55 * cinema.dread) // (the lit lab: the dark grade eased)

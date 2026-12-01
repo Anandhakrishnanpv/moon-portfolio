@@ -321,10 +321,9 @@ export function StartScreen() {
           <span>2026</span>
         </p>
         <h1 className="start__title" aria-label={OWNER.name}>
+          {/* (the whole name on one line) */}
           <span className="line" aria-hidden>
-            <Letters text={OWNER.first} />
-          </span>
-          <span className="line" aria-hidden>
+            <Letters text={OWNER.first} />{' '}
             <span className="sunword">
               <Letters text={OWNER.last} from={OWNER.first.length} />
             </span>

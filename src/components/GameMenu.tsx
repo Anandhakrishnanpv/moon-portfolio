@@ -162,16 +162,6 @@ const ROVER: [string, string][] = [
   ['N', 'Radio'],
   ['O', 'Put the rover back on its wheels'],
   ['M', 'Sound on / off'],
-  ['2', 'Board the rocket'],
-]
-const ROCKET: [string, string][] = [
-  ['Space', 'Main engine'],
-  ['Shift', 'Boost'],
-  ['W / S', 'Pitch'],
-  ['A / D', 'Yaw'],
-  ['Q / E', 'Roll'],
-  ['X', 'Retro: burn against the drift'],
-  ['2', 'Back to the rover'],
 ]
 
 function Keys({ title, rows }: { title: string; rows: [string, string][] }) {
@@ -199,7 +189,6 @@ function Controls() {
     <div className="gmenu__cols">
       <Keys title="Rover" rows={ROVER} />
       <div>
-        <Keys title="Rocket" rows={ROCKET} />
         <p className="gmenu__note">A controller works too: triggers to drive, the left stick to steer, the right stick to look, A to open a station.</p>
       </div>
     </div>

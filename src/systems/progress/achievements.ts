@@ -20,11 +20,6 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'all-patches', title: 'Every Last Patch', how: 'Find all 12 mission patches' },
   { id: 'first-stunt', title: 'Airtime', how: 'Land a stunt jump' },
   { id: 'all-stunts', title: 'Stunt Master', how: 'Land all 5 stunt jumps' },
-  { id: 'liftoff', title: 'Lift-Off', how: 'Fly the rocket off its pad' },
-  { id: 'high-flyer', title: 'High Flyer', how: 'Climb 1 km above the moon' },
-  { id: 'soft-landing', title: 'Feather Touch', how: 'Land the rocket gently after a real flight' },
-  { id: 'docked', title: 'Welcome Aboard', how: "Fly into the mothership's hangar" },
-  { id: 'pinpoint', title: 'Pinpoint', how: 'Land the rocket on one of the three landing pads' },
   { id: 'orbit', title: 'The Long View', how: 'Scroll up from the rover all the way back to orbit' },
   { id: 'photo', title: 'Say Cheese', how: 'Save a photo in photo mode (P)' },
 ]
@@ -43,7 +38,7 @@ export const LIVERIES: Livery[] = [
   { id: 'classic', name: 'Classic', need: null, cream: 0xf2ead6, ink: 0x1a1d2b, yellow: 0xffc93a, coral: 0xff5b4a },
   { id: 'midnight', name: 'Midnight', need: 'all-signals', cream: 0x1f2436, ink: 0x0d0f18, yellow: 0x2fd8c4, coral: 0x5b7cff },
   { id: 'pop', name: 'Pop Art', need: 'all-stunts', cream: 0xffd23f, ink: 0x10111b, yellow: 0xff4f9a, coral: 0x2fd8c4 },
-  { id: 'gold', name: 'Gold Foil', need: 'docked', cream: 0xd8b25a, ink: 0x2a1c10, yellow: 0xf7f0dd, coral: 0xb8321f },
+  { id: 'gold', name: 'Gold Foil', need: 'all-patches', cream: 0xd8b25a, ink: 0x2a1c10, yellow: 0xf7f0dd, coral: 0xb8321f },
 ]
 
 const KEY = 'moon_poto.achievements'

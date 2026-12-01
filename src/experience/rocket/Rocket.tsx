@@ -11,7 +11,7 @@ import { MOON_GRAVITY } from '../world/constants'
 import { STATIONS } from '../../content/stations'
 import { MOTHERSHIP_DIR } from '../sky/Mothership'
 import { skyFrame } from '../world/skyFrame'
-import { fly, useFlight } from '../../systems/flight/flight'
+import { fly, useFlight, ROCKET_FLIGHT } from '../../systems/flight/flight'
 import { useReveal } from '../../stores/reveal'
 import { useTour } from '../../systems/tour/tour'
 import { useMap } from '../../systems/map/pauseMap'
@@ -422,7 +422,7 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable]')) return
-      if (e.code === 'Digit2' || e.code === 'Numpad2') {
+      if ((e.code === 'Digit2' || e.code === 'Numpad2') && ROCKET_FLIGHT) {
         if (e.repeat) return
         const rv = useReveal.getState()
         if (!rv.started || rv.stage !== 'done' || useTour.getState().mode !== 'explore' || useMap.getState().open) return
@@ -645,7 +645,7 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
       ;(beacon.disc.material as THREE.MeshBasicMaterial).opacity = 0.1 + 0.06 * Math.sin(clock.elapsedTime * 3)
     } else beacon.g.scale.setScalar(1e-6)
     // (the pads' marks go with the ground once the round globe has taken over, high up: camera/OrbitMoon.tsx)
-    padMarks.visible = fly.high < 0.9
+    padMarks.visible = ROCKET_FLIGHT && fly.high < 0.9
     if (!on) return
     // ── the camera: a chase above and behind, steady, leaning into the turns; flown over from where it was ──
     const N = t.n.set(0, 1, 0).applyQuaternion(st.q)

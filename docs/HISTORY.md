@@ -1342,3 +1342,15 @@ here; the occasional longer pause left in testing is not page work (no long task
   surface baked at 1024 px a face: maria, craters at nine scales, rays) fades in from 60 m up and has the view to
   itself from 160 m, the ground, rocks and pad marks left undrawn; coming down it dissolves back into the real
   ground. The pads' light columns slimmer and fainter.
+
+## 2026-12-01: the owner's round of changes
+
+- The name on one line (start page and the tour's hero), sized to the screen's width.
+- From the top of the tour, scrolling on up (wheel or a finger pulling down) climbs back to the moon from orbit and
+  the start page, as from the rover.
+- The rocket stands by Certifications as scenery only: flying it is off (`ROCKET_FLIGHT` in systems/flight/flight.ts:
+  no key 2, touch button, D-pad, flight HUD, pads, rocket tip, rocket keys in the menu or rocket achievements; Gold
+  Foil now comes with all twelve patches).
+- The tips as a game's button prompt: no box, key caps and a few words with a soft shadow, low in the middle, three
+  dots for the run of tips.
+- The speed's radial motion blur removed.

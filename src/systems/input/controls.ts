@@ -1,4 +1,5 @@
 import { noteInput } from './device'
+import { ROCKET_FLIGHT } from '../flight/flight'
 
 /**
  * Keyboard and gamepad controls: one map from inputs to actions, read every frame by the systems that
@@ -115,7 +116,7 @@ export function pollGamepad() {
   }
   // D-pad left: to the rocket and back (as key 2: experience/rocket/Rocket.tsx).
   const dl = b(14) > 0.5
-  if (dl && !pad.nav[14]) {
+  if (dl && !pad.nav[14] && ROCKET_FLIGHT) {
     dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2', key: '2' }))
     dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit2', key: '2' }))
   }

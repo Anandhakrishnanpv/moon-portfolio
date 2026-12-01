@@ -4,6 +4,7 @@ import { useTour, TOUR_STOPS } from '../systems/tour/tour'
 import { SECTION_CONTENT } from '../content/sections'
 import { CASE_STUDIES, INTROS, OWNER } from '../content/work'
 import { switchMode } from './SiteShell'
+import { useReveal } from '../stores/reveal'
 import '../styles/tour.css'
 import { Wordmark } from './Wordmark'
 
@@ -85,6 +86,44 @@ export function Tour() {
     }
   }, [])
 
+  // Scrolling on up at the very top (the wheel, or a finger pulling down) takes the camera back up to the moon from
+  // orbit and the start page, as scrolling out past the rover's farthest does (camera/CameraRig.tsx) — once a
+  // deliberate push has gathered there, never from a nudge.
+  useEffect(() => {
+    const el = root.current!
+    let push = 0
+    let ty = 0
+    const gather = (up: number) => {
+      const rv = useReveal.getState()
+      if (el.scrollTop > 2 || !rv.started || rv.stage !== 'done') return void (push = 0)
+      push += up
+      if (push > 260) {
+        push = 0
+        rv.unstart()
+      }
+    }
+    const onWheel = (e: WheelEvent) => {
+      const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+      if (d < 0) gather(-d)
+      else push = 0
+    }
+    const onStart = (e: TouchEvent) => void (ty = e.touches[0]?.clientY ?? 0)
+    const onMove = (e: TouchEvent) => {
+      const y = e.touches[0]?.clientY ?? ty
+      if (y > ty) gather((y - ty) * 1.6)
+      else push = 0
+      ty = y
+    }
+    el.addEventListener('wheel', onWheel, { passive: true })
+    el.addEventListener('touchstart', onStart, { passive: true })
+    el.addEventListener('touchmove', onMove, { passive: true })
+    return () => {
+      el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('touchstart', onStart)
+      el.removeEventListener('touchmove', onMove)
+    }
+  }, [])
+
   // The header's index (and entering at a section): scroll there.
   useEffect(() => {
     if (jump === null) return
@@ -127,9 +166,9 @@ export function Tour() {
           <span>2026</span>
         </p>
         <h1 id="tour-name" className="tour__name">
-          <Line>{OWNER.first}</Line>
-          <Line delay={1}>
-            <em>{OWNER.last}</em>
+          {/* (the whole name on one line) */}
+          <Line>
+            {OWNER.first} <em>{OWNER.last}</em>
           </Line>
         </h1>
         <div className="tour__hero-foot">

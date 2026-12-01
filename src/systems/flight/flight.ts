@@ -5,6 +5,9 @@ import type * as THREE from 'three'
  * The rocket (experience/rocket/Rocket.tsx): whether the visitor is flying it (key 2 switches between it and the
  * rover), and its live readings for the flight HUD (components/FlightHud.tsx), written each frame by the rocket.
  */
+/** Whether the rocket can be flown. Off (2026-12-01, the owner's call): it stands by Certifications as scenery. */
+export const ROCKET_FLIGHT = false
+
 export const useFlight = create<{ on: boolean; set: (on: boolean) => void }>((set) => ({
   on: false,
   set: (on) => set({ on }),

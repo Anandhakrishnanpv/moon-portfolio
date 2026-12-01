@@ -636,3 +636,80 @@ html .gmenu-btn[aria-expanded='true'] {
   transform: translate(-50%, -50%);
   box-shadow: 8px 8px 0 var(--c-coral);
 }
+
+/* the coach as a game's button prompt (2026-12-01): no box — key caps and a few words with a soft shadow, low in
+   the middle, three dots for the run of tips */
+html .coach,
+html body.is-touch .coach.is-touch {
+  top: auto;
+  left: 50%;
+  right: auto;
+  bottom: max(150px, calc(env(safe-area-inset-bottom) + 120px));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100vw - 32px);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--c-paper);
+  font: 650 15px/1.2 var(--f-sans);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.9), 0 0 14px rgb(0 0 0 / 0.7);
+  translate: -50% 0;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  animation: coach-in 0.45s var(--ease-out) both;
+}
+@keyframes coach-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.coach__dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.coach__dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(247 240 221 / 0.3);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+}
+.coach__dots i.is-done {
+  background: rgb(247 240 221 / 0.75);
+}
+.coach__dots i.is-on {
+  background: var(--c-yellow);
+  box-shadow: 0 0 6px rgb(255 210 63 / 0.7);
+}
+.coach__pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.coach__pair + .coach__pair::before {
+  content: '';
+  width: 1px;
+  height: 16px;
+  margin-right: 8px;
+  background: rgb(247 240 221 / 0.35);
+}
+.coach kbd {
+  min-width: 24px;
+  padding: 4px 7px;
+  border: 1.5px solid var(--c-paper);
+  border-radius: 6px;
+  background: rgb(16 17 27 / 0.75);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.8);
+  font: 700 12px/1 var(--f-mono);
+  text-align: center;
+  text-shadow: none;
+}
+html body.is-touch .coach.is-touch {
+  bottom: max(96px, calc(env(safe-area-inset-bottom) + 84px));
+  font-size: 13px;
+}

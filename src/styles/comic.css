@@ -662,3 +662,14 @@ html .tx--projects h3 .wm__g {
 html body[data-started='1'] .grain {
   display: none;
 }
+
+/* the name on one line, sized to the screen's width (start page and the tour's hero) */
+html .start__title,
+html .tour__name {
+  font-size: clamp(26px, 8.4vw, 172px);
+  white-space: nowrap;
+}
+html .start__title .line,
+html .tour__name .line {
+  white-space: nowrap;
+}

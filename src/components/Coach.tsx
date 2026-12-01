@@ -66,21 +66,38 @@ export function Coach() {
     if (step === 0 && driven) next(1)
     if (step === 1 && opened && !open) next(2)
     if (step === 2 && seen >= 3) next(3)
-    if (step === 3 && flying) next(4)
   }, [step, driven, opened, open, seen, flying])
 
   const cine = useCinematic((s) => s.on)
-  if (!started || mode !== 'explore' || open || flying || cine || step >= 4 || hidden === step) return null
-  const tips = [
-    touch ? 'Drag the stick to drive. Head for the light beam: your first station.' : 'Drive with W A S D. Head for the light beam: your first station.',
-    touch ? 'In the ring? Tap Open to read the station.' : 'In the ring? Press E to open the station.',
-    touch ? 'Lost? Map, top right. Auto drives you to the next station.' : 'Tab: the map. Q: autodrive to the next station. Esc: your progress.',
-    touch ? 'Tap the rocket button, top right, to fly the rocket.' : 'A rocket stands by Certifications. Press 2 to fly it.',
-  ]
+  if (!started || mode !== 'explore' || open || flying || cine || step >= 3 || hidden === step) return null
+  // a game's button prompt: key caps and a few words, no box; three dots for where the tips are
+  const tips: [string[], string][][] = touch
+    ? [[[[], 'Drag the stick to drive to the light beam']], [[[], 'In the ring? Tap Open']], [[[], 'Map, top right · Auto drives you there']]]
+    : [
+        [[['W', 'A', 'S', 'D'], 'Drive to the light beam']],
+        [[['E'], 'Open the station']],
+        [
+          [['Tab'], 'Map'],
+          [['Q'], 'Autodrive'],
+          [['Esc'], 'Progress'],
+        ],
+      ]
   return (
-    <p className={`coach${touch ? ' is-touch' : ''}`} role="status" aria-live="polite" key={step} onClick={() => setHidden(step)}>
-      <b>Tip {step + 1}/4</b> {tips[step]}
-    </p>
+    <div className={`coach${touch ? ' is-touch' : ''}`} role="status" aria-live="polite" key={step} onClick={() => setHidden(step)}>
+      <span className="coach__dots" aria-label={`Tip ${step + 1} of 3`}>
+        {[0, 1, 2].map((i) => (
+          <i key={i} className={i === step ? 'is-on' : i < step ? 'is-done' : ''} />
+        ))}
+      </span>
+      {tips[step].map(([keys, text], i) => (
+        <span className="coach__pair" key={i}>
+          {keys.map((k) => (
+            <kbd key={k}>{k}</kbd>
+          ))}
+          <span>{text}</span>
+        </span>
+      ))}
+    </div>
   )
 }
 

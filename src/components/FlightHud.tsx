@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { fly, useFlight } from '../systems/flight/flight'
+import { fly, useFlight, ROCKET_FLIGHT } from '../systems/flight/flight'
 import { useReveal } from '../stores/reveal'
 import { useTour } from '../systems/tour/tour'
 import '../styles/flight.css'
@@ -49,7 +49,7 @@ export function FlightHud() {
     f()
     return () => cancelAnimationFrame(raf)
   }, [on])
-  if (!started || mode !== 'explore') return null
+  if (!started || mode !== 'explore' || !ROCKET_FLIGHT) return null
   if (!on)
     return (
       <p className="flight-hint" ref={hint} aria-live="polite">
