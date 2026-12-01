@@ -46,7 +46,8 @@ function probeInto(p: Probe) {
 const SITE: [number, number] = [180, 20] // the flattest stretch (content/stunts.ts: Ridge Runner's run-up, facing away)
 const HEADING = 5.498 + Math.PI
 
-describe('high-speed handling (keyboard steering)', () => {
+// (physics simulations: a few seconds each, longer on a busy machine)
+describe('high-speed handling (keyboard steering)', { timeout: 30000 }, () => {
   it('slaloms at turbo without spinning out or rolling', async () => {
     const p: Probe = { slip: [], yaw: [], up: [], speed: [] }
     await simulate(

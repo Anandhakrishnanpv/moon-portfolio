@@ -673,3 +673,63 @@ html .start__title .line,
 html .tour__name .line {
   white-space: nowrap;
 }
+
+/* ── The game's viewfinder (components/GameFrame.tsx): the start page's rounded edge and corner ticks ──── */
+.game-frame {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.game-frame__edge {
+  position: absolute;
+  inset: clamp(6px, 0.9vw, 14px);
+  border-radius: clamp(14px, 2vw, 28px);
+  box-shadow:
+    0 0 0 1px rgb(247 240 221 / 0.14),
+    0 0 0 100vmax #040506,
+    inset 0 0 90px 10px rgb(0 0 0 / 0.35);
+}
+.game-frame__view {
+  position: absolute;
+  inset: clamp(18px, 2.2vw, 34px);
+  border: 1px solid rgb(247 240 221 / 0.08);
+}
+.game-frame__view i {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 0 solid rgb(247 240 221 / 0.7);
+}
+.game-frame__view i:nth-child(1) {
+  top: -1px;
+  left: -1px;
+  border-top-width: 1.5px;
+  border-left-width: 1.5px;
+}
+.game-frame__view i:nth-child(2) {
+  top: -1px;
+  right: -1px;
+  border-top-width: 1.5px;
+  border-right-width: 1.5px;
+}
+.game-frame__view i:nth-child(3) {
+  bottom: -1px;
+  left: -1px;
+  border-bottom-width: 1.5px;
+  border-left-width: 1.5px;
+}
+.game-frame__view i:nth-child(4) {
+  bottom: -1px;
+  right: -1px;
+  border-bottom-width: 1.5px;
+  border-right-width: 1.5px;
+}
+/* (on a phone the edge stays, the hairline and ticks tighter to it; in photo mode the frame steps aside) */
+body.is-touch .game-frame__view {
+  inset: 10px;
+}
+body.is-photo .game-frame,
+body[data-started='0'] .game-frame {
+  display: none;
+}

@@ -12,6 +12,7 @@ import { WaypointMarker } from '../components/WaypointMarker'
 import { MissionBanner, MissionDirector } from '../components/MissionBanner'
 import { MuteButton } from '../components/MuteButton'
 import { GameMenu } from '../components/GameMenu'
+import { GameFrame } from '../components/GameFrame'
 import { Callouts } from '../components/Callouts'
 import { ProgressDirector } from '../components/ProgressDirector'
 import { Coach, Finale } from '../components/Coach'
@@ -161,6 +162,8 @@ export default function Game() {
       <SiteHeader />
       <MuteButton />
       <NightButton />
+      {/* the viewfinder's edge and corner ticks, as on the start page (components/GameFrame.tsx) */}
+      <GameFrame />
       {/* Esc: resume, controls, settings, contact (components/GameMenu.tsx) */}
       <GameMenu />
       {/* comic sound-effect words over the action (components/Callouts.tsx) */}
