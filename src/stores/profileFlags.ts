@@ -39,6 +39,7 @@ export const flag = (
     | 'nocomic' // (the comic edition's ink, banded tones and print slip off: the photographic look)
     | 'noink' // (the ink outlines off)
     | 'notoon' // (the banded tones and halftone off)
+    | 'toon' // (the banded tones and halftone on: off by default since the look review, 2026-12-01)
     | 'mobile' // (testing: the phone's graphics profile on a desktop)
     | 'touch' // (testing: show the touch controls on a desktop)
     | 'withstart' // (testing: show the start page even in headless Chrome)

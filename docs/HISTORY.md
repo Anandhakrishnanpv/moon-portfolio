@@ -1313,3 +1313,10 @@ symbol wherever it's written — titles, buttons, labels, the HUD, body text, th
   (tour) / ~0.12 s (explore), measured.
 - Accessibility: the 3D canvas is hidden from screen readers (its content is in the page); the hidden text
   portfolio shows itself when a keyboard tabs into it (no focus on invisible links). SEO: a robots.txt.
+
+## 2026-12-01: the look, cleaned up
+
+The full-screen banded tones and halftone read as a photo filter over the game: off (the `toon` flag brings them
+back). The world is the clean, graded lunar picture again; the comic edition lives in the interface, the
+lettering, and ink outlines on what's near (fading out from 60 to 220 m: the far ground and the horizon stay
+clean), a little lighter. The CSS film grain shows on the start page only.

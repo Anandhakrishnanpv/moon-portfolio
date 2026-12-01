@@ -657,3 +657,8 @@ html .dock-panel h2 .wm__g,
 html .tx--projects h3 .wm__g {
   --wm-drop: var(--c-coral);
 }
+
+/* the film grain: the start page's texture only — over the game it read as a filter on the picture */
+html body[data-started='1'] .grain {
+  display: none;
+}

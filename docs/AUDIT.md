@@ -21,7 +21,8 @@ landing in both modes, the scrolling tour, the phone layout, and a visual review
 - 3D canvas hidden from screen readers; the text portfolio shows on keyboard focus; robots.txt.
 
 ## Open problems, by impact
-1. **The "filter" look.** The comic edition is a full-screen post-process: brightness flattened into 4 bands
+1. **The "filter" look** — fixed the same day: banding and halftone off (`?x=toon` brings them back), ink on
+   near objects only, no film grain over the game. The comic edition is a full-screen post-process: brightness flattened into 4 bands
    with halftone dots between them, applied to everything — ground, sky, Sun, UI-like signs — on top of film
    grain, vignette, bloom, lens flare and the start page's scan lines. The result reads as a photo filter, not as
    art direction: the ground turns blotchy, gradients dot over, the sky gets a screen-door pattern.

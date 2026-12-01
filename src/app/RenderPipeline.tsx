@@ -156,8 +156,9 @@ float ink(vec2 uv) {
   // silhouettes: a neighbour much farther (the line on the near object's side); creases: the depth bending
   float jump = (max(max(n, s), max(e, w)) - c) / c;
   float lap = abs(n + s + e + w - 4.0 * c) / c;
-  float k = max(smoothstep(0.035, 0.11, jump), 0.6 * smoothstep(0.05, 0.2, lap));
-  return k * (1.0 - smoothstep(900.0, 5000.0, c));
+  float k = max(smoothstep(0.05, 0.14, jump), 0.3 * smoothstep(0.08, 0.25, lap));
+  // (near things only — the rover, rocket, stations, rocks close by: the far ground and the horizon stay clean)
+  return k * (1.0 - smoothstep(60.0, 220.0, c));
 }
 // Banded tones: brightness in four steps, the darker transitions in halftone dots (on a 45° screen), the lighter
 // ones a short soft step; the hue kept.
@@ -521,8 +522,9 @@ void main() {
     const pc = camera as THREE.PerspectiveCamera
     u.uNear.value = pc.near
     u.uFar.value = pc.far
-    u.uInk.value = comic * surf * (flag('noink') ? 0 : 0.92)
-    u.uToon.value = comic * surf * (flag('notoon') ? 0 : 0.8)
+    u.uInk.value = comic * surf * (flag('noink') ? 0 : 0.7)
+    // (the banded tones and halftone over the whole frame read as a photo filter: off; ?x=toon brings them back)
+    u.uToon.value = comic * surf * (flag('toon') ? 0.8 : 0)
     u.uInkPx.value = Math.max(1.5, (H / 1080) * 2.2 * pipeline.scale)
     u.uDotPx.value = Math.max(3.5, (H / 1080) * 5.5)
     comicFx.misreg += ((fly.boost && fly.throttle > 0.4 && useFlight.getState().on ? 1 : 0) - comicFx.misreg) * (1 - Math.exp(-rawDt * 6))
