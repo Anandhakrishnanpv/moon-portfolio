@@ -39,23 +39,22 @@ describe('NPC rover', () => {
     expect(steered).toBeGreaterThan(0.05) // (the corner wheels steer)
   }, 120000)
 
-  it('stops for the player close ahead, and backs off and re-plans if they stay', () => {
+  it('goes round the player on its road (or backs off and re-plans), never into them', () => {
     const n = make()
     for (let k = 0; k < 40 && n.mode !== 'driving'; k++) run(n, 0.5)
     expect(n.mode).toBe('driving')
+    const start = n.pos.clone()
     const blocker = n.pos.clone().addScaledVector(n.fwd, 8)
-    let stoppedBy = -1,
-      t = 0
+    let minD = Infinity
     const modes = new Set<string>()
-    run(n, 12, blocker, () => {
-      t += 1 / 30
+    run(n, 14, blocker, () => {
       modes.add(n.mode)
-      if (stoppedBy < 0 && Math.abs(n.speed) < 0.05) stoppedBy = t
+      minD = Math.min(minD, n.pos.distanceTo(blocker))
     })
-    console.log('npc yield: stopped after', stoppedBy.toFixed(2), 's; modes', [...modes].join(' → '))
-    expect(stoppedBy).toBeGreaterThan(0)
-    expect(stoppedBy).toBeLessThan(2)
-    expect(modes.has('reversing')).toBe(true)
+    console.log('npc round the player: closest', minD.toFixed(2), 'm; moved', n.pos.distanceTo(start).toFixed(1), 'm; modes', [...modes].join(' → '))
+    expect(minD).toBeGreaterThan(2.5) // (never into the player)
+    // it carried on: past them, or backed off and re-planned a new way
+    expect(n.pos.distanceTo(start) > 10 || modes.has('reversing')).toBe(true)
   })
 
   it('keeps out of the stations, their mission sites and the lander on a long survey', () => {

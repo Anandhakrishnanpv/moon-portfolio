@@ -1445,6 +1445,7 @@ styles/comic.css and overriding it):
   all seven stations, by the planner's routes (round crater walls and steep ground). They greet you as they pass,
   have lines at their sites and when they go round you, and show on the minimap.
 - Faster: Percy 2.0 -> 2.8 m/s, Opti 2.7 -> 3.5, Vega 3.1, Juno 3.4; shorter stops at the sites.
-- Round the player, not stuck behind: the player is an obstacle they steer wide of (4.5 m) and rejoin their route
-  beyond; only right in front (within ~5 m, or 3 m anywhere) do they stop, and if you stay they back off after 2.5 s
-  and plan a fresh route from where they are.
+- Round the player, not stuck behind: when you stand on a rover's route ahead it plans a detour — a point 6 m beside
+  you and past you — drives there at speed and rejoins its route beyond (a plain push from someone dead ahead had it
+  crawl, then circle you). Only right in front (within ~5 m, or 3 m anywhere) does it stop; if you stay, it backs off
+  after 2.5 s and plans a fresh route from where it is. tests/npc.test.ts checks it never comes within 2.5 m.

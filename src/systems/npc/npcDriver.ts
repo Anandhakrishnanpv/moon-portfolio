@@ -67,6 +67,9 @@ export interface Npc {
   glance: number // s until the next glance aside
   glanceAt: THREE.Vector3
   ready: boolean
+  /** a point beside the player and past them, when they stand on its route: driven to, then back on the route */
+  detour: THREE.Vector3 | null
+  detourAt: number
 }
 
 const TURN = 0.55 // rad/s while driving
@@ -132,6 +135,8 @@ export function createNpc(cfg: NpcConfig): Npc {
     glance: 6,
     glanceAt: new THREE.Vector3(),
     ready: false,
+    detour: null,
+    detourAt: 0,
   }
   resetNpc(n)
   return n
@@ -208,8 +213,8 @@ function avoid(n: Npc, dir: THREE.Vector3, others: Npc[], player: THREE.Vector3 
   }
   for (const o of obstacles) push(o.p, o.r)
   for (const o of others) if (o !== n) push(o.pos, 2.5) // (the others: keep a rover's length)
-  // the player on its road: a wide berth — it drives round them, back onto its route beyond
-  if (player) push(player, 4.5)
+  // the player: a berth (the detour past them is planned in stepNpc)
+  if (player) push(player, 3)
   dir.addScaledVector(n.up, -dir.dot(n.up)).normalize()
 }
 
@@ -279,13 +284,42 @@ export function stepNpc(n: Npc, dt: number, world: NpcWorld) {
       else break
     }
     const left = r.length - n.at
-    along(r, Math.min(r.length, n.at + LOOK), tmp)
-    steerTo = tmp.sub(n.pos).clone()
+    // The player on the route ahead: a detour — a point beside them and past them, on the side the route bends
+    // least — driven to, then back onto the route beyond (not stopping, not circling them).
+    if (player && !n.detour) {
+      for (let s2 = 2; s2 <= 16 && n.at + s2 < r.length; s2 += 1) {
+        along(r, n.at + s2, tmp2)
+        if (tmp2.distanceTo(player) < 3.6) {
+          along(r, Math.min(r.length, n.at + s2 + 7), tmp3)
+          const dirR = tmp3.clone().sub(tmp2).normalize()
+          const side = new THREE.Vector3().crossVectors(n.up, dirR).normalize()
+          const off = player.clone().sub(tmp2)
+          const sgn = off.dot(side) > 0 ? -1 : 1
+          n.detour = player.clone().addScaledVector(side, sgn * 6).addScaledVector(dirR, 3)
+          n.detourAt = n.at + s2 + 7
+          break
+        }
+      }
+    }
+    if (n.detour) {
+      steerTo = tmp.copy(n.detour).sub(n.pos).clone()
+      if (steerTo.length() < 2.5 || (player && player.distanceTo(n.detour) < 3)) {
+        n.detour = null
+        n.at = Math.max(n.at, n.detourAt)
+      }
+    }
+    if (!n.detour) {
+      along(r, Math.min(r.length, n.at + LOOK), tmp)
+      steerTo = tmp.sub(n.pos).clone()
+    }
     if (blocked) {
       if (n.mode !== 'yielding') setMode(n, 'yielding')
       steerTo = null
       // (still in the way: back off and plan a fresh route from where it is)
-      if (n.modeT > 2.5) setMode(n, 'reversing')
+      if (n.modeT > 2.5) {
+        n.detour = null
+        setMode(n, 'reversing')
+      }
     } else {
       if (n.mode === 'yielding') setMode(n, 'driving')
       want = left < 12 ? Math.max(0.5, n.cfg.cruise * (left / 12)) : n.cfg.cruise
