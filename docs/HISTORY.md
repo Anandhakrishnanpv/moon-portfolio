@@ -1320,3 +1320,11 @@ The full-screen banded tones and halftone read as a photo filter over the game: 
 back). The world is the clean, graded lunar picture again; the comic edition lives in the interface, the
 lettering, and ink outlines on what's near (fading out from 60 to 220 m: the far ground and the horizon stay
 clean), a little lighter. The CSS film grain shows on the start page only.
+
+## 2026-12-01: the tour's scroll
+
+The tour read every section's offsetTop on each scroll frame, after the frame's other DOM writes: the browser laid
+the whole long page out again mid-frame (~300 ms of forced layout over a few seconds of scrolling, in a trace).
+The positions are now measured once (and again on any size change: ResizeObserver, fonts arriving) and the
+scroll position read in the scroll event. With the freeze after landing fixed, the tour scrolls at ~50–58 fps
+here; the occasional longer pause left in testing is not page work (no long task, no slow GL call).

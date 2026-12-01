@@ -28,18 +28,31 @@ export function Tour() {
   const jump = useTour((s) => s.jump)
   const [side, setSide] = useState<'left' | 'right'>('left')
 
-  // Scroll → progress.
+  // Scroll → progress. The sections' positions are measured once (and again when anything changes size), and the
+  // scroll position is read in the scroll event: reading offsetTop every frame, after the frame's other DOM writes,
+  // forced the whole long page to lay out again mid-frame (~300 ms of layout over a few seconds of scrolling).
   useEffect(() => {
     const el = root.current!
     let raf = 0
+    let tops: number[] = []
+    let lastH = 0
+    let scrollTop = el.scrollTop
+    let viewH = el.clientHeight
+    const layout = () => {
+      const secs = Array.from(el.querySelectorAll<HTMLElement>('.tour__sec'))
+      tops = secs.map((s) => s.offsetTop)
+      lastH = secs.length ? secs[secs.length - 1].offsetHeight : 0
+      viewH = el.clientHeight
+      scrollTop = el.scrollTop
+    }
     const measure = () => {
       raf = 0
-      const secs = Array.from(el.querySelectorAll<HTMLElement>('.tour__sec'))
-      const anchor = el.scrollTop + el.clientHeight * 0.4
+      if (!tops.length) return
+      const anchor = scrollTop + viewH * 0.4
       let i = 0
-      while (i < secs.length - 1 && secs[i + 1].offsetTop <= anchor) i++
-      const top = secs[i].offsetTop
-      const next = i < secs.length - 1 ? secs[i + 1].offsetTop : top + secs[i].offsetHeight
+      while (i < tops.length - 1 && tops[i + 1] <= anchor) i++
+      const top = tops[i]
+      const next = i < tops.length - 1 ? tops[i + 1] : top + lastH
       const frac = Math.min(1, Math.max(0, (anchor - top) / Math.max(1, next - top)))
       const fly = Math.min(1, Math.max(0, (frac - HOLD) / (1 - HOLD)))
       const p = Math.min(TOUR_STOPS.length - 1, i + fly)
@@ -48,14 +61,26 @@ export function Tour() {
       setSide(Math.round(p) % 2 === 0 ? 'left' : 'right')
     }
     const onScroll = () => {
+      scrollTop = el.scrollTop // (in the event: the layout is clean here)
       if (!raf) raf = requestAnimationFrame(measure)
     }
+    const onResize = () => {
+      layout()
+      if (!raf) raf = requestAnimationFrame(measure)
+    }
+    layout()
     measure()
+    const ro = new ResizeObserver(onResize)
+    ro.observe(el)
+    el.querySelectorAll('.tour__sec').forEach((s) => ro.observe(s))
     el.addEventListener('scroll', onScroll, { passive: true })
-    addEventListener('resize', onScroll)
+    addEventListener('resize', onResize)
+    // (fonts arriving change the text's height: measure again then)
+    void document.fonts?.ready.then(onResize)
     return () => {
       el.removeEventListener('scroll', onScroll)
-      removeEventListener('resize', onScroll)
+      removeEventListener('resize', onResize)
+      ro.disconnect()
       cancelAnimationFrame(raf)
     }
   }, [])
