@@ -1304,3 +1304,12 @@ symbol wherever it's written — titles, buttons, labels, the HUD, body text, th
   Thrust yellow. The objective compact (one line, the goal chip, no Esc key, no mission count); the
   speedometer smaller at the bottom edge, its doubled "KM/H" fixed; the toast, the comic words and the
   docked/finale panels smaller on a short screen; the keyboard's "2 Board the rocket" hint hidden.
+
+## 2026-12-01: audit fixes
+
+- **A 7–10 s freeze a few seconds after landing** (introduced with Phase 1's "load after landing"): the NPC rovers and
+  the astronaut on foot compiled their shaders on their first frame. They're now compiled in the background
+  (compileAsync, the pipeline's buffer bound) and shown when ready: the worst pause after landing is now ~0.27 s
+  (tour) / ~0.12 s (explore), measured.
+- Accessibility: the 3D canvas is hidden from screen readers (its content is in the page); the hidden text
+  portfolio shows itself when a keyboard tabs into it (no focus on invisible links). SEO: a robots.txt.

@@ -89,6 +89,8 @@ export default function Game() {
         <WorldBoundary>
           <Canvas
             key={quality}
+            // (the 3D world is the picture: its content is in the page as text, components and the portfolio document)
+            aria-hidden="true"
             // (paused behind the pause map: no frames drawn, the GPU idle)
             frameloop={mapOpen || waiting ? 'never' : 'always'}
             onCreated={({ gl, scene }) => {
