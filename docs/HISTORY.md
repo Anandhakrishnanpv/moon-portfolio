@@ -1400,3 +1400,8 @@ its sunlit part high-passed (the photo's own broad shading removed) and made sea
 
 The constant outdoor sound bed (a low drone, a hum and the suit-air hiss) is off; the occasional world sounds and
 the rover's own stay.
+
+## 2026-12-01: the cursor back on the start page
+
+Scrolling back up from the rover left the mouse captured by the game (no cursor on the start page). The start page
+now lets the capture go when it returns, and a click on the start page never captures the mouse.

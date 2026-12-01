@@ -156,6 +156,8 @@ export function StartScreen() {
   // Back from the game (scrolled out past the chase camera's farthest): the page again, ready to land once more.
   useEffect(() => {
     if (started || !gone) return
+    // (the game had the mouse captured: let it go, so the cursor is back for the page)
+    if (document.pointerLockElement) document.exitPointerLock()
     launched.current = false
     orbit.auto = false
     orbit.landed = false

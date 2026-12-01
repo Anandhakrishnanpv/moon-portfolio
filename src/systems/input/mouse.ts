@@ -31,6 +31,8 @@ export function attachMouse(el: HTMLElement, canLock: () => boolean) {
 if (typeof window !== 'undefined') {
   addEventListener('mousedown', (e: MouseEvent) => {
     if (!target || e.target !== target) return
+    // (not on the start page: the game isn't being played, the cursor is the page's)
+    if (document.body.dataset.started === '0') return
     if (!mouse.locked) {
       if (allowed()) target.requestPointerLock?.()
       return // (the capturing click doesn't fire)
