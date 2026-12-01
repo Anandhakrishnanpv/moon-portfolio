@@ -322,7 +322,7 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
         g.beginPath()
         g.arc(sx, sy, 6, 0, Math.PI * 2)
         g.fill()
-        g.font = `700 ${next ? 13 : 12}px ui-sans-serif, system-ui, 'Segoe UI', sans-serif`
+        g.font = `700 ${next ? 13 : 12}px 'Bricolage WL', ui-sans-serif, system-ui, 'Segoe UI', sans-serif`
         g.lineWidth = 3
         g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
         const label = s.id === 'start' ? 'Lander' : s.title
@@ -351,7 +351,7 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
         g.fill()
         g.restore()
         if (st.scale > 1.6) {
-          g.font = "600 11px ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
+          g.font = "600 11px 'Bricolage WL', ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
           g.lineWidth = 3
           g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
           g.strokeText(j.name, sx + 12, sy + 12)
@@ -383,7 +383,7 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
           g.lineTo(sx, sy - 5)
           g.stroke()
           if (st.scale > 1.2) {
-            g.font = "600 11px ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
+            g.font = "600 11px 'Bricolage WL', ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
             g.lineWidth = 3
             g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
             g.strokeText(c.name, sx + 12, sy - 10)

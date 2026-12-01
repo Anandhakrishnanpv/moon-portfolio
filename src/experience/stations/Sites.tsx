@@ -237,9 +237,9 @@ const labelTex = (text: string, sub: string) => {
   g.fillStyle = '#c5562a'
   g.fillRect(0, 196, 512, 22)
   g.fillStyle = '#1b1d22'
-  g.font = "700 92px 'Geist Variable', ui-sans-serif, sans-serif"
+  g.font = "700 92px 'Bricolage WL', 'Geist Variable', ui-sans-serif, sans-serif"
   g.fillText(text, 28, 108)
-  g.font = "500 26px 'Geist Mono Variable', ui-monospace, monospace"
+  g.font = "500 26px 'Geist Mono WL', 'Geist Mono Variable', ui-monospace, monospace"
   g.fillText(sub, 30, 160)
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace

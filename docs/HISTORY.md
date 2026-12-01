@@ -1276,3 +1276,19 @@ slider, COMPLETE's O a tick, ABOARD's and ROCKET's O a porthole, ACHIEVEMENTS' I
 text's colour, leaning with the comic lettering, with its coloured drop; screen readers get the plain word. Used at
 display sizes only (station and tour titles, the start page's ways in, the menu's title and headings, the docked and
 finale panels, the station names in the world): in small labels the symbols read as typos.
+
+## 2026-12-01: word logos for every word, in the fonts
+
+The word logos moved from hand-placed SVGs into the three typefaces themselves, so every word on the site gets its
+symbol wherever it's written — titles, buttons, labels, the HUD, body text, the station signs drawn on canvases.
+- `scripts/wordfont/build.py` (fontTools, skia-pathops) reads content/wordGlyphs.ts (via export.mjs / esbuild) and
+  adds to Bangers, Bricolage Grotesque and Geist Mono (the latin files) a symbol per glyph in two sizes (a
+  capital's or a small letter's height), outlined at a stroke weight to suit each face, leaned with Bangers, fitted
+  to the drawn width (and overlapping a little, as Bangers' own letters do), centred in Geist Mono's cell; then a
+  contextual substitution per word and case, not applied when the word runs on into more letters.
+- The rules are in `calt` (canvases get them by default) and `ss01`, which styles/comic.css switches on for every
+  element with !important: browsers drop `calt` where letter-spacing is set, and the `font:` shorthand resets
+  font-feature-settings.
+- 81 words, 43 symbols (the 19 before, and: antenna, wheel, pin, lens, speaker, drop, flame, star, badge, ramp,
+  stop, steering wheel, flag, briefcase, code, close, mail, phone, cloud, lock, wrench, sun, globe, planet, eye).
+  Out: public/fonts/{bangers,bricolage,geist-mono}-wl.woff2 (~35–53 KB each), served as 'Bangers WL' etc.

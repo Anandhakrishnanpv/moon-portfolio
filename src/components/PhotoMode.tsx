@@ -143,7 +143,7 @@ function framed(src: HTMLCanvasElement) {
   x.strokeRect(pad, pad, W, H)
   // the caption box, bottom left, over the picture
   const fs = Math.round(H * 0.045)
-  x.font = `400 ${fs}px Bangers, Impact, sans-serif`
+  x.font = `400 ${fs}px 'Bangers WL', Bangers, Impact, sans-serif`
   const text = 'ANANDHAKRISHNAN P V · MOON_POTO'
   const tw = x.measureText(text).width
   const bx = pad * 1.6,
@@ -172,7 +172,7 @@ function framed(src: HTMLCanvasElement) {
   x.translate(cx, cy)
   x.rotate(-0.15)
   x.textAlign = 'center'
-  x.font = `400 ${Math.round(fs * 0.95)}px Bangers, Impact, sans-serif`
+  x.font = `400 ${Math.round(fs * 0.95)}px 'Bangers WL', Bangers, Impact, sans-serif`
   x.fillStyle = '#f7f0dd'
   x.strokeStyle = '#10111b'
   x.lineWidth = fs * 0.12

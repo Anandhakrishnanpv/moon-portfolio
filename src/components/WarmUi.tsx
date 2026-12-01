@@ -87,7 +87,7 @@ export function WarmUi() {
       g.stroke()
       g.globalAlpha = 1
       g.fillStyle = '#fff'
-      g.font = "600 20px 'Geist Variable', ui-sans-serif, sans-serif"
+      g.font = "600 20px 'Bricolage WL', 'Geist Variable', ui-sans-serif, sans-serif"
       g.textAlign = 'center'
       g.fillText('N', R, 20)
     }
