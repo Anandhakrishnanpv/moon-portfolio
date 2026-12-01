@@ -406,3 +406,77 @@ html body .site__mono {
   width: 100%;
   height: 100%;
 }
+
+/* ── Portrait phones (held upright): the start page stacked — the moon above, the name, a line, then the ways in
+   as full-width rows at the foot; nothing overlapping ─────────────────────────────────────────────────────── */
+@media (max-aspect-ratio: 5/6) {
+  html body .start__lockup {
+    left: 20px;
+    right: 20px;
+    bottom: auto;
+    top: 52vh;
+  }
+  html body .start__title {
+    font-size: clamp(38px, 11.5vw, 72px);
+    white-space: normal;
+    line-height: 0.95;
+  }
+  html body .start__title .line {
+    white-space: normal;
+  }
+  html body .start__subtitle {
+    font-size: 14px;
+    margin-top: 14px;
+  }
+  html body .start__corner {
+    left: 16px;
+    right: 16px;
+    bottom: max(56px, calc(env(safe-area-inset-bottom) + 44px));
+    grid-template-columns: 1fr;
+    border-top: 0;
+  }
+  html body .start__ways {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    justify-content: stretch;
+  }
+  html body .start__way {
+    min-width: 0;
+    width: 100%;
+    padding: 14px 16px;
+  }
+  html body .start__way b {
+    font-size: 22px;
+  }
+  /* the moon page: the subtitle steps aside for the two rows */
+  html body .start.is-view-moon .start__subtitle {
+    display: none;
+  }
+  html body .start__tele,
+  html body .start__ticker,
+  html body .start__ticks,
+  html body .start__labels {
+    display: none;
+  }
+  html body .start__play {
+    bottom: max(16px, env(safe-area-inset-bottom));
+    right: 16px;
+  }
+  /* the game, upright: the minimap smaller, high, out of the prompt's way */
+  html body.is-touch .minimap {
+    width: 92px !important;
+    height: 92px !important;
+  }
+  html body .coach,
+  html body.is-touch .coach.is-touch {
+    left: 50%;
+    top: auto;
+    bottom: max(220px, calc(env(safe-area-inset-bottom) + 200px));
+    translate: -50% 0;
+    white-space: normal;
+    text-align: center;
+    justify-content: center;
+    max-width: calc(100vw - 32px);
+  }
+}

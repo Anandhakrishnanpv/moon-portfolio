@@ -189,14 +189,21 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       const dist = Math.exp(THREE.MathUtils.lerp(Math.log(FAR), Math.log(NEAR), ek))
       cam.position.copy(CENTRE).addScaledVector(v.dir, dist)
       // what it looks at: a point left of the centre (the moon on the right, the words on the left), then the site
-      v.tgt.copy(CENTRE).addScaledVector(v.right0, -R * 1.9 * (1 - sstep(0, 0.55, k)))
+      // (portrait — a phone held upright: the moon centred in the upper half, over the words below)
+      const portrait = (cam as THREE.PerspectiveCamera).aspect < 0.85
+      if (portrait) v.tgt.copy(CENTRE).addScaledVector(v.up0, -R * 1.15 * (1 - sstep(0, 0.55, k)))
+      else v.tgt.copy(CENTRE).addScaledVector(v.right0, -R * 1.9 * (1 - sstep(0, 0.55, k)))
       v.tgt.lerp(rover.current.position, sstep(0.3, 1, k))
       // which way is up: the orbit's, then the rover's heading (the ground ahead at the top of the screen)
       v.up.copy(v.up0).lerp(rover.current.forward, sstep(0.35, 1, k)).normalize()
       cam.up.copy(v.up)
       cam.lookAt(v.tgt)
       cam.up.set(0, 1, 0)
-      const fov = THREE.MathUtils.lerp(34, 50, sstep(0.4, 1, k))
+      // (portrait: the field of view widened so the whole moon fits across the narrow screen — the same ~32° across
+      // as the landscape view has)
+      const pc = cam as THREE.PerspectiveCamera
+      const across = pc.aspect < 1 ? (2 * Math.atan(Math.tan((32 * Math.PI) / 360) / pc.aspect) * 180) / Math.PI : 34
+      const fov = THREE.MathUtils.lerp(Math.min(78, Math.max(34, across)), 50, sstep(0.4, 1, k))
       if (Math.abs(cam.fov - fov) > 0.01) {
         cam.fov = fov
         cam.updateProjectionMatrix()

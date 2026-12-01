@@ -1465,3 +1465,10 @@ closes its context (with one engine, that would have silenced the game).
 Phones drew at most 1280x720 and started at 80% of it (~0.6 MP on a ~3 MP screen): now up to 1920x1080, starting
 at 90%, the floor 65%, the medium preset, contrast-adaptive sharpening on, finer terrain chunks (44 x 44). The
 resolution controller still drops the scale under load.
+
+## 2026-12-02: portrait phones
+
+Held upright: the moon from orbit centred in the upper half (the camera aims below its centre and widens its field
+of view so the whole moon fits across, ~32 degrees as in landscape), the start page stacked under it (name, line,
+the ways in as full-width rows at the foot, nothing overlapping), the side telemetry and ticker left out, the tip
+prompt clear of the minimap.
