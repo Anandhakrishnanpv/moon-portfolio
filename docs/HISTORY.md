@@ -1354,3 +1354,15 @@ here; the occasional longer pause left in testing is not page work (no long task
 - The tips as a game's button prompt: no box, key caps and a few words with a soft shadow, low in the middle, three
   dots for the run of tips.
 - The speed's radial motion blur removed.
+
+## 2026-12-01: a landmark at every station, and the game's viewfinder
+
+- **A landmark beside every station** (experience/landmarks/models.ts, placed by stations/Stations.tsx
+  `BuiltLandmark`): built in code, original designs at true scale, hundreds of parts merged into one mesh per
+  finish — a communications satellite on a lattice mast (About), a deep-space probe with its dish, boom and RTGs
+  (Skills), a station habitat module on its cradle (Projects), a spaceplane on its gear (Experience), an
+  observatory dome with its telescope (Education) and a deep-space antenna (Contact); with the lander (the first
+  station), the starship (by Skills) and the rocket (by Certifications) every station has one. Each faces its
+  station, sits level on the lowest ground under it and is solid.
+- **The viewfinder over the game** (components/GameFrame.tsx): the start page's rounded edge, hairline and corner
+  ticks, without its scan lines.

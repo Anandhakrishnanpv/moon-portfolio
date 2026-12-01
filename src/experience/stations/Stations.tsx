@@ -1,3 +1,4 @@
+import { LANDMARK_MODELS } from '../landmarks/models'
 import { AutoColliders } from '../physics/AutoColliders'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
@@ -94,6 +95,7 @@ function Station({ def, index, beaconMat }: { def: StationDef; index: number; be
           <Landmark def={def} index={index} />
         </Suspense>
       )}
+      {def.built && <BuiltLandmark def={def} index={index} />}
     </group>
   )
 }
@@ -164,3 +166,55 @@ function Landmark({ def, index }: { def: StationDef; index: number }) {
 }
 
 for (const s of STATIONS) if (s.landmark) useGLTF.preload(s.landmark.url)
+
+/**
+ * A landmark built in code (experience/landmarks/models.ts) — a satellite, a probe, a habitat, a spaceplane, an
+ * observatory, an antenna — standing beside its station, facing it, level on the lowest ground under its footprint,
+ * solid (a box round its body), its matrices worked out once.
+ */
+function BuiltLandmark({ def, index }: { def: StationDef; index: number }) {
+  const b = def.built!
+  const { model, half, ground, yaw } = useMemo(() => {
+    const model = LANDMARK_MODELS[b.kind]()
+    const box = new THREE.Box3().setFromObject(model)
+    const size = box.getSize(new THREE.Vector3())
+    const half = size.clone().multiplyScalar(0.5)
+    const yaw = Math.atan2(-b.offset[0], -b.offset[1]) // (its front, +z, toward the station)
+    const f = STATION_FRAME[index]
+    const g = new THREE.Vector3()
+    let ground = Infinity
+    const r = Math.max(half.x, half.z) * 0.7
+    for (const [a, c] of [
+      [0, 0],
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ]) {
+      groundPoint(stationLocal(index, b.offset[0] + a * r, 0, b.offset[1] + c * r), g)
+      ground = Math.min(ground, g.sub(STATION_POS[index]).dot(f.up))
+    }
+    model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)
+    return { model, half, ground, yaw }
+  }, [b, index])
+  useEffect(() => {
+    model.updateWorldMatrix(true, true)
+    model.traverse((o) => {
+      o.matrixAutoUpdate = false
+      o.matrixWorldAutoUpdate = false
+    })
+    // (for the QA scripts: where each built landmark stands, its up, and its size)
+    if (import.meta.env.DEV) {
+      const w = window as unknown as { __landmarks?: Record<string, unknown> }
+      ;(w.__landmarks ??= {})[b.kind] = { p: model.getWorldPosition(new THREE.Vector3()), up: STATION_FRAME[index].up.clone(), size: half.length() * 2 }
+    }
+  }, [model, b, index, half])
+  return (
+    <group position={[b.offset[0], ground - 0.15, b.offset[1]]} rotation={[0, yaw, 0]}>
+      <primitive object={model} />
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider args={[half.x * 0.6, half.y * 0.5, half.z * 0.6]} position={[0, half.y * 0.5, 0]} />
+      </RigidBody>
+    </group>
+  )
+}

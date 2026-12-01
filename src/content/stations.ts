@@ -17,6 +17,9 @@ export interface StationDef {
   /** A model standing beside the station: a glTF in public/models, its height (m), offset from the
    * station (x, z, m) and turn (rad). */
   landmark?: { url: string; height: number; offset: [number, number]; yaw: number }
+  /** A landmark built in code (experience/landmarks/models.ts), its offset from the station (x, z, m); it faces the
+   * station. */
+  built?: { kind: 'satellite' | 'probe' | 'habitat' | 'spaceplane' | 'observatory' | 'antenna'; offset: [number, number] }
 }
 
 export const STATIONS: StationDef[] = [
@@ -24,13 +27,13 @@ export const STATIONS: StationDef[] = [
   { id: 'start', title: 'Building our portfolio', x: 7, z: -6, landmark: { url: asset('models/lander/lander.glb'), height: 7, offset: [7, -5], yaw: 0.6 } },
   // Then the waypoints, in this order (systems/interaction/waypoint.ts).
   // (×0.8 with the moon on 2026-11-20, then checked for flat ground: tests/interaction.test.ts)
-  { id: 'about', title: 'About', x: -16, z: -11 },
-  { id: 'skills', title: 'Skills', x: 64, z: -28 },
-  { id: 'projects', title: 'Projects', x: -104, z: -82 },
-  { id: 'experience', title: 'Experience', x: 142, z: 73 },
-  { id: 'education', title: 'Education', x: -63, z: 105 },
+  { id: 'about', title: 'About', x: -16, z: -11, built: { kind: 'satellite', offset: [-15, -9] } },
+  { id: 'skills', title: 'Skills', x: 64, z: -28, built: { kind: 'probe', offset: [-15, -12] } },
+  { id: 'projects', title: 'Projects', x: -104, z: -82, built: { kind: 'habitat', offset: [15, -12] } },
+  { id: 'experience', title: 'Experience', x: 142, z: 73, built: { kind: 'spaceplane', offset: [-17, 11] } },
+  { id: 'education', title: 'Education', x: -63, z: 105, built: { kind: 'observatory', offset: [16, 11] } },
   { id: 'certifications', title: 'Certifications', x: 205, z: -134 },
-  { id: 'contact', title: 'Contact', x: -200, z: 24 },
+  { id: 'contact', title: 'Contact', x: -200, z: 24, built: { kind: 'antenna', offset: [-17, -11] } },
 ]
 
 /** Within this distance (m) of a station's centre, the rover can interact with it. */
