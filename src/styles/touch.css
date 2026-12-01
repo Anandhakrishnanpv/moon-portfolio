@@ -884,3 +884,46 @@ html body.is-touch .flight-hint {
 html body.is-touch .objective__progress {
   display: none;
 }
+/* (the tip under the objective, in its column: clear of the progress chip, the rover and the thumbs) */
+html body.is-touch .coach.is-touch {
+  top: max(104px, calc(env(safe-area-inset-top) + 92px));
+  left: max(134px, calc(env(safe-area-inset-left) + 122px));
+  max-width: min(40vw, 320px);
+  translate: none;
+}
+/* (the achievement toast on a phone: right, under the top buttons — the left column is the objective's) */
+html body.is-touch .ach-toast {
+  top: max(70px, calc(env(safe-area-inset-top) + 62px));
+  left: auto;
+  right: var(--edge-r);
+  min-width: 0;
+  width: min(42vw, 300px);
+  transform: none;
+  animation-name: ach-in-side;
+}
+@keyframes ach-in-side {
+  0% {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  8%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+html body.is-touch .ach-toast {
+  width: min(34vw, 250px);
+  padding: 7px 11px 9px;
+  gap: 2px;
+}
+html body.is-touch .ach-toast__title {
+  font-size: 19px;
+}
+html body.is-touch .ach-toast__how {
+  font-size: 11px;
+}
