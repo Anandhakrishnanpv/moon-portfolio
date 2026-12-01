@@ -12,6 +12,7 @@ import { MissionBanner, MissionDirector } from '../components/MissionBanner'
 import { MuteButton } from '../components/MuteButton'
 import { GameMenu } from '../components/GameMenu'
 import { Callouts } from '../components/Callouts'
+import { ProgressDirector } from '../components/ProgressDirector'
 import { NightButton } from '../components/NightButton'
 import { Letterbox } from '../components/Letterbox'
 import { DevDashboard } from '../components/DevDashboard'
@@ -160,6 +161,8 @@ export default function Game() {
       <GameMenu />
       {/* comic sound-effect words over the action (components/Callouts.tsx) */}
       <Callouts />
+      {/* achievements: watched, announced (components/ProgressDirector.tsx) */}
+      <ProgressDirector />
       <Loader />
     </>
   )

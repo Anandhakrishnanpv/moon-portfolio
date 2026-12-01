@@ -1,3 +1,5 @@
+import { useAchievements, completion } from '../systems/progress/achievements'
+import { useGameMenu } from './GameMenu'
 import { GPU } from '../app/gpu'
 import { useEffect, useRef } from 'react'
 import { STATIONS } from '../content/stations'
@@ -403,6 +405,7 @@ export function Objective() {
       <p className="objective__label">
         Objective <span className="objective__progress">{next < 0 ? 'All missions passed' : `Mission ${next + 1} / ${STATIONS.length}`}</span>
       </p>
+      <Goal />
       {custom && !here ? (
         <p className="objective__text">
           Drive to <b className="objective__custom">your waypoint</b> <span className="objective__dist" ref={dist} />
@@ -431,5 +434,19 @@ export function Objective() {
         </p>
       )}
     </section>
+  )
+}
+
+/** The goal, under the objective: the signals reached, the completion, and where the rest lives (Esc). */
+function Goal() {
+  const signals = useInteraction((s) => STATIONS.filter((st) => s.discovered.includes(st.id)).length)
+  const pct = useAchievements((s) => completion(s.earned))
+  return (
+    <button type="button" className="objective__goal" onClick={() => useGameMenu.getState().set(true, 'progress')} title="Progress (Esc)">
+      <b>
+        {signals}/{STATIONS.length}
+      </b>
+      signals · <b>{pct}%</b> complete <kbd>Esc</kbd>
+    </button>
   )
 }

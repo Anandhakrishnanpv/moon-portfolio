@@ -3,6 +3,7 @@ import { fly, useFlight } from '../systems/flight/flight'
 import { useReveal } from '../stores/reveal'
 import { useTour } from '../systems/tour/tour'
 import '../styles/flight.css'
+import { useGameMenu } from './GameMenu'
 
 /**
  * The rocket's instruments while it's flown (experience/rocket/Rocket.tsx): speed, altitude and climb, the
@@ -17,6 +18,7 @@ export function FlightHud() {
   const mode = useTour((s) => s.mode)
   const box = useRef<HTMLDivElement>(null)
   const hint = useRef<HTMLParagraphElement>(null)
+  const dock = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let raf = 0
     const f = () => {
@@ -30,7 +32,9 @@ export function FlightHud() {
         set('speed', fly.speed < 100 ? fly.speed.toFixed(1) : Math.round(fly.speed).toString())
         set('alt', fmt(fly.alt))
         set('climb', `${fly.climb >= 0 ? '+' : '−'}${Math.abs(fly.climb).toFixed(1)} m/s`)
-        set('dist', fly.dist ? fmt(fly.dist) : '—')
+        set('dist', fly.dock ? fmt(fly.dock) : fly.dist ? fmt(fly.dist) : '—')
+        el.classList.toggle('is-docked', fly.docked)
+        if (dock.current) dock.current.hidden = !fly.docked
         set('state', fly.landed ? 'Landed' : fly.throttle > 0.05 ? (fly.boost ? 'Boost' : 'Burn') : 'Coasting')
         el.style.setProperty('--thr', fly.throttle.toFixed(3))
         el.classList.toggle('is-boost', fly.boost && fly.throttle > 0.05)
@@ -64,7 +68,7 @@ export function FlightHud() {
             <dd data-k="climb">0</dd>
           </div>
           <div>
-            <dt>Mothership</dt>
+            <dt>Hangar</dt>
             <dd data-k="dist">—</dd>
           </div>
           <div>
@@ -73,6 +77,24 @@ export function FlightHud() {
           </div>
         </dl>
         <i className="flight__thr" aria-hidden />
+      </div>
+      <div className="dock-panel" ref={dock} hidden role="status">
+        <h2>Welcome aboard!</h2>
+        <p>
+          You flew a rocket off a little moon and into a mothership's hangar. Thanks for exploring this far: if you'd
+          like to work together, the contact details are one click away.
+        </p>
+        <p>
+          Unlocked: the <b>Gold Foil</b> rocket livery (Esc, Progress).
+        </p>
+        <div className="dock-panel__row">
+          <button type="button" className="gmenu__copy" onClick={() => useGameMenu.getState().set(true, 'contact')}>
+            Contact
+          </button>
+          <span>
+            <kbd>Space</kbd> undock
+          </span>
+        </div>
       </div>
       <p className="flight__keys">
         <span><kbd>Space</kbd> thrust</span>

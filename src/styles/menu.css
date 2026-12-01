@@ -347,3 +347,262 @@ html .gmenu-btn[aria-expanded='true'] {
     animation: none;
   }
 }
+
+/* progress */
+.gmenu__progress {
+  display: grid;
+  gap: 14px;
+}
+.gmenu__done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+}
+.gmenu__ring {
+  width: 88px;
+  height: 88px;
+  transform: rotate(-90deg);
+}
+.gmenu__ring circle {
+  fill: none;
+  stroke-width: 10;
+}
+.gmenu__ring-track {
+  stroke: rgb(247 240 221 / 0.14);
+}
+.gmenu__ring-fill {
+  stroke: var(--c-yellow);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.6s var(--ease-out);
+}
+.gmenu__pct {
+  display: grid;
+  margin: 0;
+}
+.gmenu__pct b {
+  font: 400 52px/0.9 var(--f-display);
+  letter-spacing: 0.02em;
+  color: var(--c-yellow);
+  text-shadow: 3px 3px 0 var(--c-coral);
+}
+.gmenu__pct span {
+  font-weight: 600;
+  color: rgb(247 240 221 / 0.7);
+}
+.gmenu__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gmenu__counts li {
+  padding: 8px 12px;
+  border: 2px solid rgb(247 240 221 / 0.3);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.gmenu__counts b {
+  font: 400 20px/1 var(--f-display);
+  letter-spacing: 0.04em;
+  color: var(--c-teal);
+}
+.gmenu__h {
+  margin: 6px 0 0;
+  font: 400 24px/1 var(--f-display);
+  letter-spacing: 0.04em;
+  color: var(--c-yellow);
+}
+.gmenu__ach {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gmenu__ach li {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 2px dashed rgb(247 240 221 / 0.22);
+  border-radius: 12px;
+  color: rgb(247 240 221 / 0.5);
+}
+.gmenu__ach li b {
+  font: 400 19px/1 var(--f-display);
+  letter-spacing: 0.04em;
+}
+.gmenu__ach li span {
+  font-size: 12px;
+}
+.gmenu__ach li.is-got {
+  border: 2px solid var(--c-ink);
+  background: var(--c-teal);
+  color: var(--c-ink);
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 0.7);
+}
+.gmenu__liveries {
+  grid-template-columns: repeat(4, 1fr);
+}
+.gmenu__choice:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.gmenu__swatch {
+  display: flex;
+  height: 14px;
+  border: 1.5px solid var(--c-ink);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.gmenu__swatch span {
+  flex: 1;
+}
+@media (max-width: 640px) {
+  .gmenu__liveries {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* the achievement toast (components/ProgressDirector.tsx) */
+.ach-toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  z-index: 45;
+  display: grid;
+  gap: 4px;
+  min-width: min(360px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  padding: 12px 18px 14px;
+  border: 2.5px solid var(--c-ink);
+  border-radius: 14px;
+  background: var(--c-yellow);
+  color: var(--c-ink);
+  box-shadow: 6px 6px 0 var(--c-coral);
+  text-align: left;
+  cursor: pointer;
+  transform: translateX(-50%);
+  animation: ach-in 4.2s var(--press) both;
+  font-family: var(--f-sans);
+}
+.ach-toast__kicker {
+  font: 700 11px/1 var(--f-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.ach-toast__title {
+  font: 400 30px/0.95 var(--f-display);
+  letter-spacing: 0.04em;
+}
+.ach-toast__how {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ach-toast__how em {
+  font-style: normal;
+  color: #8a1f12;
+}
+@keyframes ach-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -24px) scale(0.9);
+  }
+  8%,
+  88% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ach-toast {
+    animation: none;
+  }
+}
+
+/* docked (components/DockPanel in FlightHud.tsx) */
+.dock-panel {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right));
+  top: 50%;
+  z-index: 42;
+  width: min(380px, calc(100vw - 32px));
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px 20px;
+  border: 2.5px solid var(--c-paper);
+  border-radius: 16px;
+  background: var(--c-ink);
+  box-shadow: 7px 7px 0 var(--c-teal);
+  color: var(--c-paper);
+  font-family: var(--f-sans);
+  transform: translateY(-50%);
+  animation: gmenu-pop 0.4s var(--press) both;
+}
+.dock-panel h2 {
+  margin: 0;
+  font: 400 42px/0.9 var(--f-display);
+  letter-spacing: 0.03em;
+  color: var(--c-yellow);
+  text-shadow: 3px 3px 0 var(--c-coral);
+}
+.dock-panel p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: rgb(247 240 221 / 0.85);
+}
+.dock-panel__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+.dock-panel kbd {
+  padding: 2px 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 5px;
+  font: 600 11px/1.2 var(--f-mono);
+}
+.dock-panel {
+  pointer-events: auto;
+}
+.dock-panel[hidden] {
+  display: none;
+}
+/* the goal, under the objective (components/Minimap.tsx) */
+.objective__goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 5px 10px;
+  border: 2px solid var(--c-paper);
+  border-radius: 999px;
+  background: var(--c-ink-2);
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 0.75);
+  font: 700 12px/1 var(--f-sans);
+  color: var(--c-paper);
+  text-shadow: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.objective__goal b {
+  font: 400 16px/1 var(--f-display);
+  letter-spacing: 0.05em;
+  color: var(--c-yellow);
+}
+.objective__goal kbd {
+  padding: 2px 5px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  font: 600 10px/1 var(--f-mono);
+}

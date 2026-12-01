@@ -178,6 +178,16 @@ const PLACEMENT = (() => {
 /** The mothership's direction in the sky's own frame (Sky.tsx turns it with skyFrame.q). */
 export const MOTHERSHIP_DIR = PLACEMENT.pos.clone().normalize()
 const HS = PLACEMENT.side // (the hangar's flank: the one facing us)
+/** Just outside the hangar's mouth (ship metres), and the way out of it: where the rocket docks. */
+const HANGAR_MOUTH = new THREE.Vector3(HANGAR_X, -10, HS * (spineSection(HANGAR_X).w + 150))
+const HANGAR_OUT = new THREE.Vector3(0, 0, HS)
+/** The hangar's mouth in the world, while the rocket flies (fly.anchor set; rocket/Rocket.tsx docks there), and
+ *  the direction out of it; null when the mothership is only a picture in the sky. */
+export function hangarWorld(out: THREE.Vector3, dir?: THREE.Vector3) {
+  if (!fly.anchor) return null
+  if (dir) dir.copy(HANGAR_OUT).applyQuaternion(PLACEMENT.q).applyQuaternion(skyFrame.q)
+  return out.copy(HANGAR_MOUTH).applyQuaternion(PLACEMENT.q).applyQuaternion(skyFrame.q).add(fly.anchor)
+}
 
 function buildMothership() {
   seed = 7

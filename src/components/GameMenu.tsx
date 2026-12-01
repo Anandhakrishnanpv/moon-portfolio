@@ -11,6 +11,12 @@ import { controls } from '../systems/input/controls'
 import { mouse } from '../systems/input/mouse'
 import { setVolume, toggleMute, useMusic } from '../systems/audio/music'
 import { usePrefs, type Picture } from '../systems/settings/prefs'
+import { ACHIEVEMENTS, LIVERIES, completion, liveryUnlocked, useAchievements } from '../systems/progress/achievements'
+import { usePatches } from '../systems/collect/patches'
+import { useStunts } from '../systems/stunts/stunts'
+import { STATIONS } from '../content/stations'
+import { PATCHES } from '../content/patches'
+import { STUNT_JUMPS } from '../content/stunts'
 
 /**
  * The game menu, as in any game: Esc (or the ☰ button by the sound switch) — and the Esc that lets go of a
@@ -18,10 +24,10 @@ import { usePrefs, type Picture } from '../systems/settings/prefs'
  * look sensitivity, invert, picture) and Contact (copy the email, the links, the portfolio as a page).
  * The rover holds still while it's open.
  */
-type Tab = 'controls' | 'settings' | 'contact'
+type Tab = 'progress' | 'controls' | 'settings' | 'contact'
 export const useGameMenu = create<{ open: boolean; tab: Tab; set: (open: boolean, tab?: Tab) => void }>((set) => ({
   open: false,
-  tab: 'controls',
+  tab: 'progress',
   set: (open, tab) => set((s) => ({ open, tab: tab ?? s.tab })),
 }))
 
@@ -105,6 +111,7 @@ function Menu({ tab }: { tab: Tab }) {
     return () => removeEventListener('keydown', trap)
   }, [])
   const tabs: [Tab, string][] = [
+    ['progress', 'Progress'],
     ['controls', 'Controls'],
     ['settings', 'Settings'],
     ['contact', 'Contact'],
@@ -126,6 +133,7 @@ function Menu({ tab }: { tab: Tab }) {
           ))}
         </nav>
         <div className="gmenu__body" role="tabpanel">
+          {tab === 'progress' && <Progress />}
           {tab === 'controls' && <Controls />}
           {tab === 'settings' && <Settings />}
           {tab === 'contact' && <Contact />}
@@ -289,6 +297,75 @@ function Contact() {
           </a>
         </li>
       </ul>
+    </div>
+  )
+}
+
+function Progress() {
+  const earned = useAchievements((s) => s.earned)
+  const livery = useAchievements((s) => s.livery)
+  const signals = useInteraction((s) => STATIONS.filter((st) => s.discovered.includes(st.id)).length)
+  const patches = usePatches((s) => s.found.length)
+  const stunts = useStunts((s) => s.done.length)
+  const pct = completion(earned)
+  const R = 38,
+    C = 2 * Math.PI * R
+  const counts: [string, number, number][] = [
+    ['Signals', signals, STATIONS.length],
+    ['Patches', patches, PATCHES.length],
+    ['Stunts', stunts, STUNT_JUMPS.length],
+  ]
+  return (
+    <div className="gmenu__progress">
+      <div className="gmenu__done">
+        <svg viewBox="0 0 96 96" className="gmenu__ring" aria-hidden="true">
+          <circle cx="48" cy="48" r={R} className="gmenu__ring-track" />
+          <circle cx="48" cy="48" r={R} className="gmenu__ring-fill" strokeDasharray={`${(C * pct) / 100} ${C}`} />
+        </svg>
+        <p className="gmenu__pct">
+          <b>{pct}%</b>
+          <span>complete</span>
+        </p>
+        <ul className="gmenu__counts">
+          {counts.map(([k, v, n]) => (
+            <li key={k}>
+              <b>
+                {v}/{n}
+              </b>{' '}
+              {k}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <h3 className="gmenu__h">
+        Achievements · {earned.length}/{ACHIEVEMENTS.length}
+      </h3>
+      <ul className="gmenu__ach">
+        {ACHIEVEMENTS.map((a) => (
+          <li key={a.id} className={earned.includes(a.id) ? 'is-got' : ''}>
+            <b>{a.title}</b>
+            <span>{a.how}</span>
+          </li>
+        ))}
+      </ul>
+      <h3 className="gmenu__h">Rocket livery</h3>
+      <div className="gmenu__choices gmenu__liveries">
+        {LIVERIES.map((l) => {
+          const open = liveryUnlocked(l, earned)
+          const need = ACHIEVEMENTS.find((a) => a.id === l.need)
+          return (
+            <button key={l.id} type="button" className="gmenu__choice" aria-pressed={livery === l.id} disabled={!open} onClick={() => useAchievements.getState().setLivery(l.id)}>
+              <i className="gmenu__swatch" aria-hidden="true">
+                {[l.cream, l.ink, l.yellow, l.coral].map((c, i) => (
+                  <span key={i} style={{ background: `#${c.toString(16).padStart(6, '0')}` }} />
+                ))}
+              </i>
+              <b>{l.name}</b>
+              <small>{open ? 'Unlocked' : `Earn: ${need?.title ?? ''}`}</small>
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }

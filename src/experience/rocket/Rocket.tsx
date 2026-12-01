@@ -3,6 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { callout } from '../../systems/callouts'
+import { earn, LIVERIES, useAchievements } from '../../systems/progress/achievements'
+import { hangarWorld } from '../sky/Mothership'
 import { CENTRE, PLANET_R, altitude, chartPoint, frameAt, groundPoint, keepAbove } from '../world/planet'
 import { MOON_GRAVITY } from '../world/constants'
 import { STATIONS } from '../../content/stations'
@@ -234,6 +236,8 @@ function buildRocket() {
   }
   // the markings: a mission patch and a stacked "AP-01", painted down the booster's front
   g.add(markings())
+  // (the finishes a livery recolours: systems/progress/achievements.ts)
+  g.userData.mats = M
   return g
 }
 
@@ -318,6 +322,39 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     return { g, core, plume }
   }, [])
   useEffect(() => void model.add(flame.g), [model, flame])
+  // the livery chosen in the menu's Progress tab (unlocked by achievements)
+  useEffect(() => {
+    const apply = () => {
+      const l = LIVERIES.find((x) => x.id === useAchievements.getState().livery) ?? LIVERIES[0]
+      const M = model.userData.mats as Record<string, THREE.MeshStandardMaterial>
+      M.cream.color.setHex(l.cream)
+      M.ink.color.setHex(l.ink)
+      M.yellow.color.setHex(l.yellow)
+      M.coral.color.setHex(l.coral)
+      M.gold.color.setHex(l.id === 'gold' ? 0xe6c06a : 0xc99a3e)
+    }
+    apply()
+    return useAchievements.subscribe((s, o) => s.livery !== o.livery && apply())
+  }, [model])
+  // the docking beacon: a ring at the mothership's hangar mouth while flying (drawn pulled in with the ship's
+  // picture: sky/Mothership.tsx)
+  const beacon = useMemo(() => {
+    const g = new THREE.Group()
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(120, 7, 10, 96),
+      new THREE.MeshBasicMaterial({ color: 0x2fd8c4, toneMapped: false, fog: false, transparent: true, opacity: 0.95, depthWrite: false }),
+    )
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(112, 64),
+      new THREE.MeshBasicMaterial({ color: 0x2fd8c4, toneMapped: false, fog: false, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+    )
+    g.add(ring, disc)
+    g.renderOrder = 960
+    g.frustumCulled = false
+    ring.frustumCulled = disc.frustumCulled = false
+    g.scale.setScalar(1e-6) // (drawn from the start, tiny: compiled with the world, never on the first flight)
+    return { g, ring, disc }
+  }, [])
 
   // the state: where (the feet), how fast, which way, how fast it turns (in its own frame)
   const st = useMemo(() => {
@@ -326,7 +363,7 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), f.up)
     // turned so its ladder faces the station
     q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 2.2))
-    return { p, v: new THREE.Vector3(), q, w: new THREE.Vector3(), throttle: 0, landed: true, keys: new Set<string>(), cam: null as null | { p: THREE.Vector3; q: THREE.Quaternion; u: number }, off: new THREE.Vector3(), up: new THREE.Vector3(), fov: 62, wasLanded: true, wasBoost: false, hitSpeed: 0 }
+    return { p, v: new THREE.Vector3(), q, w: new THREE.Vector3(), throttle: 0, landed: true, keys: new Set<string>(), cam: null as null | { p: THREE.Vector3; q: THREE.Quaternion; u: number }, off: new THREE.Vector3(), up: new THREE.Vector3(), fov: 62, wasLanded: true, wasBoost: false, hitSpeed: 0, maxAlt: 0, docked: false, clear: true, mouth: new THREE.Vector3(), out: new THREE.Vector3() }
   }, [])
   const t = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), n: new THREE.Vector3(), top: new THREE.Vector3(), up: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), m: new THREE.Matrix4() }), [])
   const group = useRef<THREE.Group>(null)
@@ -394,8 +431,26 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     const ix = on ? THREE.MathUtils.clamp((has('KeyW', 'ArrowUp') ? 1 : 0) - (has('KeyS', 'ArrowDown') ? 1 : 0) + ts.throttle, -1, 1) : 0
     const iz = on ? THREE.MathUtils.clamp((has('KeyD', 'ArrowRight') ? 1 : 0) - (has('KeyA', 'ArrowLeft') ? 1 : 0) - ts.steer, -1, 1) : 0
     const iy = on ? (has('KeyE') ? 1 : 0) - (has('KeyQ') ? 1 : 0) : 0
+    // docked in the mothership's hangar: held there (the ship's frame) until Space takes it out
+    const mouth = on && fly.anchor ? hangarWorld(st.mouth, st.out) : null
+    if (st.docked) {
+      if (!mouth || !on) st.docked = false
+      else {
+        st.p.lerp(t.a.copy(mouth).addScaledVector(st.out, -170), 1 - Math.exp(-dt * 2))
+        st.v.set(0, 0, 0)
+        st.w.set(0, 0, 0)
+        st.throttle = 0
+        if (has('Space')) {
+          st.docked = false
+          st.clear = false // (not again until it's well out)
+          st.v.copy(st.out).multiplyScalar(18)
+          callout('UNDOCKED!', 'teal', { y: 32 })
+        }
+      }
+    }
+    fly.docked = st.docked
     // fixed small steps: steady at any frame rate
-    const n = Math.max(1, Math.ceil(dt / (1 / 240)))
+    const n = st.docked ? 0 : Math.max(1, Math.ceil(dt / (1 / 240)))
     const h = dt / n
     for (let i = 0; i < n; i++) {
       const N = t.n.set(0, 1, 0).applyQuaternion(st.q)
@@ -463,8 +518,25 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     // (always drawn, at zero when the engine is off: compiled with the world, never on the first burn)
     // the words for it (components/Callouts.tsx): lift-off, touchdown (how hard), a boost lit
     if (on) {
-      if (st.wasLanded && !st.landed) callout('LIFT-OFF!', 'yellow', { size: 1.1, y: 30 })
-      if (!st.wasLanded && st.landed) callout(st.hitSpeed > 6 ? 'CRUNCH!' : 'TOUCHDOWN!', st.hitSpeed > 6 ? 'coral' : 'teal', { y: 34 })
+      if (st.wasLanded && !st.landed) {
+        callout('LIFT-OFF!', 'yellow', { size: 1.1, y: 30 })
+        earn('liftoff')
+      }
+      if (!st.wasLanded && st.landed) {
+        callout(st.hitSpeed > 6 ? 'CRUNCH!' : 'TOUCHDOWN!', st.hitSpeed > 6 ? 'coral' : 'teal', { y: 34 })
+        if (st.maxAlt > 100 && st.hitSpeed < 5) earn('soft-landing')
+        st.maxAlt = 0
+      }
+      if (!st.landed) st.maxAlt = Math.max(st.maxAlt, Math.max(0, altitude(st.p, 1)))
+      if (st.maxAlt > 1000) earn('high-flyer')
+      // docking: into the hangar's mouth, slowly enough
+      fly.dock = mouth ? st.p.distanceTo(mouth) : 0
+      if (fly.dock > 400) st.clear = true
+      if (mouth && st.clear && !st.docked && fly.dock < 190 && st.v.length() < 45) {
+        st.docked = true
+        callout('DOCKED!', 'yellow', { size: 1.3, y: 30 })
+        earn('docked')
+      }
       if (boost && st.throttle > 0.4 && !st.wasBoost) callout('WHOOSH!', 'pink', { size: 1.15, gap: 3 })
     }
     st.wasLanded = st.landed
@@ -481,6 +553,16 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     fly.dist = fly.anchor ? fly.anchor.distanceTo(st.p) : 0
     fly.roverDist = rover.current.ready ? rover.current.position.distanceTo(st.p) : 1e9
 
+    // the beacon at the hangar, pulled in with the ship's picture (its scale: what the ship is drawn at)
+    if (mouth && fly.anchor) {
+      const da = Math.max(1, fly.anchor.distanceTo(camera.position))
+      const k = Math.min(1, 1500 / da)
+      beacon.g.position.copy(mouth).sub(camera.position).multiplyScalar(k).add(camera.position)
+      beacon.g.quaternion.setFromUnitVectors(t.n.set(0, 0, 1), st.out)
+      const pulse = 1 + 0.06 * Math.sin(clock.elapsedTime * 3)
+      beacon.g.scale.setScalar(k * pulse * (st.docked ? 0.0001 : 1))
+      ;(beacon.disc.material as THREE.MeshBasicMaterial).opacity = 0.1 + 0.06 * Math.sin(clock.elapsedTime * 3)
+    } else beacon.g.scale.setScalar(1e-6)
     if (!on) return
     // ── the camera: a chase above and behind, steady, leaning into the turns; flown over from where it was ──
     const N = t.n.set(0, 1, 0).applyQuaternion(st.q)
@@ -529,8 +611,11 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
   }, -1)
 
   return (
-    <group ref={group}>
-      <primitive object={model} />
-    </group>
+    <>
+      <group ref={group}>
+        <primitive object={model} />
+      </group>
+      <primitive object={beacon.g} />
+    </>
   )
 }

@@ -1230,3 +1230,18 @@ with no material changes:
 - Cost on the GTX 1650: none measurable (91 fps with, 85 without, both at full resolution). Not measured on the
   Iris Xe (the test browser could not be moved onto it). Flags: `?x=nocomic`, `?x=noink`, `?x=notoon`;
   `?inkdebug` shows the ink and depth.
+
+## 2026-12-01: Phase 3 — goals, achievements, unlocks, docking
+
+- **A goal from the first second**: under the objective, a chip with the signals reached (of 8) and the
+  completion; clicking it (or Esc) opens the menu's new **Progress** tab.
+- **13 achievements** (systems/progress/achievements.ts), remembered on the device, each announced by a comic
+  toast: First Contact, Signal Hunter, Finders Keepers, Patch Collector, Every Last Patch, Airtime, Stunt Master,
+  Lift-Off, High Flyer, Feather Touch (land the rocket gently after a flight over 100 m), Welcome Aboard,
+  The Long View (scroll from the rover back to orbit), Say Cheese (a photo).
+- **Progress tab**: a completion ring and percentage, signals / patches / stunts counts, the achievements (earned
+  ones in teal), and the rocket's **liveries** — Classic, Midnight (Signal Hunter), Pop Art (Stunt Master),
+  Gold Foil (Welcome Aboard) — recolouring its hull, bands and fins.
+- **Docking with the mothership**: a teal beacon ring at the hangar's mouth while flying (drawn with the ship's
+  pulled-in picture), the HUD's "Hangar" distance; within 190 m and under 45 m/s the rocket docks — held in the
+  hangar, DOCKED!, a "Welcome aboard" panel with a Contact button; Space undocks (not again until 400 m out).
