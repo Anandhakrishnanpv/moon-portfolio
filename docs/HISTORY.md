@@ -1459,3 +1459,9 @@ clipping when they overlapped, and on phones extra contexts that failed to start
 front of the speakers, resumed on any touch or key and when the tab returns. The background noise loops are 8 s
 with a crossfaded seam (the 2–3 s ones were heard repeating, and clicked at the wrap). The launch whoosh no longer
 closes its context (with one engine, that would have silenced the game).
+
+## 2026-12-02: sharper on phones
+
+Phones drew at most 1280x720 and started at 80% of it (~0.6 MP on a ~3 MP screen): now up to 1920x1080, starting
+at 90%, the floor 65%, the medium preset, contrast-adaptive sharpening on, finer terrain chunks (44 x 44). The
+resolution controller still drops the scale under load.

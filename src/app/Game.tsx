@@ -56,7 +56,7 @@ const Perf = lazy(() => import('r3f-perf').then((m) => ({ default: m.Perf })))
  * up to 4× the pixels, and several costs scale with the full buffer every frame.
  */
 const PX_OVERRIDE = typeof location === 'undefined' ? 0 : Number(new URLSearchParams(location.search).get('px')) // (testing: ?px=2073600)
-const MAX_PIXELS = PX_OVERRIDE > 0 ? PX_OVERRIDE : GPU.dedicated ? 2560 * 1440 : GPU.mobile ? 1280 * 720 : 1440 * 810
+const MAX_PIXELS = PX_OVERRIDE > 0 ? PX_OVERRIDE : GPU.dedicated ? 2560 * 1440 : GPU.mobile ? 1920 * 1080 : 1440 * 810 /* (phones: 1920×1080 since 2026-12-02 — at 1280×720, then 80% of it, a 3 MP screen looked soft; the resolution controller still drops it under load) */
 const MAX_DPR =
   typeof window === 'undefined' ? 1 : Math.max(0.75, Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / Math.max(1, innerWidth * innerHeight))))
 /** MSAA only when the buffer is around 1080p or less: above that the pixel density already smooths edges. */
@@ -123,7 +123,7 @@ export default function Game() {
             <Experience />
             <MobileScene />
             {/* Renders every frame: stall-free dynamic resolution, sharpened upscale, quality fallback. */}
-            <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : GPU.mobile ? 0.8 : 0.9} sharpen={GPU.dedicated} />
+            <RenderPipeline msaa={PRESETS[quality].msaa && MSAA_OK && !flag('noaa') ? 4 : 0} initialScale={GPU.dedicated ? 1 : 0.9} sharpen={GPU.dedicated || GPU.mobile} />
             {debug && !flag('noperf') && (
               <Suspense fallback={null}>
                 <Perf position="top-left" minimal={false} showGraph />
