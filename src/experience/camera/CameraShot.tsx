@@ -202,7 +202,8 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
         cam.updateProjectionMatrix()
       }
       rings.mat.opacity = 0.28 * (1 - sstep(0, 0.4, k))
-      rings.g.visible = rings.mat.opacity > 0.002
+      // (the orbit lines round the moon: off, the owner's call)
+      rings.g.visible = false
       for (const d of rings.dots) {
         const r = d.userData.r as number
         const a = S.t * (0.25 / r)

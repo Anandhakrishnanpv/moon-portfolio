@@ -1416,3 +1416,12 @@ From the owner's recording: scrolling down from orbit stuck and flickered, then 
   the dive when ready instead of cutting in.
 - Once the world has been shown on a descent it stays shown: a later background compile pass hid it again, and the
   picture flicked between the globe and the ground.
+
+## 2026-12-01: the start page's new flow
+
+- A full-screen loader first, counting up to 100 and holding until everything is in (the world and the moon from
+  orbit): no page stuttering under it while it loads.
+- Then the signal page with one button, "Dive to the moon" (Enter too), which brings the moon from orbit; there the
+  two ways in (View the work, Explore the moon) and scrolling to land, as before. Coming back from the game returns to
+  the moon page.
+- The feed (the key-art output) and the output switch are gone; no orbit lines round the moon.

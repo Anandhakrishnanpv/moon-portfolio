@@ -45,7 +45,6 @@ const TOUCH_TIPS = [
   'The menu, top right, has photo mode, the garage and the radio.',
 ]
 /** The launch page's outputs: the signal (SignalField), the feed (the key art). */
-const OUTS = ['Moon', 'Signal', 'Feed']
 const CARD_MS = 1700
 const TIP_MS = 6000
 const LAUNCH_MS = 900
@@ -64,7 +63,8 @@ export function StartScreen() {
   // a way in chosen while the moon is still loading: taken as soon as it's ready (the buttons show at once)
   const [pending, setPending] = useState<Mode | null>(null)
   // which output is on screen: the signal, or the camera's feed (the key art)
-  const [out, setOut] = useState(0)
+  // the page's two views: the signal first (one button dives to the moon), then the moon from orbit
+  const [view, setView] = useState<'signal' | 'moon'>(useReveal.getState().started ? 'moon' : 'signal')
 
 
   const progress = useWorld((s) => s.assetProgress)
@@ -90,8 +90,14 @@ export function StartScreen() {
     f()
     return () => cancelAnimationFrame(raf)
   }, [loaded, moonUp])
-  const moon = out === 0 && moonUp && !flag('noorbit')
-  const sig = out === 1 || (out === 0 && !moon)
+  const moon = view === 'moon' && moonUp && !flag('noorbit')
+  const sig = !moon
+  // the loader: full screen until everything is in — the world and the moon from orbit — counting to 100 (no stutter
+  // under a page while it loads)
+  const booting = !loaded || (!moonUp && !flag('noorbit'))
+  const [shownPct, setShownPct] = useState(0)
+  const target = booting ? Math.min(99, pct) : 100
+  if (target > shownPct) setShownPct(target)
   const moonRef = useRef(moon)
   moonRef.current = moon
   const loadedRef = useRef(loaded)
@@ -165,6 +171,7 @@ export function StartScreen() {
   // Back from the game (scrolled out past the chase camera's farthest): the page again, ready to land once more.
   useEffect(() => {
     if (started || !gone) return
+    setView('moon')
     // (the game had the mouse captured: let it go, so the cursor is back for the page)
     if (document.pointerLockElement) document.exitPointerLock()
     launched.current = false
@@ -228,8 +235,14 @@ export function StartScreen() {
   }, [])
   const launchRef = useRef(launch)
   launchRef.current = launch
+  const dive = () => {
+    if (flag('noorbit')) return launch('explore')
+    setView('moon')
+  }
   const advance = () => {
     if (phase === 'card') setPhase('loading')
+    else if (booting) return
+    else if (view === 'signal') dive()
     else if (phase === 'ready' || phase === 'loading') launch()
   }
 
@@ -267,7 +280,7 @@ export function StartScreen() {
   const prompt = device === 'gamepad' ? 'A' : device === 'touch' || (coarse && device === 'keyboard') ? null : 'Enter'
   return (
     <div
-      className={`start is-${phase}${moon ? ' is-moon' : ''}`}
+      className={`start is-${phase}${moon ? ' is-moon' : ''}${booting && phase !== 'card' ? ' is-booting' : ''} is-view-${view}`}
       role="dialog"
       aria-label={`${OWNER.name} — portfolio`}
       onPointerDown={phase === 'card' ? advance : undefined}
@@ -279,11 +292,8 @@ export function StartScreen() {
       }}
     >
       {/* The frame: the key art, graded, pushing in, shifting a little with the pointer — seen as a live feed. */}
-      <div className={`start__bg${out !== 2 ? ' is-off' : ''}`} aria-hidden>
-        <i />
-      </div>
       {/* the signal: the moon's relief as a live, liquid signal (components/SignalField.tsx); OUT 01 */}
-      <SignalField on={sig && phase !== 'card'} />
+      <SignalField on={sig && phase !== 'card' && !booting} />
       {moon && <OrbitLabels />}
       <i className="start__grade" aria-hidden />
       <i className="start__monitor" aria-hidden />
@@ -302,32 +312,13 @@ export function StartScreen() {
           <span>Mission elapsed</span>
           <MetClock />
         </p>
-        <div className="start__out">
-          <span>
-            Out {String(out + 1).padStart(2, '0')} <b>{OUTS[out]}</b>
-          </span>
-          <button type="button" aria-label="Previous output" onClick={() => setOut((o) => (o + OUTS.length - 1) % OUTS.length)}>
-            ▲
-          </button>
-          <button type="button" aria-label="Next output" onClick={() => setOut((o) => (o + 1) % OUTS.length)}>
-            ▼
-          </button>
-        </div>
       </header>
       <p className="start__play" aria-hidden>
-        {moon ? (coarse ? 'Swipe up to land' : 'Scroll to land') : sig ? (coarse ? 'Drag to bend. Tap to melt.' : 'Move to bend. Click to melt.') : 'Feed 01 · Lunar surface · 20°11′ N 30°46′ E'}
+        {moon ? (coarse ? 'Swipe up to land' : 'Scroll to land') : coarse ? 'Drag to bend. Tap to melt.' : 'Move to bend. Click to melt.'}
       </p>
       {/* Telemetry: what's coming down the line, live */}
       <Telemetry pct={pct} terrain={terrain} assets={progress} />
       {/* a note by hand, at the rover in the picture */}
-{out === 2 && (
-      <p className="start__note" aria-hidden>
-        <svg viewBox="0 0 140 90">
-          <path d="M6 10 C 40 4, 92 18, 118 62 M118 62 l -12 -5 M118 62 l 2 -13" />
-        </svg>
-        <span>your rover. take the wheel</span>
-      </p>
-      )}
 
       {/* The title block: the name first. */}
       <div className="start__lockup">
@@ -352,14 +343,18 @@ export function StartScreen() {
 
       {/* The foot: loading, then the two ways in. */}
       <div className="start__corner" aria-live="polite">
-        {phase !== 'card' && !loaded && (
-          <p className="start__early">
-            <span className="start__early-pct">{pct}%</span> {pending ? (pending === 'work' ? 'Opening the work as soon as the moon is ready' : 'Landing as soon as the surface is ready') : status}
-            <a href="#portfolio" className="start__page">Read as a page now</a>
-          </p>
-        )}
-        {phase !== 'card' ? (
-          <div className={`start__ways${loaded ? '' : ' is-early'}`}>
+        {phase !== 'card' && !booting && view === 'signal' ? (
+          <div className="start__ways">
+            <button type="button" className="start__way is-primary is-dive" onClick={dive} autoFocus data-cursor="Dive">
+              <DotNum value="GO" size={2.6} boot={false} className="start__ch" />
+              <b>
+                <Wordmark text="Dive to the moon" className="is-display" /> {prompt && <kbd>{prompt}</kbd>}
+              </b>
+              <small>A portfolio on a small moon · from orbit to the surface</small>
+            </button>
+          </div>
+        ) : phase !== 'card' && !booting ? (
+          <div className="start__ways">
             <button type="button" className="start__way" onClick={() => launch('work')} data-cursor="Read">
               <DotNum value="CH02" size={2.6} boot={false} className="start__ch" />
               <b>
@@ -399,6 +394,14 @@ export function StartScreen() {
         {(coarse ? TOUCH_TIPS[tip % TOUCH_TIPS.length] : TIPS[tip])}
       </span>
 
+      {/* The loader: everything in before the page shows (no stutter under it) */}
+      {phase !== 'card' && booting && (
+        <div className="start__boot" role="status" aria-label={`Loading, ${shownPct}%`}>
+          <DotNum value={`${String(shownPct).padStart(3, '0')}%`} size={11} boot={false} className="start__boot-pct" />
+          <i className="start__boot-bar" style={{ '--p': shownPct / 100 } as React.CSSProperties} />
+          <p className="start__boot-status">{loaded ? 'The moon from orbit' : status}</p>
+        </div>
+      )}
       {/* The opening card. */}
       <div className="start__card" aria-hidden={phase !== 'card'}>
         <i className="start__mark">{OWNER.monogram}</i>
