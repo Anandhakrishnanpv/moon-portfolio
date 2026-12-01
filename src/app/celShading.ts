@@ -19,7 +19,8 @@ float celStep( float x ) {
 `
 const DOT = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );'
 
-if (!flag('nocel')) {
+// (off since 2026-12-01: the world is photographic; ?x=cel brings the three tones back)
+if (flag('cel')) {
   const C = THREE.ShaderChunk as unknown as Record<string, string>
   if (!C.common.includes('celStep')) C.common += STEP
   for (const name of ['lights_physical_pars_fragment', 'lights_lambert_pars_fragment', 'lights_phong_pars_fragment', 'lights_toon_pars_fragment']) {

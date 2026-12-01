@@ -45,7 +45,7 @@
 .flight dt {
   color: rgb(239 233 223 / 0.5);
   text-transform: uppercase;
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.14em;
 }
 .flight dd {
@@ -79,7 +79,7 @@
   flex-wrap: wrap;
   gap: 6px 14px;
   color: rgb(239 233 223 / 0.62);
-  font-size: 10px;
+  font-size: 11px;
 }
 .flight kbd,
 .flight-hint kbd {
@@ -151,7 +151,7 @@ body[data-flying='1'] .game-ui > :not(.touch) {
   .flight dl {
     grid-template-columns: repeat(2, minmax(72px, auto));
     gap: 4px 12px;
-    font-size: 10px;
+    font-size: 11px;
   }
   .flight__keys {
     display: none;

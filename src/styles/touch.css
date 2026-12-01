@@ -474,7 +474,7 @@ body.is-touch .hc__close {
     font-size: 19px;
   }
   body.is-touch .objective__label {
-    font-size: 10px;
+    font-size: 11px;
   }
   body.is-touch .hud.speedo {
     bottom: max(6px, var(--sb));
@@ -798,7 +798,7 @@ html body.is-touch .objective {
   max-width: min(42vw, 360px);
 }
 html body.is-touch .objective__label {
-  font-size: 10px;
+  font-size: 11px;
 }
 html body.is-touch .objective__text {
   font-size: 14px;

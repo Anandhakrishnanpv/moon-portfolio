@@ -50,7 +50,7 @@ body.is-holo .playhint {
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 500 10.5px/1 var(--f-mono);
+  font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: rgb(var(--holo));
@@ -103,7 +103,7 @@ body.is-holo .playhint {
   right: max(96px, env(safe-area-inset-right));
   bottom: max(30px, env(safe-area-inset-bottom));
   margin: 0;
-  font: 450 10.5px/1 var(--f-mono);
+  font: 450 11px/1 var(--f-mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: rgb(239 233 223 / 0.6);
@@ -293,7 +293,7 @@ body.is-holo .playhint {
   border-radius: 999px;
   background: rgb(8 16 34 / 0.6);
   color: var(--holo-ink);
-  font: 500 10px/1 var(--f-mono);
+  font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   cursor: pointer;
@@ -334,7 +334,7 @@ body.is-holo .playhint {
   align-items: center;
   gap: 12px;
   margin: 0 0 10px;
-  font: 500 10.5px/1 var(--f-mono);
+  font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: rgb(var(--holo) / 0.85);
@@ -386,7 +386,7 @@ body.is-holo .playhint {
 /* The résumé's own markup, set for the hologram: rows on hairlines, names in the display face, dates in mono. */
 .hc__body h3 {
   margin: 18px 0 8px;
-  font: 500 10px/1 var(--f-mono);
+  font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: rgb(var(--holo) / 0.85);
@@ -462,7 +462,7 @@ body.is-holo .playhint {
 }
 .hc__body .cv-date {
   flex: none;
-  font: 450 10.5px/1 var(--f-mono);
+  font: 450 11px/1 var(--f-mono);
   letter-spacing: 0.06em;
   color: rgb(var(--holo) / 0.8);
 }
@@ -486,7 +486,7 @@ body.is-holo .playhint {
 }
 .hc__body .cv-skills dt,
 .hc__body .cv-contact dt {
-  font: 500 10px/1.5 var(--f-mono);
+  font: 500 11px/1.5 var(--f-mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: rgb(var(--holo) / 0.8);
@@ -561,7 +561,7 @@ body.is-holo .playhint {
   padding: 7px 12px;
   border: 1px solid rgb(var(--holo) / 0.35);
   border-radius: 999px;
-  font: 450 10px/1 var(--f-mono);
+  font: 450 11px/1 var(--f-mono);
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -656,7 +656,7 @@ body.is-holo .playhint {
   display: flex;
   justify-content: space-between;
   margin: 0 4px 4px;
-  font: 500 10px/1 var(--f-mono);
+  font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: rgb(var(--holo) / 0.8);
@@ -702,7 +702,7 @@ body.is-holo .playhint {
   animation: holo-railin 0.5s var(--ease-out) calc(1.3s + var(--i) * 55ms) backwards;
 }
 .hr__num {
-  font: 450 10px/1 var(--f-mono);
+  font: 450 11px/1 var(--f-mono);
   color: rgb(var(--holo) / 0.75);
 }
 .hr__label {
@@ -796,7 +796,7 @@ body.is-holo .playhint {
 }
 .hcta__k {
   grid-column: 1;
-  font: 600 10px/1 var(--f-mono);
+  font: 600 11px/1 var(--f-mono);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   opacity: 0.7;

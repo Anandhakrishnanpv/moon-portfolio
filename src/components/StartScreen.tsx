@@ -320,7 +320,7 @@ export function StartScreen() {
           <span>{OWNER.role}</span>
           <span>2026</span>
         </p>
-        <h1 className="start__title" aria-label={OWNER.name}>
+        <h2 className="start__title" aria-label={OWNER.name}>
           {/* (the whole name on one line) */}
           <span className="line" aria-hidden>
             <Letters text={OWNER.first} />{' '}
@@ -328,7 +328,7 @@ export function StartScreen() {
               <Letters text={OWNER.last} from={OWNER.first.length} />
             </span>
           </span>
-        </h1>
+        </h2>
         <p className="start__subtitle">
           <b>An interactive portfolio on a small moon.</b> Drive a lunar rover between seven stations, or read it as a page while the camera flies the tour.
         </p>

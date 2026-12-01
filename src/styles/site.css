@@ -64,7 +64,7 @@ body.is-holo .site {
   letter-spacing: -0.005em;
 }
 .site__who span {
-  font: 400 10.5px/1 var(--f-mono);
+  font: 400 11px/1 var(--f-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--dim);
@@ -104,7 +104,7 @@ body.is-holo .site {
   color: var(--bg);
 }
 .site__num {
-  font: 400 9.5px/1 var(--f-mono);
+  font: 400 11px/1 var(--f-mono);
   opacity: 0.7;
 }
 
@@ -301,7 +301,7 @@ html.has-cursor .start button {
 }
 .cursor-ring span {
   position: relative;
-  font: 500 10px/1 var(--f-mono);
+  font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--accent-ink);

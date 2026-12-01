@@ -604,7 +604,7 @@ html .gmenu-btn[aria-expanded='true'] {
   padding: 2px 5px;
   border: 1.5px solid currentColor;
   border-radius: 4px;
-  font: 600 10px/1 var(--f-mono);
+  font: 600 11px/1 var(--f-mono);
 }
 
 /* the coach: a comic caption box at the foot (components/Coach.tsx) */

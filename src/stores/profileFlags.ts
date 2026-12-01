@@ -39,6 +39,8 @@ export const flag = (
     | 'nocomic' // (the comic edition's ink, banded tones and print slip off: the photographic look)
     | 'noink' // (the ink outlines off)
     | 'notoon' // (the banded tones and halftone off)
+    | 'cel' // (the world cel-shaded: off by default)
+    | 'comic' // (the world's comic ink and grade: off by default)
     | 'nocel' // (smooth light: the cel shading off, app/celShading.ts)
     | 'toon' // (the banded tones and halftone on: off by default since the look review, 2026-12-01)
     | 'mobile' // (testing: the phone's graphics profile on a desktop)

@@ -30,6 +30,8 @@ const FAR = R * 5.6 // the orbit's distance from the centre (the whole moon in v
 const NEAR = R * 1.34 // where the scroll ends: ~65 m over the landing site, behind the rover
 const SPIN = 0.028 // the globe's turn, rad/s (a turn in ~4 min)
 const SWITCH_S = 2.2
+/** Asked for less motion (the system setting): the camera's long flights go ~5× quicker, near cuts. */
+const RM = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 5 : 1
 const sstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
@@ -162,12 +164,12 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       const compiled = useReveal.getState().compiled
       if (orbit.showWorld && S.warm < 8) S.warm++
       orbit.ready = orbit.baked && S.warm >= 8
-      if (orbit.auto) orbit.dive = Math.min(1, orbit.dive + dt * 0.42)
+      if (orbit.auto) orbit.dive = Math.min(1, orbit.dive + dt * 0.42 * RM)
       if (orbit.rise) {
-        orbit.dive = Math.max(0, orbit.dive - dt * 0.38)
+        orbit.dive = Math.max(0, orbit.dive - dt * 0.38 * RM)
         if (orbit.dive <= 0) orbit.rise = false
       }
-      orbit.k += (orbit.dive - orbit.k) * (1 - Math.exp(-dt * 2.6))
+      orbit.k += (orbit.dive - orbit.k) * (1 - Math.exp(-dt * 2.6 * RM))
       if (Math.abs(orbit.dive - orbit.k) < 0.0005) orbit.k = orbit.dive
       const k = orbit.k
       if (orbit.dive >= 1 && k > 0.985) orbit.landed = true
@@ -223,10 +225,10 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       S.from = { p: cam.position.clone(), q: cam.quaternion.clone() }
       S.u = 0
       // (from the end of the dive, a short glide into the rig; from high in orbit, a longer flight)
-      S.dur = THREE.MathUtils.lerp(4.2, 2.4, sstep(0.5, 1, k))
+      S.dur = THREE.MathUtils.lerp(4.2, 2.4, sstep(0.5, 1, k)) / RM
       S.mode = mode
       if (S.back) {
-        S.backU = Math.min(1, S.backU + dt / 2.2)
+        S.backU = Math.min(1, S.backU + (dt * RM) / 2.2)
         const u = S.backU
         glide(cam, S.back.p, S.back.q, u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2)
         if (u >= 1) S.back = null
@@ -262,7 +264,7 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       S.from = fly.glideFrom
       fly.glideFrom = null
       S.u = 0
-      S.dur = 2.4
+      S.dur = 2.4 / RM
       S.mode = mode
     }
     if (orbit.culling) gl.shadowMap.needsUpdate = true
@@ -275,7 +277,7 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       S.mode = mode
       S.from = { p: cam.position.clone(), q: cam.quaternion.clone() }
       S.u = 0
-      S.dur = SWITCH_S
+      S.dur = SWITCH_S / RM
     }
     if (rings.g.visible) {
       rings.mat.opacity = Math.max(0, rings.mat.opacity - dt * 0.6)

@@ -139,7 +139,7 @@
   gap: clamp(14px, 3vw, 40px);
   padding: max(16px, env(safe-area-inset-top)) var(--tx-pad) 14px;
   border-bottom: 1px solid var(--tx-line);
-  font: 500 10.5px/1 var(--f-mono);
+  font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--tx-dim);
@@ -259,7 +259,7 @@
   cursor: default;
   color: rgb(239 233 223 / 0.24);
   font-family: var(--f-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   /* static: a dead channel */
@@ -307,7 +307,7 @@
   align-items: center;
   gap: 14px;
   margin: 0;
-  font: 500 10.5px/1 var(--f-mono);
+  font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--tx-dim);
@@ -409,7 +409,7 @@
   align-items: center;
   gap: 12px;
   margin: 34px 0 14px;
-  font: 500 10.5px/1 var(--f-mono);
+  font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--tx-dim);
@@ -509,7 +509,7 @@
 .tx--skills .cv-skills dt {
   margin: 0;
   padding: 30px 20px 26px 0;
-  font: 500 10.5px/1 var(--f-mono);
+  font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--tx-dim);
@@ -608,7 +608,7 @@
   position: absolute;
   top: 20px;
   left: 26px;
-  font: 500 10.5px/1 var(--f-mono);
+  font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.2em;
   color: var(--accent);
 }
@@ -631,7 +631,7 @@
   display: none;
 }
 .tx--projects .cv-date {
-  font: 500 10.5px/1.4 var(--f-mono);
+  font: 500 11px/1.4 var(--f-mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--tx-dim);
@@ -653,7 +653,7 @@
   border-top: 1px solid var(--tx-line);
 }
 .tx--contact .cv-contact dt {
-  font: 500 10.5px/2.4 var(--f-mono);
+  font: 500 11px/2.4 var(--f-mono);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--tx-dim);
@@ -727,7 +727,7 @@
   padding: 7px 12px;
   border: 1px solid var(--tx-line);
   border-radius: 999px;
-  font: 500 10.5px/1 var(--f-mono);
+  font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -750,7 +750,7 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font: 500 10.5px/1 var(--f-mono);
+  font: 500 11px/1 var(--f-mono);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: rgb(239 233 223 / 0.36);
@@ -796,7 +796,7 @@
 }
 .tx__cta-k {
   grid-column: 1;
-  font: 600 10px/1 var(--f-mono);
+  font: 600 11px/1 var(--f-mono);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   opacity: 0.72;

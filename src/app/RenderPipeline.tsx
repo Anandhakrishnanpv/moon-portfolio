@@ -510,7 +510,7 @@ void main() {
     const fl = flareAt(camera, rawDt)
     u.uSun.value.copy(fl.at)
     // (the comic edition: the lens's flare held back — a drawn world has no lens)
-    u.uFlare.value = fl.strength * (1 - dayNight.k) * (flag('nocomic') ? 1 : 0.55)
+    u.uFlare.value = fl.strength * (1 - dayNight.k) * (flag('comic') ? 0.55 : 1)
     // night: the camera opened up for the earthlit ground (the Sun's flare and glare gone with it)
     stepDayNight(rawDt)
     u.uExposure.value = 1.2 + 1.15 * dayNight.k
@@ -523,7 +523,8 @@ void main() {
     // The comic edition: ink and banded tones on the surface (from orbit the moon stays as it is, the ink coming
     // in over the last of the dive); the plates slip with the rocket's boost.
     const surf = useReveal.getState().started ? 1 : THREE.MathUtils.smoothstep(orbit.k, 0.82, 1)
-    const comic = flag('nocomic') ? 0 : 1
+    // (the world is photographic since 2026-12-01, the owner's call: the comic ink and grade only on ?x=comic)
+    const comic = flag('comic') ? 1 : 0
     u.uDepth.value = rt.depthTexture
     const pc = camera as THREE.PerspectiveCamera
     u.uNear.value = pc.near

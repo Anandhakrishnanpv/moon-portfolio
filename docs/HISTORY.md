@@ -1366,3 +1366,11 @@ here; the occasional longer pause left in testing is not page work (no long task
   station, sits level on the lowest ground under it and is solid.
 - **The viewfinder over the game** (components/GameFrame.tsx): the start page's rounded edge, hairline and corner
   ticks, without its scan lines.
+
+## 2026-12-01: the world photographic again; audit fixes
+
+- The 3D world is photographic again (the owner's call): no cel shading, ink outlines or comic grade, the lens
+  flare back to full. The comic edition stays in the interface. `?x=cel` and `?x=comic` bring the 3D look back.
+- Nothing under 11 px (52 styles raised); one `<h1>` (the text portfolio's), the start page's and the tour's name
+  as `<h2>`; with reduced motion asked for, the camera's flights (the dive, back to orbit, switches) go ~5x quicker;
+  an llms.txt.

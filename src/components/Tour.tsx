@@ -165,12 +165,12 @@ export function Tour() {
           <span>Vol. 01</span>
           <span>2026</span>
         </p>
-        <h1 id="tour-name" className="tour__name">
+        <h2 id="tour-name" className="tour__name">
           {/* (the whole name on one line) */}
           <Line>
             {OWNER.first} <em>{OWNER.last}</em>
           </Line>
-        </h1>
+        </h2>
         <div className="tour__hero-foot">
           <p className="tour__role" data-reveal style={{ '--d': 2 } as React.CSSProperties}>
             {OWNER.role}
