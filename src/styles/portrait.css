@@ -19,9 +19,143 @@
   z-index: 0;
   pointer-events: none;
 }
-.ps > :not(.ps-fluid) {
+/* (zero-specificity so the bar can stick and the overlays can fix) */
+.ps > :where(:not(.ps-fluid)) {
   position: relative;
   z-index: 1;
+}
+
+/* the opening: a counter to 100 over the name, then the curtain lifts */
+.ps-load {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 20px max(32px, env(safe-area-inset-bottom));
+  background: #05060a;
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 1.1s cubic-bezier(0.76, 0, 0.24, 1) 0.15s;
+  pointer-events: none;
+}
+.ps.is-ready .ps-load {
+  clip-path: inset(0 0 100% 0);
+}
+.ps-load-name {
+  font: 500 11px/1 var(--f-mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgb(236 231 220 / 0.6);
+}
+.ps-load-n {
+  margin: 10px 0 18px;
+  font: 400 clamp(96px, 34vw, 180px) / 0.8 var(--f-display);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: #ece7dc;
+}
+.ps-load-bar {
+  height: 1px;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(var(--k, 0));
+}
+/* the hero comes up behind the curtain */
+.ps:not(.is-ready) .ps-hero .ps-in,
+.ps:not(.is-ready) .ps-hero .ps-kicker,
+.ps:not(.is-ready) .ps-intro,
+.ps:not(.is-ready) .ps-hero .ps-enter {
+  opacity: 0;
+  transform: translateY(20px);
+}
+.ps-hero .ps-kicker,
+.ps-intro,
+.ps-hero .ps-enter,
+.ps-cue {
+  transition:
+    opacity 0.9s ease 0.7s,
+    transform 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.7s;
+}
+.ps-hero .ps-kicker {
+  transition-delay: 0.35s;
+}
+.ps-hero .ps-enter {
+  transition-delay: 0.85s, 0.85s;
+}
+
+/* the index, full screen, from the bar */
+.ps-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+  padding: 76px 20px max(24px, env(safe-area-inset-bottom));
+  background: rgb(5 6 10 / 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  clip-path: circle(0% at calc(100% - 40px) 28px);
+  transition: clip-path 0.8s cubic-bezier(0.76, 0, 0.24, 1);
+}
+.ps.is-menu .ps-menu {
+  clip-path: circle(150% at calc(100% - 40px) 28px);
+}
+.ps-menu > :first-child {
+  margin-top: auto; /* (bottom-aligned, but scrollable when it does not fit) */
+}
+.ps-menu ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid rgb(236 231 220 / 0.14);
+}
+.ps-menu li {
+  border-bottom: 1px solid rgb(236 231 220 / 0.14);
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.5s ease,
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ps.is-menu .ps-menu li {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(0.25s + var(--i) * 60ms);
+}
+.ps-menu li button {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  align-items: baseline;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  background: none;
+  color: #ece7dc;
+  text-align: left;
+  cursor: pointer;
+}
+.ps-menu-n {
+  font: 500 11px/1 var(--f-mono);
+  color: var(--accent);
+}
+.ps-menu-t {
+  font: 400 clamp(26px, 8vw, 34px) / 1 var(--f-display);
+  letter-spacing: -0.02em;
+}
+.ps-menu-k {
+  grid-column: 2;
+  margin-top: 6px;
+  font: 500 10px/1 var(--f-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgb(236 231 220 / 0.5);
+}
+.ps-menu li button:active .ps-menu-t {
+  color: var(--accent);
+  font-style: italic;
 }
 
 /* the bar: who, the chapter, a progress hairline */
@@ -48,7 +182,35 @@
   height: 22px;
 }
 .ps-idx {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  margin: -8px -8px -8px 0;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
   color: rgb(236 231 220 / 0.6);
+  cursor: pointer;
+}
+.ps-burger {
+  display: grid;
+  gap: 5px;
+  width: 20px;
+}
+.ps-burger i {
+  display: block;
+  height: 1px;
+  background: #ece7dc;
+  transition: transform 0.5s cubic-bezier(0.76, 0, 0.24, 1);
+}
+.ps.is-menu .ps-burger i:first-child {
+  transform: translateY(3px) rotate(45deg);
+}
+.ps.is-menu .ps-burger i:last-child {
+  transform: translateY(-3px) rotate(-45deg);
 }
 .ps-idx span {
   color: var(--accent);
@@ -169,8 +331,60 @@
   cursor: pointer;
   transition: background 0.25s ease;
 }
+.ps-enter {
+  position: relative;
+  overflow: hidden;
+}
+/* a slow light across it, now and then */
+.ps-enter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.65) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: ps-shine 5s cubic-bezier(0.65, 0, 0.35, 1) 2.4s infinite;
+  pointer-events: none;
+}
+@keyframes ps-shine {
+  0%,
+  70% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+.ps-enter i {
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
 .ps-enter:active {
   background: #fff;
+}
+.ps-enter:active i {
+  transform: translateX(6px);
+}
+.ps-up {
+  align-self: center;
+  margin-top: 6px;
+  padding: 12px;
+  border: 0;
+  background: none;
+  font: 500 11px/1 var(--f-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgb(236 231 220 / 0.6);
+  cursor: pointer;
+}
+.ps-up i {
+  display: inline-block;
+  margin-left: 6px;
+  font-style: normal;
+  animation: ps-up 1.8s ease-in-out infinite;
+}
+@keyframes ps-up {
+  50% {
+    transform: translateY(-4px);
+  }
 }
 .ps-enter i {
   font-style: normal;
@@ -217,14 +431,10 @@
   font-style: italic;
   color: rgb(236 231 220 / 0.85);
 }
+/* (moved by the frame loop: its speed and direction follow the scroll) */
 .ps-marquee > div {
   display: inline-block;
-  animation: ps-marquee 28s linear infinite;
-}
-@keyframes ps-marquee {
-  to {
-    transform: translateX(-50%);
-  }
+  will-change: transform;
 }
 
 /* the chapters */
@@ -235,13 +445,43 @@
 .ps-num {
   position: absolute;
   right: 12px;
-  top: 8vh;
+  top: 13vh;
   margin: 0;
   font: 400 clamp(120px, 44vw, 220px) / 0.8 var(--f-display);
-  color: transparent;
-  -webkit-text-stroke: 1px rgb(236 231 220 / 0.16);
+  -webkit-text-stroke: 1px rgb(236 231 220 / 0.18);
   pointer-events: none;
   will-change: transform;
+  /* it fills, bottom up, as you read through the chapter */
+  background: linear-gradient(to top, rgb(216 184 122 / 0.22) var(--f, 0%), transparent var(--f, 0%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.ps-title .ps-rise {
+  display: inline-block;
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+/* the lead lights up word by word as it crosses the screen */
+.ps-fw {
+  opacity: clamp(0.16, calc(var(--p, 0) * (var(--n) + 2) - var(--i)), 1);
+}
+/* the content unmasks downward */
+/* (on the child: a target clipped to nothing never counts as visible to the observer) */
+.ps-body.ps-in > * {
+  clip-path: inset(0 0 100% 0);
+  transition: clip-path 1.4s cubic-bezier(0.76, 0, 0.24, 1) 0.2s;
+}
+.ps-body.ps-in.is-in > * {
+  clip-path: inset(0 0 -10% 0);
+}
+.ps-kicker.ps-in span + span::before {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.4s;
+}
+.ps-kicker.ps-in.is-in span + span::before {
+  transform: none;
 }
 .ps-title {
   margin: 0 0 16px;
@@ -364,8 +604,17 @@
     transition: opacity 0.4s ease;
     transform: none !important;
   }
-  .ps-marquee > div,
-  .ps-cue i {
+  .ps-cue i,
+  .ps-enter::after,
+  .ps-up i {
     animation: none;
+  }
+  .ps-body.ps-in > *,
+  .ps-body.ps-in.is-in > * {
+    clip-path: none;
+  }
+  .ps-menu,
+  .ps-load {
+    transition: opacity 0.3s ease;
   }
 }

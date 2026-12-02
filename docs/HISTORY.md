@@ -1483,3 +1483,21 @@ progress hairline and the current chapter in the bar. Every station's content is
 contact. "Explore the moon in 3D" hands over to the start page and the moon. Turning the phone sideways goes to 3D
 too. `?x=portrait` forces it, `?x=noportrait` turns it off. It runs at about 60 fps, the fluid drawn at 60% of the
 screen's pixel ratio, and respects reduced motion.
+
+## 2026-12-02: the vertical site, more premium
+
+- An opening counter (000 to 100, waiting for the fonts) under the name, then a curtain lifts and the hero comes up
+  in sequence.
+- A full-screen index from the bar (01 / 07 plus two lines that cross into an X). It opens as a circle from the
+  corner, with the chapters staggering in; tap one to glide there, and Escape closes it.
+- Each chapter's lead lights up word by word as it crosses the screen. The outline numeral fills with gold, bottom
+  up, as you read through the chapter. The content unmasks downward, and the kicker rule draws in.
+- Titles lean (skew) into a fast scroll and settle. The skills marquee speeds up with the scroll and turns with its
+  direction.
+- A slow light sweeps the "Explore the moon in 3D" button. "Back to the top" at the end. A light haptic tick on
+  Android as a chapter begins.
+- The frame loop no longer reads layout: positions are measured once and on resize (ResizeObserver), and it only
+  writes changed values. A headless scroll test at 390x844 @3x: median frame 35 ms (before) to 19.5 ms.
+- Fixes: the top bar now actually sticks (a selector's specificity had overridden `position: sticky`). The content
+  reveal's clip sits on the child, because an element clipped to nothing never counts as visible to the
+  IntersectionObserver.

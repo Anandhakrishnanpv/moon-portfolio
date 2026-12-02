@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { OWNER, INTROS } from '../content/work'
 import { SECTION_CONTENT } from '../content/sections'
 import { STATIONS } from '../content/stations'
@@ -66,6 +66,7 @@ in vec2 p; out vec2 vUv;
 void main() { vUv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`
 
 const SECTIONS = STATIONS.filter((s) => s.id !== 'start').map((s) => s.id)
+const pad = (n: number) => String(n).padStart(2, '0')
 const SKILLS = ['Python', 'Java', 'MySQL', 'AWS', 'Android Studio', 'Figma', 'Machine Learning', 'Git', 'Linux', 'OOP', 'SDLC']
 
 /** A title that rises word by word, each from below its own mask, when its section comes into view. */
@@ -90,9 +91,9 @@ function Rise({ text, className, italic }: { text: string; className?: string; i
 function Chapter({ id, n, children }: { id: string; n: number; children?: ReactNode }) {
   const intro = INTROS[id]
   return (
-    <section className="ps-ch" data-ch={n} aria-labelledby={`ps-${id}`}>
+    <section className="ps-ch" id={`ch-${id}`} data-ch={n} aria-labelledby={`ps-${id}`}>
       <p className="ps-num" aria-hidden data-par="0.18">
-        {String(n).padStart(2, '0')}
+        {pad(n)}
       </p>
       <p className="ps-kicker ps-in">
         <span>Chapter {String(n).padStart(2, '0')}</span> <span>{intro?.kicker}</span>
@@ -100,7 +101,13 @@ function Chapter({ id, n, children }: { id: string; n: number; children?: ReactN
       <h2 id={`ps-${id}`} className="ps-title ps-in" data-par="-0.06">
         <Rise text={intro?.title ?? id} />
       </h2>
-      <p className="ps-lead ps-in">{intro?.lead}</p>
+      <p className="ps-lead" style={{ '--n': (intro?.lead ?? '').split(' ').length } as React.CSSProperties}>
+        {(intro?.lead ?? '').split(' ').map((w, i) => (
+          <span className="ps-fw" key={i} style={{ '--i': i } as React.CSSProperties}>
+            {w}{' '}
+          </span>
+        ))}
+      </p>
       <div className="ps-body ps-in">{children}</div>
     </section>
   )
@@ -111,6 +118,36 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
   const root = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const idx = useRef<HTMLSpanElement>(null)
+  const marquee = useRef<HTMLDivElement>(null)
+  const loader = useRef<HTMLDivElement>(null)
+  const count = useRef<HTMLSpanElement>(null)
+  const [menu, setMenu] = useState(false)
+  const [ready, setReady] = useState(false)
+
+  // the opening: a counter to 100 (and the fonts in), then the curtain lifts off the hero
+  useEffect(() => {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const dur = reduce ? 200 : 1500
+    const t0 = performance.now()
+    let raf = 0
+    let fonts = false
+    void (document.fonts?.ready ?? Promise.resolve()).then(() => (fonts = true))
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - t0) / dur)
+      const e = 1 - Math.pow(1 - k, 3)
+      if (count.current) count.current.textContent = String(Math.round(e * 100)).padStart(3, '0')
+      loader.current?.style.setProperty('--k', e.toFixed(3))
+      if (k < 1 || !fonts) raf = requestAnimationFrame(tick)
+      else setReady(true)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+
+  const go = (id: string) => {
+    setMenu(false)
+    root.current?.querySelector(`#ch-${id}`)?.scrollIntoView({ behavior: 'smooth' })
+  }
 
   // the fluid field
   useEffect(() => {
@@ -153,7 +190,40 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
     let last = performance.now()
     let sm = 0,
       vel = 0,
+      sv = 0,
+      dir = 1,
+      mx = 0,
+      active = 0,
       lastY = 0
+    const el0 = root.current!
+    // Positions are measured once (and again when anything resizes), never read per frame: the frame loop only
+    // writes, so it never forces a layout. (A parallaxed element's own shift is taken out of its measurement.)
+    type Track = { e: HTMLElement; top: number; h: number; k: number; v: string }
+    const pars: Track[] = [...el0.querySelectorAll<HTMLElement>('[data-par]')].map((e) => ({ e, top: 0, h: 0, k: Number(e.dataset.par), v: '' }))
+    const rises = [...el0.querySelectorAll<HTMLElement>('.ps-title .ps-rise')]
+    const chs = [...el0.querySelectorAll<HTMLElement>('.ps-ch')].map((ch) => ({
+      n: Number(ch.dataset.ch),
+      box: { e: ch, top: 0, h: 0, k: 0, v: '' } as Track,
+      num: ch.querySelector<HTMLElement>('.ps-num'),
+      lead: { e: ch.querySelector<HTMLElement>('.ps-lead')!, top: 0, h: 0, k: 0, v: '' } as Track,
+      f: '',
+    }))
+    const shift = new Map<HTMLElement, number>()
+    const measure = () => {
+      const st = el0.scrollTop
+      const at = (t: Track) => {
+        const r = t.e.getBoundingClientRect()
+        t.top = r.top + st - (shift.get(t.e) ?? 0)
+        t.h = r.height
+      }
+      pars.forEach(at)
+      chs.forEach((c) => (at(c.box), at(c.lead)))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el0)
+    chs.forEach((c) => ro.observe(c.box.e))
+    let skewV = ''
     const t0 = performance.now()
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
@@ -173,7 +243,10 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       const y = el ? el.scrollTop : 0
       const target = y / max
       sm += (target - sm) * (1 - Math.exp(-dt * 6))
-      vel += (Math.min(3, Math.abs(y - lastY) / Math.max(dt, 1e-3) / 1500) - vel) * (1 - Math.exp(-dt * 4))
+      const raw = (y - lastY) / Math.max(dt, 1e-3) / 1500
+      vel += (Math.min(3, Math.abs(raw)) - vel) * (1 - Math.exp(-dt * 4))
+      sv += (Math.max(-3, Math.min(3, raw)) - sv) * (1 - Math.exp(-dt * 6))
+      if (Math.abs(raw) > 0.02) dir = raw > 0 ? 1 : -1
       lastY = y
       touch.k *= Math.exp(-dt * 1.6)
       gl.uniform2f(uRes, w, h)
@@ -184,18 +257,70 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       // the page's own motion, on the same frame: the progress hairline, the chapter number, parallax
       if (bar.current) bar.current.style.transform = `scaleX(${target.toFixed(4)})`
-      if (el && !reduce) {
-        const vh = el.clientHeight
-        el.querySelectorAll<HTMLElement>('[data-par]').forEach((n) => {
-          const r = n.getBoundingClientRect()
-          const p = (r.top + r.height / 2 - vh / 2) / vh
-          n.style.transform = `translate3d(0, ${(p * Number(n.dataset.par) * vh).toFixed(1)}px, 0)`
-        })
+      if (!el) return
+      const vh = el.clientHeight
+      if (!reduce) {
+        for (const t of pars) {
+          const top = t.top - y
+          if (top + t.h < -vh || top > 2 * vh) continue
+          const d = ((top + t.h / 2 - vh / 2) / vh) * t.k * vh
+          const v = d.toFixed(1)
+          if (v === t.v) continue
+          t.v = v
+          shift.set(t.e, d)
+          t.e.style.transform = `translate3d(0, ${v}px, 0)`
+        }
+        // titles lean into a fast scroll, and settle
+        const skew = (Math.max(-1, Math.min(1, sv)) * -4).toFixed(1)
+        if (skew !== skewV) {
+          skewV = skew
+          for (const t of rises) t.style.transform = skew === '0.0' || skew === '-0.0' ? '' : `skewY(${skew}deg)`
+        }
+        // the skills run with the scroll: faster as it moves, turning with its direction
+        const m = marquee.current
+        if (m) {
+          const half = m.scrollWidth / 2
+          mx -= (36 + Math.abs(sv) * 520) * dt * dir
+          if (mx <= -half) mx += half
+          if (mx > 0) mx -= half
+          m.style.transform = `translate3d(${mx.toFixed(1)}px, 0, 0)`
+        }
+      }
+      // each chapter: its numeral fills as you read through it, its lead lights word by word
+      let cur = active
+      for (const c of chs) {
+        const top = c.box.top - y
+        if (top < vh * 0.45 && top + c.box.h > vh * 0.45) cur = c.n
+        if (top + c.box.h < -vh || top > 2 * vh) continue
+        const f = Math.max(0, Math.min(1, (vh - top) / (c.box.h + vh * 0.6)))
+        const fv = (f * 100).toFixed(0)
+        if (fv !== c.f) {
+          c.f = fv
+          c.num?.style.setProperty('--f', `${fv}%`)
+        }
+        const p = reduce ? 1 : Math.max(0, Math.min(1, (vh * 0.92 - (c.lead.top - y)) / (vh * 0.42)))
+        const pv = p.toFixed(2)
+        if (pv !== c.lead.v) {
+          c.lead.v = pv
+          c.lead.e.style.setProperty('--p', pv)
+        }
+      }
+      if (y < vh * 0.5) cur = 0
+      if (cur !== active) {
+        active = cur
+        if (idx.current) idx.current.textContent = pad(active)
+        // (a light tick on Android as a chapter begins; iOS has no vibration API)
+        try {
+          if (active > 0 && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(6)
+        } catch {
+          /* no haptics */
+        }
       }
     }
     raf = requestAnimationFrame(frame)
     return () => {
       cancelAnimationFrame(raf)
+      ro.disconnect()
       removeEventListener('pointerdown', onTouch)
       removeEventListener('pointermove', onTouch)
     }
@@ -206,32 +331,69 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
     const el = root.current!
     const io = new IntersectionObserver(
       (es) => {
-        for (const e of es) {
-          if (e.isIntersecting) e.target.classList.add('is-in')
-          const n = (e.target as HTMLElement).dataset.ch
-          if (n && e.isIntersecting && idx.current) idx.current.textContent = String(n).padStart(2, '0')
-        }
+        for (const e of es) if (e.isIntersecting) e.target.classList.add('is-in')
       },
       { root: el, threshold: 0.18 },
     )
-    el.querySelectorAll('.ps-in, .ps-ch, .ps-hero, .ps-end').forEach((n) => io.observe(n))
+    if (ready) el.querySelectorAll('.ps-in, .ps-ch, .ps-hero, .ps-end').forEach((n) => io.observe(n))
     return () => io.disconnect()
-  }, [])
+  }, [ready])
+
+  // the index: Escape closes it
+  useEffect(() => {
+    if (!menu) return
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false)
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [menu])
 
   return (
-    <div className="ps" ref={root}>
+    <div className={`ps${ready ? ' is-ready' : ''}${menu ? ' is-menu' : ''}`} ref={root}>
       <canvas className="ps-fluid" ref={canvas} aria-hidden />
+      <div className="ps-load" ref={loader} aria-hidden>
+        <span className="ps-load-name">{OWNER.name}</span>
+        <span className="ps-load-n" ref={count}>
+          000
+        </span>
+        <i className="ps-load-bar" />
+      </div>
       <header className="ps-top">
         <span className="ps-brand">
           <Emblem /> {OWNER.name}
         </span>
-        <span className="ps-idx" aria-hidden>
-          <span ref={idx}>00</span> / {String(SECTIONS.length).padStart(2, '0')}
-        </span>
+        <button type="button" className="ps-idx" aria-expanded={menu} aria-controls="ps-menu" aria-label={menu ? 'Close the index' : 'Open the index'} onClick={() => setMenu((m) => !m)}>
+          <span className="ps-idx-n" aria-hidden>
+            <span ref={idx}>00</span> / {pad(SECTIONS.length)}
+          </span>
+          <span className="ps-burger" aria-hidden>
+            <i />
+            <i />
+          </span>
+        </button>
         <div className="ps-bar" aria-hidden>
           <i ref={bar} />
         </div>
       </header>
+
+      <nav id="ps-menu" className="ps-menu" aria-hidden={!menu} inert={!menu}>
+        <p className="ps-kicker">
+          <span>Index</span> <span>{pad(SECTIONS.length)} chapters</span>
+        </p>
+        <ol>
+          {SECTIONS.map((id, i) => (
+            <li key={id} style={{ '--i': i } as React.CSSProperties}>
+              <button type="button" onClick={() => go(id)}>
+                <span className="ps-menu-n">{pad(i + 1)}</span>
+                <span className="ps-menu-t">{INTROS[id]?.title ?? id}</span>
+                <span className="ps-menu-k">{INTROS[id]?.kicker}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <button type="button" className="ps-enter" onClick={onEnter}>
+          <span>Explore the moon in 3D</span> <i aria-hidden>→</i>
+        </button>
+      </nav>
 
       <section className="ps-hero">
         <p className="ps-kicker">
@@ -250,7 +412,7 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       </section>
 
       <div className="ps-marquee" aria-hidden>
-        <div>
+        <div ref={marquee}>
           {[0, 1].map((r) => (
             <span key={r}>{SKILLS.map((s) => `${s}  ✦  `).join('')}</span>
           ))}
@@ -284,6 +446,9 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
         </p>
         <button type="button" className="ps-enter ps-in" onClick={onEnter}>
           <span>Explore the moon in 3D</span> <i aria-hidden>→</i>
+        </button>
+        <button type="button" className="ps-up ps-in" onClick={() => root.current?.scrollTo({ top: 0, behavior: 'smooth' })}>
+          Back to the top <i aria-hidden>↑</i>
         </button>
       </section>
     </div>
