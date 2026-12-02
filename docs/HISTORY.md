@@ -1525,3 +1525,13 @@ screen's pixel ratio, and respects reduced motion.
 - The index used to open as a circle with a blur over the live fluid. That repainted every frame and flickered on
   phones, so it is now a solid panel sliding down on the compositor.
 - Shader compile and link errors are now logged (`[fluid]`).
+
+## 2026-12-02: black glass round the Moon
+
+- As the last section comes in, the fluid becomes black poured glass instead of being dimmed to plain black. It is a
+  ridged surface folded by the fluid's own warp, so it moves with the flow. Its slope comes from finite differences
+  of a 3-octave noise, which keeps the light clean (screen derivatives were blocky).
+- The glass catches the Moon's light in crisp highlights and a broad overhead reflection, with a cool sheen at
+  grazing angles. Stars show through it, bent by the surface, and it is quieter under the type in the lower half.
+- The Moon turns 4x faster (still slow, about one turn every 17 minutes).
+- Headless scroll test, 390x844 @3x: median frame 17 ms.

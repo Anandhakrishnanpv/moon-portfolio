@@ -32,6 +32,12 @@ float fbm(vec2 p) {
   for (int i = 0; i < 5; i++) { s += a * n(p); p = r * p * 2.02 + 7.3; a *= 0.5; }
   return s;
 }
+float fb3(vec2 p) {
+  float s = 0.0, a = 0.5;
+  mat2 r = mat2(0.8, -0.6, 0.6, 0.8);
+  for (int i = 0; i < 3; i++) { s += a * n(p); p = r * p * 2.03 + 3.1; a *= 0.5; }
+  return s;
+}
 void main() {
   vec2 q = vUv * vec2(uRes.x / uRes.y, 1.0) * 1.8;
   q.y += uScroll * 2.4; // (the page scrolls through the flow)
@@ -68,12 +74,34 @@ void main() {
     vec2 mp = (vUv - vec2(0.66, uMoonY)) * vec2(asp, 1.0);
     float R = 0.21 * (0.92 + 0.08 * uMoon);
     float r = length(mp) / R;
-    // space: the flow sinks back, the stars come out
-    c *= 1.0 - 0.78 * uMoon * smoothstep(2.6, 0.9, r);
-    vec2 sc = floor(vUv * uRes / 1.5);
-    float st = step(0.9975, h(sc + 3.1)) * (0.5 + 0.5 * sin(uT * 1.3 + h(sc) * 40.0));
-    c += vec3(0.9, 0.92, 1.0) * st * 0.55 * uMoon * step(1.03, r);
     vec3 L = normalize(vec3(0.86, 0.3, 0.3));
+    // space as black glass: the flow goes on as a dark, polished liquid — broad, slow forms (a smooth surface
+    // warped by the flow, its slope taken by finite differences so the light is clean), catching the Moon's light in
+    // crisp highlights with a cool sheen at grazing angles, and the stars seen through it, bent by the surface
+    vec2 gp = q * 0.75 + 1.7 * v + vec2(0.0, t * 0.6); // (folded by the flow's own warp: the glass follows the fluid)
+    float e = 0.75 * 1.8 * 2.0 / uRes.y;
+    // (ridged: soft valleys, crisp crests, like poured glass)
+    float h0 = 1.0 - abs(2.0 * fb3(gp) - 1.0);
+    float hx = 1.0 - abs(2.0 * fb3(gp + vec2(e, 0.0)) - 1.0);
+    float hy = 1.0 - abs(2.0 * fb3(gp + vec2(0.0, e)) - 1.0);
+    vec2 g = vec2(hx - h0, hy - h0) / e * 0.9;
+    vec3 gn = normalize(vec3(-g, 1.0));
+    float spec = pow(max(dot(gn, normalize(L + vec3(0.0, 0.0, 1.0))), 0.0), 48.0);
+    float soft = pow(max(dot(gn, normalize(L + vec3(0.0, 0.0, 1.0))), 0.0), 14.0);
+    float fres = pow(1.0 - gn.z, 2.5);
+    vec2 sc = floor((vUv * uRes + gn.xy * 30.0) / 1.5);
+    float st = step(0.9975, h(sc + 3.1)) * (0.5 + 0.5 * sin(uT * 1.3 + h(sc) * 40.0));
+    vec3 glass = vec3(0.003, 0.004, 0.008) + vec3(0.01, 0.013, 0.026) * smoothstep(0.5, 1.0, h0);
+    glass += vec3(0.95, 0.97, 1.0) * spec * 0.7;
+    glass += vec3(0.55, 0.62, 0.8) * soft * 0.07;
+    // (a broad light overhead, mirrored in the slopes that face it: the long soft streaks of polished glass)
+    vec3 rf = reflect(vec3(0.0, 0.0, -1.0), gn);
+    glass += vec3(0.42, 0.48, 0.66) * smoothstep(0.18, 0.62, rf.y) * smoothstep(0.95, 0.55, abs(rf.x)) * 0.14;
+    glass += vec3(0.28, 0.34, 0.5) * fres * 0.35;
+    // (quieter under the type in the lower half, so the contact reads first)
+    glass *= 0.5 + 0.5 * smoothstep(0.12, 0.6, vUv.y);
+    glass += vec3(0.9, 0.92, 1.0) * st * 0.5;
+    c = mix(c, glass, uMoon);
     // a soft, warm haze off the lit limb only (no air on the Moon: kept faint)
     float limb = max(dot(normalize(mp + 1e-4), normalize(L.xy)), 0.0);
     c += vec3(1.0, 0.93, 0.8) * 0.09 * exp(-max(r - 1.0, 0.0) * 9.0) * step(1.0, r) * limb * uMoon;
@@ -81,7 +109,7 @@ void main() {
       vec3 N = vec3(mp / R, sqrt(max(0.0, 1.0 - r * r)));
       vec3 a; vec3 n = N;
       if (uTex > 0.5) {
-        float u = atan(N.x, N.z) / 6.2831853 + 0.5 + uT * 0.0015;
+        float u = atan(N.x, N.z) / 6.2831853 + 0.5 + uT * 0.006;
         float u2 = fract(u + 0.5) - 0.5;
         float uu = fwidth(u) <= fwidth(u2) + 1e-6 ? u : u2;
         vec2 uv = vec2(uu, 1.0 - (asin(clamp(N.y, -1.0, 1.0)) / 3.1415927 + 0.5));
