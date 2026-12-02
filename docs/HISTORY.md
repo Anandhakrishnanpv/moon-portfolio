@@ -1574,3 +1574,32 @@ screen's pixel ratio, and respects reduced motion.
 - The space is darker and quieter on a desktop (glass highlights at 55%) so the Moon leads.
 - Fix: the arrival fade's `both` fill held the page's opacity and cut the leaving fade to an instant. It is now
   `backwards` only.
+
+## 2026-12-02: "View the work" (desktop) as a journey through the solar system
+
+Reworked after review: no fluid on a desktop, smoother motion, and the start page's Moon is never set beside a
+mismatched one. After https://arstraumur.music/ (a scroll through the solar system, one body per section), in our
+own form:
+
+- components/journey.ts, one full-screen shader, two bodies at a time:
+  - Bodies, one per section: the Moon (home) → Earth → Mars → Jupiter → Saturn → Uranus → Neptune → home to the Moon.
+  - Maps: the Moon from NASA LROC/LOLA; the planets from Solar System Scope, CC BY 4.0. They were downloaded with
+    approval and resized to 4k/2k (public/textures/planets, 3.6 MB; credited in textures/moon/CREDITS.txt).
+  - The Moon is lit as regolith with its relief. Earth has drifting clouds, the sea's glint and blue air. Mars has
+    a thin pink air. The gas giants are banded and darken toward the limb. Saturn's rings are a tilted plane,
+    behind and in front of the planet, with the planet's shadow on them.
+- Our touches:
+  - Earth is turned to India, with Kochi pinned. Mars has Jezero, where Perseverance landed. The Moon has
+    Tranquility and Taurus–Littrow.
+  - A live "Distance from the Sun" readout flies through the distances on a log scale.
+  - An orbit rail of the bodies on the right, the current one lit in gold. Its buttons jump there.
+  - Kickers read "Earth · Mission profile", and so on.
+- Motion:
+  - The wheel is eased: ticks glide.
+  - The camera reads its own damped scroll.
+  - A body holds while its section reads, then flies in the gap after it. The one leaving stays solid and sweeps
+    off past the camera; the next rises out of the distance. The stars, in three parallax layers, streak during the
+    flight.
+- In and out: a dip through black. The Moon fades up and settles on arrival, and fades on leaving before the start
+  page's own Moon dives.
+- Headless at 1440x900: median frame 8.3 ms, p95 12 ms.
