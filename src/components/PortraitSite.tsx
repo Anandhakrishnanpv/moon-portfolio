@@ -4,7 +4,8 @@ import { SECTION_CONTENT } from '../content/sections'
 import { STATIONS } from '../content/stations'
 import { Emblem } from './Emblem'
 import { asset } from '../utils/asset'
-import { BODIES, FS_JOURNEY, TEX } from './journey'
+import { BODIES } from './journey'
+import type { Solar } from './solarSystem'
 import '../styles/portrait.css'
 
 /**
@@ -221,6 +222,7 @@ function Chapter({ id, n, label, children }: { id: string; n: number; label?: st
 
 export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () => void; onClose?: () => void; wide?: boolean }) {
   const site = useRef<HTMLDivElement>(null)
+  const solarCanvas = useRef<HTMLCanvasElement>(null)
   const dist = useRef<HTMLSpanElement>(null)
   const rail = useRef<HTMLOListElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -305,7 +307,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
     }
     const prog = gl.createProgram()!
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS))
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, wide ? FS_JOURNEY : FS))
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS))
     gl.linkProgram(prog)
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error('[fluid]', gl.getProgramInfoLog(prog))
     gl.useProgram(prog)
@@ -361,19 +363,14 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
     let texLoaded = 0
     let bigAsked = false
     // (the small maps after the page has settled; the sharp colour map once the reader is past halfway)
-    const have = new Set<string>()
-    const J = (k: string) => gl.getUniformLocation(prog, k)
-    const jl = {
-      uJ: J('uJ'), uWarp: J('uWarp'), uFade: J('uFade'),
-      uA: J('uA'), uB: J('uB'), uAp: J('uAp'), uBp: J('uBp'), uAc: J('uAc'), uBc: J('uBc'), uAf: J('uAf'), uBf: J('uBf'),
-      uLa: J('uLa'), uLb: J('uLb'), uC: J('uC'), uCp: J('uCp'), uCc: J('uCc'), uCf: J('uCf'), uLc: J('uLc'), uTc: J('uTc'), uTa: J('uTa'), uTb: J('uTb'), uNrmJ: J('uNrm'), uClouds: J('uClouds'), uRing: J('uRing'),
-    }
-    if (wide) {
-      gl.uniform1i(jl.uNrmJ, TEX.moonNrm.unit)
-      gl.uniform1i(jl.uClouds, TEX.clouds.unit)
-      gl.uniform1i(jl.uRing, TEX.ring.unit)
-      const order = ['moon', 'moonNrm', 'earth', 'clouds', 'mars', 'jupiter', 'saturn', 'ring', 'uranus', 'neptune']
-      order.forEach((k, j) => setTimeout(() => tex(TEX[k].unit, TEX[k].url, () => have.add(k)), j < 2 ? 0 : 400 + j * 120))
+    // the desktop page's sky: the solar system in 3D (components/solarSystem.ts), loaded as its own chunk
+    let solar: Solar | null = null
+    let solarGone = false
+    if (wide && solarCanvas.current) {
+      const cv = solarCanvas.current
+      void import('./solarSystem').then((m) => {
+        if (!solarGone) solar = m.createSolar(cv)
+      })
     }
     const texTimer = setTimeout(
       () => {
@@ -482,13 +479,6 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       wheeling = true
     }
     el0.addEventListener('wheel', onWheel, { passive: false })
-    const D2R = Math.PI / 180
-    // each body's turn and tilt: its marked place (or a chosen face) brought round to the camera, a little toward the Sun
-    const poses = BODIES.map((bd) => {
-      const f = bd.site ?? bd.face ?? { lon: 0, lat: 0 }
-      const aim = bd.site ? Math.sign(bd.l[0]) * 0.32 : 0
-      return { rot: (f.lon * D2R - aim) / (2 * Math.PI), tilt: -f.lat * D2R * 0.8 }
-    })
     let railOn = -1
     let distV = ''
     let siteName = ''
@@ -542,9 +532,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       moonUp = mk > 0.01
       const tSec = reduce ? 10 : (now - t0) / 1000
       if (wide) {
-        // A camera flying forward through space. Each body sits ahead on the path; at its section the camera is
-        // DIST short of it, framed where the section wants it. Between sections the camera flies on: that body
-        // grows and slides off past the side, the next comes up out of the distance (others further on, small).
+        // which leg of the journey, and how far: held while the section reads, flown in the gap after it
         let i = 0
         while (i < anchors.length - 2 && yd >= anchors[i + 1]) i++
         const mv = moveAt[i] ?? anchors[i + 1]
@@ -553,60 +541,13 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
         const e = ease(cl((yd - mv) / Math.max(1, anchors[i + 1] - mv)))
         const lk = leave.current ? (reduce ? 1 : ease(cl((now - leave.current.t0) / 900))) : 0
         const mo = reduce ? 1 : ease(cl((now - t0 - 200) / 2200))
-        const DIST = 3,
-          SP = 5,
-          PUSH = 0.45
-        // (the arrival: from further back; the leaving: back again)
-        const camZ = i * SP + PUSH * hold + (SP - PUSH) * e - (1 - mo) * 2.2 - lk * 1.8
-        const asp = innerWidth / innerHeight
-        const camX = Math.sin(camZ * 0.35) * 0.06 + (touch.x - 0.5) * 0.05 * (1 - lk)
-        const camY = Math.cos(camZ * 0.27) * 0.04 + (touch.y - 0.5) * 0.04 * (1 - lk)
-        type Seen = { k: number; d: number; x: number; y: number; R: number; v: number }
-        const seen: Seen[] = []
-        BODIES.forEach((bd, k) => {
-          const d = k * SP + DIST - camZ
-          if (d < 0.35 || d > 30) return
-          const wx = (bd.x - 0.5) * asp * DIST,
-            wy = (bd.y - 0.5) * DIST,
-            wr = bd.r * DIST
-          const x = 0.5 + (wx - camX) / d / asp,
-            y = 0.5 + (wy - camY) / d,
-            R = wr / d
-          // (faded in from far, out as it passes close; off the screen, not drawn)
-          const v = cl((26 - d) / 6) * cl((d - 0.45) / 0.5) * cl(mo * 1.6) * (1 - lk)
-          if (v <= 0.002 || x + R / asp < -0.2 || x - R / asp > 1.2 || y + R < -0.2 || y - R > 1.2) return
-          seen.push({ k, d, x, y, R, v })
-        })
-        // the three nearest, drawn far to near into slots C, B, A
-        seen.sort((p, q) => p.d - q.d)
-        const draw = seen.slice(0, 3).reverse()
-        while (draw.length < 3) draw.unshift({ k: 0, d: 99, x: -9, y: -9, R: 0.001, v: 0 })
-        const slots = [
-          { P: jl.uC, Q: jl.uCp, C: jl.uCc, F: jl.uCf, L: jl.uLc, T: jl.uTc },
-          { P: jl.uB, Q: jl.uBp, C: jl.uBc, F: jl.uBf, L: jl.uLb, T: jl.uTb },
-          { P: jl.uA, Q: jl.uAp, C: jl.uAc, F: jl.uAf, L: jl.uLa, T: jl.uTa },
-        ]
-        const spin = (bd: (typeof BODIES)[number]) => (bd.kind === 2 ? 0.004 : 0.0012)
-        const rotOf = (k: number) => poses[k].rot + tSec * spin(BODIES[k]) + (camZ - k * SP) * 0.004
-        draw.forEach((b, si) => {
-          const bd = BODIES[b.k]
-          const sl = slots[si]
-          gl.uniform4f(sl.P, b.x, b.y, b.R, b.v)
-          gl.uniform4f(sl.Q, rotOf(b.k), poses[b.k].tilt, bd.kind, bd.atm)
-          gl.uniform3f(sl.C, ...bd.atmCol)
-          gl.uniform3f(sl.F, bd.clouds && have.has('clouds') ? 1 : 0, bd.ring && have.has('ring') ? 1 : 0, have.has(bd.tex) ? 1 : 0)
-          gl.uniform3f(sl.L, ...bd.l)
-          gl.uniform1i(sl.T, TEX[bd.tex].unit)
-        })
-        gl.uniform1f(jl.uJ, camZ / ((BODIES.length - 1) * SP))
-        gl.uniform1f(jl.uWarp, reduce ? 0 : Math.pow(Math.sin(Math.PI * e), 2) * 0.6)
-        gl.uniform1f(jl.uFade, 1)
+        solar?.render({ i, hold, e, arrive: mo, leave: lk, dt, px: touch.x, py: touch.y })
         const near = e < 0.5 ? i : i + 1
         const A = BODIES[i],
           Bb = BODIES[i + 1]
         // how far out: the mean distance from the Sun, flown through on a log scale
         const km = Math.exp(Math.log(A.au) + (Math.log(Bb.au) - Math.log(A.au)) * e) * 1e6
-        const dvs = (Math.round(km / 1e5) * 1e5).toLocaleString('en-US')
+        const dvs = (Math.round(km / 1e3) * 1e3).toLocaleString('en-US')
         if (dvs !== distV && dist.current) {
           distV = dvs
           dist.current.textContent = dvs
@@ -627,24 +568,10 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
             lab.querySelector('i')!.textContent = bd.name
           }
           let vis = 0
-          const b = seen.find((q) => q.k === near)
-          if (sh && b) {
-            const rot = rotOf(near)
-            const tilt = poses[near].tilt
-            const a = sh.lon * D2R - rot * 2 * Math.PI
-            const la = sh.lat * D2R
-            const bx = Math.cos(la) * Math.sin(a),
-              by = Math.sin(la),
-              bz = Math.cos(la) * Math.cos(a)
-            const ct = Math.cos(tilt),
-              st = Math.sin(tilt)
-            const vx = bx,
-              vy = ct * by + st * bz,
-              vz = -st * by + ct * bz
-            const sx = (b.x + (vx * b.R) / asp) * innerWidth
-            const sy = (1 - (b.y + vy * b.R)) * innerHeight
-            vis = cl((vz - 0.12) / 0.2) * (1 - cl(Math.min(e, 1 - e) * 6)) * cl(mo * 2 - 1) * (1 - lk)
-            lab.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`
+          const pr = sh && solar ? solar.project(BODIES[near].id, sh.lat, sh.lon) : null
+          if (pr) {
+            vis = cl((pr.front - 0.15) / 0.25) * (1 - cl(Math.min(e, 1 - e) * 6)) * cl(mo * 2 - 1) * (1 - lk)
+            lab.style.transform = `translate3d(${pr.x.toFixed(1)}px, ${pr.y.toFixed(1)}px, 0)`
           }
           lab.style.opacity = vis.toFixed(3)
         }
@@ -662,7 +589,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
         tex(0, 'textures/moon/moon-color-2k.jpg')
       }
       if (!wide) gl.uniform1f(uMoon, mk * mk * (3 - 2 * mk))
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      if (!wide) gl.drawArrays(gl.TRIANGLES, 0, 3)
       // the page's own motion, on the same frame: the progress hairline, the chapter number, parallax
       if (bar.current) bar.current.style.transform = `scaleX(${target.toFixed(4)})`
       if (!el) return
@@ -729,6 +656,8 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
     return () => {
       cancelAnimationFrame(raf)
       clearTimeout(texTimer)
+      solarGone = true
+      solar?.dispose()
       el0.removeEventListener('wheel', onWheel)
       ro.disconnect()
       removeEventListener('pointerdown', onTouch)
@@ -760,6 +689,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
   return (
     <div className={`ps${wide ? ' is-wide' : ''}${leaving ? ' is-leaving' : ''}${ready ? ' is-ready' : ''}${menu ? ' is-menu' : ''}`} ref={root}>
       <canvas className="ps-fluid" ref={canvas} aria-hidden />
+      {wide && <canvas className="ps-solar" ref={solarCanvas} aria-hidden />}
       {wide && (
         <>
           <p className="ps-dist" aria-hidden>

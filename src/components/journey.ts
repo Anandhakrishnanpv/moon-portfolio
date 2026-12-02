@@ -38,8 +38,8 @@ export const BODIES: Body[] = [
   { id: 'saturn', name: 'Saturn', sub: 'Flight record', tex: 'saturn', kind: 2, x: 0.68, y: 0.5, r: 0.2, l: [0.62, 0.38, 0.69], atm: 0.2, atmCol: [0.95, 0.85, 0.65], ring: true, au: 1433.5, face: { lon: 0, lat: 0 } },
   { id: 'uranus', name: 'Uranus', sub: 'Training', tex: 'uranus', kind: 2, x: 0.7, y: 0.5, r: 0.3, l: [0.7, 0.3, 0.65], atm: 0.6, atmCol: [0.6, 0.9, 0.95], au: 2872.5, face: { lon: 0, lat: 0 } },
   { id: 'neptune', name: 'Neptune', sub: 'Credentials', tex: 'neptune', kind: 2, x: 0.7, y: 0.5, r: 0.32, l: [0.76, 0.28, 0.58], atm: 0.7, atmCol: [0.35, 0.55, 1], au: 4495.1, face: { lon: 40, lat: 5 } },
-  { id: 'moon2', name: 'The Moon', sub: 'Open channel', tex: 'moon', kind: 0, x: 0.7, y: 0.5, r: 0.38, l: [0.7, 0.3, 0.65], atm: 0, atmCol: [1, 0.95, 0.85], au: 149.6, site: { name: 'Taurus–Littrow', note: 'Apollo 17 · 1972', lat: 20.19, lon: 30.77 } },
-  { id: 'moon3', name: 'The Moon', sub: 'Home', tex: 'moon', kind: 0, x: 0.76, y: 0.5, r: 0.4, l: [0.86, 0.3, 0.3], atm: 0, atmCol: [1, 0.95, 0.85], au: 149.6, face: { lon: 10, lat: 5 } },
+  { id: 'sun', name: 'The Sun', sub: 'Open channel', tex: 'moon', kind: 2, x: 0.7, y: 0.5, r: 0.38, l: [0.7, 0.3, 0.65], atm: 0, atmCol: [1, 0.8, 0.5], au: 0.696 },
+  { id: 'system', name: 'The Solar System', sub: 'Home', tex: 'moon', kind: 2, x: 0.7, y: 0.5, r: 0.4, l: [0.86, 0.3, 0.3], atm: 0, atmCol: [1, 0.95, 0.85], au: 149.6 },
 ]
 
 /** where each map is loaded (texture units: the Moon's relief on 1, Earth's clouds on 3, Saturn's ring on 7) */

@@ -1617,3 +1617,28 @@ own form:
   band with dust, lanes and denser stars drifts along the journey.
 - The bar carries the section links (mono capitals, underline drawn in on hover), as in the reference.
 - Headless 1440x900: median frame 8.4 ms.
+
+## 2026-12-02: the whole solar system, in 3D
+
+After studying how https://arstraumur.music/ is built: its scene is three.js, with the planets at their real
+positions from an ephemeris, a camera shot per page section, and a finale that pulls out over the whole system,
+time-lapsing the orbits. Rebuilt the same way, in our own code (components/solarSystem.ts, a lazy chunk, three.js):
+
+- The Sun, Mercury, Venus, Earth (with clouds and air) and the Moon, Mars, Jupiter, Saturn (rings), Uranus and
+  Neptune:
+  - Each body sits at its real place along its orbit today (mean longitudes from the J2000 elements), its orbit
+    tipped by its inclination.
+  - Distances are compressed (24·√AU) and sizes exaggerated so it reads.
+  - The Milky Way is all round, and the Sun has a corona of glows and is the only light.
+- One shot per section: the Moon → Earth (Kochi) → Mars (Jezero) → Jupiter → Saturn → Uranus → Neptune → the Sun →
+  the system.
+  - Each shot frames its body on the right, lit from the side, at the size the section asks for. The marked place is
+    turned to face the camera.
+  - Between shots the camera flies an eased, slightly arched path, its orientation slerped, with a slow push-in
+    while holding.
+  - Background planets are kept at 40% size so they don't loom (the compressed distances would let them), growing
+    as the camera comes to them.
+- The finale: the camera rises over the system, the orbit lines come up, and the planets sweep round in a time-lapse
+  (weeks a second, from today), the inner ones fastest.
+- Added: sun.jpg, mercury.jpg, venus.jpg, milky-way.jpg (Solar System Scope, CC BY 4.0; downloaded with approval).
+- Headless 1440x900: median frame 8.3 ms.
