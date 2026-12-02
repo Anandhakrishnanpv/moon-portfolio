@@ -1501,3 +1501,12 @@ screen's pixel ratio, and respects reduced motion.
 - Fixes: the top bar now actually sticks (a selector's specificity had overridden `position: sticky`). The content
   reveal's clip sits on the child, because an element clipped to nothing never counts as visible to the
   IntersectionObserver.
+
+## 2026-12-02: chapter wipes and a moon at the end
+
+- Jumping from the index: a pearl panel sweeps up over the page showing the chapter's number and title. The page
+  moves underneath, then the panel carries on up and away (about 1.9 s; instant with reduced motion).
+- The last section has a small moon drawn into the fluid shader, rising as the section scrolls in. It sits just
+  above "Open channel" and scrolls with the page. It is lit from the left, with maria and craters from the
+  shader's own noise, turns slowly, and has a gold haze round it. The contact section is bottom-aligned and tighter
+  so the moon has room under the bar.

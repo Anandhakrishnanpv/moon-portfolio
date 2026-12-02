@@ -18,7 +18,7 @@ import '../styles/portrait.css'
 const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform vec2 uRes; uniform float uT; uniform float uScroll; uniform float uVel; uniform vec3 uTouch;
+uniform vec2 uRes; uniform float uT; uniform float uScroll; uniform float uVel; uniform vec3 uTouch; uniform float uMoon; uniform float uMoonY;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -58,6 +58,24 @@ void main() {
   c += gold * smoothstep(0.07, 0.0, line) * 0.22 * smoothstep(0.35, 0.8, f);
   // the reading side kept dark enough for the type: brighter at the top, a fall-off toward the foot
   c *= 0.42 + 0.58 * smoothstep(0.0, 0.85, vUv.y);
+  // the end: a small moon comes up out of the flow, turning slowly, lit from the left, a gold haze round it
+  if (uMoon > 0.001) {
+    vec2 mp = (vUv - vec2(0.5, uMoonY)) * vec2(uRes.x / uRes.y, 1.0);
+    float R = 0.085;
+    float r = length(mp) / R;
+    c += gold * 0.32 * exp(-max(r - 1.0, 0.0) * 5.0) * step(1.0, r) * uMoon;
+    if (r < 1.0) {
+      vec3 N = vec3(mp / R, sqrt(1.0 - r * r));
+      vec2 sp = vec2(atan(N.x, N.z) + uT * 0.04, asin(N.y)) * 1.7;
+      float m = fbm(sp * 1.6 + 3.0);
+      float cr = fbm(sp * 6.5 + 11.0);
+      vec3 alb = mix(vec3(0.42, 0.41, 0.40), vec3(0.86, 0.84, 0.79), smoothstep(0.38, 0.62, m));
+      alb *= (0.8 + 0.44 * cr) * vec3(1.04, 1.0, 0.93);
+      float dif = max(dot(N, normalize(vec3(-0.62, 0.38, 0.69))), 0.0);
+      vec3 moon = alb * (0.035 + 1.08 * pow(dif, 0.85)) + gold * 0.06 * pow(1.0 - N.z, 3.0);
+      c = mix(c, moon, smoothstep(1.0, 0.982, r) * uMoon);
+    }
+  }
   c += (h(vUv * uRes + uT) - 0.5) * 0.02; // grain
   o = vec4(c, 1.0);
 }`
@@ -123,6 +141,7 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
   const count = useRef<HTMLSpanElement>(null)
   const [menu, setMenu] = useState(false)
   const [ready, setReady] = useState(false)
+  const [wipe, setWipe] = useState<{ n: number; title: string; phase: 'in' | 'out' } | null>(null)
 
   // the opening: a counter to 100 (and the fonts in), then the curtain lifts off the hero
   useEffect(() => {
@@ -144,9 +163,24 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
     return () => cancelAnimationFrame(raf)
   }, [])
 
+  // a jump from the index: a pearl panel sweeps up over the page with the chapter's number and title, the page
+  // moves underneath it, and the panel carries on up and away
   const go = (id: string) => {
-    setMenu(false)
-    root.current?.querySelector(`#ch-${id}`)?.scrollIntoView({ behavior: 'smooth' })
+    const target = root.current?.querySelector<HTMLElement>(`#ch-${id}`)
+    if (!target) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setMenu(false)
+      target.scrollIntoView()
+      return
+    }
+    const n = SECTIONS.indexOf(id) + 1
+    setWipe({ n, title: INTROS[id]?.title ?? id, phase: 'in' })
+    setTimeout(() => {
+      setMenu(false)
+      target.scrollIntoView({ behavior: 'instant' as ScrollBehavior })
+      setWipe((w) => w && { ...w, phase: 'out' })
+    }, 900)
+    setTimeout(() => setWipe(null), 1900)
   }
 
   // the fluid field
@@ -176,7 +210,9 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       uT = U('uT'),
       uScroll = U('uScroll'),
       uVel = U('uVel'),
-      uTouch = U('uTouch')
+      uTouch = U('uTouch'),
+      uMoon = U('uMoon'),
+      uMoonY = U('uMoonY')
     const touch = { x: 0.5, y: 0.5, k: 0 }
     const onTouch = (e: PointerEvent) => {
       touch.x = e.clientX / innerWidth
@@ -209,7 +245,7 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       f: '',
     }))
     const shift = new Map<HTMLElement, number>()
-    const measure = () => {
+    let measure = () => {
       const st = el0.scrollTop
       const at = (t: Track) => {
         const r = t.e.getBoundingClientRect()
@@ -218,6 +254,13 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       }
       pars.forEach(at)
       chs.forEach((c) => (at(c.box), at(c.lead)))
+    }
+    const end: Track = { e: el0.querySelector<HTMLElement>('.ps-end')!, top: 0, h: 0, k: 0, v: '' }
+    const measure0 = measure
+    measure = () => {
+      measure0()
+      end.top = end.e.getBoundingClientRect().top + el0.scrollTop
+      end.h = (end.e.querySelector('.ps-kicker')?.getBoundingClientRect().top ?? 0) + el0.scrollTop // (h: where its kicker sits)
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -253,7 +296,14 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       gl.uniform1f(uT, reduce ? 10 : (now - t0) / 1000)
       gl.uniform1f(uScroll, sm)
       gl.uniform1f(uVel, reduce ? 0 : vel)
+      const vhNow = el ? el.clientHeight : innerHeight
       gl.uniform3f(uTouch, touch.x, touch.y, reduce ? 0 : touch.k)
+      // (rising as the last section scrolls in)
+      const endY = end.top - y
+      const mk = Math.max(0, Math.min(1, (vhNow - endY) / vhNow))
+      // (it rides just above the last section's kicker, so it scrolls with the page)
+      gl.uniform1f(uMoonY, 1 - (end.h - y - vhNow * 0.085 - 30) / vhNow)
+      gl.uniform1f(uMoon, mk * mk * (3 - 2 * mk))
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       // the page's own motion, on the same frame: the progress hairline, the chapter number, parallax
       if (bar.current) bar.current.style.transform = `scaleX(${target.toFixed(4)})`
@@ -375,6 +425,10 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
         </div>
       </header>
 
+      <div className={`ps-wipe${wipe ? ` is-${wipe.phase}` : ''}`} aria-hidden>
+        <span className="ps-wipe-n">{wipe ? pad(wipe.n) : ''}</span>
+        <span className="ps-wipe-t">{wipe?.title}</span>
+      </div>
       <nav id="ps-menu" className="ps-menu" aria-hidden={!menu} inert={!menu}>
         <p className="ps-kicker">
           <span>Index</span> <span>{pad(SECTIONS.length)} chapters</span>

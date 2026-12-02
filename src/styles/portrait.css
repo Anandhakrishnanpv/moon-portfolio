@@ -84,6 +84,60 @@
   transition-delay: 0.85s, 0.85s;
 }
 
+/* the jump between chapters: a pearl panel up over the page, then away */
+.ps-wipe {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 0 20px max(40px, env(safe-area-inset-bottom));
+  background: #ece7dc;
+  color: #0a0b10;
+  transform: translateY(101%);
+  pointer-events: none;
+}
+.ps-wipe.is-in {
+  transform: none;
+  transition: transform 0.85s cubic-bezier(0.76, 0, 0.24, 1);
+}
+.ps-wipe.is-out {
+  transform: translateY(-101%);
+  transition: transform 0.95s cubic-bezier(0.76, 0, 0.24, 1);
+}
+.ps-wipe-n {
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.2em;
+  color: #8a6a32;
+}
+.ps-wipe-t {
+  font: 400 clamp(54px, 17vw, 96px) / 0.9 var(--f-display);
+  letter-spacing: -0.03em;
+}
+.ps-wipe-n,
+.ps-wipe-t {
+  opacity: 0;
+  transform: translateY(40px);
+}
+.ps-wipe.is-in .ps-wipe-n,
+.ps-wipe.is-in .ps-wipe-t {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.5s ease 0.35s,
+    transform 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.35s;
+}
+.ps-wipe.is-in .ps-wipe-t {
+  transition-delay: 0.42s;
+}
+.ps-wipe.is-out .ps-wipe-n,
+.ps-wipe.is-out .ps-wipe-t {
+  opacity: 1;
+  transform: none;
+}
+
 /* the index, full screen, from the bar */
 .ps-menu {
   position: fixed;
@@ -560,17 +614,18 @@
 }
 
 /* the end */
+/* (bottom-aligned under room at the top, where the moon rises: PortraitSite's shader) */
 .ps-end {
-  min-height: 90svh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 22px;
-  padding: 12vh 20px max(48px, env(safe-area-inset-bottom));
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 30svh 20px max(22px, env(safe-area-inset-bottom));
 }
 .ps-big {
   margin: 0;
-  font: 400 clamp(50px, 15vw, 92px) / 0.92 var(--f-display);
+  font: 400 clamp(44px, 13vw, 92px) / 0.92 var(--f-display);
   letter-spacing: -0.03em;
 }
 .ps-big .ps-word {
