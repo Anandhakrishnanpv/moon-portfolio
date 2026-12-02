@@ -366,7 +366,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
     const jl = {
       uJ: J('uJ'), uWarp: J('uWarp'), uFade: J('uFade'),
       uA: J('uA'), uB: J('uB'), uAp: J('uAp'), uBp: J('uBp'), uAc: J('uAc'), uBc: J('uBc'), uAf: J('uAf'), uBf: J('uBf'),
-      uLa: J('uLa'), uLb: J('uLb'), uTa: J('uTa'), uTb: J('uTb'), uNrmJ: J('uNrm'), uClouds: J('uClouds'), uRing: J('uRing'),
+      uLa: J('uLa'), uLb: J('uLb'), uC: J('uC'), uCp: J('uCp'), uCc: J('uCc'), uCf: J('uCf'), uLc: J('uLc'), uTc: J('uTc'), uTa: J('uTa'), uTb: J('uTb'), uNrmJ: J('uNrm'), uClouds: J('uClouds'), uRing: J('uRing'),
     }
     if (wide) {
       gl.uniform1i(jl.uNrmJ, TEX.moonNrm.unit)
@@ -542,55 +542,71 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       moonUp = mk > 0.01
       const tSec = reduce ? 10 : (now - t0) / 1000
       if (wide) {
-        // which leg of the journey, and how far: held while the section reads, flown in the gap after it
+        // A camera flying forward through space. Each body sits ahead on the path; at its section the camera is
+        // DIST short of it, framed where the section wants it. Between sections the camera flies on: that body
+        // grows and slides off past the side, the next comes up out of the distance (others further on, small).
         let i = 0
         while (i < anchors.length - 2 && yd >= anchors[i + 1]) i++
         const mv = moveAt[i] ?? anchors[i + 1]
         const cl = (v: number) => Math.max(0, Math.min(1, v))
         const hold = cl((yd - anchors[i]) / Math.max(1, mv - anchors[i]))
         const e = ease(cl((yd - mv) / Math.max(1, anchors[i + 1] - mv)))
-        const A = BODIES[i],
-          Bb = BODIES[i + 1]
-        // (the arrival out of black, and the hand-back)
         const lk = leave.current ? (reduce ? 1 : ease(cl((now - leave.current.t0) / 900))) : 0
-        const mo = reduce ? 1 : ease(cl((now - t0 - 250) / 1800))
-        const px = (touch.x - 0.5) * 0.01 * (1 - lk),
-          py = (touch.y - 0.5) * 0.008 * (1 - lk)
-        // the one leaving flies past the camera: grows, slides out to the left, goes
-        // (solid all the way: it sweeps off to the left past the camera rather than dissolving over the next)
-        const aR = A.r * (1 + 0.05 * hold) * (1 + 1.5 * e * e) * (0.9 + 0.1 * mo) * (1 + 0.15 * lk)
-        const aX = A.x - 1.25 * e * e + px,
-          aY = A.y + 0.04 * e + py
-        const aV = (1 - cl((e - 0.8) / 0.2)) * mo * (1 - lk)
-        // the next comes up out of the distance
-        const eB = ease(cl((e - 0.1) / 0.9))
-        const bR = Bb.r * (0.05 + 0.95 * eB)
-        const bX = Bb.x + 0.14 * (1 - eB) + px * eB,
-          bY = Bb.y - 0.05 * (1 - eB) + py * eB
-        const bV = cl((e - 0.05) / 0.3) * (1 - lk)
-        const spin = (bd: typeof A) => (bd.kind === 2 ? 0.004 : 0.0012)
-        const aRot = poses[i].rot + tSec * spin(A) + hold * 0.012
-        const bRot = poses[i + 1].rot + tSec * spin(Bb) - (1 - eB) * 0.05
-        gl.uniform4f(jl.uA, aX, aY, aR, aV)
-        gl.uniform4f(jl.uB, bX, bY, bR, bV)
-        gl.uniform4f(jl.uAp, aRot, poses[i].tilt, A.kind, A.atm)
-        gl.uniform4f(jl.uBp, bRot, poses[i + 1].tilt, Bb.kind, Bb.atm)
-        gl.uniform3f(jl.uAc, ...A.atmCol)
-        gl.uniform3f(jl.uBc, ...Bb.atmCol)
-        gl.uniform3f(jl.uAf, A.clouds && have.has('clouds') ? 1 : 0, A.ring && have.has('ring') ? 1 : 0, have.has(A.tex) ? 1 : 0)
-        gl.uniform3f(jl.uBf, Bb.clouds && have.has('clouds') ? 1 : 0, Bb.ring && have.has('ring') ? 1 : 0, have.has(Bb.tex) ? 1 : 0)
-        gl.uniform3f(jl.uLa, ...A.l)
-        gl.uniform3f(jl.uLb, ...Bb.l)
-        gl.uniform1i(jl.uTa, TEX[A.tex].unit)
-        gl.uniform1i(jl.uTb, TEX[Bb.tex].unit)
-        gl.uniform1f(jl.uJ, (i + e) / (BODIES.length - 1) + tSec * 0.0015)
-        gl.uniform1f(jl.uWarp, reduce ? 0 : Math.pow(Math.sin(Math.PI * e), 2))
+        const mo = reduce ? 1 : ease(cl((now - t0 - 200) / 2200))
+        const DIST = 3,
+          SP = 5,
+          PUSH = 0.45
+        // (the arrival: from further back; the leaving: back again)
+        const camZ = i * SP + PUSH * hold + (SP - PUSH) * e - (1 - mo) * 2.2 - lk * 1.8
+        const asp = innerWidth / innerHeight
+        const camX = Math.sin(camZ * 0.35) * 0.06 + (touch.x - 0.5) * 0.05 * (1 - lk)
+        const camY = Math.cos(camZ * 0.27) * 0.04 + (touch.y - 0.5) * 0.04 * (1 - lk)
+        type Seen = { k: number; d: number; x: number; y: number; R: number; v: number }
+        const seen: Seen[] = []
+        BODIES.forEach((bd, k) => {
+          const d = k * SP + DIST - camZ
+          if (d < 0.35 || d > 30) return
+          const wx = (bd.x - 0.5) * asp * DIST,
+            wy = (bd.y - 0.5) * DIST,
+            wr = bd.r * DIST
+          const x = 0.5 + (wx - camX) / d / asp,
+            y = 0.5 + (wy - camY) / d,
+            R = wr / d
+          // (faded in from far, out as it passes close; off the screen, not drawn)
+          const v = cl((26 - d) / 6) * cl((d - 0.45) / 0.5) * cl(mo * 1.6) * (1 - lk)
+          if (v <= 0.002 || x + R / asp < -0.2 || x - R / asp > 1.2 || y + R < -0.2 || y - R > 1.2) return
+          seen.push({ k, d, x, y, R, v })
+        })
+        // the three nearest, drawn far to near into slots C, B, A
+        seen.sort((p, q) => p.d - q.d)
+        const draw = seen.slice(0, 3).reverse()
+        while (draw.length < 3) draw.unshift({ k: 0, d: 99, x: -9, y: -9, R: 0.001, v: 0 })
+        const slots = [
+          { P: jl.uC, Q: jl.uCp, C: jl.uCc, F: jl.uCf, L: jl.uLc, T: jl.uTc },
+          { P: jl.uB, Q: jl.uBp, C: jl.uBc, F: jl.uBf, L: jl.uLb, T: jl.uTb },
+          { P: jl.uA, Q: jl.uAp, C: jl.uAc, F: jl.uAf, L: jl.uLa, T: jl.uTa },
+        ]
+        const spin = (bd: (typeof BODIES)[number]) => (bd.kind === 2 ? 0.004 : 0.0012)
+        const rotOf = (k: number) => poses[k].rot + tSec * spin(BODIES[k]) + (camZ - k * SP) * 0.004
+        draw.forEach((b, si) => {
+          const bd = BODIES[b.k]
+          const sl = slots[si]
+          gl.uniform4f(sl.P, b.x, b.y, b.R, b.v)
+          gl.uniform4f(sl.Q, rotOf(b.k), poses[b.k].tilt, bd.kind, bd.atm)
+          gl.uniform3f(sl.C, ...bd.atmCol)
+          gl.uniform3f(sl.F, bd.clouds && have.has('clouds') ? 1 : 0, bd.ring && have.has('ring') ? 1 : 0, have.has(bd.tex) ? 1 : 0)
+          gl.uniform3f(sl.L, ...bd.l)
+          gl.uniform1i(sl.T, TEX[bd.tex].unit)
+        })
+        gl.uniform1f(jl.uJ, camZ / ((BODIES.length - 1) * SP))
+        gl.uniform1f(jl.uWarp, reduce ? 0 : Math.pow(Math.sin(Math.PI * e), 2) * 0.6)
         gl.uniform1f(jl.uFade, 1)
         const near = e < 0.5 ? i : i + 1
+        const A = BODIES[i],
+          Bb = BODIES[i + 1]
         // how far out: the mean distance from the Sun, flown through on a log scale
         const km = Math.exp(Math.log(A.au) + (Math.log(Bb.au) - Math.log(A.au)) * e) * 1e6
-        const dv = Math.round(km / 1e5) * 1e5
-        const dvs = dv.toLocaleString('en-US')
+        const dvs = (Math.round(km / 1e5) * 1e5).toLocaleString('en-US')
         if (dvs !== distV && dist.current) {
           distV = dvs
           dist.current.textContent = dvs
@@ -599,7 +615,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
           railOn = near
           ;[...rail.current.children].forEach((li, k) => li.classList.toggle('is-on', k === near))
         }
-        // the marked place, pinned to the surface, while the body holds
+        // the marked place, pinned to the surface, while its body holds
         const bd = BODIES[near]
         const sh = bd.site
         const lab = site.current
@@ -611,13 +627,10 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
             lab.querySelector('i')!.textContent = bd.name
           }
           let vis = 0
-          if (sh) {
-            const isA = near === i
-            const rot = isA ? aRot : bRot
+          const b = seen.find((q) => q.k === near)
+          if (sh && b) {
+            const rot = rotOf(near)
             const tilt = poses[near].tilt
-            const cx = isA ? aX : bX,
-              cy = isA ? aY : bY,
-              R = isA ? aR : bR
             const a = sh.lon * D2R - rot * 2 * Math.PI
             const la = sh.lat * D2R
             const bx = Math.cos(la) * Math.sin(a),
@@ -628,9 +641,8 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
             const vx = bx,
               vy = ct * by + st * bz,
               vz = -st * by + ct * bz
-            const asp = innerWidth / innerHeight
-            const sx = (cx + (vx * R) / asp) * innerWidth
-            const sy = (1 - (cy + vy * R)) * innerHeight
+            const sx = (b.x + (vx * b.R) / asp) * innerWidth
+            const sy = (1 - (b.y + vy * b.R)) * innerHeight
             vis = cl((vz - 0.12) / 0.2) * (1 - cl(Math.min(e, 1 - e) * 6)) * cl(mo * 2 - 1) * (1 - lk)
             lab.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`
           }
@@ -803,6 +815,24 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
           )}
           <Emblem /> {OWNER.name}
         </span>
+        {wide && (
+          <nav className="ps-nav" aria-label="Sections">
+            {SECTIONS.map((id) => (
+              <a
+                key={id}
+                href={`#ch-${id}`}
+                onClick={(ev) => {
+                  ev.preventDefault()
+                  const el = root.current
+                  const t = el?.querySelector<HTMLElement>(`#ch-${id}`)
+                  if (el && t) el.scrollTo({ top: Math.max(0, t.offsetTop - innerHeight * 0.25), behavior: 'smooth' })
+                }}
+              >
+                {INTROS[id]?.title ?? id}
+              </a>
+            ))}
+          </nav>
+        )}
         <button type="button" className="ps-idx" aria-expanded={menu} aria-controls="ps-menu" aria-label={menu ? 'Close the index' : 'Open the index'} onClick={() => setMenu((m) => !m)}>
           <span className="ps-idx-n" aria-hidden>
             <span ref={idx}>00</span> / {pad(SECTIONS.length)}

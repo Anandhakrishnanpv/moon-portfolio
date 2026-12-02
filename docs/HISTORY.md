@@ -1603,3 +1603,17 @@ own form:
 - In and out: a dip through black. The Moon fades up and settles on arrival, and fades on leaving before the start
   page's own Moon dives.
 - Headless at 1440x900: median frame 8.3 ms, p95 12 ms.
+
+## 2026-12-02: the journey as a camera flight (closer to the reference)
+
+- The reference doesn't swap planets: a camera flies forward through space and the bodies pass in perspective.
+  Ours now does the same:
+  - Each body sits ahead on the path. At its section the camera is 3 units short of it (pushing in 0.45 while the
+    section reads), and between sections it flies 5 on.
+  - The body just visited grows and slides off past the side, while the next comes up out of the vanishing point.
+  - Up to three bodies are drawn at once, far to near (e.g. Uranus small behind Saturn's rings). The camera sways a
+    little, and follows the pointer.
+- A faint orbit line (the arc of a wide ellipse) passes through the nearest body, behind its disc. A Milky Way
+  band with dust, lanes and denser stars drifts along the journey.
+- The bar carries the section links (mono capitals, underline drawn in on hover), as in the reference.
+- Headless 1440x900: median frame 8.4 ms.

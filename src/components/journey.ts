@@ -65,8 +65,14 @@ uniform vec4 uAp; uniform vec4 uBp;    // turn (turns), tilt, kind, air
 uniform vec3 uAc; uniform vec3 uBc;    // the air's colour
 uniform vec3 uAf; uniform vec3 uBf;    // clouds, ring, map loaded
 uniform vec3 uLa; uniform vec3 uLb;    // the Sun on each
+uniform vec4 uC; uniform vec4 uCp; uniform vec3 uCc; uniform vec3 uCf; uniform vec3 uLc; uniform sampler2D uTc;
 uniform sampler2D uTa; uniform sampler2D uTb; uniform sampler2D uNrm; uniform sampler2D uClouds; uniform sampler2D uRing;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h(i), h(i + vec2(1, 0)), u.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), u.x), u.y);
+}
 
 // a sphere's map: longitude from the turned, tilted direction (the seam taken where its derivative is smooth)
 vec2 mapUv(vec3 B, float rot) {
@@ -77,7 +83,7 @@ vec2 mapUv(vec3 B, float rot) {
 }
 
 // one body: its colour (already lit, in linear light) over what is behind it
-vec3 body(vec3 bg, vec2 uv, vec4 P, vec4 Q, vec3 air, vec3 F, vec3 L, sampler2D tex) {
+vec3 body(vec3 bg, vec2 uv, vec4 P, vec4 Q, vec3 air, vec3 F, vec3 L, sampler2D tex, float orb) {
   if (P.w < 0.002) return bg;
   float asp = uRes.x / uRes.y;
   vec2 mp = (uv - P.xy) * vec2(asp, 1.0);
@@ -87,6 +93,18 @@ vec3 body(vec3 bg, vec2 uv, vec4 P, vec4 Q, vec3 air, vec3 F, vec3 L, sampler2D 
   L = normalize(L);
   vec3 col = bg;
   float px = 1.0 / (R * uRes.y);
+  // its orbit: a hairline through it, the arc of a wide, flat ellipse, hidden behind the disc
+  if (orb > 0.0) {
+    float E = R * 7.0;
+    vec2 q2 = mp + vec2(E * 0.985, 0.0);
+    float co = cos(-0.1), so = sin(-0.1);
+    q2 = mat2(co, -so, so, co) * q2;
+    vec2 er = vec2(E, E * 0.14);
+    float kk = length(q2 / er);
+    float dist = abs(kk - 1.0) * kk / max(length(q2 / (er * er)), 1e-5);
+    float line = smoothstep(1.4 / uRes.y, 0.0, dist);
+    col += vec3(0.055, 0.06, 0.08) * line * P.w * orb * smoothstep(1.0, 1.25, r);
+  }
   // Saturn's rings: a tilted plane through the centre; behind the planet where it is hidden, in front where not,
   // in the planet's shadow where the Sun can't reach
   vec3 rn = normalize(vec3(-0.22, 0.93, 0.29));
@@ -170,12 +188,23 @@ void main() {
     float tw = 0.65 + 0.35 * sin(uT * (1.1 + fk) + h(cell) * 40.0);
     c += vec3(0.82, 0.88, 1.0) * s * tw * (0.22 + fk * 0.3) / (1.0 + uWarp * fk * 0.5);
   }
-  // a little of the galaxy's dust, low and to the left
-  c += vec3(0.02, 0.022, 0.035) * smoothstep(0.9, 0.0, abs(vUv.y - 0.25 - vUv.x * 0.2)) * 0.6;
+  // the Milky Way: a band across the sky, dust and lanes, drifting a little along the journey
+  vec2 mw = vUv - 0.5;
+  float bv = dot(mw, normalize(vec2(0.42, 1.0))) + 0.12 - (uJ - 0.5) * 0.3;
+  float band = exp(-bv * bv * 26.0);
+  float dust = n(vUv * vec2(9.0, 5.0) + 3.0) * 0.55 + n(vUv * 24.0 + 7.0) * 0.3 + n(vUv * 60.0) * 0.15;
+  float lane = smoothstep(0.02, 0.0, abs(bv + 0.02 + (n(vUv * 6.0) - 0.5) * 0.05));
+  c += vec3(0.6, 0.58, 0.66) * band * smoothstep(0.3, 0.95, dust) * 0.07 * (1.0 - lane * 0.8);
+  c += vec3(0.42, 0.45, 0.55) * band * 0.012;
+  {
+    vec2 cell = floor(sp / 1.2);
+    c += vec3(0.85, 0.88, 1.0) * step(0.997, h(cell + 91.0)) * band * smoothstep(0.35, 0.8, dust) * 0.5;
+  }
   c = pow(c, vec3(2.2));
-  // the arriving body first (far), then the leaving one (near) over it
-  c = body(c, vUv, uB, uBp, uBc, uBf, uLb, uTb);
-  c = body(c, vUv, uA, uAp, uAc, uAf, uLa, uTa);
+  // the bodies, far to near
+  c = body(c, vUv, uC, uCp, uCc, uCf, uLc, uTc, 0.0);
+  c = body(c, vUv, uB, uBp, uBc, uBf, uLb, uTb, 0.0);
+  c = body(c, vUv, uA, uAp, uAc, uAf, uLa, uTa, 1.0); // (only the nearest draws its orbit)
   c = pow(c, vec3(1.0 / 2.2));
   c += (h(vUv * uRes + uT) - 0.5) * 0.012;
   o = vec4(c * uFade, 1.0);

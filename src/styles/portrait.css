@@ -1131,3 +1131,44 @@
   opacity: 0;
   transition: opacity 0.4s ease;
 }
+
+/* the bar's section links (desktop): small mono capitals, spaced, lit on hover */
+.ps-nav {
+  display: flex;
+  gap: clamp(14px, 1.6vw, 28px);
+  margin-left: auto;
+  margin-right: 28px;
+}
+.ps-nav a {
+  position: relative;
+  font: 500 10.5px/1 var(--f-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgb(236 231 220 / 0.6);
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+.ps-nav a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 1px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ps-nav a:hover {
+  color: #ece7dc;
+}
+.ps-nav a:hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+@media (max-width: 1100px) {
+  .ps-nav {
+    display: none;
+  }
+}
