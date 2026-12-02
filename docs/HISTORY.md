@@ -1556,3 +1556,21 @@ screen's pixel ratio, and respects reduced motion.
     coordinates, projected with the shader's own rotation and shown while the shot holds.
   - The fluid is black glass throughout, and the text takes the side the Moon leaves free.
 - Headless at 1440x900: median frame 8–13 ms.
+
+## 2026-12-02: the desktop work page, cinematic
+
+- Seamless from the start page, with no counter or loading screen:
+  - The page fades in over the start page with its Moon exactly where the start page's orbit Moon is (FROM_START).
+    Space comes up out of black.
+  - After 0.55 s the Moon glides over 2.4 s into the hero shot. The name rises at 0.9 s, the rest at 1.5 s, and the
+    bar drops in.
+- Leaving mirrors it. On "Explore the moon in 3D" (and the back arrow) the type goes first, then the Moon glides back
+  to the start page's framing and the glass sinks to black. The page fades onto the start page's own Moon, which
+  then dives to the surface: the 3D entrance.
+- Each chapter opens on a full-screen title card: kicker, a 7vw title rising word by word, and the lead in display
+  type, set beside the held shot. The content follows in a quiet column under a rule that draws in.
+- The camera holds for 60% of a section, pushing in 7% and turning slowly, then moves to the next shot over the last
+  40% (quintic ease). The next title card arrives on an established shot.
+- The space is darker and quieter on a desktop (glass highlights at 55%) so the Moon leads.
+- Fix: the arrival fade's `both` fill held the page's opacity and cut the leaving fade to an instant. It is now
+  `backwards` only.

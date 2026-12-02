@@ -99,8 +99,9 @@ void main() {
     glass += vec3(0.42, 0.48, 0.66) * smoothstep(0.18, 0.62, rf.y) * smoothstep(0.95, 0.55, abs(rf.x)) * 0.14;
     glass += vec3(0.28, 0.34, 0.5) * fres * 0.35;
     // (quieter under the type in the lower half, so the contact reads first)
-    glass *= mix(0.5 + 0.5 * smoothstep(0.12, 0.6, vUv.y), 0.85, uWide);
+    glass *= mix(0.5 + 0.5 * smoothstep(0.12, 0.6, vUv.y), 0.55, uWide); // (on a desktop: darker, quieter — the Moon leads)
     glass += vec3(0.9, 0.92, 1.0) * st * 0.5;
+    c *= 1.0 - uWide; // (on a desktop, space: black, the glass coming up out of it)
     c = mix(c, glass, uGlass);
     // a soft, warm haze off the lit limb only (no air on the Moon: kept faint)
     float limb = max(dot(normalize(mp + 1e-4), normalize(L.xy)), 0.0);
@@ -165,6 +166,7 @@ const SHOTS: Shot[] = [
   // the end: the Moon rising beside the contact
   { x: 0.74, y: 0.52, r: 0.44, l: [0.86, 0.3, 0.3] },
 ]
+const FROM_START: Shot = { x: 0.805, y: 0.522, r: 0.273, l: [-0.3, 0.2, 0.93] }
 const SIDES = SHOTS.slice(1, -1).map((s) => s.side ?? 'left')
 
 const SECTIONS = STATIONS.filter((s) => s.id !== 'start').map((s) => s.id)
@@ -197,19 +199,21 @@ function Chapter({ id, n, side, children }: { id: string; n: number; side?: stri
       <p className="ps-num" aria-hidden data-par="0.18">
         {pad(n)}
       </p>
-      <p className="ps-kicker ps-in">
-        <span>Chapter {String(n).padStart(2, '0')}</span> <span>{intro?.kicker}</span>
-      </p>
-      <h2 id={`ps-${id}`} className="ps-title ps-in" data-par="-0.06">
-        <Rise text={intro?.title ?? id} />
-      </h2>
-      <p className="ps-lead" style={{ '--n': (intro?.lead ?? '').split(' ').length } as React.CSSProperties}>
-        {(intro?.lead ?? '').split(' ').map((w, i) => (
-          <span className="ps-fw" key={i} style={{ '--i': i } as React.CSSProperties}>
-            {w}{' '}
-          </span>
-        ))}
-      </p>
+      <div className="ps-head">
+        <p className="ps-kicker ps-in">
+          <span>Chapter {String(n).padStart(2, '0')}</span> <span>{intro?.kicker}</span>
+        </p>
+        <h2 id={`ps-${id}`} className="ps-title ps-in" data-par="-0.06">
+          <Rise text={intro?.title ?? id} />
+        </h2>
+        <p className="ps-lead" style={{ '--n': (intro?.lead ?? '').split(' ').length } as React.CSSProperties}>
+          {(intro?.lead ?? '').split(' ').map((w, i) => (
+            <span className="ps-fw" key={i} style={{ '--i': i } as React.CSSProperties}>
+              {w}{' '}
+            </span>
+          ))}
+        </p>
+      </div>
       <div className="ps-body ps-in">{children}</div>
     </section>
   )
@@ -231,12 +235,24 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
     readyRef.current = v
     setReadyState(v)
   }
+  const [leaving, setLeaving] = useState(false)
+  const leave = useRef<{ t0: number } | null>(null)
+  // (on a desktop the page hands the Moon back to the start page's own before it goes: the 3D dive or the start)
+  const exit = (then: () => void) => {
+    if (!wide || leave.current) return then()
+    leave.current = { t0: performance.now() }
+    setMenu(false)
+    setLeaving(true)
+    setTimeout(then, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1500)
+  }
+  const enter = () => exit(onEnter)
+  const back = () => exit(() => onClose?.())
   const [wipe, setWipe] = useState<{ n: number; title: string; phase: 'in' | 'out' } | null>(null)
 
   // the opening: a counter to 100 (and the fonts in), then the curtain lifts off the hero
   useEffect(() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const dur = reduce ? 200 : 1500
+    const dur = reduce || wide ? 0 : 1500
     const t0 = performance.now()
     let raf = 0
     let fonts = false
@@ -480,19 +496,26 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
         while (i < anchors.length - 2 && y >= anchors[i + 1]) i++
         const span = Math.max(1, anchors[i + 1] - anchors[i])
         const raw = Math.max(0, Math.min(1, (y - anchors[i]) / span))
-        const e = ease(Math.max(0, Math.min(1, (raw - 0.12) / 0.76)))
+        const hold = Math.min(1, raw / 0.6)
+        const e = ease(Math.max(0, Math.min(1, (raw - 0.6) / 0.4)))
         const A = SHOTS[i],
           Bs = SHOTS[i + 1]
         const L = (a: number, b: number) => a + (b - a) * e
-        const px = (touch.x - 0.5) * 0.012,
-          py = (touch.y - 0.5) * 0.01
-        const cx = L(A.x, Bs.x) + px,
-          cy = L(A.y, Bs.y) + py,
-          R = L(A.r, Bs.r)
-        const lx = L(A.l[0], Bs.l[0]),
-          ly = L(A.l[1], Bs.l[1]),
-          lz = L(A.l[2], Bs.l[2])
-        const rot = L(poses[i].rot, poses[i + 1].rot) + tSec * 0.0012
+        // (the arrival from the start page, and the hand-back)
+        const ik = reduce ? 1 : ease(Math.max(0, Math.min(1, (now - t0 - 550) / 2400)))
+        const lk = leave.current ? (reduce ? 1 : ease(Math.max(0, Math.min(1, (now - leave.current.t0) / 1150)))) : 0
+        const S = FROM_START
+        const M = (v: number, s0: number) => s0 + (v - s0) * ik
+        const O = (v: number, s0: number) => v + (s0 - v) * lk
+        const px = (touch.x - 0.5) * 0.012 * ik * (1 - lk),
+          py = (touch.y - 0.5) * 0.01 * ik * (1 - lk)
+        const cx = O(M(L(A.x, Bs.x), S.x), S.x) + px,
+          cy = O(M(L(A.y, Bs.y), S.y), S.y) + py,
+          R = O(M(L(A.r * (1 + 0.07 * hold), Bs.r), S.r), S.r)
+        const lx = O(M(L(A.l[0], Bs.l[0]), S.l[0]), S.l[0]),
+          ly = O(M(L(A.l[1], Bs.l[1]), S.l[1]), S.l[1]),
+          lz = O(M(L(A.l[2], Bs.l[2]), S.l[2]), S.l[2])
+        const rot = L(poses[i].rot, poses[i + 1].rot) + tSec * 0.0012 + hold * 0.006 * (1 - e) - (1 - ik) * 0.06
         const tilt = L(poses[i].tilt, poses[i + 1].tilt)
         gl.uniform2f(uMC, cx, cy)
         gl.uniform1f(uMR, R)
@@ -500,7 +523,8 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
         gl.uniform1f(uRot, rot)
         gl.uniform1f(uTilt, tilt)
         gl.uniform1f(uES, L(A.es ?? 0.05, Bs.es ?? 0.05))
-        gl.uniform1f(uGlass, 0.9)
+        // (space comes up out of black as it arrives, and goes back to it on leaving)
+        gl.uniform1f(uGlass, 0.9 * ik * (1 - lk))
         gl.uniform1f(uMoon, 1)
         // the site's label, pinned to the surface, shown while a shot holds
         const near = e < 0.5 ? i : i + 1
@@ -528,7 +552,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
             const asp = innerWidth / innerHeight
             const sx = (cx + (vx * R) / asp) * innerWidth
             const sy = (1 - (cy + vy * R)) * innerHeight
-            vis = Math.max(0, Math.min(1, (vz - 0.12) / 0.2)) * (1 - Math.min(1, Math.min(e, 1 - e) * 5)) * (readyRef.current ? 1 : 0)
+            vis = Math.max(0, Math.min(1, (vz - 0.12) / 0.2)) * (1 - Math.min(1, Math.min(e, 1 - e) * 5)) * Math.max(0, ik * 2 - 1) * (1 - lk)
             lab.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`
           }
           lab.style.opacity = vis.toFixed(3)
@@ -642,7 +666,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
   }, [menu])
 
   return (
-    <div className={`ps${wide ? ' is-wide' : ''}${ready ? ' is-ready' : ''}${menu ? ' is-menu' : ''}`} ref={root}>
+    <div className={`ps${wide ? ' is-wide' : ''}${leaving ? ' is-leaving' : ''}${ready ? ' is-ready' : ''}${menu ? ' is-menu' : ''}`} ref={root}>
       <canvas className="ps-fluid" ref={canvas} aria-hidden />
       {wide && (
         <div className="ps-site" ref={site} aria-hidden>
@@ -654,6 +678,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
           </span>
         </div>
       )}
+      {!wide && (
       <div className="ps-load" ref={loader} aria-hidden>
         <span className="ps-load-name">{OWNER.name}</span>
         <span className="ps-load-n" ref={count}>
@@ -661,10 +686,11 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
         </span>
         <i className="ps-load-bar" />
       </div>
+      )}
       <header className="ps-top">
         <span className="ps-brand">
           {onClose && (
-            <button type="button" className="ps-back" onClick={onClose} aria-label="Back to the start">
+            <button type="button" className="ps-back" onClick={back} aria-label="Back to the start">
               ←
             </button>
           )}
@@ -703,7 +729,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
             </li>
           ))}
         </ol>
-        <button type="button" className="ps-enter" onClick={onEnter}>
+        <button type="button" className="ps-enter" onClick={enter}>
           <span>Explore the moon in 3D</span> <i aria-hidden>→</i>
         </button>
       </nav>
@@ -716,7 +742,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
           <Rise text={OWNER.first} italic={OWNER.last} />
         </h1>
         <p className="ps-intro">An interactive portfolio on a small moon — read it here, or step into the 3D world and drive between the stations.</p>
-        <button type="button" className="ps-enter" onClick={onEnter}>
+        <button type="button" className="ps-enter" onClick={enter}>
           <span>Explore the moon in 3D</span> <i aria-hidden>→</i>
         </button>
         <p className="ps-cue" aria-hidden>
@@ -757,7 +783,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
           </a>
           <a href={OWNER.phoneHref}>{OWNER.phone}</a>
         </p>
-        <button type="button" className="ps-enter ps-in" onClick={onEnter}>
+        <button type="button" className="ps-enter ps-in" onClick={enter}>
           <span>Explore the moon in 3D</span> <i aria-hidden>→</i>
         </button>
         <button type="button" className="ps-up ps-in" onClick={() => root.current?.scrollTo({ top: 0, behavior: 'smooth' })}>
