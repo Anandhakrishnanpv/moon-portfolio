@@ -3,6 +3,7 @@ import { OWNER, INTROS } from '../content/work'
 import { SECTION_CONTENT } from '../content/sections'
 import { STATIONS } from '../content/stations'
 import { Emblem } from './Emblem'
+import { asset } from '../utils/asset'
 import '../styles/portrait.css'
 
 /**
@@ -18,7 +19,7 @@ import '../styles/portrait.css'
 const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform vec2 uRes; uniform float uT; uniform float uScroll; uniform float uVel; uniform vec3 uTouch; uniform float uMoon; uniform float uMoonY;
+uniform vec2 uRes; uniform float uT; uniform float uScroll; uniform float uVel; uniform vec3 uTouch; uniform float uMoon; uniform float uMoonY; uniform sampler2D uCol; uniform sampler2D uNrm; uniform float uTex;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -58,22 +59,50 @@ void main() {
   c += gold * smoothstep(0.07, 0.0, line) * 0.22 * smoothstep(0.35, 0.8, f);
   // the reading side kept dark enough for the type: brighter at the top, a fall-off toward the foot
   c *= 0.42 + 0.58 * smoothstep(0.0, 0.85, vUv.y);
-  // the end: a small moon comes up out of the flow, turning slowly, lit from the left, a gold haze round it
+  // The end: the real Moon (NASA's LROC colour and LOLA relief), large, off to the right, rising out of the flow
+  // as the last section comes in. Lit from the right, so its dark limb falls behind the type, with
+  // Lommel-Seeliger regolith (the flat, bright full-moon disc), a hard terminator, faint earthshine on the night
+  // side, and the field round it cleared to black space with a few stars.
   if (uMoon > 0.001) {
-    vec2 mp = (vUv - vec2(0.5, uMoonY)) * vec2(uRes.x / uRes.y, 1.0);
-    float R = 0.085;
+    float asp = uRes.x / uRes.y;
+    vec2 mp = (vUv - vec2(0.66, uMoonY)) * vec2(asp, 1.0);
+    float R = 0.21 * (0.92 + 0.08 * uMoon);
     float r = length(mp) / R;
-    c += gold * 0.32 * exp(-max(r - 1.0, 0.0) * 5.0) * step(1.0, r) * uMoon;
+    // space: the flow sinks back, the stars come out
+    c *= 1.0 - 0.78 * uMoon * smoothstep(2.6, 0.9, r);
+    vec2 sc = floor(vUv * uRes / 1.5);
+    float st = step(0.9975, h(sc + 3.1)) * (0.5 + 0.5 * sin(uT * 1.3 + h(sc) * 40.0));
+    c += vec3(0.9, 0.92, 1.0) * st * 0.55 * uMoon * step(1.03, r);
+    vec3 L = normalize(vec3(0.86, 0.3, 0.3));
+    // a soft, warm haze off the lit limb only (no air on the Moon: kept faint)
+    float limb = max(dot(normalize(mp + 1e-4), normalize(L.xy)), 0.0);
+    c += vec3(1.0, 0.93, 0.8) * 0.09 * exp(-max(r - 1.0, 0.0) * 9.0) * step(1.0, r) * limb * uMoon;
     if (r < 1.0) {
-      vec3 N = vec3(mp / R, sqrt(1.0 - r * r));
-      vec2 sp = vec2(atan(N.x, N.z) + uT * 0.04, asin(N.y)) * 1.7;
-      float m = fbm(sp * 1.6 + 3.0);
-      float cr = fbm(sp * 6.5 + 11.0);
-      vec3 alb = mix(vec3(0.42, 0.41, 0.40), vec3(0.86, 0.84, 0.79), smoothstep(0.38, 0.62, m));
-      alb *= (0.8 + 0.44 * cr) * vec3(1.04, 1.0, 0.93);
-      float dif = max(dot(N, normalize(vec3(-0.62, 0.38, 0.69))), 0.0);
-      vec3 moon = alb * (0.035 + 1.08 * pow(dif, 0.85)) + gold * 0.06 * pow(1.0 - N.z, 3.0);
-      c = mix(c, moon, smoothstep(1.0, 0.982, r) * uMoon);
+      vec3 N = vec3(mp / R, sqrt(max(0.0, 1.0 - r * r)));
+      vec3 a; vec3 n = N;
+      if (uTex > 0.5) {
+        float u = atan(N.x, N.z) / 6.2831853 + 0.5 + uT * 0.0015;
+        float u2 = fract(u + 0.5) - 0.5;
+        float uu = fwidth(u) <= fwidth(u2) + 1e-6 ? u : u2;
+        vec2 uv = vec2(uu, 1.0 - (asin(clamp(N.y, -1.0, 1.0)) / 3.1415927 + 0.5));
+        a = pow(texture(uCol, uv).rgb, vec3(2.2));
+        vec3 tn = texture(uNrm, uv).xyz * 2.0 - 1.0;
+        vec3 east = normalize(vec3(N.z, 0.0, -N.x) + vec3(1e-5, 0.0, 0.0));
+        vec3 north = cross(N, east);
+        n = normalize(east * tn.x + north * tn.y + N * tn.z * 0.8);
+      } else {
+        a = vec3(0.18) * (0.7 + 0.5 * fbm(N.xy * 3.0 + 3.0));
+      }
+      float mu0 = max(dot(n, L), 0.0);
+      float mu = max(n.z, 0.0);
+      float geo = dot(N, L);
+      float ls = mix(mu0, 2.0 * mu0 / (mu0 + mu + 1e-3), 0.7) * smoothstep(-0.015, 0.06, geo);
+      vec3 lin = a * ls * 1.9 * vec3(1.0, 0.985, 0.95);
+      lin += a * vec3(0.45, 0.58, 0.9) * 0.05 * (1.0 - smoothstep(-0.05, 0.1, geo)); // earthshine
+      lin = lin / (1.0 + lin * 0.35); // a gentle shoulder
+      vec3 moon = pow(lin, vec3(1.0 / 2.2));
+      float edge = clamp((1.0 - r) * R * uRes.y * 0.9, 0.0, 1.0); // (antialiased by the pixel)
+      c = mix(c, moon, edge * uMoon);
     }
   }
   c += (h(vUv * uRes + uT) - 0.5) * 0.02; // grain
@@ -192,12 +221,14 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       const s = gl.createShader(type)!
       gl.shaderSource(s, src)
       gl.compileShader(s)
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error('[fluid]', gl.getShaderInfoLog(s))
       return s
     }
     const prog = gl.createProgram()!
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS))
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS))
     gl.linkProgram(prog)
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error('[fluid]', gl.getProgramInfoLog(prog))
     gl.useProgram(prog)
     const buf = gl.createBuffer()
     gl.bindBuffer(gl.ARRAY_BUFFER, buf)
@@ -213,6 +244,39 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       uTouch = U('uTouch'),
       uMoon = U('uMoon'),
       uMoonY = U('uMoonY')
+    const uCol = U('uCol'),
+      uNrm = U('uNrm'),
+      uTex = U('uTex')
+    gl.uniform1i(uCol, 0)
+    gl.uniform1i(uNrm, 1)
+    gl.uniform1f(uTex, 0)
+    const tex = (unit: number, url: string, then?: () => void) => {
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.decoding = 'async'
+      img.onload = () => {
+        const t = gl.createTexture()
+        gl.activeTexture(gl.TEXTURE0 + unit)
+        gl.bindTexture(gl.TEXTURE_2D, t)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img)
+        gl.generateMipmap(gl.TEXTURE_2D)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+        const aniso = gl.getExtension('EXT_texture_filter_anisotropic')
+        if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4)
+        then?.()
+      }
+      img.src = asset(url)
+    }
+    let texLoaded = 0
+    let bigAsked = false
+    // (the small maps after the page has settled; the sharp colour map once the reader is past halfway)
+    const texTimer = setTimeout(() => {
+      tex(0, 'textures/moon/moon-color-1k.jpg', () => ++texLoaded >= 2 && gl.uniform1f(uTex, 1))
+      tex(1, 'textures/moon/moon-normal-1k.jpg', () => ++texLoaded >= 2 && gl.uniform1f(uTex, 1))
+    }, 2500)
     const touch = { x: 0.5, y: 0.5, k: 0 }
     const onTouch = (e: PointerEvent) => {
       touch.x = e.clientX / innerWidth
@@ -224,6 +288,7 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     let raf = 0
     let last = performance.now()
+    let moonUp = false
     let sm = 0,
       vel = 0,
       sv = 0,
@@ -273,7 +338,7 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
       // (drawn at ~60% of the screen's pixels: the flow is soft, the type over it is sharp)
-      const k = Math.min(devicePixelRatio, 2) * 0.6
+      const k = Math.min(devicePixelRatio, 2) * (moonUp ? 0.95 : 0.6)
       const w = Math.round(innerWidth * k),
         h = Math.round(innerHeight * k)
       if (c.width !== w || c.height !== h) {
@@ -301,8 +366,13 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       // (rising as the last section scrolls in)
       const endY = end.top - y
       const mk = Math.max(0, Math.min(1, (vhNow - endY) / vhNow))
+      moonUp = mk > 0.01
+      if (!bigAsked && sm > 0.5 && texLoaded >= 2) {
+        bigAsked = true
+        tex(0, 'textures/moon/moon-color-2k.jpg')
+      }
       // (it rides just above the last section's kicker, so it scrolls with the page)
-      gl.uniform1f(uMoonY, 1 - (end.h - y - vhNow * 0.085 - 30) / vhNow)
+      gl.uniform1f(uMoonY, 1 - (end.h - y - 80) / vhNow)
       gl.uniform1f(uMoon, mk * mk * (3 - 2 * mk))
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       // the page's own motion, on the same frame: the progress hairline, the chapter number, parallax
@@ -370,6 +440,7 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
     raf = requestAnimationFrame(frame)
     return () => {
       cancelAnimationFrame(raf)
+      clearTimeout(texTimer)
       ro.disconnect()
       removeEventListener('pointerdown', onTouch)
       removeEventListener('pointermove', onTouch)

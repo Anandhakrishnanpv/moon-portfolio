@@ -148,14 +148,23 @@
   gap: 18px;
   overflow-y: auto;
   padding: 76px 20px max(24px, env(safe-area-inset-bottom));
-  background: rgb(5 6 10 / 0.94);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  clip-path: circle(0% at calc(100% - 40px) 28px);
-  transition: clip-path 0.8s cubic-bezier(0.76, 0, 0.24, 1);
+  /* (a solid panel sliding on the compositor: a blur over the live fluid under a moving clip repainted every
+     frame and flickered on phones) */
+  background: #07080d;
+  transform: translate3d(0, -101%, 0);
+  visibility: hidden;
+  will-change: transform;
+  backface-visibility: hidden;
+  transition:
+    transform 0.75s cubic-bezier(0.76, 0, 0.24, 1),
+    visibility 0s linear 0.75s;
 }
 .ps.is-menu .ps-menu {
-  clip-path: circle(150% at calc(100% - 40px) 28px);
+  transform: none;
+  visibility: visible;
+  transition:
+    transform 0.75s cubic-bezier(0.76, 0, 0.24, 1),
+    visibility 0s;
 }
 .ps-menu > :first-child {
   margin-top: auto; /* (bottom-aligned, but scrollable when it does not fit) */

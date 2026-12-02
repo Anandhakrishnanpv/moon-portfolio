@@ -1510,3 +1510,18 @@ screen's pixel ratio, and respects reduced motion.
   above "Open channel" and scrolls with the page. It is lit from the left, with maria and craters from the
   shader's own noise, turns slowly, and has a gold haze round it. The contact section is bottom-aligned and tighter
   so the moon has room under the bar.
+
+## 2026-12-02: the real Moon at the end; the index without flicker
+
+- The moon above the contact section is now the real Moon: NASA's CGI Moon Kit maps (LROC colour, LOLA relief),
+  already in public/textures/moon. The 1k colour and relief maps load 2.5 s after opening, and a new 2k colour map
+  (moon-color-2k.jpg, 424 kB, resized from the 4k) loads once the reader is past halfway.
+- It is drawn in the fluid shader as a lit sphere:
+  - Lommel-Seeliger regolith shading and a hard terminator, lit from the right.
+  - Faint earthshine on the night side.
+  - The flow round it sinks to black space with a few twinkling stars, and a faint warm haze sits off the lit limb.
+- It is large, offset right and cropped by the edge, with its dark limb behind the type. The canvas draws at 95% of
+  the pixel ratio (instead of 60%) while it is on screen.
+- The index used to open as a circle with a blur over the live fluid. That repainted every frame and flickered on
+  phones, so it is now a solid panel sliding down on the compositor.
+- Shader compile and link errors are now logged (`[fluid]`).
