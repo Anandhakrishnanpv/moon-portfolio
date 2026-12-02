@@ -40,6 +40,8 @@ export const flag = (
     | 'noink' // (the ink outlines off)
     | 'notoon' // (the banded tones and halftone off)
     | 'noreal' // (the globe without NASA's Moon maps: the procedural one)
+    | 'portrait' // (the vertical site at a portrait size even without a touch screen: testing)
+    | 'noportrait' // (the full experience on an upright phone)
     | 'cel' // (the world cel-shaded: off by default)
     | 'comic' // (the world's comic ink and grade: off by default)
     | 'nocel' // (smooth light: the cel shading off, app/celShading.ts)

@@ -1472,3 +1472,14 @@ Held upright: the moon from orbit centred in the upper half (the camera aims bel
 of view so the whole moon fits across, ~32 degrees as in landscape), the start page stacked under it (name, line,
 the ways in as full-width rows at the foot, nothing overlapping), the side telemetry and ticker left out, the tip
 prompt clear of the minimap.
+
+## 2026-12-02: a fluid vertical site for upright phones
+
+A phone held upright now opens a scrolling site of its own (components/PortraitSite.tsx, styles/portrait.css)
+instead of the 3D start. Behind it is a WebGL2 fluid field: domain-warped noise, ink and deep blue turning gold and
+pearl as you scroll, folding with scroll speed and swirling under a finger. Over it are editorial type and motion:
+titles that rise word by word, sections that fade up, outline chapter numerals with parallax, a skills marquee, a
+progress hairline and the current chapter in the bar. Every station's content is a chapter, and it ends on
+contact. "Explore the moon in 3D" hands over to the start page and the moon. Turning the phone sideways goes to 3D
+too. `?x=portrait` forces it, `?x=noportrait` turns it off. It runs at about 60 fps, the fluid drawn at 60% of the
+screen's pixel ratio, and respects reduced motion.

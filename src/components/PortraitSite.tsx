@@ -1,0 +1,291 @@
+import { useEffect, useRef, type ReactNode } from 'react'
+import { OWNER, INTROS } from '../content/work'
+import { SECTION_CONTENT } from '../content/sections'
+import { STATIONS } from '../content/stations'
+import { Emblem } from './Emblem'
+import '../styles/portrait.css'
+
+/**
+ * The site on a phone held upright: its own vertical page, built for scrolling with a thumb — not the landscape
+ * start page and tour squeezed narrow. A fluid-art field (WebGL 2, its own few-kB shader: no three.js, no world
+ * loaded) fills the screen behind everything, flowing on its own and answering the scroll (its speed folds the
+ * flow, its position turns the palette from ink to gold to pearl) and the finger (a swirl where you touch). Over
+ * it, in the editorial type: the name, then each section as a chapter — numerals, titles rising word by word, the
+ * lead, the content — revealed as they come into view, parallaxed against the scroll; a marquee of the skills; a
+ * progress hairline and the chapter's number pinned at the top; the contact at the end. "Explore in 3D" hands over
+ * to the full experience (app/App.tsx loads the world then).
+ */
+const FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform vec2 uRes; uniform float uT; uniform float uScroll; uniform float uVel; uniform vec3 uTouch;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h(i), h(i + vec2(1, 0)), u.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), u.x), u.y);
+}
+float fbm(vec2 p) {
+  float s = 0.0, a = 0.5;
+  mat2 r = mat2(0.8, -0.6, 0.6, 0.8);
+  for (int i = 0; i < 5; i++) { s += a * n(p); p = r * p * 2.02 + 7.3; a *= 0.5; }
+  return s;
+}
+void main() {
+  vec2 q = vUv * vec2(uRes.x / uRes.y, 1.0) * 1.8;
+  q.y += uScroll * 2.4; // (the page scrolls through the flow)
+  float t = uT * 0.06;
+  // a finger: a swirl round where it touches, easing out
+  vec2 P = uTouch.xy * vec2(uRes.x / uRes.y, 1.0) * 1.8 + vec2(0.0, uScroll * 2.4);
+  vec2 d = q - P;
+  float k = uTouch.z * exp(-dot(d, d) * 2.2);
+  float a = k * 2.2;
+  q = P + mat2(cos(a), -sin(a), sin(a), cos(a)) * d;
+  // domain-warped flow, folded harder while the page moves
+  float fold = 3.2 + uVel * 2.5;
+  vec2 w = vec2(fbm(q + vec2(0.0, t)), fbm(q + vec2(5.2, 1.3) - t));
+  vec2 v = vec2(fbm(q + fold * w + vec2(1.7, 9.2) + t * 0.6), fbm(q + fold * w + vec2(8.3, 2.8) - t * 0.5));
+  float f = fbm(q + 2.4 * v);
+  // the palette turns with the page: ink and deep blue, then sunlit gold, then pearl
+  float s = clamp(uScroll, 0.0, 1.0);
+  vec3 ink = vec3(0.025, 0.028, 0.045);
+  vec3 deep = mix(vec3(0.07, 0.10, 0.20), vec3(0.16, 0.10, 0.06), smoothstep(0.25, 0.75, s));
+  vec3 gold = mix(vec3(0.85, 0.72, 0.48), vec3(0.93, 0.90, 0.84), smoothstep(0.55, 1.0, s));
+  vec3 c = mix(ink, deep * 1.6, smoothstep(0.2, 0.7, f));
+  c = mix(c, gold, smoothstep(0.55, 0.85, f));
+  // fine silk lines where the flow folds
+  float line = abs(fract(f * 9.0 + length(v) * 2.0) - 0.5);
+  c += gold * smoothstep(0.07, 0.0, line) * 0.22 * smoothstep(0.35, 0.8, f);
+  // the reading side kept dark enough for the type: brighter at the top, a fall-off toward the foot
+  c *= 0.42 + 0.58 * smoothstep(0.0, 0.85, vUv.y);
+  c += (h(vUv * uRes + uT) - 0.5) * 0.02; // grain
+  o = vec4(c, 1.0);
+}`
+const VS = `#version 300 es
+in vec2 p; out vec2 vUv;
+void main() { vUv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`
+
+const SECTIONS = STATIONS.filter((s) => s.id !== 'start').map((s) => s.id)
+const SKILLS = ['Python', 'Java', 'MySQL', 'AWS', 'Android Studio', 'Figma', 'Machine Learning', 'Git', 'Linux', 'OOP', 'SDLC']
+
+/** A title that rises word by word, each from below its own mask, when its section comes into view. */
+function Rise({ text, className, italic }: { text: string; className?: string; italic?: string }) {
+  const words = text.split(' ')
+  return (
+    <span className={`ps-rise ${className ?? ''}`} aria-label={italic ? `${text} ${italic}` : text}>
+      {words.map((w, i) => (
+        <span className="ps-word" key={i} aria-hidden>
+          <span style={{ '--i': i } as React.CSSProperties}>{w}</span>
+        </span>
+      ))}
+      {italic && (
+        <span className="ps-word" aria-hidden>
+          <em style={{ '--i': words.length } as React.CSSProperties}>{italic}</em>
+        </span>
+      )}
+    </span>
+  )
+}
+
+function Chapter({ id, n, children }: { id: string; n: number; children?: ReactNode }) {
+  const intro = INTROS[id]
+  return (
+    <section className="ps-ch" data-ch={n} aria-labelledby={`ps-${id}`}>
+      <p className="ps-num" aria-hidden data-par="0.18">
+        {String(n).padStart(2, '0')}
+      </p>
+      <p className="ps-kicker ps-in">
+        <span>Chapter {String(n).padStart(2, '0')}</span> <span>{intro?.kicker}</span>
+      </p>
+      <h2 id={`ps-${id}`} className="ps-title ps-in" data-par="-0.06">
+        <Rise text={intro?.title ?? id} />
+      </h2>
+      <p className="ps-lead ps-in">{intro?.lead}</p>
+      <div className="ps-body ps-in">{children}</div>
+    </section>
+  )
+}
+
+export function PortraitSite({ onEnter }: { onEnter: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
+  const idx = useRef<HTMLSpanElement>(null)
+
+  // the fluid field
+  useEffect(() => {
+    const c = canvas.current!
+    const gl = c.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'default' })
+    if (!gl) return
+    const sh = (type: number, src: string) => {
+      const s = gl.createShader(type)!
+      gl.shaderSource(s, src)
+      gl.compileShader(s)
+      return s
+    }
+    const prog = gl.createProgram()!
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS))
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS))
+    gl.linkProgram(prog)
+    gl.useProgram(prog)
+    const buf = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+    const loc = gl.getAttribLocation(prog, 'p')
+    gl.enableVertexAttribArray(loc)
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
+    const U = (k: string) => gl.getUniformLocation(prog, k)
+    const uRes = U('uRes'),
+      uT = U('uT'),
+      uScroll = U('uScroll'),
+      uVel = U('uVel'),
+      uTouch = U('uTouch')
+    const touch = { x: 0.5, y: 0.5, k: 0 }
+    const onTouch = (e: PointerEvent) => {
+      touch.x = e.clientX / innerWidth
+      touch.y = 1 - e.clientY / innerHeight
+      touch.k = 1
+    }
+    addEventListener('pointerdown', onTouch, { passive: true })
+    addEventListener('pointermove', onTouch, { passive: true })
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    let raf = 0
+    let last = performance.now()
+    let sm = 0,
+      vel = 0,
+      lastY = 0
+    const t0 = performance.now()
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame)
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
+      // (drawn at ~60% of the screen's pixels: the flow is soft, the type over it is sharp)
+      const k = Math.min(devicePixelRatio, 2) * 0.6
+      const w = Math.round(innerWidth * k),
+        h = Math.round(innerHeight * k)
+      if (c.width !== w || c.height !== h) {
+        c.width = w
+        c.height = h
+        gl.viewport(0, 0, w, h)
+      }
+      const el = root.current
+      const max = el ? Math.max(1, el.scrollHeight - el.clientHeight) : 1
+      const y = el ? el.scrollTop : 0
+      const target = y / max
+      sm += (target - sm) * (1 - Math.exp(-dt * 6))
+      vel += (Math.min(3, Math.abs(y - lastY) / Math.max(dt, 1e-3) / 1500) - vel) * (1 - Math.exp(-dt * 4))
+      lastY = y
+      touch.k *= Math.exp(-dt * 1.6)
+      gl.uniform2f(uRes, w, h)
+      gl.uniform1f(uT, reduce ? 10 : (now - t0) / 1000)
+      gl.uniform1f(uScroll, sm)
+      gl.uniform1f(uVel, reduce ? 0 : vel)
+      gl.uniform3f(uTouch, touch.x, touch.y, reduce ? 0 : touch.k)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      // the page's own motion, on the same frame: the progress hairline, the chapter number, parallax
+      if (bar.current) bar.current.style.transform = `scaleX(${target.toFixed(4)})`
+      if (el && !reduce) {
+        const vh = el.clientHeight
+        el.querySelectorAll<HTMLElement>('[data-par]').forEach((n) => {
+          const r = n.getBoundingClientRect()
+          const p = (r.top + r.height / 2 - vh / 2) / vh
+          n.style.transform = `translate3d(0, ${(p * Number(n.dataset.par) * vh).toFixed(1)}px, 0)`
+        })
+      }
+    }
+    raf = requestAnimationFrame(frame)
+    return () => {
+      cancelAnimationFrame(raf)
+      removeEventListener('pointerdown', onTouch)
+      removeEventListener('pointermove', onTouch)
+    }
+  }, [])
+
+  // reveals, and the chapter pinned at the top
+  useEffect(() => {
+    const el = root.current!
+    const io = new IntersectionObserver(
+      (es) => {
+        for (const e of es) {
+          if (e.isIntersecting) e.target.classList.add('is-in')
+          const n = (e.target as HTMLElement).dataset.ch
+          if (n && e.isIntersecting && idx.current) idx.current.textContent = String(n).padStart(2, '0')
+        }
+      },
+      { root: el, threshold: 0.18 },
+    )
+    el.querySelectorAll('.ps-in, .ps-ch, .ps-hero, .ps-end').forEach((n) => io.observe(n))
+    return () => io.disconnect()
+  }, [])
+
+  return (
+    <div className="ps" ref={root}>
+      <canvas className="ps-fluid" ref={canvas} aria-hidden />
+      <header className="ps-top">
+        <span className="ps-brand">
+          <Emblem /> {OWNER.name}
+        </span>
+        <span className="ps-idx" aria-hidden>
+          <span ref={idx}>00</span> / {String(SECTIONS.length).padStart(2, '0')}
+        </span>
+        <div className="ps-bar" aria-hidden>
+          <i ref={bar} />
+        </div>
+      </header>
+
+      <section className="ps-hero">
+        <p className="ps-kicker">
+          <span>Portfolio</span> <span>{OWNER.role}</span> <span>2026</span>
+        </p>
+        <h1 className="ps-name" data-par="-0.12">
+          <Rise text={OWNER.first} italic={OWNER.last} />
+        </h1>
+        <p className="ps-intro">An interactive portfolio on a small moon — read it here, or step into the 3D world and drive between the stations.</p>
+        <button type="button" className="ps-enter" onClick={onEnter}>
+          <span>Explore the moon in 3D</span> <i aria-hidden>→</i>
+        </button>
+        <p className="ps-cue" aria-hidden>
+          Scroll <i />
+        </p>
+      </section>
+
+      <div className="ps-marquee" aria-hidden>
+        <div>
+          {[0, 1].map((r) => (
+            <span key={r}>{SKILLS.map((s) => `${s}  ✦  `).join('')}</span>
+          ))}
+        </div>
+      </div>
+
+      {SECTIONS.map((id, i) => (
+        <Chapter key={id} id={id} n={i + 1}>
+          {SECTION_CONTENT[id]}
+        </Chapter>
+      ))}
+
+      <section className="ps-end">
+        <p className="ps-kicker ps-in">
+          <span>Open channel</span>
+        </p>
+        <h2 className="ps-big ps-in">
+          <Rise text="Let’s build" italic="something together." />
+        </h2>
+        <a className="ps-mail ps-in" href={`mailto:${OWNER.email}`}>
+          {OWNER.email}
+        </a>
+        <p className="ps-links ps-in">
+          <a href={OWNER.linkedin} target="_blank" rel="noreferrer">
+            LinkedIn ↗
+          </a>
+          <a href={OWNER.github} target="_blank" rel="noreferrer">
+            GitHub ↗
+          </a>
+          <a href={OWNER.phoneHref}>{OWNER.phone}</a>
+        </p>
+        <button type="button" className="ps-enter ps-in" onClick={onEnter}>
+          <span>Explore the moon in 3D</span> <i aria-hidden>→</i>
+        </button>
+      </section>
+    </div>
+  )
+}
