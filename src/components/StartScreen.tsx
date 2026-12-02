@@ -16,6 +16,7 @@ import '../styles/transmission.css'
 import { Wordmark } from './Wordmark'
 import { Emblem } from './Emblem'
 import { audioCtx, audioOut } from '../systems/audio/engine'
+import { useWorkSite } from '../stores/workSite'
 
 /**
  * The start, as a film's title sequence:
@@ -205,6 +206,7 @@ export function StartScreen() {
 
   const launch = (mode: Mode = 'explore', now = false) => {
     if (launched.current) return
+    if (mode === 'work' && !flag('tour3d')) return void useWorkSite.getState().show()
     if (!loaded) {
       setPending(mode)
       return
@@ -237,6 +239,13 @@ export function StartScreen() {
   }, [])
   const launchRef = useRef(launch)
   launchRef.current = launch
+  const want3d = useWorkSite((s) => s.want3d)
+  useEffect(() => {
+    if (!want3d) return
+    useWorkSite.getState().took3d()
+    launchRef.current('explore')
+  }, [want3d])
+  const workOpen = useWorkSite((s) => s.open)
   const dive = () => {
     if (flag('noorbit')) return launch('explore')
     setView('moon')
@@ -295,7 +304,7 @@ export function StartScreen() {
     >
       {/* The frame: the key art, graded, pushing in, shifting a little with the pointer — seen as a live feed. */}
       {/* the signal: the moon's relief as a live, liquid signal (components/SignalField.tsx); OUT 01 */}
-      <SignalField on={sig && phase !== 'card' && !booting} />
+      <SignalField on={sig && phase !== 'card' && !booting && !workOpen} />
       {moon && <OrbitLabels />}
       <i className="start__grade" aria-hidden />
       <i className="start__monitor" aria-hidden />

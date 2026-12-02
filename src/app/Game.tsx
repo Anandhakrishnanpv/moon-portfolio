@@ -46,6 +46,7 @@ import { Tour } from '../components/Tour'
 import { RadioCaptions } from '../components/RadioCaptions'
 import { ModeEffects, SiteHeader } from '../components/SiteChrome'
 import { useTour } from '../systems/tour/tour'
+import { useWorkSite } from '../stores/workSite'
 
 /** The performance overlay (debug only): its own chunk, never in a normal visit's download. */
 const Perf = lazy(() => import('r3f-perf').then((m) => ({ default: m.Perf })))
@@ -81,6 +82,8 @@ export default function Game() {
   const worldLoad = useReveal((s) => s.worldLoad)
   const mapOpen = useMap((s) => s.open)
   const mode = useTour((s) => s.mode)
+  const started = useReveal((s) => s.started)
+  const workOpen = useWorkSite((s) => s.open) // (the work page over it: the world rests)
   // (upright on a phone, once it's playing: the game waits to be turned)
   const handed = useReveal((s) => s.stage === 'done')
   const waiting = useTouchDevice(waitingToTurn) && handed && mode === 'explore'
@@ -94,7 +97,7 @@ export default function Game() {
             // (the 3D world is the picture: its content is in the page as text, components and the portfolio document)
             aria-hidden="true"
             // (paused behind the pause map: no frames drawn, the GPU idle)
-            frameloop={mapOpen || waiting ? 'never' : 'always'}
+            frameloop={mapOpen || waiting || workOpen ? 'never' : 'always'}
             onCreated={({ gl, scene, camera }) => {
               if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __camera: camera }) // (QA scripts: renderer stats, scene)
               // Shader error checks only in development: in production they made the browser wait for each
@@ -158,7 +161,8 @@ export default function Game() {
       {/* The rocket's instruments, or how to board it (components/FlightHud.tsx). */}
       <FlightHud />
       <ModeEffects />
-      {mode === 'work' && <Tour />}
+      {/* (only while the start page is down: scrolled back up to it, the page left behind showed through it) */}
+      {mode === 'work' && started && <Tour />}
       <SiteHeader />
       <MuteButton />
       <NightButton />

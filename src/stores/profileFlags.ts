@@ -42,6 +42,7 @@ export const flag = (
     | 'noreal' // (the globe without NASA's Moon maps: the procedural one)
     | 'portrait' // (the vertical site at a portrait size even without a touch screen: testing)
     | 'noportrait' // (the full experience on an upright phone)
+    | 'tour3d' // ("View the work" as the old tour over the 3D world, not the work page)
     | 'cel' // (the world cel-shaded: off by default)
     | 'comic' // (the world's comic ink and grade: off by default)
     | 'nocel' // (smooth light: the cel shading off, app/celShading.ts)

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useTour, type Mode } from '../systems/tour/tour'
 import { freeOrientation, goLandscape } from '../systems/input/touchDevice'
 import { OWNER } from '../content/work'
+import { useWorkSite } from '../stores/workSite'
+import { flag } from '../stores/profileFlags'
 import '../styles/site.css'
 
 /**
@@ -13,6 +15,8 @@ import '../styles/site.css'
 
 /** Switch between the game and the page: the camera flies between them, nothing cuts. */
 export function switchMode(to: Mode, section?: number) {
+  // (the work as its own page, the Moon directed through it: stores/workSite.ts — `?x=tour3d` keeps the old tour)
+  if (to === 'work' && !flag('tour3d')) return void useWorkSite.getState().show()
   const t = useTour.getState()
   // (from a tap: the only time a browser lets a page go full screen)
   if (to === 'explore') void goLandscape()

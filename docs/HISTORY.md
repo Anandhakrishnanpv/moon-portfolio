@@ -1535,3 +1535,24 @@ screen's pixel ratio, and respects reduced motion.
   grazing angles. Stars show through it, bent by the surface, and it is quieter under the type in the lower half.
 - The Moon turns 4x faster (still slow, about one turn every 17 minutes).
 - Headless scroll test, 390x844 @3x: median frame 17 ms.
+
+## 2026-12-02: "View the work" on desktop, the Moon directed; the doubled name fixed
+
+- Fix: scrolling back up from the tour to the start page left the tour mounted under it. The start page is
+  see-through over the orbit Moon, so the tour's hero ("Portfolio — Vol. 01 — 2026" and the name) showed through
+  as an offset ghost. The tour now renders only while the start page is down (app/Game.tsx).
+- "View the work" (from the start page and from the game's header) now opens a scrolling page instead of flying the
+  tour over the 3D world: PortraitSite `wide`, with `stores/workSite.ts` holding it. `?x=tour3d` keeps the old tour.
+  The game's frame loop and the start page's signal pause while it is open, and "Explore the moon in 3D" goes on
+  into the world.
+- Every section is a directed shot of the NASA Moon (4k LROC colour, 2k LOLA relief):
+  - Each shot sets where the Moon sits, its size, the Sun's direction (so its phase) and earthshine, and turns the
+    globe (longitude, plus a tilt about x) to face a real place.
+  - Between sections the camera holds, then moves on a quintic ease, and the pointer gives a little parallax.
+  - The shots: the hero is a huge dark disc with a thin crescent. Then the Sea of Tranquility (Apollo 11), a
+    Copernicus close-up across the terminator, Tycho under a full moon, Plato lit from the left, Aristarchus in
+    earthshine at new moon, Kepler, and Taurus–Littrow (Apollo 17). The end is the Moon rising beside the contact.
+  - The framed site gets a pinging marker pinned to the surface: its station number, name, a note and its
+    coordinates, projected with the shader's own rotation and shown while the shot holds.
+  - The fluid is black glass throughout, and the text takes the side the Moon leaves free.
+- Headless at 1440x900: median frame 8–13 ms.

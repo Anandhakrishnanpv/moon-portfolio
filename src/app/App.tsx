@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { PortraitSite } from '../components/PortraitSite'
 import { flag } from '../stores/profileFlags'
+import { useWorkSite } from '../stores/workSite'
 import { StartScreen } from '../components/StartScreen'
 import { FallbackPage } from './fallback'
 import { useFallback } from './fallbackState'
@@ -25,6 +26,7 @@ export function App() {
     mq.addEventListener('change', on)
     return () => mq.removeEventListener('change', on)
   }, [])
+  const work = useWorkSite((s) => s.open)
   if (fallback) return <FallbackPage reason={fallback} />
   if (portrait) return <PortraitSite onEnter={() => setPortrait(false)} />
   return (
@@ -34,6 +36,7 @@ export function App() {
         <Game />
       </Suspense>
       <StartScreen />
+      {work && <PortraitSite wide onEnter={() => useWorkSite.getState().enter3d()} onClose={() => useWorkSite.getState().close()} />}
       <Curtain />
       <Grain />
       <Cursor />

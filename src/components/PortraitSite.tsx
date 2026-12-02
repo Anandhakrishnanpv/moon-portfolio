@@ -19,7 +19,7 @@ import '../styles/portrait.css'
 const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform vec2 uRes; uniform float uT; uniform float uScroll; uniform float uVel; uniform vec3 uTouch; uniform float uMoon; uniform float uMoonY; uniform sampler2D uCol; uniform sampler2D uNrm; uniform float uTex;
+uniform vec2 uRes; uniform float uT; uniform float uScroll; uniform float uVel; uniform vec3 uTouch; uniform float uMoon; uniform vec2 uMC; uniform float uMR; uniform vec3 uL; uniform float uRot; uniform float uTilt; uniform float uGlass; uniform float uES; uniform float uWide; uniform sampler2D uCol; uniform sampler2D uNrm; uniform float uTex;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -69,12 +69,12 @@ void main() {
   // as the last section comes in. Lit from the right, so its dark limb falls behind the type, with
   // Lommel-Seeliger regolith (the flat, bright full-moon disc), a hard terminator, faint earthshine on the night
   // side, and the field round it cleared to black space with a few stars.
-  if (uMoon > 0.001) {
+  if (uMoon > 0.001 || uGlass > 0.001) {
     float asp = uRes.x / uRes.y;
-    vec2 mp = (vUv - vec2(0.66, uMoonY)) * vec2(asp, 1.0);
-    float R = 0.21 * (0.92 + 0.08 * uMoon);
+    vec2 mp = (vUv - uMC) * vec2(asp, 1.0);
+    float R = uMR;
     float r = length(mp) / R;
-    vec3 L = normalize(vec3(0.86, 0.3, 0.3));
+    vec3 L = normalize(uL);
     // space as black glass: the flow goes on as a dark, polished liquid — broad, slow forms (a smooth surface
     // warped by the flow, its slope taken by finite differences so the light is clean), catching the Moon's light in
     // crisp highlights with a cool sheen at grazing angles, and the stars seen through it, bent by the surface
@@ -99,25 +99,29 @@ void main() {
     glass += vec3(0.42, 0.48, 0.66) * smoothstep(0.18, 0.62, rf.y) * smoothstep(0.95, 0.55, abs(rf.x)) * 0.14;
     glass += vec3(0.28, 0.34, 0.5) * fres * 0.35;
     // (quieter under the type in the lower half, so the contact reads first)
-    glass *= 0.5 + 0.5 * smoothstep(0.12, 0.6, vUv.y);
+    glass *= mix(0.5 + 0.5 * smoothstep(0.12, 0.6, vUv.y), 0.85, uWide);
     glass += vec3(0.9, 0.92, 1.0) * st * 0.5;
-    c = mix(c, glass, uMoon);
+    c = mix(c, glass, uGlass);
     // a soft, warm haze off the lit limb only (no air on the Moon: kept faint)
     float limb = max(dot(normalize(mp + 1e-4), normalize(L.xy)), 0.0);
     c += vec3(1.0, 0.93, 0.8) * 0.09 * exp(-max(r - 1.0, 0.0) * 9.0) * step(1.0, r) * limb * uMoon;
-    if (r < 1.0) {
+    if (r < 1.0 && uMoon > 0.001) {
       vec3 N = vec3(mp / R, sqrt(max(0.0, 1.0 - r * r)));
       vec3 a; vec3 n = N;
+      // (the body turned under the view: uTilt about the x axis, uRot turns of longitude)
+      float cs = cos(uTilt), sn = sin(uTilt);
+      vec3 B = vec3(N.x, cs * N.y - sn * N.z, sn * N.y + cs * N.z);
       if (uTex > 0.5) {
-        float u = atan(N.x, N.z) / 6.2831853 + 0.5 + uT * 0.006;
+        float u = atan(B.x, B.z) / 6.2831853 + 0.5 + uRot;
         float u2 = fract(u + 0.5) - 0.5;
         float uu = fwidth(u) <= fwidth(u2) + 1e-6 ? u : u2;
-        vec2 uv = vec2(uu, 1.0 - (asin(clamp(N.y, -1.0, 1.0)) / 3.1415927 + 0.5));
+        vec2 uv = vec2(uu, 1.0 - (asin(clamp(B.y, -1.0, 1.0)) / 3.1415927 + 0.5));
         a = pow(texture(uCol, uv).rgb, vec3(2.2));
         vec3 tn = texture(uNrm, uv).xyz * 2.0 - 1.0;
-        vec3 east = normalize(vec3(N.z, 0.0, -N.x) + vec3(1e-5, 0.0, 0.0));
-        vec3 north = cross(N, east);
-        n = normalize(east * tn.x + north * tn.y + N * tn.z * 0.8);
+        vec3 east = normalize(vec3(B.z, 0.0, -B.x) + vec3(1e-5, 0.0, 0.0));
+        vec3 north = cross(B, east);
+        vec3 nb = normalize(east * tn.x + north * tn.y + B * tn.z * 0.8);
+        n = vec3(nb.x, cs * nb.y + sn * nb.z, -sn * nb.y + cs * nb.z);
       } else {
         a = vec3(0.18) * (0.7 + 0.5 * fbm(N.xy * 3.0 + 3.0));
       }
@@ -126,7 +130,7 @@ void main() {
       float geo = dot(N, L);
       float ls = mix(mu0, 2.0 * mu0 / (mu0 + mu + 1e-3), 0.7) * smoothstep(-0.015, 0.06, geo);
       vec3 lin = a * ls * 1.9 * vec3(1.0, 0.985, 0.95);
-      lin += a * vec3(0.45, 0.58, 0.9) * 0.05 * (1.0 - smoothstep(-0.05, 0.1, geo)); // earthshine
+      lin += a * vec3(0.45, 0.58, 0.9) * uES * (1.0 - smoothstep(-0.05, 0.1, geo)); // earthshine
       lin = lin / (1.0 + lin * 0.35); // a gentle shoulder
       vec3 moon = pow(lin, vec3(1.0 / 2.2));
       float edge = clamp((1.0 - r) * R * uRes.y * 0.9, 0.0, 1.0); // (antialiased by the pixel)
@@ -139,6 +143,29 @@ void main() {
 const VS = `#version 300 es
 in vec2 p; out vec2 vUv;
 void main() { vUv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`
+
+/**
+ * The desktop page's director: the NASA Moon is the picture, and every section is a shot of it — where it sits, how
+ * big, where the Sun is (so its phase), and which real place on it faces you. Between sections the camera holds,
+ * then moves, eased (scrolling is the dolly). Each chapter frames a real landing site or crater, labelled on the
+ * surface. Text sits on the side the Moon leaves free.
+ */
+type Shot = { x: number; y: number; r: number; l: [number, number, number]; es?: number; side?: 'left' | 'right'; site?: { name: string; note: string; lat: number; lon: number } }
+const SHOTS: Shot[] = [
+  // hero: a huge dark disc, low right, its sunlit rim a thin crescent; the name across the night side
+  { x: 0.76, y: 0.36, r: 0.62, l: [0.62, 0.22, -0.75], es: 0.22 },
+  { x: 0.74, y: 0.5, r: 0.36, l: [0.55, 0.25, 0.8], side: 'left', site: { name: 'Sea of Tranquility', note: 'Apollo 11 · 1969', lat: 0.67, lon: 23.47 } },
+  { x: 0.0, y: 0.48, r: 0.76, l: [0.93, 0.14, 0.34], side: 'right', site: { name: 'Copernicus', note: 'Crater · 93 km', lat: 9.62, lon: -20.08 } },
+  { x: 0.76, y: 0.46, r: 0.42, l: [0.22, 0.2, 0.95], side: 'left', site: { name: 'Tycho', note: 'Crater · rays 1,500 km', lat: -43.31, lon: -11.36 } },
+  { x: 0.25, y: 0.52, r: 0.38, l: [-0.75, 0.3, 0.6], side: 'right', site: { name: 'Plato', note: 'Crater · 101 km', lat: 51.62, lon: -9.38 } },
+  // education: the Sun behind it, a new moon — its face lit only by the Earth, where Aristarchus shines brightest
+  { x: 0.74, y: 0.5, r: 0.34, l: [0.3, 0.22, -0.93], es: 0.2, side: 'left', site: { name: 'Aristarchus', note: 'Brightest crater · in earthshine', lat: 23.7, lon: -47.4 } },
+  { x: 0.19, y: 0.55, r: 0.46, l: [0.85, 0.35, 0.4], side: 'right', site: { name: 'Kepler', note: 'Crater · 31 km', lat: 8.1, lon: -38.0 } },
+  { x: 0.74, y: 0.5, r: 0.4, l: [0.7, 0.3, 0.65], side: 'left', site: { name: 'Taurus–Littrow', note: 'Apollo 17 · 1972', lat: 20.19, lon: 30.77 } },
+  // the end: the Moon rising beside the contact
+  { x: 0.74, y: 0.52, r: 0.44, l: [0.86, 0.3, 0.3] },
+]
+const SIDES = SHOTS.slice(1, -1).map((s) => s.side ?? 'left')
 
 const SECTIONS = STATIONS.filter((s) => s.id !== 'start').map((s) => s.id)
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -163,10 +190,10 @@ function Rise({ text, className, italic }: { text: string; className?: string; i
   )
 }
 
-function Chapter({ id, n, children }: { id: string; n: number; children?: ReactNode }) {
+function Chapter({ id, n, side, children }: { id: string; n: number; side?: string; children?: ReactNode }) {
   const intro = INTROS[id]
   return (
-    <section className="ps-ch" id={`ch-${id}`} data-ch={n} aria-labelledby={`ps-${id}`}>
+    <section className="ps-ch" id={`ch-${id}`} data-ch={n} data-side={side} aria-labelledby={`ps-${id}`}>
       <p className="ps-num" aria-hidden data-par="0.18">
         {pad(n)}
       </p>
@@ -188,7 +215,8 @@ function Chapter({ id, n, children }: { id: string; n: number; children?: ReactN
   )
 }
 
-export function PortraitSite({ onEnter }: { onEnter: () => void }) {
+export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () => void; onClose?: () => void; wide?: boolean }) {
+  const site = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
@@ -197,7 +225,12 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
   const loader = useRef<HTMLDivElement>(null)
   const count = useRef<HTMLSpanElement>(null)
   const [menu, setMenu] = useState(false)
-  const [ready, setReady] = useState(false)
+  const [ready, setReadyState] = useState(false)
+  const readyRef = useRef(false)
+  const setReady = (v: boolean) => {
+    readyRef.current = v
+    setReadyState(v)
+  }
   const [wipe, setWipe] = useState<{ n: number; title: string; phase: 'in' | 'out' } | null>(null)
 
   // the opening: a counter to 100 (and the fonts in), then the curtain lifts off the hero
@@ -271,7 +304,15 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       uVel = U('uVel'),
       uTouch = U('uTouch'),
       uMoon = U('uMoon'),
-      uMoonY = U('uMoonY')
+      uMC = U('uMC'),
+      uMR = U('uMR'),
+      uL = U('uL'),
+      uRot = U('uRot'),
+      uTilt = U('uTilt'),
+      uGlass = U('uGlass'),
+      uES = U('uES'),
+      uWide = U('uWide')
+    gl.uniform1f(uWide, wide ? 1 : 0)
     const uCol = U('uCol'),
       uNrm = U('uNrm'),
       uTex = U('uTex')
@@ -301,10 +342,23 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
     let texLoaded = 0
     let bigAsked = false
     // (the small maps after the page has settled; the sharp colour map once the reader is past halfway)
-    const texTimer = setTimeout(() => {
-      tex(0, 'textures/moon/moon-color-1k.jpg', () => ++texLoaded >= 2 && gl.uniform1f(uTex, 1))
-      tex(1, 'textures/moon/moon-normal-1k.jpg', () => ++texLoaded >= 2 && gl.uniform1f(uTex, 1))
-    }, 2500)
+    const texTimer = setTimeout(
+      () => {
+        const both = () => {
+          if (++texLoaded < 2) return
+          gl.uniform1f(uTex, 1)
+          // (on a desktop the Moon is the picture: the full 4k colour and the 2k relief, at once)
+          if (wide && !bigAsked) {
+            bigAsked = true
+            tex(0, 'textures/moon/moon-color.jpg')
+            tex(1, 'textures/moon/moon-normal-2k.jpg')
+          }
+        }
+        tex(0, 'textures/moon/moon-color-1k.jpg', both)
+        tex(1, 'textures/moon/moon-normal-1k.jpg', both)
+      },
+      wide ? 0 : 2500,
+    )
     const touch = { x: 0.5, y: 0.5, k: 0 }
     const onTouch = (e: PointerEvent) => {
       touch.x = e.clientX / innerWidth
@@ -355,18 +409,42 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       end.top = end.e.getBoundingClientRect().top + el0.scrollTop
       end.h = (end.e.querySelector('.ps-kicker')?.getBoundingClientRect().top ?? 0) + el0.scrollTop // (h: where its kicker sits)
     }
+    // (the director's anchors: each section's shot is fully in when its top is a quarter of the way down)
+    const anchorEls = [el0.querySelector<HTMLElement>('.ps-hero')!, ...chs.map((c) => c.box.e), end.e]
+    let anchors: number[] = []
+    const measure1 = measure
+    measure = () => {
+      measure1()
+      const st = el0.scrollTop
+      const vh = el0.clientHeight
+      anchors = anchorEls.map((e, i) => (i === 0 ? 0 : Math.max(0, e.getBoundingClientRect().top + st - vh * 0.25)))
+      const maxY = el0.scrollHeight - vh
+      anchors[anchors.length - 1] = Math.min(anchors[anchors.length - 1], maxY)
+    }
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el0)
     chs.forEach((c) => ro.observe(c.box.e))
     let skewV = ''
+    const D2R = Math.PI / 180
+    // each shot's turn and tilt: its site brought round to face the camera, a little toward the Sun
+    const pose = SHOTS.map((sh) => {
+      if (!sh.site) return null
+      const aim = sh.l[2] < 0 ? 0 : Math.sign(sh.l[0]) * 0.32
+      return { rot: (sh.site.lon * D2R - aim) / (2 * Math.PI), tilt: -sh.site.lat * D2R * 0.8 }
+    })
+    let lastPose = { rot: -0.02, tilt: 0.12 }
+    const poses = pose.map((p) => (p ? (lastPose = p) : lastPose))
+    poses[0] = { rot: poses[1].rot - 0.08, tilt: 0.1 }
+    let siteName = ''
+    const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
     const t0 = performance.now()
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
       // (drawn at ~60% of the screen's pixels: the flow is soft, the type over it is sharp)
-      const k = Math.min(devicePixelRatio, 2) * (moonUp ? 0.95 : 0.6)
+      const k = Math.min(devicePixelRatio, 2) * (wide ? 0.8 : moonUp ? 0.95 : 0.6)
       const w = Math.round(innerWidth * k),
         h = Math.round(innerHeight * k)
       if (c.width !== w || c.height !== h) {
@@ -395,13 +473,80 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       const endY = end.top - y
       const mk = Math.max(0, Math.min(1, (vhNow - endY) / vhNow))
       moonUp = mk > 0.01
+      const tSec = reduce ? 10 : (now - t0) / 1000
+      if (wide) {
+        // between which two shots, and how far: held, then moved, eased
+        let i = 0
+        while (i < anchors.length - 2 && y >= anchors[i + 1]) i++
+        const span = Math.max(1, anchors[i + 1] - anchors[i])
+        const raw = Math.max(0, Math.min(1, (y - anchors[i]) / span))
+        const e = ease(Math.max(0, Math.min(1, (raw - 0.12) / 0.76)))
+        const A = SHOTS[i],
+          Bs = SHOTS[i + 1]
+        const L = (a: number, b: number) => a + (b - a) * e
+        const px = (touch.x - 0.5) * 0.012,
+          py = (touch.y - 0.5) * 0.01
+        const cx = L(A.x, Bs.x) + px,
+          cy = L(A.y, Bs.y) + py,
+          R = L(A.r, Bs.r)
+        const lx = L(A.l[0], Bs.l[0]),
+          ly = L(A.l[1], Bs.l[1]),
+          lz = L(A.l[2], Bs.l[2])
+        const rot = L(poses[i].rot, poses[i + 1].rot) + tSec * 0.0012
+        const tilt = L(poses[i].tilt, poses[i + 1].tilt)
+        gl.uniform2f(uMC, cx, cy)
+        gl.uniform1f(uMR, R)
+        gl.uniform3f(uL, lx, ly, lz)
+        gl.uniform1f(uRot, rot)
+        gl.uniform1f(uTilt, tilt)
+        gl.uniform1f(uES, L(A.es ?? 0.05, Bs.es ?? 0.05))
+        gl.uniform1f(uGlass, 0.9)
+        gl.uniform1f(uMoon, 1)
+        // the site's label, pinned to the surface, shown while a shot holds
+        const near = e < 0.5 ? i : i + 1
+        const sh = SHOTS[near].site
+        const lab = site.current
+        if (lab) {
+          if (sh && sh.name !== siteName) {
+            siteName = sh.name
+            lab.querySelector('b')!.textContent = sh.name
+            lab.querySelector('small')!.textContent = `${sh.note} · ${Math.abs(sh.lat).toFixed(1)}°${sh.lat >= 0 ? 'N' : 'S'} ${Math.abs(sh.lon).toFixed(1)}°${sh.lon >= 0 ? 'E' : 'W'}`
+            lab.querySelector('i')!.textContent = `Station ${pad(near)}`
+          }
+          let vis = 0
+          if (sh) {
+            const a = sh.lon * D2R - rot * 2 * Math.PI
+            const la = sh.lat * D2R
+            const bx = Math.cos(la) * Math.sin(a),
+              by = Math.sin(la),
+              bz = Math.cos(la) * Math.cos(a)
+            const ct = Math.cos(tilt),
+              st = Math.sin(tilt)
+            const vx = bx,
+              vy = ct * by + st * bz,
+              vz = -st * by + ct * bz
+            const asp = innerWidth / innerHeight
+            const sx = (cx + (vx * R) / asp) * innerWidth
+            const sy = (1 - (cy + vy * R)) * innerHeight
+            vis = Math.max(0, Math.min(1, (vz - 0.12) / 0.2)) * (1 - Math.min(1, Math.min(e, 1 - e) * 5)) * (readyRef.current ? 1 : 0)
+            lab.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`
+          }
+          lab.style.opacity = vis.toFixed(3)
+        }
+      } else {
+        gl.uniform2f(uMC, 0.66, 1 - (end.h - y - 80) / vhNow)
+        gl.uniform1f(uMR, 0.21 * (0.92 + 0.08 * mk))
+        gl.uniform3f(uL, 0.86, 0.3, 0.3)
+        gl.uniform1f(uRot, tSec * 0.006)
+        gl.uniform1f(uTilt, 0)
+        gl.uniform1f(uES, 0.05)
+        gl.uniform1f(uGlass, mk * mk * (3 - 2 * mk))
+      }
       if (!bigAsked && sm > 0.5 && texLoaded >= 2) {
         bigAsked = true
         tex(0, 'textures/moon/moon-color-2k.jpg')
       }
-      // (it rides just above the last section's kicker, so it scrolls with the page)
-      gl.uniform1f(uMoonY, 1 - (end.h - y - 80) / vhNow)
-      gl.uniform1f(uMoon, mk * mk * (3 - 2 * mk))
+      if (!wide) gl.uniform1f(uMoon, mk * mk * (3 - 2 * mk))
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       // the page's own motion, on the same frame: the progress hairline, the chapter number, parallax
       if (bar.current) bar.current.style.transform = `scaleX(${target.toFixed(4)})`
@@ -497,8 +642,18 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
   }, [menu])
 
   return (
-    <div className={`ps${ready ? ' is-ready' : ''}${menu ? ' is-menu' : ''}`} ref={root}>
+    <div className={`ps${wide ? ' is-wide' : ''}${ready ? ' is-ready' : ''}${menu ? ' is-menu' : ''}`} ref={root}>
       <canvas className="ps-fluid" ref={canvas} aria-hidden />
+      {wide && (
+        <div className="ps-site" ref={site} aria-hidden>
+          <span className="ps-site-dot" />
+          <span className="ps-site-txt">
+            <i />
+            <b />
+            <small />
+          </span>
+        </div>
+      )}
       <div className="ps-load" ref={loader} aria-hidden>
         <span className="ps-load-name">{OWNER.name}</span>
         <span className="ps-load-n" ref={count}>
@@ -508,6 +663,11 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       </div>
       <header className="ps-top">
         <span className="ps-brand">
+          {onClose && (
+            <button type="button" className="ps-back" onClick={onClose} aria-label="Back to the start">
+              ←
+            </button>
+          )}
           <Emblem /> {OWNER.name}
         </span>
         <button type="button" className="ps-idx" aria-expanded={menu} aria-controls="ps-menu" aria-label={menu ? 'Close the index' : 'Open the index'} onClick={() => setMenu((m) => !m)}>
@@ -573,7 +733,7 @@ export function PortraitSite({ onEnter }: { onEnter: () => void }) {
       </div>
 
       {SECTIONS.map((id, i) => (
-        <Chapter key={id} id={id} n={i + 1}>
+        <Chapter key={id} id={id} n={i + 1} side={SIDES[i]}>
           {SECTION_CONTENT[id]}
         </Chapter>
       ))}
