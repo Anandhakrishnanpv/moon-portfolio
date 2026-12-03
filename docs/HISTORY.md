@@ -1680,3 +1680,20 @@ with half-float targets, on a 128-cell-tall grid plus a 256-tall dye field:
   seconds.
 - No half-float targets: the art runs as before. Reduced motion: the fluid doesn't step.
 - Headless 390x844 @2x, dragging continuously: median frame 8.3 ms.
+
+## 2026-12-03: the phone's fluid, continuous (no stops)
+
+Reported: the fluid comes while scrolling and feels stuck when the scroll stops. Three causes, fixed:
+
+- The art was displaced by the fluid's *current* velocity, so it snapped back as the flow slowed. A carried-offset
+  field (fluidSim.ts OFFSET) now records where the flow has taken the art: it is advected by the flow, accumulates
+  its motion, and settles home slowly (relax 0.3/s). The art goes where the fluid took it, and stays.
+- The background was tied to the scroll position (damped, it stopped within half a second). It now follows the
+  scroll with inertia: it picks the scroll up quickly (5/s) and lets it go slowly (0.9/s), so when the page stops the
+  flow glides on and comes to rest. The idle drift is a little faster.
+- Scroll stirring came in random bursts every 45 ms. It is now three soft pushes a frame along the scroll, wandering
+  a little across, plus a slow, wide current somewhere every 1.6 s so it is never quite still. Velocity dissipation
+  is lower (0.22), so the flow lasts longer.
+- The sim is slightly lighter for phones: a 112 grid, 192 dye, 14 pressure iterations.
+- Measured after a flick scroll stops (mean change per 250 ms, background half): 10.9, 7.1, 6.1, 5.7 … 4.8. It eases
+  down and stays alive, never dropping to a stop. Headless 390x844 @2x: median frame 8.3 ms.

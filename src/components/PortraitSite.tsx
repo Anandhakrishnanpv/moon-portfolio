@@ -22,7 +22,7 @@ import '../styles/portrait.css'
 const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform vec2 uRes; uniform float uT; uniform float uScroll; uniform float uVel; uniform vec3 uTouch; uniform float uMoon; uniform vec2 uMC; uniform float uMR; uniform vec3 uL; uniform float uRot; uniform float uTilt; uniform float uGlass; uniform float uES; uniform float uWide; uniform sampler2D uCol; uniform sampler2D uNrm; uniform float uTex; uniform sampler2D uFV; uniform sampler2D uFD; uniform float uFluid;
+uniform vec2 uRes; uniform float uT; uniform float uScroll; uniform float uVel; uniform vec3 uTouch; uniform float uMoon; uniform vec2 uMC; uniform float uMR; uniform vec3 uL; uniform float uRot; uniform float uTilt; uniform float uGlass; uniform float uES; uniform float uWide; uniform sampler2D uCol; uniform sampler2D uNrm; uniform float uTex; uniform sampler2D uFV; uniform sampler2D uFD; uniform sampler2D uFO; uniform float uFluid; uniform float uFlowY;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -43,14 +43,14 @@ float fb3(vec2 p) {
 }
 void main() {
   vec2 q = vUv * vec2(uRes.x / uRes.y, 1.0) * 1.8;
-  float t = uT * 0.06;
+  float t = uT * 0.085;
   vec2 w = vec2(0.0), v = vec2(0.0);
   float f = 0.0, line = 1.0;
   vec3 c = vec3(0.0);
   if (uWide < 0.5) {
-    q.y += uScroll * 2.4; // (the page scrolls through the flow)
+    q.y += uFlowY; // (the page scrolls through the flow — with inertia: it glides on after the finger stops)
     // a finger: a swirl round where it touches, easing out
-    vec2 P = uTouch.xy * vec2(uRes.x / uRes.y, 1.0) * 1.8 + vec2(0.0, uScroll * 2.4);
+    vec2 P = uTouch.xy * vec2(uRes.x / uRes.y, 1.0) * 1.8 + vec2(0.0, uFlowY);
     vec2 d = q - P;
     float k = uTouch.z * exp(-dot(d, d) * 2.2);
     float a = k * 2.2;
@@ -59,7 +59,8 @@ void main() {
     // pattern moves the way the fluid does — and folds it harder where it runs fast
     vec2 fv = uFluid > 0.5 ? texture(uFV, vUv).xy / 128.0 : vec2(0.0);
     float fd = uFluid > 0.5 ? texture(uFD, vUv).x : 0.0;
-    q -= fv * 0.55;
+    // carried: the art goes where the fluid took it, and stays, settling home slowly
+    q -= (uFluid > 0.5 ? texture(uFO, vUv).xy : vec2(0.0)) * vec2(uRes.x / uRes.y, 1.0) * 1.8;
     // domain-warped flow, folded harder while the page moves
     float fold = 3.2 + uVel * 2.5 + min(length(fv), 3.0) * 1.2;
     w = vec2(fbm(q + vec2(0.0, t)), fbm(q + vec2(5.2, 1.3) - t));
@@ -414,6 +415,12 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
     gl.useProgram(fluidProgram)
     gl.uniform1i(gl.getUniformLocation(prog, 'uFV'), 10)
     gl.uniform1i(gl.getUniformLocation(prog, 'uFD'), 11)
+    gl.uniform1i(gl.getUniformLocation(prog, 'uFO'), 9)
+    const uFlowY = gl.getUniformLocation(prog, 'uFlowY')
+    // the flow's own scroll: it follows the page, and when the page stops it glides on and eases to rest
+    let flowY = 0,
+      flowV = 0,
+      idleAt = 0
     gl.uniform1f(gl.getUniformLocation(prog, 'uFluid'), fluid ? 1 : 0)
     const fingers = new Map<number, { x: number; y: number; t: number }>()
     const push = (id: number, cx: number, cy: number, burst: boolean) => {
@@ -463,7 +470,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       addEventListener('pointermove', onPm, { passive: true })
       addEventListener('pointerdown', onPd, { passive: true })
     }
-    let stirAt = 0
+
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     let raf = 0
     let last = performance.now()
@@ -577,21 +584,39 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       vel += (Math.min(3, Math.abs(raw)) - vel) * (1 - Math.exp(-dt * 4))
       sv += (Math.max(-3, Math.min(3, raw)) - sv) * (1 - Math.exp(-dt * 6))
       if (Math.abs(raw) > 0.02) dir = raw > 0 ? 1 : -1
+      // the scroll, in screen-heights per second
+      const sv2 = el ? Math.max(-4, Math.min(4, (y - lastY) / Math.max(dt, 1e-3) / el.clientHeight)) : 0
+      // the flow follows the scroll with inertia: quick to pick it up, slow to let it go — so when the page stops
+      // the background glides on and comes to rest, as a liquid would
+      {
+        const want = reduce ? 0 : sv2 * 0.63
+        const k = Math.abs(want) > Math.abs(flowV) ? 5 : 0.9
+        flowV += (want - flowV) * (1 - Math.exp(-dt * k))
+        flowY += flowV * dt
+      }
       if (fluid && el) {
-        // the scroll: the page's content moves up as it scrolls down — the fluid is pushed along with it, at two
-        // points across, a little apart each time
-        const sv2 = (y - lastY) / Math.max(dt, 1e-3) / el.clientHeight
-        if (Math.abs(sv2) > 0.05 && now - stirAt > 45) {
-          stirAt = now
-          const lim = Math.max(-2.5, Math.min(2.5, sv2))
-          for (const x0 of [0.22 + Math.random() * 0.2, 0.58 + Math.random() * 0.2]) fluid.splat(x0, 0.3 + Math.random() * 0.4, (Math.random() - 0.5) * 0.3, lim * 0.7, 0.006, Math.min(0.25, Math.abs(lim) * 0.12))
+        // the scroll stirs it, every frame it moves: three soft pushes across, along the scroll, wandering a little
+        if (Math.abs(sv2) > 0.02 && !reduce) {
+          const tt = now / 1000
+          for (let k2 = 0; k2 < 3; k2++) {
+            const x0 = 0.2 + k2 * 0.3 + Math.sin(tt * 0.7 + k2 * 2.1) * 0.08
+            const y0 = 0.5 + Math.sin(tt * 0.5 + k2 * 1.7) * 0.28
+            fluid.splat(x0, y0, Math.sin(tt + k2) * 0.12 * Math.abs(sv2), sv2 * 0.45, 0.009, Math.min(0.08, Math.abs(sv2) * 0.03))
+          }
+        }
+        // and it's never quite still: now and then a slow, wide current somewhere
+        if (!reduce && now - idleAt > 1600) {
+          idleAt = now
+          const a = Math.random() * Math.PI * 2
+          fluid.splat(0.15 + Math.random() * 0.7, 0.15 + Math.random() * 0.7, Math.cos(a) * 0.18, Math.sin(a) * 0.18, 0.03, 0.05)
         }
         fluid.resize(innerWidth / innerHeight)
         fluid.step(reduce ? 0 : dt)
         gl.useProgram(fluidProgram)
         gl.viewport(0, 0, w, h)
-        fluid.bind(10, 11)
+        fluid.bind(10, 11, 9)
       }
+      gl.uniform1f(uFlowY, flowY)
       lastY = y
       touch.k *= Math.exp(-dt * 1.6)
       gl.uniform2f(uRes, w, h)

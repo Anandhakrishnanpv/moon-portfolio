@@ -69,6 +69,13 @@ void main() {
 }`
 const SCALE = HEAD + `uniform sampler2D uSrc; uniform float k;
 void main() { o = texture(uSrc, vUv) * k; }`
+const OFFSET = HEAD + `uniform sampler2D uVel; uniform sampler2D uSrc; uniform vec2 texel; uniform float dt; uniform float relax;
+void main() {
+  vec2 v = texture(uVel, vUv).xy * texel; // (uv per second)
+  vec2 off = texture(uSrc, vUv - dt * v).xy;
+  off = off * exp(-relax * dt) + v * dt;
+  o = vec4(clamp(off, vec2(-0.7), vec2(0.7)), 0.0, 1.0);
+}`
 const SPLAT = HEAD + `uniform sampler2D uSrc; uniform vec2 point; uniform vec3 value; uniform float radius; uniform float aspect;
 void main() {
   vec2 d = vUv - point; d.x *= aspect;
@@ -83,15 +90,16 @@ export interface Fluid {
   step(dt: number): void
   /** push the fluid at (x, y) (0..1, y up) with a velocity in screen-heights per second, and add some dye */
   splat(x: number, y: number, vx: number, vy: number, radius: number, dye: number): void
-  /** bind the velocity and dye to texture units */
-  bind(velUnit: number, dyeUnit: number): void
+  /** bind the velocity, dye and carried-offset fields to texture units */
+  bind(velUnit: number, dyeUnit: number, offUnit: number): void
   resize(aspect: number): void
 }
 
 export function createFluid(gl: WebGL2RenderingContext, quad: () => void): Fluid | null {
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null
-  const SIM = 128
-  const DYE = 256
+  // (sized for a phone's GPU: the sim is cheap next to the art drawn over it)
+  const SIM = 112
+  const DYE = 192
   const compile = (fs: string) => {
     const mk = (type: number, src: string) => {
       const s = gl.createShader(type)!
@@ -122,6 +130,7 @@ export function createFluid(gl: WebGL2RenderingContext, quad: () => void): Fluid
     grad: compile(GRADIENT),
     scale: compile(SCALE),
     splat: compile(SPLAT),
+    offset: compile(OFFSET),
   }
   const target = (w: number, h: number, channels: 'rg' | 'r' | 'rgba'): Target => {
     const tex = gl.createTexture()!
@@ -154,7 +163,7 @@ export function createFluid(gl: WebGL2RenderingContext, quad: () => void): Fluid
     }
     return d
   }
-  let vel!: Double, dye!: Double, pres!: Double, div!: Target, curl!: Target
+  let vel!: Double, dye!: Double, pres!: Double, off!: Double, div!: Target, curl!: Target
   let aspect = 1
   const make = (asp: number) => {
     aspect = asp
@@ -165,6 +174,7 @@ export function createFluid(gl: WebGL2RenderingContext, quad: () => void): Fluid
     div = target(sw, SIM, 'r')
     curl = target(sw, SIM, 'r')
     dye = double(dw, DYE, 'r')
+    off = double(sw, SIM, 'rg')
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
   make(0.5)
@@ -221,7 +231,7 @@ export function createFluid(gl: WebGL2RenderingContext, quad: () => void): Fluid
     pass(P.div, div, vt, [['uVel', vel.read.tex]])
     pass(P.scale, pres.write, vt, [['uSrc', pres.read.tex]], () => gl.uniform1f(P.scale.u.k, 0.8))
     pres.swap()
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 14; i++) {
       pass(P.pres, pres.write, vt, [['uP', pres.read.tex], ['uDiv', div.tex]])
       pres.swap()
     }
@@ -230,14 +240,21 @@ export function createFluid(gl: WebGL2RenderingContext, quad: () => void): Fluid
     // carried along by itself, slowly settling; the dye carried and fading
     pass(P.advect, vel.write, vt, [['uVel', vel.read.tex], ['uSrc', vel.read.tex]], () => {
       gl.uniform1f(P.advect.u.dt, dt)
-      gl.uniform1f(P.advect.u.diss, 0.35)
+      gl.uniform1f(P.advect.u.diss, 0.22)
     })
     vel.swap()
     pass(P.advect, dye.write, vt, [['uVel', vel.read.tex], ['uSrc', dye.read.tex]], () => {
       gl.uniform1f(P.advect.u.dt, dt)
-      gl.uniform1f(P.advect.u.diss, 0.55)
+      gl.uniform1f(P.advect.u.diss, 0.4)
     })
     dye.swap()
+    // where the art has been carried to: it keeps the motion (it doesn't snap back when the flow slows), settling
+    // home over a few seconds
+    pass(P.offset, off.write, vt, [['uVel', vel.read.tex], ['uSrc', off.read.tex]], () => {
+      gl.uniform1f(P.offset.u.dt, dt)
+      gl.uniform1f(P.offset.u.relax, 0.3)
+    })
+    off.swap()
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
 
@@ -246,7 +263,9 @@ export function createFluid(gl: WebGL2RenderingContext, quad: () => void): Fluid
     splat(x, y, vx, vy, radius, d) {
       if (splats.length < 24) splats.push([x, y, vx, vy, radius, d])
     },
-    bind(velUnit, dyeUnit) {
+    bind(velUnit, dyeUnit, offUnit) {
+      gl.activeTexture(gl.TEXTURE0 + offUnit)
+      gl.bindTexture(gl.TEXTURE_2D, off.read.tex)
       gl.activeTexture(gl.TEXTURE0 + velUnit)
       gl.bindTexture(gl.TEXTURE_2D, vel.read.tex)
       gl.activeTexture(gl.TEXTURE0 + dyeUnit)
