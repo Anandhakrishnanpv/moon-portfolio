@@ -1642,3 +1642,24 @@ time-lapsing the orbits. Rebuilt the same way, in our own code (components/solar
   (weeks a second, from today), the inner ones fastest.
 - Added: sun.jpg, mercury.jpg, venus.jpg, milky-way.jpg (Solar System Scope, CC BY 4.0; downloaded with approval).
 - Headless 1440x900: median frame 8.3 ms.
+
+## 2026-12-03: the desktop work page is the Moon again, slowly
+
+The site is about the Moon, so the solar system gave way to the Moon alone (components/moonStage.ts, lazy, three.js;
+components/journey.ts for the views; solarSystem.ts removed):
+
+- NASA's Moon: the 4k LROC colour and LOLA relief, lit as regolith in its own shader, with earthshine on the night
+  side. The Earth hangs far off, and the Milky Way is all round.
+- One view per section, the camera somewhere round the globe looking down on a real place:
+  - Tranquility (Apollo 11), Copernicus at the terminator, Tycho under a near-full Sun.
+  - Plato, Mare Orientale on the western limb, and Tsiolkovskiy on the far side.
+  - Shackleton at the south pole in grazing light, then Taurus–Littrow (Apollo 17).
+  - The end: an Earthrise, low over the north pole, the horizon curving across the foot of the frame and the Earth
+    above it.
+  - The Sun is set per view, relative to the camera, so the phase changes as you go round.
+- Slow and smooth: the scroll maps continuously to the views (a cosine ease between sections, no hold-then-fly).
+  The wheel is eased (slower), the scroll is damped once, then the view is damped again (1.6/s). The camera's
+  direction is slerped round the globe and lifted a little on long swings, so it never cuts through.
+- The readout is now the lunar orbit: altitude and the point below (e.g. "2,380 km · 9.6° N 20.1° W"). The rail
+  lists the sites, and each site is pinned on the surface while the camera is near it.
+- Headless 1440x900: median frame 8.3 ms, p95 10.6 ms.

@@ -4,8 +4,8 @@ import { SECTION_CONTENT } from '../content/sections'
 import { STATIONS } from '../content/stations'
 import { Emblem } from './Emblem'
 import { asset } from '../utils/asset'
-import { BODIES } from './journey'
-import type { Solar } from './solarSystem'
+import { SHOTS as MOON_SHOTS } from './journey'
+import type { MoonStage } from './moonStage'
 import '../styles/portrait.css'
 
 /**
@@ -363,13 +363,13 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
     let texLoaded = 0
     let bigAsked = false
     // (the small maps after the page has settled; the sharp colour map once the reader is past halfway)
-    // the desktop page's sky: the solar system in 3D (components/solarSystem.ts), loaded as its own chunk
-    let solar: Solar | null = null
+    // the desktop page's picture: the Moon in 3D (components/moonStage.ts), loaded as its own chunk
+    let solar: MoonStage | null = null
     let solarGone = false
     if (wide && solarCanvas.current) {
       const cv = solarCanvas.current
-      void import('./solarSystem').then((m) => {
-        if (!solarGone) solar = m.createSolar(cv)
+      void import('./moonStage').then((m) => {
+        if (!solarGone) solar = m.createMoonStage(cv)
       })
     }
     const texTimer = setTimeout(
@@ -443,7 +443,6 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
     // (the director's anchors: each section's shot is fully in when its top is a quarter of the way down)
     const anchorEls = [el0.querySelector<HTMLElement>('.ps-hero')!, ...chs.map((c) => c.box.e), end.e]
     let anchors: number[] = []
-    let moveAt: number[] = []
     const measure1 = measure
     measure = () => {
       measure1()
@@ -452,13 +451,6 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       anchors = anchorEls.map((e, i) => (i === 0 ? 0 : Math.max(0, e.getBoundingClientRect().top + st - vh * 0.25)))
       const maxY = el0.scrollHeight - vh
       anchors[anchors.length - 1] = Math.min(anchors[anchors.length - 1], maxY)
-      // (each flight starts once a section's own content has gone up past the top fifth: the gap is the journey)
-      moveAt = anchorEls.map((e, i) => {
-        if (i >= anchors.length - 1) return anchors[i]
-        const content = e.querySelector('.ps-body') ?? e
-        const bottom = content.getBoundingClientRect().bottom + st
-        return Math.max(anchors[i] + 1, Math.min(bottom - vh * 0.2, anchors[i + 1] - vh * 0.4))
-      })
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -480,8 +472,9 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
     }
     el0.addEventListener('wheel', onWheel, { passive: false })
     let railOn = -1
-    let distV = ''
     let siteName = ''
+    let sS = 0
+    let altV = ''
     const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
     const t0 = performance.now()
     const frame = (now: number) => {
@@ -500,7 +493,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       const el = root.current
       const max = el ? Math.max(1, el.scrollHeight - el.clientHeight) : 1
       if (el && wheeling) {
-        wAt += (wTo - wAt) * (1 - Math.exp(-dt * 7.5))
+        wAt += (wTo - wAt) * (1 - Math.exp(-dt * 5))
         if (Math.abs(wTo - wAt) < 0.5) {
           wAt = wTo
           wheeling = false
@@ -532,45 +525,49 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       moonUp = mk > 0.01
       const tSec = reduce ? 10 : (now - t0) / 1000
       if (wide) {
-        // which leg of the journey, and how far: held while the section reads, flown in the gap after it
+        // where along the views: continuous, section to section, gently eased — then damped again, slowly, so the
+        // camera only ever glides (the scroll is already eased by the wheel and damped once)
         let i = 0
         while (i < anchors.length - 2 && yd >= anchors[i + 1]) i++
-        const mv = moveAt[i] ?? anchors[i + 1]
         const cl = (v: number) => Math.max(0, Math.min(1, v))
-        const hold = cl((yd - anchors[i]) / Math.max(1, mv - anchors[i]))
-        const e = ease(cl((yd - mv) / Math.max(1, anchors[i + 1] - mv)))
-        const lk = leave.current ? (reduce ? 1 : ease(cl((now - leave.current.t0) / 900))) : 0
-        const mo = reduce ? 1 : ease(cl((now - t0 - 200) / 2200))
-        solar?.render({ i, hold, e, arrive: mo, leave: lk, dt, px: touch.x, py: touch.y })
-        const near = e < 0.5 ? i : i + 1
-        const A = BODIES[i],
-          Bb = BODIES[i + 1]
-        // how far out: the mean distance from the Sun, flown through on a log scale
-        const km = Math.exp(Math.log(A.au) + (Math.log(Bb.au) - Math.log(A.au)) * e) * 1e6
-        const dvs = (Math.round(km / 1e3) * 1e3).toLocaleString('en-US')
-        if (dvs !== distV && dist.current) {
-          distV = dvs
-          dist.current.textContent = dvs
+        const span = Math.max(1, anchors[i + 1] - anchors[i])
+        const fr = cl((yd - anchors[i]) / span)
+        const target = i + (0.5 - 0.5 * Math.cos(Math.PI * fr))
+        sS += (target - sS) * (1 - Math.exp(-dt * (reduce ? 30 : 1.6)))
+        const lk = leave.current ? (reduce ? 1 : ease(cl((now - leave.current.t0) / 1100))) : 0
+        const mo = reduce ? 1 : ease(cl((now - t0 - 200) / 2600))
+        const info = solar?.render({ s: sS, arrive: mo, leave: lk, dt, px: touch.x, py: touch.y })
+        const near = Math.round(sS)
+        const off = Math.abs(sS - near)
+        // over where: the altitude, and the point below
+        if (info && dist.current) {
+          const av = `${Math.round(info.altKm / 10) * 10}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+          const ll = `${Math.abs(info.lat).toFixed(1)}° ${info.lat >= 0 ? 'N' : 'S'}  ${Math.abs(info.lon).toFixed(1)}° ${info.lon >= 0 ? 'E' : 'W'}`
+          const str = `${av} km · ${ll}`
+          if (str !== altV) {
+            altV = str
+            dist.current.textContent = str
+          }
         }
         if (near !== railOn && rail.current) {
           railOn = near
           ;[...rail.current.children].forEach((li, k) => li.classList.toggle('is-on', k === near))
         }
-        // the marked place, pinned to the surface, while its body holds
-        const bd = BODIES[near]
-        const sh = bd.site
+        // the place this view looks down on, pinned to the surface, while the camera is near it
+        const shot = MOON_SHOTS[near]
+        const sh = near < MOON_SHOTS.length - 1 ? shot.site : null
         const lab = site.current
         if (lab) {
           if (sh && sh.name !== siteName) {
             siteName = sh.name
             lab.querySelector('b')!.textContent = sh.name
             lab.querySelector('small')!.textContent = `${sh.note} · ${Math.abs(sh.lat).toFixed(1)}°${sh.lat >= 0 ? 'N' : 'S'} ${Math.abs(sh.lon).toFixed(1)}°${sh.lon >= 0 ? 'E' : 'W'}`
-            lab.querySelector('i')!.textContent = bd.name
+            lab.querySelector('i')!.textContent = `Site ${pad(near + 1)}`
           }
           let vis = 0
-          const pr = sh && solar ? solar.project(BODIES[near].id, sh.lat, sh.lon) : null
+          const pr = sh && solar ? solar.project(sh.lat, sh.lon) : null
           if (pr) {
-            vis = cl((pr.front - 0.15) / 0.25) * (1 - cl(Math.min(e, 1 - e) * 6)) * cl(mo * 2 - 1) * (1 - lk)
+            vis = cl((pr.front - 0.2) / 0.25) * (1 - cl((off - 0.1) / 0.22)) * cl(mo * 2 - 1) * (1 - lk)
             lab.style.transform = `translate3d(${pr.x.toFixed(1)}px, ${pr.y.toFixed(1)}px, 0)`
           }
           lab.style.opacity = vis.toFixed(3)
@@ -693,14 +690,14 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       {wide && (
         <>
           <p className="ps-dist" aria-hidden>
-            <i>Distance from the Sun</i>
+            <i>Lunar orbit · altitude</i>
             <span>
-              <span ref={dist}>149,600,000</span> km
+              <span ref={dist}>—</span>
             </span>
           </p>
           <ol className="ps-rail" ref={rail} aria-label="The journey">
-            {BODIES.slice(0, -1).map((bd, k) => (
-              <li key={bd.id}>
+            {MOON_SHOTS.slice(0, -1).map((bd, k) => (
+              <li key={bd.site.name}>
                 <button
                   type="button"
                   onClick={() => {
@@ -709,7 +706,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
                     if (el && t) el.scrollTo({ top: Math.max(0, t.offsetTop - innerHeight * 0.25), behavior: 'smooth' })
                   }}
                 >
-                  <span>{bd.name}</span>
+                  <span>{bd.site.name}</span>
                   <i />
                 </button>
               </li>
@@ -834,7 +831,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       </div>
 
       {SECTIONS.map((id, i) => (
-        <Chapter key={id} id={id} n={i + 1} label={wide ? `${BODIES[i + 1].name} · ${BODIES[i + 1].sub}` : undefined}>
+        <Chapter key={id} id={id} n={i + 1} label={wide ? MOON_SHOTS[i + 1].label : undefined}>
           {SECTION_CONTENT[id]}
         </Chapter>
       ))}
