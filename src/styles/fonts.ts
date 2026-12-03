@@ -11,3 +11,5 @@ import '@fontsource-variable/geist-mono/wght.css'
 // the editorial edition (styles/editorial.css): Instrument Serif for display, Geist for text, Geist Mono for data
 import '@fontsource/instrument-serif/latin-400.css'
 import '@fontsource/instrument-serif/latin-400-italic.css'
+// the work showcase (components/WorkShowcase.tsx): a tall condensed grotesque for project names and numerals
+import '@fontsource-variable/big-shoulders-display'

@@ -1,7 +1,8 @@
 import { Fragment, type ReactNode } from 'react'
 import { PORTFOLIO, jobDates } from './portfolioData'
 import { OWNER } from './work'
-import { ProjectMedia } from '../components/ProjectMedia'
+import { WorkShowcase } from '../components/WorkShowcase'
+import { Rich } from './rich'
 
 /**
  * Each portfolio section's content, by station id (content/stations.ts), rendered in the station panel
@@ -9,26 +10,7 @@ import { ProjectMedia } from '../components/ProjectMedia'
  * admin panel edits it); the markup and classes are the page's own.
  */
 
-/** text with **figures** set off in gold */
-export function Rich({ text }: { text: string }) {
-  const parts = text.split(/\*\*(.+?)\*\*/g)
-  return (
-    <>
-      {parts.map((p, i) =>
-        i % 2 ? (
-          <b className="cv-stat" key={i}>
-            {p}
-          </b>
-        ) : (
-          <Fragment key={i}>{p}</Fragment>
-        ),
-      )}
-    </>
-  )
-}
-
 const D = PORTFOLIO
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 const bare = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/$/, '')
 
 export const SECTION_CONTENT: Record<string, ReactNode> = {
@@ -95,27 +77,7 @@ export const SECTION_CONTENT: Record<string, ReactNode> = {
     </dl>
   ),
 
-  projects: (
-    <>
-      {D.projects.map((p) => (
-        <section className="cv-entry" aria-labelledby={`cv-${p.id || slug(p.title)}`} key={p.id || p.title}>
-          <div className="cv-row">
-            <h3 id={`cv-${p.id || slug(p.title)}`}>{p.title}</h3>
-            <span className="cv-date">{p.date}</span>
-          </div>
-          {p.kind && <p className="cv-meta">{p.kind}</p>}
-          {p.media && p.media.length > 0 && <ProjectMedia items={p.media} title={p.title} />}
-          <ul className="cv-list">
-            {p.points.map((t, i) => (
-              <li key={i}>
-                <Rich text={t} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </>
-  ),
+  projects: <WorkShowcase />,
 
   experience: (
     <>
