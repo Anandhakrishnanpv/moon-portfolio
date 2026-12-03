@@ -832,3 +832,210 @@ code {
     transition: none !important;
   }
 }
+
+/* a choice, and a switch */
+.ad-field select {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  background: #07080d;
+  color: var(--ink);
+  font: inherit;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(-45deg, transparent 50%, var(--ink-2) 50%);
+  background-position:
+    calc(100% - 18px) 52%,
+    calc(100% - 13px) 52%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.ad-field select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(216 184 122 / 0.15);
+}
+.ad-switch {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font: 400 14px/1.3 var(--f-sans) !important;
+  color: var(--ink) !important;
+}
+.ad-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.ad-switch i {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 99px;
+  background: rgb(236 231 220 / 0.16);
+  transition: background 0.25s ease;
+  flex: none;
+}
+.ad-switch i::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ad-switch input:checked + i {
+  background: var(--accent);
+}
+.ad-switch input:checked + i::after {
+  transform: translateX(18px);
+  background: #0a0b10;
+}
+.ad-switch input:focus-visible + i {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* reordering: the grip, and the row lifted while it's dragged */
+.ad-rows {
+  display: grid;
+  gap: 10px;
+}
+.ad-stringrow {
+  grid-template-columns: 34px 1fr auto;
+}
+.ad-grip {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-3);
+  cursor: grab;
+  touch-action: none;
+  flex: none;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.ad-grip svg {
+  fill: currentColor;
+}
+.ad-grip:hover,
+.ad-grip:focus-visible {
+  background: rgb(236 231 220 / 0.06);
+  color: var(--ink);
+}
+.ad-grip:active {
+  cursor: grabbing;
+}
+.is-dragging {
+  position: relative;
+  z-index: 2;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 18px 40px rgb(0 0 0 / 0.55);
+  background: var(--panel-2);
+  transform: scale(1.012);
+  transition:
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s ease;
+}
+.is-dragging .ad-grip {
+  color: var(--accent);
+  cursor: grabbing;
+}
+body:has(.is-dragging) {
+  user-select: none;
+  cursor: grabbing;
+}
+.ad-card > header .ad-grip {
+  margin-left: 2px;
+}
+@media (max-width: 860px) {
+  .ad-stringrow {
+    grid-template-columns: 34px 1fr auto;
+  }
+}
+
+/* a project's gallery */
+.ad-sub {
+  background: var(--panel);
+}
+.ad-media {
+  display: grid;
+  gap: 14px;
+}
+.ad-drop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 22px;
+  border: 1.5px dashed var(--line-2);
+  border-radius: 12px;
+  background: rgb(236 231 220 / 0.02);
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+.ad-drop.is-over {
+  border-color: var(--accent);
+  background: rgb(216 184 122 / 0.08);
+}
+.ad-drop p {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  max-width: 52ch;
+}
+.ad-drop small {
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.ad-linkrow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 10px;
+}
+.ad-mediabody {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 18px;
+}
+.ad-thumb {
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #07080d;
+}
+.ad-thumb img,
+.ad-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ad-mediafields {
+  display: grid;
+  gap: 12px;
+}
+@media (max-width: 860px) {
+  .ad-mediabody {
+    grid-template-columns: 1fr;
+  }
+}

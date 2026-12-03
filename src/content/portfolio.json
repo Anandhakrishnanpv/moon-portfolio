@@ -11,14 +11,54 @@
     "github": "https://github.com/Anandhakrishnanpv"
   },
   "intros": {
-    "start": { "title": "Mission brief", "kicker": "Landing site", "lead": "Who built this moon, and how to read it: start here.", "chip": "Profile" },
-    "about": { "title": "About", "kicker": "Mission profile", "lead": "Python, Java, web applications and databases — built to scale and to be kept.", "chip": "Profile · objective" },
-    "skills": { "title": "Skills", "kicker": "Instrument payload", "lead": "The languages, platforms and practices I work with.", "chip": "4 skill groups" },
-    "projects": { "title": "Selected work", "kicker": "Field experiments", "lead": "Two projects, from a machine-learning pipeline to a working point of sale.", "chip": "2 case studies" },
-    "experience": { "title": "Experience", "kicker": "Flight record", "lead": "An internship, a flagship event’s website and the workshops along the way.", "chip": "Internship · 2 workshops" },
-    "education": { "title": "Education", "kicker": "Training", "lead": "Computer applications, from the bachelor’s to the master’s in progress.", "chip": "4 records" },
-    "certifications": { "title": "Certifications", "kicker": "Credentials", "lead": "Cloud, security and office certifications.", "chip": "4 credentials" },
-    "contact": { "title": "Contact", "kicker": "Open channel", "lead": "Available for software development roles.", "chip": "4 channels" }
+    "start": {
+      "title": "Mission brief",
+      "kicker": "Landing site",
+      "lead": "Who built this moon, and how to read it: start here.",
+      "chip": "Profile"
+    },
+    "about": {
+      "title": "About",
+      "kicker": "Mission profile",
+      "lead": "Python, Java, web applications and databases — built to scale and to be kept.",
+      "chip": "Profile · objective"
+    },
+    "skills": {
+      "title": "Skills",
+      "kicker": "Instrument payload",
+      "lead": "The languages, platforms and practices I work with.",
+      "chip": "4 skill groups"
+    },
+    "projects": {
+      "title": "Selected work",
+      "kicker": "Field experiments",
+      "lead": "Two projects, from a machine-learning pipeline to a working point of sale.",
+      "chip": "2 case studies"
+    },
+    "experience": {
+      "title": "Experience",
+      "kicker": "Flight record",
+      "lead": "An internship, a flagship event’s website and the workshops along the way.",
+      "chip": "Internship · 2 workshops"
+    },
+    "education": {
+      "title": "Education",
+      "kicker": "Training",
+      "lead": "Computer applications, from the bachelor’s to the master’s in progress.",
+      "chip": "4 records"
+    },
+    "certifications": {
+      "title": "Certifications",
+      "kicker": "Credentials",
+      "lead": "Cloud, security and office certifications.",
+      "chip": "4 credentials"
+    },
+    "contact": {
+      "title": "Contact",
+      "kicker": "Open channel",
+      "lead": "Available for software development roles.",
+      "chip": "4 channels"
+    }
   },
   "about": {
     "objective": "Software Developer with hands-on experience in Python, Java, web application development, and database management. Skilled in building scalable applications, implementing object-oriented design principles, and collaborating in team-based projects. Seeking to contribute to a dynamic development team by delivering efficient, maintainable, and user-focused software solutions.",
@@ -29,15 +69,53 @@
       "Highly adaptable to new tools and environments"
     ],
     "activities": [
-      { "title": "Active Member of the Junior Red Cross", "date": "2016 – 2019", "text": "Engaged in humanitarian service, health awareness, and community support initiatives." },
-      { "title": "Scouts Member", "date": "2019 – 2021", "text": "Participated in leadership, discipline, and team-building activities through scouting programs." }
+      {
+        "title": "Active Member of the Junior Red Cross",
+        "date": "2016 – 2019",
+        "text": "Engaged in humanitarian service, health awareness, and community support initiatives."
+      },
+      {
+        "title": "Scouts Member",
+        "date": "2019 – 2021",
+        "text": "Participated in leadership, discipline, and team-building activities through scouting programs."
+      }
     ]
   },
   "skills": [
-    { "group": "Programming languages", "items": ["Python", "Java", "MySQL"] },
-    { "group": "Cloud & platforms", "items": ["Amazon Web Services", "Android Studio", "Figma", "VS Code", "Linux"] },
-    { "group": "Technologies & frameworks", "items": ["Machine Learning", "Deep Learning"] },
-    { "group": "Version control & concepts", "items": ["Git", "GitHub", "Object-Oriented Programming (OOP)", "The Software Development Life Cycle (SDLC)"] }
+    {
+      "group": "Programming languages",
+      "items": [
+        "Python",
+        "Java",
+        "MySQL"
+      ]
+    },
+    {
+      "group": "Cloud & platforms",
+      "items": [
+        "Amazon Web Services",
+        "Android Studio",
+        "Figma",
+        "VS Code",
+        "Linux"
+      ]
+    },
+    {
+      "group": "Technologies & frameworks",
+      "items": [
+        "Machine Learning",
+        "Deep Learning"
+      ]
+    },
+    {
+      "group": "Version control & concepts",
+      "items": [
+        "Git",
+        "GitHub",
+        "Object-Oriented Programming (OOP)",
+        "The Software Development Life Cycle (SDLC)"
+      ]
+    }
   ],
   "projects": [
     {
@@ -55,10 +133,22 @@
         "Visualized patterns across **15+** network attack categories using Matplotlib"
       ],
       "stats": [
-        { "value": "92%", "label": "Detection accuracy" },
-        { "value": "+25%", "label": "Minority attack detection" },
-        { "value": "−40%", "label": "Feature dimensionality" },
-        { "value": "15+", "label": "Attack categories visualised" }
+        {
+          "value": "92%",
+          "label": "Detection accuracy"
+        },
+        {
+          "value": "+25%",
+          "label": "Minority attack detection"
+        },
+        {
+          "value": "−40%",
+          "label": "Feature dimensionality"
+        },
+        {
+          "value": "15+",
+          "label": "Attack categories visualised"
+        }
       ],
       "highlights": [
         "Optimized an SVM classifier with GridSearchCV to 92% detection accuracy",
@@ -66,7 +156,16 @@
         "Reduced feature dimensionality by 40% with PCA",
         "Visualized patterns across 15+ network attack categories using Matplotlib"
       ],
-      "stack": ["Python", "Pandas", "Scikit-learn", "SVM", "SMOTE", "PCA", "Matplotlib"]
+      "stack": [
+        "Python",
+        "Pandas",
+        "Scikit-learn",
+        "SVM",
+        "SMOTE",
+        "PCA",
+        "Matplotlib"
+      ],
+      "media": []
     },
     {
       "id": "pos",
@@ -81,34 +180,104 @@
         "User-friendly interface that enabled staff to manage daily activities with minimal training and reduced manual effort"
       ],
       "stats": [
-        { "value": "3", "label": "Operations automated: orders, billing, revenue" },
-        { "value": "2", "label": "Developers" }
+        {
+          "value": "3",
+          "label": "Operations automated: orders, billing, revenue"
+        },
+        {
+          "value": "2",
+          "label": "Developers"
+        }
       ],
       "highlights": [
         "Real-time order processing, invoicing and a product management dashboard, improving transaction efficiency and workflow",
         "A user-friendly interface that let staff manage daily activities with minimal training and less manual effort"
       ],
-      "stack": ["HTML", "CSS", "JavaScript", "PHP", "Bootstrap"]
+      "stack": [
+        "HTML",
+        "CSS",
+        "JavaScript",
+        "PHP",
+        "Bootstrap"
+      ],
+      "media": []
     }
   ],
   "experience": {
-    "internships": [{ "role": "Digital Marketing Intern", "org": "ipsr Solutions Limited", "date": "" }],
-    "achievements": ["Tech team member – Designed and developed the official website for Savishkara, a flagship tech event at Amrita Vishwa Vidyapeetham"],
+    "jobs": [
+      {
+        "title": "Digital Marketing Intern",
+        "company": "ipsr Solutions Limited",
+        "type": "Internship",
+        "location": "",
+        "start": "",
+        "end": "",
+        "current": false,
+        "points": []
+      }
+    ],
+    "achievements": [
+      "Tech team member – Designed and developed the official website for Savishkara, a flagship tech event at Amrita Vishwa Vidyapeetham"
+    ],
     "workshops": [
-      { "title": "HACKEROPS: Offensive Security & Digital Footprinting", "date": "August 2024", "place": "Amrita Vishwa Vidyapeetham, Kochi" },
-      { "title": "Mininet: SDN Playground", "date": "August 2025", "place": "Amrita Vishwa Vidyapeetham, Kochi" }
+      {
+        "title": "HACKEROPS: Offensive Security & Digital Footprinting",
+        "date": "August 2024",
+        "place": "Amrita Vishwa Vidyapeetham, Kochi"
+      },
+      {
+        "title": "Mininet: SDN Playground",
+        "date": "August 2025",
+        "place": "Amrita Vishwa Vidyapeetham, Kochi"
+      }
     ]
   },
   "education": [
-    { "degree": "Master of Computer Applications", "date": "2024 – 2026", "school": "Amrita Vishwa Vidyapeetham, Kochi", "score": "CGPA: 6.9 (In Progress)" },
-    { "degree": "Bachelor of Computer Applications", "date": "2021 – 2024", "school": "Marian College Kuttikkanam (Autonomous), Idukki", "score": "CGPA: 6.68" },
-    { "degree": "Higher Secondary Education", "date": "2019 – 2021", "school": "Kerala Board of Higher Secondary Education", "score": "Percentage: 93.1%" },
-    { "degree": "Secondary Education", "date": "2019", "school": "Kerala Board of Secondary Education School", "score": "Percentage: 85%" }
+    {
+      "degree": "Master of Computer Applications",
+      "date": "2024 – 2026",
+      "school": "Amrita Vishwa Vidyapeetham, Kochi",
+      "score": "CGPA: 6.9 (In Progress)"
+    },
+    {
+      "degree": "Bachelor of Computer Applications",
+      "date": "2021 – 2024",
+      "school": "Marian College Kuttikkanam (Autonomous), Idukki",
+      "score": "CGPA: 6.68"
+    },
+    {
+      "degree": "Higher Secondary Education",
+      "date": "2019 – 2021",
+      "school": "Kerala Board of Higher Secondary Education",
+      "score": "Percentage: 93.1%"
+    },
+    {
+      "degree": "Secondary Education",
+      "date": "2019",
+      "school": "Kerala Board of Secondary Education School",
+      "score": "Percentage: 85%"
+    }
   ],
   "certifications": [
-    { "title": "Microsoft Office Specialist: Associate (Office 2019)", "date": "2023", "issuer": "Issued by Certiport" },
-    { "title": "Practical Malware Analysis & Triage", "date": "March 2, 2025", "issuer": "Issued by TCM Security · Certificate ID: cert_yxntjdjb" },
-    { "title": "Practical Web Application Security and Testing", "date": "May 2, 2025", "issuer": "Issued by TCM Security · Certificate ID: cert_sd2s1hy5" },
-    { "title": "AWS Certified Cloud Practitioner", "date": "March 2025", "issuer": "CIR, Amrita Vishwa Vidyapeetham, Coimbatore" }
+    {
+      "title": "Microsoft Office Specialist: Associate (Office 2019)",
+      "date": "2023",
+      "issuer": "Issued by Certiport"
+    },
+    {
+      "title": "Practical Malware Analysis & Triage",
+      "date": "March 2, 2025",
+      "issuer": "Issued by TCM Security · Certificate ID: cert_yxntjdjb"
+    },
+    {
+      "title": "Practical Web Application Security and Testing",
+      "date": "May 2, 2025",
+      "issuer": "Issued by TCM Security · Certificate ID: cert_sd2s1hy5"
+    },
+    {
+      "title": "AWS Certified Cloud Practitioner",
+      "date": "March 2025",
+      "issuer": "CIR, Amrita Vishwa Vidyapeetham, Coimbatore"
+    }
   ]
 }

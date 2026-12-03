@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
-import { PORTFOLIO } from './portfolioData'
+import { PORTFOLIO, jobDates } from './portfolioData'
 import { OWNER } from './work'
+import { ProjectMedia } from '../components/ProjectMedia'
 
 /**
  * Each portfolio section's content, by station id (content/stations.ts), rendered in the station panel
@@ -103,6 +104,7 @@ export const SECTION_CONTENT: Record<string, ReactNode> = {
             <span className="cv-date">{p.date}</span>
           </div>
           {p.kind && <p className="cv-meta">{p.kind}</p>}
+          {p.media && p.media.length > 0 && <ProjectMedia items={p.media} title={p.title} />}
           <ul className="cv-list">
             {p.points.map((t, i) => (
               <li key={i}>
@@ -117,25 +119,38 @@ export const SECTION_CONTENT: Record<string, ReactNode> = {
 
   experience: (
     <>
-      {D.experience.internships.length > 0 && (
+      {D.experience.jobs.length > 0 && (
         <>
-          <h3>Internship</h3>
+          <h3>Work experience</h3>
           <ul className="cv-items">
-            {D.experience.internships.map((x, i) => (
-              <li key={i}>
-                {x.date ? (
-                  <p className="cv-row">
-                    <strong>{x.role}</strong>
-                    <span className="cv-date">{x.date}</span>
-                  </p>
-                ) : (
-                  <p>
-                    <strong>{x.role}</strong>
-                  </p>
-                )}
-                <p className="cv-meta">{x.org}</p>
-              </li>
-            ))}
+            {D.experience.jobs.map((j, i) => {
+              const dates = jobDates(j)
+              const meta = [j.company, j.type, j.location].filter(Boolean).join(' · ')
+              return (
+                <li key={i}>
+                  {dates ? (
+                    <p className="cv-row">
+                      <strong>{j.title}</strong>
+                      <span className="cv-date">{dates}</span>
+                    </p>
+                  ) : (
+                    <p>
+                      <strong>{j.title}</strong>
+                    </p>
+                  )}
+                  {meta && <p className="cv-meta">{meta}</p>}
+                  {j.points.length > 0 && (
+                    <ul className="cv-list">
+                      {j.points.map((t, k) => (
+                        <li key={k}>
+                          <Rich text={t} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </>
       )}

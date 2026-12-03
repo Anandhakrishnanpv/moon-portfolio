@@ -100,6 +100,22 @@ export class GitHub {
     return { sha: r.content.sha, commit: r.commit.sha, url: r.commit.html_url }
   }
 
+  /** add a file (a picture or a film for the site) as its own commit; it must not exist yet */
+  async upload(path: string, bytes: Uint8Array, message: string) {
+    let bin = ''
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+    const r = await this.call<{ commit: { sha: string } }>(`${this.base}/contents/${path}`, {
+      method: 'PUT',
+      body: JSON.stringify({ message, content: btoa(bin), branch: this.ref.branch }),
+    })
+    return r.commit.sha
+  }
+
+  /** where a committed file can be seen straight away (before the site has rebuilt) */
+  rawUrl(path: string) {
+    return `https://raw.githubusercontent.com/${this.ref.owner}/${this.ref.repo}/${this.ref.branch}/${path}`
+  }
+
   /** the file's recent history */
   async history(n = 15): Promise<Commit[]> {
     const r = await this.call<{ sha: string; html_url: string; commit: { message: string; author: { name: string; date: string } } }[]>(

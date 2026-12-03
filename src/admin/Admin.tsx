@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Portfolio } from '../content/portfolioData'
-import { SECTION_IDS } from '../content/portfolioData'
+import { JOB_TYPES, SECTION_IDS, jobDates, type Job } from '../content/portfolioData'
 import { DEFAULT_REPO, GitHub, GitHubError, type Commit, type RepoRef, type Run } from './github'
-import { Field, RecordList, StringList, Tags } from './fields'
+import { Field, RecordList, Select, StringList, Tags, Toggle } from './fields'
+import { MediaEditor } from './MediaEditor'
 
 /**
  * Mission control: the portfolio's admin panel (admin.html). Sign in with a GitHub token; the content
@@ -68,6 +69,16 @@ const ago = (iso: string) => {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+/** content from before work experience existed (an internships list): its entries become jobs */
+function upgrade(d: Portfolio): Portfolio {
+  const ex = d.experience as Portfolio['experience'] & { internships?: { role: string; org: string; date: string }[] }
+  if (ex.jobs) return d
+  const jobs: Job[] = (ex.internships ?? []).map((i) => ({ title: i.role, company: i.org, type: 'Internship', location: '', start: i.date ?? '', end: '', current: false, points: [] }))
+  const { internships: _drop, ...rest } = ex
+  void _drop
+  return { ...d, experience: { ...rest, jobs } }
+}
+
 /** what's missing that the site needs */
 function problems(d: Portfolio): string[] {
   const p: string[] = []
@@ -75,6 +86,8 @@ function problems(d: Portfolio): string[] {
   if (!d.owner.email.trim()) p.push('Profile: the email is empty')
   for (const id of SECTION_IDS) if (!d.intros[id]?.title.trim()) p.push(`Section intros: “${id}” has no title`)
   d.projects.forEach((x, i) => !x.title.trim() && p.push(`Projects: project ${i + 1} has no title`))
+  d.experience.jobs.forEach((x, i) => !x.title.trim() && p.push(`Experience: role ${i + 1} has no job title`))
+  d.experience.jobs.forEach((x) => x.title.trim() && !x.company.trim() && p.push(`Experience: “${x.title}” has no company`))
   d.education.forEach((x, i) => !x.degree.trim() && p.push(`Education: entry ${i + 1} has no degree`))
   d.certifications.forEach((x, i) => !x.title.trim() && p.push(`Certifications: entry ${i + 1} has no title`))
   return p
@@ -126,14 +139,14 @@ export function Admin() {
         const who = await g.whoami()
         setMe(who)
         const { text, sha } = await g.load()
-        const pub = JSON.parse(text) as Portfolio
+        const pub = upgrade(JSON.parse(text) as Portfolio)
         setPublished(pub)
         setSha(sha)
         // a draft left on this device, made against this same version: offered back
         const raw = store.get(K_DRAFT)
         const draft = raw ? (JSON.parse(raw) as { sha: string; data: Portfolio }) : null
         if (draft && draft.sha === sha && stringify(draft.data) !== stringify(pub)) {
-          setData(draft.data)
+          setData(upgrade(draft.data))
           say('info', 'Your unpublished draft from last time is back.')
         } else {
           if (draft && draft.sha !== sha) store.del(K_DRAFT)
@@ -451,7 +464,7 @@ export function Admin() {
                 what="project"
                 items={data.projects}
                 onChange={(v) => set({ projects: v })}
-                make={() => ({ id: '', title: '', date: '', year: '', kind: '', summary: '', points: [], stats: [], highlights: [], stack: [] })}
+                make={() => ({ id: '', title: '', date: '', year: '', kind: '', summary: '', points: [], stats: [], highlights: [], stack: [], media: [] })}
                 title={(p) => p.title}
                 render={(p, up) => (
                   <>
@@ -462,6 +475,10 @@ export function Admin() {
                       <Field label="Short date" value={p.year} onChange={(v) => up({ year: v })} placeholder="2024" hint="On the case study" />
                     </div>
                     <Field label="Summary" multiline value={p.summary} onChange={(v) => up({ summary: v })} />
+                    <section className="ad-panel ad-sub">
+                      <h3>Images, GIFs and videos</h3>
+                      <MediaEditor items={p.media ?? []} onChange={(v) => up({ media: v })} gh={gh} project={p.id || p.title} say={say} />
+                    </section>
                     <StringList label="What you did" what="point" multiline items={p.points} onChange={(v) => up({ points: v })} hint="Wrap a figure in **double stars** to set it in gold: **92%**" />
                     <RecordList
                       label="Key figures"
@@ -487,20 +504,32 @@ export function Admin() {
           )}
 
           {section === 'experience' && (
-            <Page title="Experience" lead="Internships and roles, achievements, and workshops.">
+            <Page title="Experience" lead="Your work experience — jobs, internships, freelance — then achievements and workshops. Most recent first.">
               <RecordList
-                label="Internships and roles"
+                label="Work experience"
                 what="role"
-                items={data.experience.internships}
-                onChange={(v) => set({ experience: { ...data.experience, internships: v } })}
-                make={() => ({ role: '', org: '', date: '' })}
-                title={(x) => (x.org ? `${x.role} · ${x.org}` : x.role)}
-                render={(x, up) => (
-                  <div className="ad-grid">
-                    <Field label="Role" required value={x.role} onChange={(v) => up({ role: v })} />
-                    <Field label="Organisation" value={x.org} onChange={(v) => up({ org: v })} />
-                    <Field label="Dates" value={x.date} onChange={(v) => up({ date: v })} placeholder="Optional" />
-                  </div>
+                items={data.experience.jobs}
+                onChange={(v) => set({ experience: { ...data.experience, jobs: v } })}
+                make={() => ({ title: '', company: '', type: 'Full-time', location: '', start: '', end: '', current: false, points: [] })}
+                title={(j) => [j.title, j.company].filter(Boolean).join(' · ') + (jobDates(j) ? `  —  ${jobDates(j)}` : '')}
+                render={(j, up) => (
+                  <>
+                    <div className="ad-grid">
+                      <Field label="Job title" required value={j.title} onChange={(v) => up({ title: v })} placeholder="Software Developer" />
+                      <Field label="Company" required value={j.company} onChange={(v) => up({ company: v })} placeholder="Company name" />
+                      <Select label="Employment type" value={j.type} options={JOB_TYPES} onChange={(v) => up({ type: v })} />
+                      <Field label="Location" value={j.location} onChange={(v) => up({ location: v })} placeholder="Kochi, India · Remote" />
+                      <Field label="Start" value={j.start} onChange={(v) => up({ start: v })} placeholder="Jun 2025" />
+                      {!j.current && <Field label="End" value={j.end} onChange={(v) => up({ end: v })} placeholder="Dec 2025" />}
+                    </div>
+                    <Toggle
+                      label="I currently work here"
+                      checked={j.current}
+                      onChange={(v) => up({ current: v, end: v ? '' : j.end })}
+                      hint={jobDates(j) ? `Shows as: ${jobDates(j)}` : 'The dates show as “Start – End”, or “Start – Present”'}
+                    />
+                    <StringList label="What you did" what="point" multiline items={j.points} onChange={(v) => up({ points: v })} hint="One line each. Wrap a figure in **double stars** to set it in gold: cut load time by **40%**" />
+                  </>
                 )}
               />
               <StringList label="Achievements" what="achievement" multiline items={data.experience.achievements} onChange={(v) => set({ experience: { ...data.experience, achievements: v } })} />
@@ -595,7 +624,7 @@ export function Admin() {
                               if (dirty && !confirm('Replace your unpublished changes with this version?')) return
                               try {
                                 const { text } = await gh.load(c.sha)
-                                setData(JSON.parse(text) as Portfolio)
+                                setData(upgrade(JSON.parse(text) as Portfolio))
                                 say('info', `“${c.message}” is now your draft. Publish to restore it.`)
                                 setSection('profile')
                               } catch (e) {
@@ -658,7 +687,7 @@ export function Admin() {
                         try {
                           const d = JSON.parse(await f.text()) as Portfolio
                           if (!d.owner || !d.intros || !Array.isArray(d.projects)) throw new Error('not a portfolio content file')
-                          setData(d)
+                          setData(upgrade(d))
                           say('info', `${f.name} is now your draft. Publish to make it live.`)
                         } catch (er) {
                           say('err', `Couldn’t use that file: ${(er as Error).message}`)

@@ -1722,3 +1722,27 @@ database.
 - Tested end to end against a stand-in GitHub (nothing touched the real repository): sign-in, editing, publish,
   and history on desktop and phone. The commit carried the right base version, an automatic note, the new project
   with an automatic id, and the rest intact.
+
+## 2026-12-03: work experience, drag to reorder, project media
+
+- Work experience: experience.internships became experience.jobs, each with:
+  - title, company, employment type (Full-time, Part-time, Internship, Freelance, Contract, Volunteer), location;
+  - start and end dates, with "I currently work here" making the end read Present;
+  - bullet points, using the same **figure** markup.
+  - The existing internship moved in as the first job.
+  - The site shows "Work experience": the title with its dates, then company · type · location, then the points.
+  - The admin upgrades older content (or drafts) with an internships list on load.
+- The admin's lists reorder by dragging: a grip on every row, pointer-driven so mouse, finger and pen all work.
+  The list rearranges live as the row passes its neighbours' middles, and the page scrolls near the edges. The
+  grip also takes ↑/↓. The arrow buttons are gone.
+- Project media: projects[].media is a list of { src, type, alt, caption }.
+  - On the site (components/ProjectMedia.tsx, styles/media.css): the first piece leads at full width, the rest sit in
+    pairs. Each is unmasked from the foot on entry, settling from a slight zoom. Videos play muted and looped only
+    while in view. Any piece opens full screen (arrows, Escape, swipe, focus kept).
+  - In the admin (MediaEditor): drop or choose images, GIFs and videos (up to 25 MB). Each is uploaded at once to
+    public/media as its own commit and previewed. Media can also be added by link. Caption, description and kind,
+    drag to order. Pieces appear on the site when the content is published.
+- Your résumé text is treated as placeholder content, all editable from the admin.
+- Tested (stand-in GitHub, nothing real touched): adding a current role, dragging it above the internship,
+  uploading an image (the 119 KB arrived intact at public/media/…), and publishing. The published content carried
+  both roles and the gallery entry. The phone gallery and viewer were tested with sample pictures.
