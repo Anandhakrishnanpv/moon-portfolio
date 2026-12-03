@@ -4,6 +4,7 @@ import { SECTION_CONTENT } from '../content/sections'
 import { STATIONS } from '../content/stations'
 import { Emblem } from './Emblem'
 import { asset } from '../utils/asset'
+import { PORTFOLIO } from '../content/portfolioData'
 import { createFluid } from '../systems/fluid/fluidSim'
 import { SHOTS as MOON_SHOTS } from './journey'
 import type { MoonStage } from './moonStage'
@@ -173,7 +174,8 @@ void main() { vUv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`
 
 const SECTIONS = STATIONS.filter((s) => s.id !== 'start').map((s) => s.id)
 const pad = (n: number) => String(n).padStart(2, '0')
-const SKILLS = ['Python', 'Java', 'MySQL', 'AWS', 'Android Studio', 'Figma', 'Machine Learning', 'Git', 'Linux', 'OOP', 'SDLC']
+// (the skills marquee: every skill from content/portfolio.json, short forms where a name runs long)
+const SKILLS = PORTFOLIO.skills.flatMap((g) => g.items).map((s) => s.match(/\(([^)]+)\)$/)?.[1] ?? s.replace('Amazon Web Services', 'AWS'))
 
 /** A title that rises word by word, each from below its own mask, when its section comes into view. */
 function Rise({ text, className, italic }: { text: string; className?: string; italic?: string }) {

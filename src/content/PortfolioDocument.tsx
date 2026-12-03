@@ -1,5 +1,6 @@
 import { STATIONS } from './stations'
 import { SECTION_CONTENT } from './sections'
+import { OWNER } from './work'
 
 /**
  * The whole portfolio as a plain HTML document: the same content as the stations (sections.tsx, from the
@@ -17,8 +18,8 @@ export function PortfolioDocument() {
     <>
       <header className="pf__head">
         <p className="pf__kicker">MOON_POTO · Portfolio</p>
-        <h1 className="pf__name">Anandhakrishnan P V</h1>
-        <p className="pf__role">Software Developer</p>
+        <h1 className="pf__name">{OWNER.name}</h1>
+        <p className="pf__role">{OWNER.role}</p>
         <nav className="pf__nav" aria-label="Portfolio sections">
           {SECTIONS.map((s) => (
             <a key={s.id} href={`#pf-${s.id}`}>

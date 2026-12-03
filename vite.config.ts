@@ -8,6 +8,12 @@ export default defineConfig({
   plugins: [react()],
   server: { port: 5210, strictPort: true },
   // (source maps 'hidden': written for debugging, not linked from the shipped files)
-  build: { target: 'es2022', sourcemap: 'hidden', chunkSizeWarningLimit: 3600 },
+  build: {
+    target: 'es2022',
+    sourcemap: 'hidden',
+    chunkSizeWarningLimit: 3600,
+    // (two pages: the site, and the admin panel — admin.html → src/admin, which edits src/content/portfolio.json)
+    rollupOptions: { input: { main: 'index.html', admin: 'admin.html' } },
+  },
   worker: { format: 'es' },
 })

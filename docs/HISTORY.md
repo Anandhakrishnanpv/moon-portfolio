@@ -1697,3 +1697,28 @@ Reported: the fluid comes while scrolling and feels stuck when the scroll stops.
 - The sim is slightly lighter for phones: a 112 grid, 192 dye, 14 pressure iterations.
 - Measured after a flick scroll stops (mean change per 250 ms, background half): 10.9, 7.1, 6.1, 5.7 … 4.8. It eases
   down and stays alive, never dropping to a stop. Headless 390x844 @2x: median frame 8.3 ms.
+
+## 2026-12-03: an admin panel (Mission control), with GitHub as the backend
+
+GitHub Pages serves static files only, so the repository is the backend: the owner chose this over a hosted
+database.
+
+- All the portfolio's facts moved into one file, src/content/portfolio.json, typed in content/portfolioData.ts.
+  - work.ts (OWNER, INTROS, CASE_STUDIES) and sections.tsx (every section's markup) are now built from it.
+  - Rendered against the old hand-written sections: 8/8 identical.
+  - The phone marquee's skills, the text portfolio's name and role, and the static page's title and previews
+    (scripts/prerender.mjs) read it too. In text, **figure** sets a number in gold.
+- /admin.html (src/admin), in the site's editorial theme, noindex:
+  - Sign in with a fine-grained GitHub token (Contents: read and write on this repository; Actions: read for the
+    rebuild status), kept in this browser only, optionally remembered. Help for making one is on the page.
+  - Editors for Profile, Section intros, About, Skills (tags), Projects (points, key figures, case-study highlights,
+    stack), Experience, Education and Certifications: lists add, reorder and delete, with required fields flagged.
+  - Edits are a draft kept on the device until published, and offered back if the page is closed. Publish is one
+    commit with an optional note, after warnings for anything missing. The Pages rebuild is watched until it's live.
+  - A save names the version it was based on, so a conflicting edit can't overwrite silently. History lists every
+    published version, any of which can be loaded back as a draft. Settings: the repository, download a backup,
+    load a file.
+  - Works on a phone (the sections fold into a menu).
+- Tested end to end against a stand-in GitHub (nothing touched the real repository): sign-in, editing, publish,
+  and history on desktop and phone. The commit carried the right base version, an automatic note, the new project
+  with an automatic id, and the rest intact.

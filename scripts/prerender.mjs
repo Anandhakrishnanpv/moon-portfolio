@@ -19,7 +19,11 @@ try {
     /^(bangers-latin-400-normal|bricolage-grotesque-latin-wght-normal|geist-mono-latin-wght-normal)-.*.woff2$/.test(f),
   )
   const preload = fonts.map((f) => `<link rel="preload" as="font" type="font/woff2" href="${(process.env.BASE_PATH || '/').replace(/\/?$/, '/')}assets/${f}" crossorigin />`).join('')
-  writeFileSync(file, page.replace('<!--portfolio-->', html).replace('<!--preload-fonts-->', preload))
+  // (the page's name in its title, description, previews and structured data: from content/portfolio.json, so an
+  // edit in the admin panel reaches them too)
+  const { owner } = JSON.parse(readFileSync('src/content/portfolio.json', 'utf8'))
+  const named = page.replaceAll('Anandhakrishnan P V', owner.name)
+  writeFileSync(file, named.replace('<!--portfolio-->', html).replace('<!--preload-fonts-->', preload))
   console.log(`prerender: portfolio written into ${file} (${(html.length / 1024).toFixed(1)} kB)`)
 } finally {
   await vite.close()
