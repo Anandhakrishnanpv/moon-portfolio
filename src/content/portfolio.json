@@ -165,7 +165,14 @@
         "PCA",
         "Matplotlib"
       ],
-      "media": []
+      "media": [
+        {
+          "src": "media/ids-mx74961jqr3.png",
+          "type": "image",
+          "alt": "",
+          "caption": ""
+        }
+      ]
     },
     {
       "id": "pos",
