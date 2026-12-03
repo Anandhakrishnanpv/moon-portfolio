@@ -1663,3 +1663,20 @@ components/journey.ts for the views; solarSystem.ts removed):
 - The readout is now the lunar orbit: altitude and the point below (e.g. "2,380 km · 9.6° N 20.1° W"). The rail
   lists the sites, and each site is pinned on the surface while the camera is near it.
 - Headless 1440x900: median frame 8.3 ms, p95 10.6 ms.
+
+## 2026-12-03: the phone's fluid, alive under the finger
+
+A real fluid under the phone site's fluid art (systems/fluid/fluidSim.ts). It is stable fluids on the GPU, WebGL 2
+with half-float targets, on a 128-cell-tall grid plus a 256-tall dye field:
+
+- Each step: advection, vorticity confinement, an 18-iteration pressure solve, and the gradient subtracted.
+- The edges of the screen are walls: the divergence mirrors the flow there, so a push that reaches an edge rolls
+  back off it as real fluid does.
+- A finger drags it, with velocity from the touch's motion, capped. A tap bursts a ring outward. Scrolling stirs it
+  at two points across, along the scroll's direction. These use touch events, which keep arriving while the page
+  scrolls natively.
+- The art reads it: the velocity warps the domain-warped flow (sampled from upstream, so the pattern moves with the
+  fluid) and folds it harder where it runs fast. The dye glows gold where it was touched and fades over a few
+  seconds.
+- No half-float targets: the art runs as before. Reduced motion: the fluid doesn't step.
+- Headless 390x844 @2x, dragging continuously: median frame 8.3 ms.

@@ -4,6 +4,7 @@ import { SECTION_CONTENT } from '../content/sections'
 import { STATIONS } from '../content/stations'
 import { Emblem } from './Emblem'
 import { asset } from '../utils/asset'
+import { createFluid } from '../systems/fluid/fluidSim'
 import { SHOTS as MOON_SHOTS } from './journey'
 import type { MoonStage } from './moonStage'
 import '../styles/portrait.css'
@@ -21,7 +22,7 @@ import '../styles/portrait.css'
 const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform vec2 uRes; uniform float uT; uniform float uScroll; uniform float uVel; uniform vec3 uTouch; uniform float uMoon; uniform vec2 uMC; uniform float uMR; uniform vec3 uL; uniform float uRot; uniform float uTilt; uniform float uGlass; uniform float uES; uniform float uWide; uniform sampler2D uCol; uniform sampler2D uNrm; uniform float uTex;
+uniform vec2 uRes; uniform float uT; uniform float uScroll; uniform float uVel; uniform vec3 uTouch; uniform float uMoon; uniform vec2 uMC; uniform float uMR; uniform vec3 uL; uniform float uRot; uniform float uTilt; uniform float uGlass; uniform float uES; uniform float uWide; uniform sampler2D uCol; uniform sampler2D uNrm; uniform float uTex; uniform sampler2D uFV; uniform sampler2D uFD; uniform float uFluid;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -54,8 +55,13 @@ void main() {
     float k = uTouch.z * exp(-dot(d, d) * 2.2);
     float a = k * 2.2;
     q = P + mat2(cos(a), -sin(a), sin(a), cos(a)) * d;
+    // the real fluid (systems/fluid/fluidSim.ts): its velocity carries the art along — sampled from upstream, so the
+    // pattern moves the way the fluid does — and folds it harder where it runs fast
+    vec2 fv = uFluid > 0.5 ? texture(uFV, vUv).xy / 128.0 : vec2(0.0);
+    float fd = uFluid > 0.5 ? texture(uFD, vUv).x : 0.0;
+    q -= fv * 0.55;
     // domain-warped flow, folded harder while the page moves
-    float fold = 3.2 + uVel * 2.5;
+    float fold = 3.2 + uVel * 2.5 + min(length(fv), 3.0) * 1.2;
     w = vec2(fbm(q + vec2(0.0, t)), fbm(q + vec2(5.2, 1.3) - t));
     v = vec2(fbm(q + fold * w + vec2(1.7, 9.2) + t * 0.6), fbm(q + fold * w + vec2(8.3, 2.8) - t * 0.5));
     f = fbm(q + 2.4 * v);
@@ -69,6 +75,8 @@ void main() {
     // fine silk lines where the flow folds
     line = abs(fract(f * 9.0 + length(v) * 2.0) - 0.5);
     c += gold * smoothstep(0.07, 0.0, line) * 0.22 * smoothstep(0.35, 0.8, f);
+    // where it was touched, the fluid glows: gold through the folds, a soft light under them
+    c += gold * min(fd, 1.5) * (0.18 + 0.5 * smoothstep(0.4, 0.85, f));
     // the reading side kept dark enough for the type: brighter at the top, a fall-off toward the foot
     c *= 0.42 + 0.58 * smoothstep(0.0, 0.85, vUv.y);
   } else {
@@ -308,6 +316,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
     const prog = gl.createProgram()!
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS))
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS))
+    gl.bindAttribLocation(prog, 0, 'p')
     gl.linkProgram(prog)
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error('[fluid]', gl.getProgramInfoLog(prog))
     gl.useProgram(prog)
@@ -398,6 +407,63 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
     }
     addEventListener('pointerdown', onTouch, { passive: true })
     addEventListener('pointermove', onTouch, { passive: true })
+    // a real fluid under the art (the phone page): a finger drags it, a tap bursts it, the scroll stirs it, the
+    // edges turn it back (systems/fluid/fluidSim.ts)
+    const fluidProgram = prog
+    const fluid = wide ? null : createFluid(gl, () => gl.drawArrays(gl.TRIANGLES, 0, 3))
+    gl.useProgram(fluidProgram)
+    gl.uniform1i(gl.getUniformLocation(prog, 'uFV'), 10)
+    gl.uniform1i(gl.getUniformLocation(prog, 'uFD'), 11)
+    gl.uniform1f(gl.getUniformLocation(prog, 'uFluid'), fluid ? 1 : 0)
+    const fingers = new Map<number, { x: number; y: number; t: number }>()
+    const push = (id: number, cx: number, cy: number, burst: boolean) => {
+      if (!fluid) return
+      const x = cx / innerWidth,
+        yv = 1 - cy / innerHeight
+      const now = performance.now()
+      const prev = fingers.get(id)
+      fingers.set(id, { x, y: yv, t: now })
+      if (burst || !prev) {
+        // a tap: a ring of pushes outward, and a drop of light
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2
+          fluid.splat(x + Math.cos(a) * 0.012, yv + Math.sin(a) * 0.012, Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.0012, k === 0 ? 0.9 : 0)
+        }
+        return
+      }
+      const dts = Math.max(8, now - prev.t) / 1000
+      // (screen-heights per second; a fast flick capped)
+      const asp = innerWidth / innerHeight
+      let vx = ((x - prev.x) * asp) / dts,
+        vy = (yv - prev.y) / dts
+      const m = Math.hypot(vx, vy)
+      if (m > 4) {
+        vx *= 4 / m
+        vy *= 4 / m
+      }
+      fluid.splat(x, yv, vx * 0.9, vy * 0.9, 0.0018, Math.min(0.6, m * 0.25))
+    }
+    const onTs = (e: TouchEvent) => {
+      for (const t of e.changedTouches) push(t.identifier, t.clientX, t.clientY, true)
+    }
+    const onTm = (e: TouchEvent) => {
+      for (const t of e.changedTouches) push(t.identifier, t.clientX, t.clientY, false)
+    }
+    const onTe = (e: TouchEvent) => {
+      for (const t of e.changedTouches) fingers.delete(t.identifier)
+    }
+    // (a mouse, for testing on a desktop at a phone's size: moves stir it, presses burst it)
+    const onPm = (e: PointerEvent) => e.pointerType === 'mouse' && push(-1, e.clientX, e.clientY, false)
+    const onPd = (e: PointerEvent) => e.pointerType === 'mouse' && push(-1, e.clientX, e.clientY, true)
+    if (fluid) {
+      addEventListener('touchstart', onTs, { passive: true })
+      addEventListener('touchmove', onTm, { passive: true })
+      addEventListener('touchend', onTe, { passive: true })
+      addEventListener('touchcancel', onTe, { passive: true })
+      addEventListener('pointermove', onPm, { passive: true })
+      addEventListener('pointerdown', onPd, { passive: true })
+    }
+    let stirAt = 0
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     let raf = 0
     let last = performance.now()
@@ -511,6 +577,21 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       vel += (Math.min(3, Math.abs(raw)) - vel) * (1 - Math.exp(-dt * 4))
       sv += (Math.max(-3, Math.min(3, raw)) - sv) * (1 - Math.exp(-dt * 6))
       if (Math.abs(raw) > 0.02) dir = raw > 0 ? 1 : -1
+      if (fluid && el) {
+        // the scroll: the page's content moves up as it scrolls down — the fluid is pushed along with it, at two
+        // points across, a little apart each time
+        const sv2 = (y - lastY) / Math.max(dt, 1e-3) / el.clientHeight
+        if (Math.abs(sv2) > 0.05 && now - stirAt > 45) {
+          stirAt = now
+          const lim = Math.max(-2.5, Math.min(2.5, sv2))
+          for (const x0 of [0.22 + Math.random() * 0.2, 0.58 + Math.random() * 0.2]) fluid.splat(x0, 0.3 + Math.random() * 0.4, (Math.random() - 0.5) * 0.3, lim * 0.7, 0.006, Math.min(0.25, Math.abs(lim) * 0.12))
+        }
+        fluid.resize(innerWidth / innerHeight)
+        fluid.step(reduce ? 0 : dt)
+        gl.useProgram(fluidProgram)
+        gl.viewport(0, 0, w, h)
+        fluid.bind(10, 11)
+      }
       lastY = y
       touch.k *= Math.exp(-dt * 1.6)
       gl.uniform2f(uRes, w, h)
@@ -518,7 +599,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       gl.uniform1f(uScroll, sm)
       gl.uniform1f(uVel, reduce ? 0 : vel)
       const vhNow = el ? el.clientHeight : innerHeight
-      gl.uniform3f(uTouch, touch.x, touch.y, reduce ? 0 : touch.k)
+      gl.uniform3f(uTouch, touch.x, touch.y, reduce || fluid ? 0 : touch.k)
       // (rising as the last section scrolls in)
       const endY = end.top - y
       const mk = Math.max(0, Math.min(1, (vhNow - endY) / vhNow))
@@ -659,6 +740,12 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       ro.disconnect()
       removeEventListener('pointerdown', onTouch)
       removeEventListener('pointermove', onTouch)
+      removeEventListener('touchstart', onTs)
+      removeEventListener('touchmove', onTm)
+      removeEventListener('touchend', onTe)
+      removeEventListener('touchcancel', onTe)
+      removeEventListener('pointermove', onPm)
+      removeEventListener('pointerdown', onPd)
     }
   }, [])
 
