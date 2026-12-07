@@ -54,11 +54,14 @@ void main() {
 
 export function createMoonStage(canvas: HTMLCanvasElement): MoonStage {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+  // (full sharpness up to a 2x screen: the Moon is the picture, its limb and craters should be crisp)
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 4000)
   const loader = new THREE.TextureLoader()
+  // (8x anisotropic filtering: the surface stays sharp where it curves away at the limb; 16x cost twice the texture
+  // reads on two 4k maps for no visible gain)
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   const tex = (url: string, srgb = true) => {
     const t = loader.load(asset(url))
@@ -75,22 +78,29 @@ export function createMoonStage(canvas: HTMLCanvasElement): MoonStage {
   sky.rotation.set(0.6, 0.4, 0.3)
   scene.add(sky)
 
-  // the Moon (the 1k maps first, the 4k colour as soon as it's in)
+  // the Moon: the 1k maps at once, then NASA's full 4k colour (4096x2048) and 4k relief, each sent to the GPU before
+  // it's swapped in so the switch never stalls a frame
   const moonMat = new THREE.ShaderMaterial({
     vertexShader: MOON_VS,
     fragmentShader: MOON_FS,
     uniforms: {
       uMap: { value: tex('textures/moon/moon-color-1k.jpg', false) },
-      uNrm: { value: tex('textures/moon/moon-normal-2k.jpg', false) },
+      uNrm: { value: tex('textures/moon/moon-normal-1k.jpg', false) },
       uL: { value: new THREE.Vector3(1, 0, 0) },
       uES: { value: 0.05 },
       uGain: { value: 1 },
     },
   })
-  loader.load(asset('textures/moon/moon-color.jpg'), (t) => {
-    t.anisotropy = aniso
-    moonMat.uniforms.uMap.value = t
-  })
+  const hi = (url: string, key: 'uMap' | 'uNrm') =>
+    loader.load(asset(url), (t) => {
+      t.anisotropy = aniso
+      t.wrapS = THREE.RepeatWrapping
+      t.minFilter = THREE.LinearMipmapLinearFilter
+      renderer.initTexture(t)
+      moonMat.uniforms[key].value = t
+    })
+  hi('textures/moon/moon-color.jpg', 'uMap')
+  hi('textures/moon/moon-normal.jpg', 'uNrm')
   const moon = new THREE.Mesh(new THREE.SphereGeometry(1, 384, 192), moonMat)
   scene.add(moon)
 
@@ -146,8 +156,25 @@ export function createMoonStage(canvas: HTMLCanvasElement): MoonStage {
   }
   let time = 0
   const look = new THREE.Vector3()
+  // Adaptive sharpness: start at the screen's full density (up to 2x); if frames run slow, step it down a quarter
+  // at a time (never below 1x), and back up when there's headroom — a sharp Moon where the GPU can afford it, a
+  // smooth one everywhere. (Changes at most every 1.5 s, so it never flickers.)
+  const top = Math.min(devicePixelRatio, 2)
+  let pr = top,
+    ema = 1 / 60,
+    since = 0
 
   function render(f: { s: number; arrive: number; leave: number; dt: number; px: number; py: number }) {
+    ema += (Math.min(f.dt, 0.1) - ema) * 0.06
+    since += f.dt
+    if (since > 1.5) {
+      const next = ema > 1 / 48 ? Math.max(1, pr - 0.25) : ema < 1 / 80 ? Math.min(top, pr + 0.25) : pr
+      if (next !== pr) {
+        pr = next
+        renderer.setPixelRatio(pr)
+        since = 0
+      }
+    }
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {

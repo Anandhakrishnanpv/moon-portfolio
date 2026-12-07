@@ -692,6 +692,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
       if (!bigAsked && sm > 0.5 && texLoaded >= 2) {
         bigAsked = true
         tex(0, 'textures/moon/moon-color-2k.jpg')
+        tex(1, 'textures/moon/moon-normal-2k.jpg')
       }
       if (!wide) gl.uniform1f(uMoon, mk * mk * (3 - 2 * mk))
       if (!wide) gl.drawArrays(gl.TRIANGLES, 0, 3)

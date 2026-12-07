@@ -1746,3 +1746,15 @@ database.
 - Tested (stand-in GitHub, nothing real touched): adding a current role, dragging it above the internship,
   uploading an image (the 119 KB arrived intact at public/media/…), and publishing. The published content carried
   both roles and the gallery entry. The phone gallery and viewer were tested with sample pictures.
+
+## 2026-12-07: the Moon at full resolution
+
+- "View the work" (moonStage.ts): NASA's full 4k colour and now also the 4k relief (was 2k), both sent to the GPU
+  before they're swapped in (renderer.initTexture) so the switch doesn't stall, wrapped across the seam, mipmapped,
+  8x anisotropic.
+- Adaptive sharpness there: it starts at the screen's full density (up to 2x; was capped at 1.5x) and steps down a
+  quarter at a time if frames run slow, back up with headroom, at most every 1.5 s.
+- Start page (OrbitMoon): phones get the 2k maps (were 1k), desktop keeps 4k, anisotropy up to 16.
+- Phone fluid page: its end Moon's relief goes to 2k with the colour.
+- Measured at 1440x900 @2x, alternating runs against the live site: scrolling medians of 21.3 and 30.9 ms for the new
+  version against 35.9, 26.7 and 22.0 ms live (no slowdown), with visibly crisper crater rims and finer relief.

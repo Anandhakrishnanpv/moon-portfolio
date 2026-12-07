@@ -315,7 +315,7 @@ export function OrbitMoon({ ref }: { ref?: React.Ref<Globe> }) {
     mesh.userData.orbitKeep = true
     mesh.frustumCulled = false
     mesh.visible = false
-    // the real Moon's maps (4096×2048; 1024 on a phone): loaded in the background, switched in when both are here
+    // the real Moon's maps (4096×2048; 2048 on a phone): loaded in the background, switched in when both are here
     const big = !GPU.mobile
     const loader = new THREE.TextureLoader()
     const maps: THREE.Texture[] = []
@@ -323,17 +323,17 @@ export function OrbitMoon({ ref }: { ref?: React.Ref<Globe> }) {
       if (maps.length < 2 || flag('noreal')) return
       mat.uniforms.uReal.value = 1
     }
-    loader.load(asset(`textures/moon/moon-color${big ? '' : '-1k'}.jpg`), (t) => {
+    loader.load(asset(`textures/moon/moon-color${big ? '' : '-2k'}.jpg`), (t) => {
       t.colorSpace = THREE.SRGBColorSpace
-      t.anisotropy = 8
+      t.anisotropy = 16 // (three clamps it to what the GPU offers)
       t.wrapS = THREE.RepeatWrapping
       mat.uniforms.uColMap.value = t
       maps.push(t)
       got()
     })
-    loader.load(asset(`textures/moon/moon-normal${big ? '' : '-1k'}.jpg`), (t) => {
+    loader.load(asset(`textures/moon/moon-normal${big ? '' : '-2k'}.jpg`), (t) => {
       t.colorSpace = THREE.NoColorSpace
-      t.anisotropy = 8
+      t.anisotropy = 16
       t.wrapS = THREE.RepeatWrapping
       mat.uniforms.uNrmMap.value = t
       maps.push(t)
