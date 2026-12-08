@@ -1,5 +1,7 @@
 /// <reference lib="webworker" />
-import { heightAtDir, PLANET_R } from '../../experience/terrain/heightfield'
+// (the handler is set before the ground loads — it waits for NASA's elevation model, terrain/heightfield.ts —
+// so a message sent meanwhile is queued here, not lost)
+const ready = import('../../experience/terrain/heightfield')
 
 /**
  * The pause map's picture (components/PauseMap.tsx), baked off the main thread: the ground out to
@@ -12,7 +14,8 @@ export interface MapBakeRequest {
   size: number
 }
 
-self.onmessage = (e: MessageEvent<MapBakeRequest>) => {
+self.onmessage = async (e: MessageEvent<MapBakeRequest>) => {
+  const { heightAtDir, PLANET_R } = await ready
   const { radius, size } = e.data
   const n = size + 1
   const px = (2 * radius) / size

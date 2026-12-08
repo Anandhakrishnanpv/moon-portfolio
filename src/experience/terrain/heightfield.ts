@@ -26,6 +26,71 @@
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
 import { CAVE_OPEN, CAVE_UP, caveShape, insideOnTube, localOf, MOUTH, TUBE } from '../world/cavePlace'
 
+// ── The real ground: NASA's elevation model of Tranquility Base ──
+// LRO's narrow-angle camera stereo model of the Apollo 11 site (NAC_DTM_APOLLO11, NASA/GSFC/Arizona State
+// University, 2 m per post): six 360 m squares of it, one per cube face, each with its regional tilt removed
+// (apollo11-dtm.bin: 6 × 181 × 181 signed 16-bit millimetres, scripts/terrain/dtm_bake.py). The top face —
+// where the rover lands — is centred on the Lunar Module's own spot, Little West crater ~60 m to the east;
+// the other five are the most cratered squares of the strip with no more than ~20 m of relief (deeper ones
+// would dent a moon 191 m round). Craters finer than the model resolves (under ~6 m) are added on top.
+const DTM_N = 181
+const DTM_STEP = 2 // m between posts
+const DTM_HALF = ((DTM_N - 1) * DTM_STEP) / 2 // 180 m: the squares overlap the face edges, where faces blend
+const DTM_URL = new URL('./apollo11-dtm.bin', import.meta.url)
+let dtm: Int16Array | null = null
+async function loadDtm(): Promise<void> {
+  try {
+    if (DTM_URL.protocol === 'file:') {
+      // (tests in Node: read it from the disk)
+      const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (u: URL) => Uint8Array }
+      const b = fs.readFileSync(DTM_URL)
+      dtm = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
+    } else {
+      const r = await fetch(DTM_URL)
+      if (!r.ok) throw new Error(`DTM ${r.status}`)
+      dtm = new Int16Array(await r.arrayBuffer())
+    }
+    if (dtm.length !== 6 * DTM_N * DTM_N) dtm = null
+  } catch (e) {
+    // (unreachable: the procedural ground stands in — the game still plays)
+    console.warn('terrain: the NASA elevation model did not load; using the procedural ground', e)
+    dtm = null
+  }
+}
+// Everything that samples the ground waits for it (the game's bundle and the workers; ~0.4 MB, fetched while
+// the start page plays).
+await loadDtm()
+/** Whether the ground is NASA's elevation model (false only if it failed to load). */
+export const realGround = () => dtm !== null
+
+const cr = (p0: number, p1: number, p2: number, p3: number, t: number) =>
+  p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)))
+/** The model's height (m) on face f at face coordinates (u, v): bicubic (Catmull–Rom), smooth across posts. */
+function dtmAt(f: number, u: number, v: number): number {
+  const D = dtm!
+  const gx = Math.min(DTM_N - 1.001, Math.max(0, (u + DTM_HALF) / DTM_STEP))
+  const gy = Math.min(DTM_N - 1.001, Math.max(0, (v + DTM_HALF) / DTM_STEP))
+  const ix = Math.floor(gx),
+    iy = Math.floor(gy)
+  const tx = gx - ix,
+    ty = gy - iy
+  const base = f * DTM_N * DTM_N
+  const row = (j: number) => {
+    const y = Math.min(DTM_N - 1, Math.max(0, j))
+    const o = base + y * DTM_N
+    const at = (i: number) => D[o + Math.min(DTM_N - 1, Math.max(0, i))]
+    return cr(at(ix - 1), at(ix), at(ix + 1), at(ix + 2), tx)
+  }
+  return cr(row(iy - 1), row(iy), row(iy + 1), row(iy + 2), ty) * 0.001
+}
+/** The model's slope (degrees) on face f at (u, v). */
+function dtmSlope(f: number, u: number, v: number): number {
+  const e = 1.5
+  const sx = (dtmAt(f, u + e, v) - dtmAt(f, u - e, v)) / (2 * e)
+  const sz = (dtmAt(f, u, v + e) - dtmAt(f, u, v - e)) / (2 * e)
+  return (Math.atan(Math.hypot(sx, sz)) * 180) / Math.PI
+}
+
 export const MOON_RADIUS = 1737.4e3
 /** The little moon: 1.2 km round (3 km until 2026-11-11, then 1.5 km until 2026-11-20). Its centre is (0, −PLANET_R, 0): the landing point is on top. */
 export const PLANET_CIRCUMFERENCE = 1200 // m (1.5 km until 2026-11-20: made a fifth smaller at the owner's request)
@@ -77,6 +142,8 @@ const BANDS = [
   [2.2, 6],
   [0.7, 2.2],
 ] as const
+/** The first band finer than the elevation model resolves: with the model, only these are procedural. */
+const FINE_BAND = 4 // [2.2, 6] m and [0.7, 2.2] m
 const K_SFD = 0.079 // N(≥D) per m², D in metres (equilibrium, small mare craters)
 
 interface Band {
@@ -194,9 +261,9 @@ export function height2D(x: number, z: number, minFeature = 0.25): number {
   return naturalHeight(x, z, minFeature)
 }
 
-function naturalHeight(x: number, z: number, minFeature: number): number {
-  let h = macro(x, z)
-  for (let bi = 0; bi < BAND.length; bi++) {
+function naturalHeight(x: number, z: number, minFeature: number, fromBand = 0): number {
+  let h = fromBand === 0 ? macro(x, z) : 0
+  for (let bi = fromBand; bi < BAND.length; bi++) {
     const b = BAND[bi]
     if (b.dmax < minFeature * 3) break
     const ci = Math.floor(x / b.cell),
@@ -386,7 +453,7 @@ function groundAtDir(dx: number, dy: number, dz: number, minFeature: number): nu
     if (w < wmax * 0.002) continue
     const f = a * 2 + (dir3[a] >= 0 ? 0 : 1)
     const [u, v] = faceCoords(f, dir3)
-    h += w * height2D(u + OFFSET[f][0], v + OFFSET[f][1], minFeature)
+    h += w * (dtm ? dtmAt(f, u, v) + naturalHeight(u + OFFSET[f][0], v + OFFSET[f][1], minFeature, FINE_BAND) : height2D(u + OFFSET[f][0], v + OFFSET[f][1], minFeature))
     wsum += w
   }
   return h / wsum + massifs(dx, dy, dz)
@@ -436,6 +503,12 @@ export function surfaceAtDir(dx: number, dy: number, dz: number, minFeature = 1,
   dir3[1] = dy
   dir3[2] = dz
   const [u, v] = faceCoords(f, dir3)
+  if (dtm) {
+    // From the real ground: steep crater walls are the fresh, bright, blocky ones (on the Moon a slope stays
+    // steep only while young — erosion by micrometeorites rounds it off and darkens it within ~100 Myr).
+    const s = dtmSlope(f, u, v)
+    return { fresh: smooth(7, 20, s) * 0.85, rocky: smooth(13, 26, s) * 0.8 }
+  }
   return surfaceAt(u + OFFSET[f][0], v + OFFSET[f][1], minFeature, rays)
 }
 

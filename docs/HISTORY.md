@@ -1803,3 +1803,28 @@ database.
   - A dark wash behind it, with a gold edge on the left.
   - Each new objective wipes in.
   - Phones keep their compact line. Files: styles/mission.css, components/Minimap.tsx.
+
+## 2026-12-08 — The ground is the real Moon: NASA's elevation model of Tranquility Base
+
+- The surface's shape is now real lunar terrain: LRO's narrow-angle camera stereo model of the Apollo 11 site.
+  - Source: NAC_DTM_APOLLO11, NASA/GSFC/ASU, 2 m per post.
+  - Six 360 m squares of it, one per cube face.
+  - The top face, where the rover lands, is centred on the Lunar Module's own spot; Little West crater is
+    ~60 m east.
+  - The other five are the most cratered squares of the 4 × 28 km strip with no more than ~20 m of relief.
+    Deeper squares (to 70 m) would dent a moon 191 m round.
+  - Shipped as src/experience/terrain/apollo11-dtm.bin: 393 KB, signed 16-bit millimetres, a hashed asset.
+    It is cut by scripts/terrain/dtm_bake.py; the 113 MB source is not kept in the repository.
+- Sampled bicubically. The procedural undulation and the craters over 6 m are gone. The craters under 6 m,
+  finer than the model resolves, and the decimetre relief stay on top.
+- The station pads, the cave and the massifs are unchanged.
+- Freshness and rockiness (the brighter regolith and the boulders) now come from the real slopes: steep
+  walls are young.
+- Loading:
+  - The model loads by a top-level await in terrain/heightfield.ts, so everything that samples the ground
+    waits for it: the game bundle and the three workers. It takes ~10 ms locally, and the start page never
+    waits.
+  - The workers set their handler before importing the ground, so no message is lost while it loads.
+  - If the file fails to load, the procedural ground stands in.
+- Speed: a ground chunk builds in 19–29 ms, against 53–88 ms before (same worker, side by side, headless
+  Chrome). The terrain streams ~3× faster; the GPU cost is unchanged (same meshes).
