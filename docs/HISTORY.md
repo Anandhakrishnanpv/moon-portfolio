@@ -1777,3 +1777,17 @@ database.
 - Shadows on landing: the shadow map was redrawn where it last was when the world appeared, so the ground showed
   unshadowed until the rover stirred and the low Sun's long shadows snapped in. The world's appearance now wakes the
   shadow redraw (shadowWake) so the map moves to the rover first.
+
+## 2026-12-08 — The pause menu, redesigned; no round buttons on screen
+
+- The game screen no longer has the three round buttons (menu, day/night, sound) in the bottom-right corner;
+  everything they did is in the pause menu. Esc opens it, as before.
+- The menu is one panel. On the left: "Paused", Resume (Esc), then Play, Progress, Settings, Controls, Contact.
+  - Play, the page it opens on: large tiles with their keys for Map, Photo mode, Garage, Autodrive, Cinematic
+    camera, Next radio station, Reset rover, Sound, Day/Night and Full screen, then "View the work".
+  - A tile that opens something closes the menu first. Sound, Day/Night and radio stay open and show their state.
+  - Rover-only actions are greyed out on foot.
+- The L key still switches day and night; its listener moved into the menu (components/NightButton.tsx removed).
+- On phones the touch menu gains "Progress and settings", which opens this menu. Below 720 px wide it fills the
+  screen, with the sections as a row along the top.
+- The work page keeps its own sound switch.

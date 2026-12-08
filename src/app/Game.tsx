@@ -16,7 +16,6 @@ import { GameFrame } from '../components/GameFrame'
 import { Callouts } from '../components/Callouts'
 import { ProgressDirector } from '../components/ProgressDirector'
 import { Coach, Finale } from '../components/Coach'
-import { NightButton } from '../components/NightButton'
 import { Letterbox } from '../components/Letterbox'
 import { DevDashboard } from '../components/DevDashboard'
 import { dashTarget } from './devStats'
@@ -168,11 +167,11 @@ export default function Game() {
       {/* (only while the start page is down: scrolled back up to it, the page left behind showed through it) */}
       {mode === 'work' && started && <Tour />}
       <SiteHeader />
-      <MuteButton />
-      <NightButton />
+      {/* (in the game the pause menu has sound and day/night: no buttons on screen; the work page keeps its sound switch) */}
+      {mode === 'work' && <MuteButton />}
       {/* the viewfinder's edge and corner ticks, as on the start page (components/GameFrame.tsx) */}
       <GameFrame />
-      {/* Esc: resume, controls, settings, contact (components/GameMenu.tsx) */}
+      {/* Esc: the pause menu, every action and setting (components/GameMenu.tsx) */}
       <GameMenu />
       {/* comic sound-effect words over the action (components/Callouts.tsx) */}
       <Callouts />

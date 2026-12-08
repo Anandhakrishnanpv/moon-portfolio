@@ -15,6 +15,7 @@ import { STATIONS } from '../content/stations'
 import { useOnFoot } from '../systems/player/onFoot'
 import { fly, useFlight, ROCKET_FLIGHT } from '../systems/flight/flight'
 import { switchMode } from './SiteShell'
+import { useGameMenu } from './GameMenu'
 import { useDayNight } from '../experience/world/daynight'
 import '../styles/touch.css'
 
@@ -324,6 +325,10 @@ function Menu({ close }: { close: () => void }) {
         {item(muted ? 'muted' : 'sound', muted ? 'Sound on' : 'Sound off', () => toggleMute())}
         {item(night ? 'sun' : 'moon', night ? 'Day' : 'Night', () => useDayNight.getState().toggle())}
         {canFullscreen() && item('full', full ? 'Leave full screen' : 'Full screen', () => toggleFullscreen())}
+        {item('menu', 'Progress and settings', () => {
+          close()
+          useGameMenu.getState().set(true, 'progress')
+        })}
         {item('page', 'View the work', () => {
           close()
           switchMode('work')
