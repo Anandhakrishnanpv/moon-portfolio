@@ -1758,3 +1758,22 @@ database.
 - Phone fluid page: its end Moon's relief goes to 2k with the colour.
 - Measured at 1440x900 @2x, alternating runs against the live site: scrolling medians of 21.3 and 30.9 ms for the new
   version against 35.9, 26.7 and 22.0 ms live (no slowdown), with visibly crisper crater rims and finer relief.
+
+## 2026-12-08: the same sharp picture on every computer; the landing as one shot
+
+- Resolution: integrated graphics (most laptops, and Apple Silicon Macs, which weren't recognised) were held at a
+  1440x810 buffer, started at 90% and weren't sharpened, so the game looked soft and stretched on them.
+  - Now the ceiling is high everywhere: at least 1920x1200 on any desktop and 3200x1800 on fast GPUs (4k screens stay
+    crisp; phones keep 1920x1080).
+  - Every desktop starts at 100% and is sharpened (contrast-adaptive). The resolution controller's floor is 75%.
+  - The controller still lowers resolution only where frames are actually missed.
+  - Apple M-series and Safari's "Apple GPU" count as strong. `?x=igpu` simulates integrated graphics for testing.
+  - At 1080p in that profile the buffer is the screen's own (1902x984, was 1501x776) and frames stay smooth.
+- The landing (from the owner's recording): the camera cut when the game became ready.
+  - While loading, the rig held a pose a quarter-turn round the rover, meant to blend away during the retired
+    hologram reveal; at "done" it jumped to the opening shot. It now waits at the opening shot itself, so the dive
+    glides into it and the hand-over eases out of it.
+  - Re-run frame by frame: no step stands out (was a 55 jump between two still frames).
+- Shadows on landing: the shadow map was redrawn where it last was when the world appeared, so the ground showed
+  unshadowed until the rover stirred and the low Sun's long shadows snapped in. The world's appearance now wakes the
+  shadow redraw (shadowWake) so the map moves to the rover first.

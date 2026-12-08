@@ -43,6 +43,7 @@ export const flag = (
     | 'portrait' // (the vertical site at a portrait size even without a touch screen: testing)
     | 'noportrait' // (the full experience on an upright phone)
     | 'tour3d' // ("View the work" as the old tour over the 3D world, not the work page)
+    | 'igpu' // (testing: treat this GPU as integrated graphics, whatever it is)
     | 'cel' // (the world cel-shaded: off by default)
     | 'comic' // (the world's comic ink and grade: off by default)
     | 'nocel' // (smooth light: the cel shading off, app/celShading.ts)

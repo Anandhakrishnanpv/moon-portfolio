@@ -10,6 +10,7 @@ import { fly, useFlight } from '../../systems/flight/flight'
 import { pipeline } from '../../app/pipelineState'
 import { STATION_POS } from '../stations/stationPlace'
 import { OrbitMoon, type Globe } from './OrbitMoon'
+import { shadowWake } from '../world/Lighting'
 const IDENT_Q = new THREE.Quaternion()
 import type { RoverPose } from '../rover/RoverVehicle'
 
@@ -256,7 +257,12 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       const on = !(want && (S.shown || (orbit.passDone >= S.askedAt && !orbit.compiling)))
       if (!on) S.shown = true
       // (the shadow map, drawn while the world was left out, drawn again with it back)
-      if (orbit.culling && !on) gl.shadowMap.needsUpdate = true
+      // (and moved to the rover first: drawn where it last was, the landing showed the ground unshadowed until the rover
+      // stirred, then the low Sun's long shadows snapped in)
+      if (orbit.culling && !on) {
+        gl.shadowMap.needsUpdate = true
+        shadowWake.frames = 30
+      }
       orbit.culling = on
       orbit.showWorld = !on
       // (the whole world comes into view at once, from high up: fewer pixels until the camera has landed)
@@ -279,7 +285,10 @@ export function CameraShot({ rover }: { rover: React.RefObject<RoverPose> }) {
       S.dur = 2.4 / RM
       S.mode = mode
     }
-    if (orbit.culling) gl.shadowMap.needsUpdate = true
+    if (orbit.culling) {
+      gl.shadowMap.needsUpdate = true
+      shadowWake.frames = 30
+    }
     orbit.culling = false
     orbit.showWorld = true
     // once landed, the globe dissolves for good

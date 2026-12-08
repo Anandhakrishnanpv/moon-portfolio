@@ -15,8 +15,10 @@ function detect() {
     const ext = gl?.getExtension('WEBGL_debug_renderer_info')
     const renderer = (ext ? gl!.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER)) as string
     gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    // (Apple Silicon — "Apple M1…M4", or Safari's plain "Apple GPU" on a Mac — is as strong as a dedicated card here)
     const dedicated =
-      /nvidia|geforce|quadro|rtx|gtx|radeon (rx|pro)|amd radeon(?! graphics)|arc a\d/i.test(renderer) && !/intel.*(uhd|iris|hd graphics)/i.test(renderer)
+      (/nvidia|geforce|quadro|rtx|gtx|radeon (rx|pro)|amd radeon(?! graphics)|arc a\d|apple m\d|apple gpu/i.test(renderer) && !/intel.*(uhd|iris|hd graphics)/i.test(renderer)) &&
+      !flag('igpu')
     // Phones and tablets: the integrated profile, lightened further (a smaller picture, a simpler lens, coarser far ground).
     const mobile = phone()
     return { renderer, dedicated: dedicated && !mobile, mobile, webgl2: !!gl }

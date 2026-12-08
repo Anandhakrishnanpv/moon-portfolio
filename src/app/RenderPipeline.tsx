@@ -43,7 +43,8 @@ import { altitude } from '../experience/world/planet'
  */
 
 // Never below 70% (at 50% the picture went visibly soft); past that, quality gives way instead.
-const MIN_SCALE = GPU.mobile ? 0.65 : 0.7
+// (desktops: 75%, so even a struggling laptop stays close to its screen's own resolution — sharpened back up)
+const MIN_SCALE = GPU.mobile ? 0.65 : 0.75
 // The screen's own rate is defended (60 on most, up to 144 on fast ones: app/pipelineState.ts).
 let TARGET_MS = 1000 / 60
 let MISS_MS = TARGET_MS * 1.25 // a frame this long missed its refresh

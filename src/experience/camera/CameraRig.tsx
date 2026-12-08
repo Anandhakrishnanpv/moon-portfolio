@@ -258,7 +258,10 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     // quarter-turn round the rover, while it is scanned into being.
     const stage = useReveal.getState().stage
     if (revealProgress.active || (stage !== 'done' && s.handover < 0)) {
-      const k = revealProgress.active ? revealProgress.camera : stage === 'loading' ? 0 : 1
+      // (the hologram reveal that moved k from 0 to 1 is retired: held at 0 while loading, the camera jumped a
+      // quarter-turn round the rover the moment the game was ready — a cut right after the landing. It now waits at the
+      // opening shot itself, which the landing glides into and the hand-over eases out of.)
+      const k = revealProgress.active ? revealProgress.camera : 1
       const a1 = Math.atan2(s.shot.pos.z, s.shot.pos.x),
         r1 = Math.hypot(s.shot.pos.x, s.shot.pos.z)
       const a = a1 + 1.25 * (1 - k),
