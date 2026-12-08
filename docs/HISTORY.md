@@ -1791,3 +1791,15 @@ database.
 - On phones the touch menu gains "Progress and settings", which opens this menu. Below 720 px wide it fills the
   screen, with the sections as a row along the top.
 - The work page keeps its own sound switch.
+
+## 2026-12-08 — No mode switch in the game; the objective as a mission card
+
+- The "Explore / View the work" switch at the top right is gone. The pause menu's "View the work", the name
+  (top left) and the work page's own Explore button go between the two.
+- The objective (top left, desktop) is now a mission card in the style of an open-world game, an original design:
+  - A slanted gold chip with the mission number.
+  - The destination in tall condensed capitals (Big Shoulders Display), the distance beside it in gold.
+  - The signals as a segmented bar next to the completion.
+  - A dark wash behind it, with a gold edge on the left.
+  - Each new objective wipes in.
+  - Phones keep their compact line. Files: styles/mission.css, components/Minimap.tsx.

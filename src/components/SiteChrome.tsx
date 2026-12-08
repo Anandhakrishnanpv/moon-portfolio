@@ -76,15 +76,7 @@ export function SiteHeader() {
           ))}
         </nav>
       )}
-      <div className="site__switch" role="group" aria-label="How to view the portfolio">
-        <button type="button" className={!work ? 'is-on' : undefined} aria-pressed={!work} onClick={() => switchMode('explore')} data-cursor="Drive">
-          Explore
-        </button>
-        <button type="button" className={work ? 'is-on' : undefined} aria-pressed={work} onClick={() => switchMode('work', at)} data-cursor="Read">
-          View the work
-        </button>
-        <i className="site__thumb" style={{ transform: `translateX(${work ? 100 : 0}%)` }} aria-hidden />
-      </div>
+      {/* (no Explore / View the work switch: the pause menu, the name and the work page's own Explore button go between them) */}
       {work && <i className="site__progress" style={{ transform: `scaleX(${progress / (TOUR_STOPS.length - 1)})` }} aria-hidden />}
     </header>
   )

@@ -19,6 +19,7 @@ import { useMap } from '../systems/map/pauseMap'
 import { Key } from './Key'
 import { useOnFoot } from '../systems/player/onFoot'
 import '../styles/hud.css'
+import '../styles/mission.css'
 
 /**
  * The radar (bottom left; top left on touch screens), in the manner of an open-world game's: a dark, round
@@ -403,11 +404,20 @@ export function Objective() {
   return (
     <section className="objective" role="status" aria-live="polite">
       <p className="objective__label">
-        Objective <span className="objective__progress">{next < 0 ? 'All missions passed' : `Mission ${next + 1} / ${STATIONS.length}`}</span>
+        <span className="objective__kicker">Objective</span>{' '}
+        <span className="objective__progress">
+          {next < 0 ? (
+            'All missions passed'
+          ) : (
+            <>
+              Mission <b>{String(next + 1).padStart(2, '0')}</b> / {String(STATIONS.length).padStart(2, '0')}
+            </>
+          )}
+        </span>
       </p>
       <Goal />
       {custom && !here ? (
-        <p className="objective__text">
+        <p className="objective__text" key="custom">
           Drive to <b className="objective__custom">your waypoint</b> <span className="objective__dist" ref={dist} />
           <span className="objective__how">
             <Key action="autodrive" /> <span className="objective__desk">autodrive</span>
@@ -415,7 +425,7 @@ export function Objective() {
           </span>
         </p>
       ) : here ? (
-        <p className="objective__text">
+        <p className="objective__text" key={`open-${here.id}`}>
           Open <b>{here.title}</b>
           <span className="objective__how">
             <Key action="interact" />
@@ -423,9 +433,9 @@ export function Objective() {
           </span>
         </p>
       ) : !st ? (
-        <p className="objective__text">Free roam: every station visited</p>
+        <p className="objective__text" key="free">Free roam: every station visited</p>
       ) : (
-        <p className="objective__text">
+        <p className="objective__text" key={`go-${st.id}`}>
           Drive to <b>{st.title}</b> <span className="objective__dist" ref={dist} />
           <span className="objective__how">
             <Key action="autodrive" /> <span className="objective__desk">autodrive</span>
@@ -443,6 +453,11 @@ function Goal() {
   const pct = useAchievements((s) => completion(s.earned))
   return (
     <button type="button" className="objective__goal" onClick={() => useGameMenu.getState().set(true, 'progress')} title="Progress (Esc)">
+      <span className="objective__bar" aria-hidden="true">
+        {STATIONS.map((st, i) => (
+          <i key={st.id} className={i < signals ? 'is-on' : undefined} />
+        ))}
+      </span>
       <b>
         {signals}/{STATIONS.length}
       </b>
