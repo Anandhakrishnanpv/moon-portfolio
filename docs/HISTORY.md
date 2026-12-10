@@ -1873,3 +1873,29 @@ From the owner's two screen recordings.
 - Tests: the driving test's jump crest was re-found (a massif's shoulder, [213, −381] heading east, ~1.8 s
   in the air). The terrain test now checks 2.2 km and no longer compares the top face with the procedural
   field, which has been replaced by the real ground since 2026-12-08. 63/63 tests pass.
+
+## 2026-12-10: the stations redesigned: the Relay Spire
+
+At the owner's request, an entirely new station design, with no holographic astronaut.
+- The design is original. It draws on hardware planned for the Artemis surface:
+  - NASA's vertical solar array towers (VSAT);
+  - the BEACON study's relay tower (a 3GPP relay antenna and a laser terminal on top of a vertical array);
+  - landing pads paved with sintered regolith.
+- The station has five parts (stations/stationModel.ts):
+  - **the pad**: a hexagon of regolith pavers, 6.4 m across, with marker lights at its corners;
+  - **the base**: a hexagonal equipment cabinet in white thermal paint with a gold insulation band, radiator
+    fins and hatches, and a lit status band all round;
+  - **the mast**: a 7 m three-legged truss carrying three vertical solar blades at 120°, so one always faces
+    the Sun (on this moon the sky turns as you drive);
+  - **the head**: a relay drum with three panel antennas and a lit ring, a laser-terminal telescope aimed at
+    Earth, and the beacon on top;
+  - **the terminal**: a slanted console with a lit screen at the pad's edge.
+- The lights are dim cyan from afar. They brighten as the rover comes within 34–18 m and breathe slowly while
+  it is close. This replaces the hologram as the "you've arrived" cue.
+- Unchanged:
+  - The eight stations still share each finish as one instanced mesh, plus one for the lights.
+  - The signal beam now rises from the beacon's mast.
+  - The colliders fit the new shape.
+  - The hologram panel that opens over a station, and the astronaut portrait in the About panel's line art,
+    are kept.
+- stations/HoloAstronaut.tsx is removed. 63/63 tests pass.

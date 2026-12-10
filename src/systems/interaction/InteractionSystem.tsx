@@ -60,7 +60,7 @@ export function InteractionSystem({ pose }: { pose: React.RefObject<RoverPose> }
       const d = STATION_POS[i].distanceTo(p.position)
       stationGlow.beam[i] = THREE.MathUtils.smoothstep(d, 12, 45)
       const near = 1 - THREE.MathUtils.smoothstep(d, 12, 30)
-      // The holographic astronaut comes up as the rover nears (stations/HoloAstronaut.tsx).
+      // The spire's lights come up as the rover nears (stations/Stations.tsx).
       stationGlow.holo[i] = stage === 'done' ? 1 - THREE.MathUtils.smoothstep(d, 18, 34) : 0
       // (the first station's is drawn, all but unseen, behind the loader: the graphics card finishes a shader only
       // when it is first drawn with, and it took 0.7 s of the game's first moment)

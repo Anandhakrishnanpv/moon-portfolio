@@ -7,38 +7,63 @@ import { noiseUniforms, TNOISE_GLSL } from '../../shaders/noiseTextures'
 import { PLANET_R } from '../terrain/heightfield'
 
 /**
- * A station's model: a lunar surface instrument package in the manner of Apollo's ALSEP, the experiments
- * the astronauts set out beside the lander. In the station's own frame (metres; x east, y up, z south):
- *  - the central station: a legged pallet wrapped in a gold-foil thermal blanket, a white electronics box
- *    with radiator slats and a connector panel, and its sunshield on four posts above it;
- *  - the antenna mast with a parabolic dish and feed horn, aimed at Earth (Earth stands still in this sky);
- *  - an RTG (the radioisotope power source) with its cooling fins, joined to the station by a flat ribbon
- *    cable laid on the ground;
- *  - a laser retroreflector array tilted towards Earth, its face a grid of reflector cells;
- *  - a seismometer under its foil skirt, on its own cable.
- * Bevelled where it shows, shaded with crinkled foil, dust settled on every upward face. Every part of
- * one material is merged into one geometry, and the eight stations share it as instances (Stations.tsx):
- * six draw calls for all of them.
+ * A station's model: the Relay Spire (redesigned 2026-12-10 at the owner's request; it was an Apollo ALSEP
+ * instrument package with a holographic astronaut over it). An original design drawn from the hardware being
+ * planned for the Artemis surface — NASA's vertical solar array towers (VSAT), the BEACON study's relay
+ * tower (a 3GPP antenna and a laser terminal on top of a vertical array), and pads paved with sintered
+ * regolith. In the station's own frame (metres; x east, y up, z south):
+ *  - the pad: a low hexagon of sintered-regolith pavers, 3.2 m across the corners, chamfered at its edge,
+ *    with marker lights at its corners;
+ *  - the base: a hexagonal equipment cabinet (batteries, electronics) in white thermal paint, a gold
+ *    insulation band, radiator fins on three sides and a lit status band all round;
+ *  - the spire: a three-legged truss mast 7 m high, carrying three solar blades at 120° (whichever way the
+ *    Sun stands, one faces it: on this little moon the sky turns as you drive);
+ *  - the head: a relay drum with three flat-panel antennas, a laser-terminal telescope aimed at Earth, and
+ *    the beacon on top;
+ *  - the terminal: a slanted console on a post at the pad's edge, its screen lit, where the rover stops.
+ * Every part of one material is merged into one geometry and the eight stations share it as instances
+ * (Stations.tsx). The lights are their own instanced mesh, brightened as the rover nears (stationGlow.ts).
  */
-export type StationFinish = 'foil' | 'white' | 'metal' | 'dark' | 'glass'
-export const STATION_FINISHES: StationFinish[] = ['foil', 'white', 'metal', 'dark', 'glass']
+export type StationFinish = 'foil' | 'white' | 'metal' | 'dark' | 'glass' | 'solar' | 'paver'
+export const STATION_FINISHES: StationFinish[] = ['foil', 'white', 'metal', 'dark', 'glass', 'solar', 'paver']
 
 const earthYaw = Math.atan2(-EARTH_DIR.z, EARTH_DIR.x)
 const earthEl = Math.asin(EARTH_DIR.y)
 
-export function buildStationGeometry(): Record<StationFinish, THREE.BufferGeometry> {
-  const parts: Record<StationFinish, THREE.BufferGeometry[]> = { foil: [], white: [], metal: [], dark: [], glass: [] }
+/** The spire's dimensions, shared with the colliders, the beam and the beacon (Stations.tsx, SignalBeam.tsx). */
+export const SPIRE = {
+  padR: 3.2, // m: the pad's corner radius
+  padH: 0.1,
+  baseR: 0.85, // the cabinet's corner radius
+  baseH: 1.15,
+  mastTop: 6.6,
+  headY: 6.9, // the relay drum's centre
+  beaconY: 7.75,
+  terminal: [0, 0, 2.55] as [number, number, number], // the console, at the pad's south edge
+}
+
+export function buildStationGeometry(): { geos: Record<StationFinish, THREE.BufferGeometry>; lights: THREE.BufferGeometry } {
+  const parts: Record<StationFinish, THREE.BufferGeometry[]> = { foil: [], white: [], metal: [], dark: [], glass: [], solar: [], paver: [] }
+  const glow: THREE.BufferGeometry[] = []
   const m = new THREE.Matrix4(),
     q = new THREE.Quaternion(),
     e = new THREE.Euler(),
     one = new THREE.Vector3(1, 1, 1)
-  const add = (f: StationFinish, g: THREE.BufferGeometry, at: [number, number, number], rot: [number, number, number] = [0, 0, 0], extra?: THREE.Matrix4) => {
+  const place = (g: THREE.BufferGeometry, at: [number, number, number], rot: [number, number, number] = [0, 0, 0], extra?: THREE.Matrix4) => {
     let geo = g.index ? g.toNonIndexed() : g
     if (geo !== g) g.dispose()
     geo.deleteAttribute('uv')
     geo.applyMatrix4(m.compose(new THREE.Vector3(...at), q.setFromEuler(e.set(...rot)), one))
     if (extra) geo = geo.applyMatrix4(extra)
-    parts[f].push(geo)
+    return geo
+  }
+  const add = (f: StationFinish, g: THREE.BufferGeometry, at: [number, number, number], rot: [number, number, number] = [0, 0, 0], extra?: THREE.Matrix4) => {
+    parts[f].push(place(g, at, rot, extra))
+  }
+  const light = (g: THREE.BufferGeometry, at: [number, number, number], rot: [number, number, number] = [0, 0, 0], extra?: THREE.Matrix4) => {
+    const geo = place(g, at, rot, extra)
+    geo.deleteAttribute('normal')
+    glow.push(geo)
   }
   /** A round bar from a to b. */
   const strut = (f: StationFinish, a: THREE.Vector3, b: THREE.Vector3, r: number) => {
@@ -49,131 +74,140 @@ export function buildStationGeometry(): Record<StationFinish, THREE.BufferGeomet
     add(f, g, [0, 0, 0])
   }
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
+  const S = SPIRE
 
-  // ── The central station ──
-  for (const [x, z] of [
-    [0.52, 0.38],
-    [-0.52, 0.38],
-    [0.52, -0.38],
-    [-0.52, -0.38],
-  ]) {
-    add('metal', new THREE.CylinderGeometry(0.022, 0.026, 0.13, 10), [x, 0.065, z])
-    add('metal', new THREE.CylinderGeometry(0.065, 0.07, 0.014, 16), [x, 0.007, z]) // foot pads
-  }
-  add('foil', new RoundedBoxGeometry(1.2, 0.3, 0.9, 3, 0.035), [0, 0.27, 0]) // the thermal blanket
-  add('white', new RoundedBoxGeometry(0.72, 0.4, 0.58, 3, 0.025), [0.1, 0.62, -0.05]) // electronics
-  for (let k = 0; k < 7; k++) add('metal', new THREE.BoxGeometry(0.64, 0.012, 0.028), [0.1, 0.826, -0.05 - 0.225 + k * 0.075]) // radiator slats
-  add('dark', new RoundedBoxGeometry(0.3, 0.13, 0.02, 2, 0.006), [0.1, 0.58, 0.24]) // connector panel
-  for (let k = 0; k < 3; k++) add('metal', new THREE.CylinderGeometry(0.018, 0.018, 0.03, 12), [0.0 + k * 0.1, 0.58, 0.255], [Math.PI / 2, 0, 0])
-  // The sunshield, on four posts.
-  add('white', new RoundedBoxGeometry(1.0, 0.022, 0.8, 2, 0.008), [0.1, 1.09, -0.05])
-  for (const [x, z] of [
-    [0.1 + 0.4, -0.05 + 0.3],
-    [0.1 - 0.4, -0.05 + 0.3],
-    [0.1 + 0.4, -0.05 - 0.3],
-    [0.1 - 0.4, -0.05 - 0.3],
-  ])
-    add('metal', new THREE.CylinderGeometry(0.01, 0.01, 0.26, 8), [x, 0.95, z])
-
-  // ── The antenna mast, its dish aimed at Earth ──
-  add('metal', new THREE.CylinderGeometry(0.024, 0.03, 2.4, 12), [-0.45, 1.2, 0.35])
-  add('dark', new THREE.CylinderGeometry(0.05, 0.05, 0.09, 14), [-0.45, 0.47, 0.35]) // clamp
-  strut('metal', V(-0.45, 0.95, 0.35), V(-0.56, 0.42, 0.42), 0.009)
-  strut('metal', V(-0.45, 0.95, 0.35), V(-0.36, 0.42, 0.44), 0.009)
+  // ── The pad: a chamfered hexagon of pavers (the paver joints are drawn by its shader), sunk a little so
+  // its edge meets uneven ground; a corner light at each of its six corners ──
   {
-    // A parabolic dish (focal length 0.12 m), its axis turned to Earth: the same turn as the old dish.
-    const pts: THREE.Vector2[] = []
-    for (let i = 0; i <= 10; i++) {
-      const r = (i / 10) * 0.27
-      pts.push(new THREE.Vector2(Math.max(0.004, r), (r * r) / (4 * 0.12)))
+    const pts = [new THREE.Vector2(0.001, -0.25), new THREE.Vector2(S.padR + 0.12, -0.25), new THREE.Vector2(S.padR + 0.12, 0.0), new THREE.Vector2(S.padR, S.padH), new THREE.Vector2(0.001, S.padH)]
+    add('paver', new THREE.LatheGeometry(pts, 6, Math.PI / 6), [0, 0, 0])
+    for (let k = 0; k < 6; k++) {
+      const a = Math.PI / 6 + (k / 6) * Math.PI * 2
+      const x = Math.sin(a) * (S.padR - 0.18),
+        z = Math.cos(a) * (S.padR - 0.18)
+      add('dark', new THREE.CylinderGeometry(0.07, 0.08, 0.05, 12), [x, S.padH + 0.02, z])
+      light(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 12), [x, S.padH + 0.05, z])
     }
-    const aim = new THREE.Matrix4()
-      .makeTranslation(-0.45, 2.25, 0.35)
-      .multiply(new THREE.Matrix4().makeRotationY(earthYaw))
-      .multiply(new THREE.Matrix4().makeTranslation(0.06, 0, 0))
-      .multiply(new THREE.Matrix4().makeRotationZ(earthEl - Math.PI / 2))
-    add('white', new THREE.LatheGeometry(pts, 32), [0, 0, 0], [0, 0, 0], aim)
-    add('metal', new THREE.CylinderGeometry(0.012, 0.016, 0.12, 8), [0, 0.06, 0], [0, 0, 0], aim) // feed
-    add('dark', new THREE.CylinderGeometry(0.03, 0.022, 0.035, 12), [0, 0.125, 0], [0, 0, 0], aim) // horn
   }
 
-  // ── The RTG: a finned power source on a small stand, and its ribbon cable to the station ──
-  const rtg = V(-1.25, 0, -0.55)
+  // ── The base: a hexagonal cabinet ──
+  const y0 = S.padH
+  add('white', new THREE.CylinderGeometry(S.baseR, S.baseR + 0.05, S.baseH, 6), [0, y0 + S.baseH / 2, 0])
+  add('foil', new THREE.CylinderGeometry(S.baseR + 0.03, S.baseR + 0.03, 0.22, 6), [0, y0 + 0.32, 0]) // insulation band
+  add('dark', new THREE.CylinderGeometry(S.baseR - 0.12, S.baseR - 0.02, 0.12, 6), [0, y0 + S.baseH + 0.06, 0]) // the deck
+  light(new THREE.CylinderGeometry(S.baseR + 0.012, S.baseR + 0.012, 0.045, 6, 1, true), [0, y0 + S.baseH - 0.16, 0]) // status band
+  for (let k = 0; k < 3; k++) {
+    // radiator fins on alternate faces
+    const a = (k / 3) * Math.PI * 2 + Math.PI / 6
+    const r = S.baseR * Math.cos(Math.PI / 6) + 0.02
+    for (let j = 0; j < 5; j++) {
+      const off = (j - 2) * 0.12
+      add('metal', new THREE.BoxGeometry(0.018, 0.5, 0.09), [Math.sin(a) * r + Math.cos(a) * off, y0 + 0.72, Math.cos(a) * r - Math.sin(a) * off], [0, a, 0])
+    }
+  }
+  for (let k = 0; k < 3; k++) {
+    // a hatch on the other faces, with a handle
+    const a = (k / 3) * Math.PI * 2 + Math.PI / 6 + Math.PI / 3
+    const r = S.baseR * Math.cos(Math.PI / 6) + 0.01
+    add('dark', new RoundedBoxGeometry(0.42, 0.5, 0.02, 2, 0.008), [Math.sin(a) * r, y0 + 0.74, Math.cos(a) * r], [0, a, 0])
+    add('metal', new THREE.BoxGeometry(0.16, 0.025, 0.03), [Math.sin(a) * (r + 0.02), y0 + 0.86, Math.cos(a) * (r + 0.02)], [0, a, 0])
+  }
+
+  // ── The spire: a three-legged truss ──
+  const legR = 0.2
+  const mb = y0 + S.baseH + 0.12
+  const leg = (k: number, y: number) => {
+    const a = (k / 3) * Math.PI * 2
+    const r = legR * (1 - 0.35 * ((y - mb) / (S.mastTop - mb))) // tapering as it rises
+    return V(Math.sin(a) * r, y, Math.cos(a) * r)
+  }
+  for (let k = 0; k < 3; k++) strut('metal', leg(k, mb), leg(k, S.mastTop), 0.028)
+  const bays = 9
+  for (let b = 0; b < bays; b++) {
+    const ya = mb + ((S.mastTop - mb) * b) / bays,
+      yb = mb + ((S.mastTop - mb) * (b + 1)) / bays
+    for (let k = 0; k < 3; k++) {
+      strut('metal', leg(k, yb), leg((k + 1) % 3, yb), 0.011)
+      strut('metal', leg(k, ya), leg((k + 1) % 3, yb), 0.008)
+    }
+  }
+  // The solar blades: booms out from the mast at top and bottom, the blanket held between them.
+  const bladeLo = mb + 0.55,
+    bladeHi = S.mastTop - 0.4,
+    bladeIn = 0.32,
+    bladeOut = 1.32
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2 + Math.PI / 3 // between the legs
+    const d = V(Math.sin(a), 0, Math.cos(a))
+    const at = (r: number, y: number) => V(d.x * r, y, d.z * r)
+    strut('metal', at(0.05, bladeLo - 0.06), at(bladeOut + 0.06, bladeLo - 0.06), 0.022)
+    strut('metal', at(0.05, bladeHi + 0.06), at(bladeOut + 0.06, bladeHi + 0.06), 0.022)
+    strut('metal', at(bladeOut + 0.06, bladeLo - 0.06), at(bladeOut + 0.06, bladeHi + 0.06), 0.012)
+    const w = bladeOut - bladeIn,
+      h = bladeHi - bladeLo
+    // (cells both sides: the blade is thin and lit from either side as the sky turns)
+    add('solar', new THREE.BoxGeometry(w, h, 0.02), [d.x * (bladeIn + w / 2), (bladeLo + bladeHi) / 2, d.z * (bladeIn + w / 2)], [0, a - Math.PI / 2, 0])
+  }
+
+  // ── The head: the relay drum, its panel antennas, the laser terminal, the beacon's mast ──
+  add('white', new THREE.CylinderGeometry(0.36, 0.36, 0.5, 24), [0, S.headY, 0])
+  add('dark', new THREE.CylinderGeometry(0.38, 0.38, 0.06, 24), [0, S.headY - 0.28, 0])
+  add('dark', new THREE.CylinderGeometry(0.3, 0.38, 0.08, 24), [0, S.headY + 0.29, 0])
+  light(new THREE.CylinderGeometry(0.372, 0.372, 0.03, 24, 1, true), [0, S.headY + 0.08, 0])
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * Math.PI * 2
-    strut('metal', V(rtg.x + Math.cos(a) * 0.05, 0.12, rtg.z + Math.sin(a) * 0.05), V(rtg.x + Math.cos(a) * 0.17, 0.005, rtg.z + Math.sin(a) * 0.17), 0.01)
+    add('dark', new RoundedBoxGeometry(0.26, 0.62, 0.05, 2, 0.012), [Math.sin(a) * 0.44, S.headY - 0.02, Math.cos(a) * 0.44], [0.12, a, 0], undefined)
   }
-  add('dark', new THREE.CylinderGeometry(0.1, 0.1, 0.46, 20), [rtg.x, 0.36, rtg.z])
-  add('metal', new THREE.CylinderGeometry(0.075, 0.1, 0.04, 20), [rtg.x, 0.61, rtg.z])
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2
-    add('dark', new THREE.BoxGeometry(0.15, 0.42, 0.012), [rtg.x + Math.cos(a) * 0.17, 0.36, rtg.z + Math.sin(a) * 0.17], [0, -a, 0])
-  }
-  const ribbon = (from: THREE.Vector3, to: THREE.Vector3, bend: number) => {
-    const n = 18
-    const side = V(-(to.z - from.z), 0, to.x - from.x).normalize()
-    let prev = from.clone()
-    for (let i = 1; i <= n; i++) {
-      const t = i / n
-      const p = from
-        .clone()
-        .lerp(to, t)
-        .addScaledVector(side, Math.sin(t * Math.PI) * bend + Math.sin(t * 9) * 0.02)
-      p.y = 0.006
-      const d = p.clone().sub(prev)
-      const g = new THREE.BoxGeometry(d.length() + 0.004, 0.004, 0.045)
-      g.rotateY(-Math.atan2(d.z, d.x))
-      g.translate((p.x + prev.x) / 2, 0.006, (p.z + prev.z) / 2)
-      add('metal', g, [0, 0, 0])
-      prev = p
-    }
-  }
-  ribbon(V(rtg.x + 0.16, 0, rtg.z + 0.05), V(-0.55, 0, -0.28), 0.18)
-
-  // ── The laser retroreflector, tilted to Earth ──
   {
-    const at = V(0.3, 0, -1.25)
+    // the laser terminal: a short telescope on a fork, aimed at Earth
     const aim = new THREE.Matrix4()
-      .makeTranslation(at.x, 0.3, at.z)
-      .multiply(new THREE.Matrix4().makeRotationY(earthYaw - Math.PI / 2))
-      .multiply(new THREE.Matrix4().makeRotationX(-(Math.PI / 2 - earthEl)))
-    add('dark', new RoundedBoxGeometry(0.48, 0.05, 0.48, 2, 0.01), [0, 0, 0], [0, 0, 0], aim)
-    add('glass', new THREE.BoxGeometry(0.42, 0.012, 0.42), [0, 0.027, 0], [0, 0, 0], aim)
-    strut('metal', V(at.x - 0.18, 0.005, at.z), V(at.x - 0.12, 0.28, at.z), 0.012)
-    strut('metal', V(at.x + 0.18, 0.005, at.z), V(at.x + 0.12, 0.28, at.z), 0.012)
+      .makeTranslation(0, S.headY + 0.5, 0)
+      .multiply(new THREE.Matrix4().makeRotationY(earthYaw))
+      .multiply(new THREE.Matrix4().makeRotationZ(earthEl - Math.PI / 2))
+    add('metal', new THREE.CylinderGeometry(0.11, 0.11, 0.42, 20), [0, 0.05, 0], [0, 0, 0], aim)
+    add('glass', new THREE.CylinderGeometry(0.085, 0.085, 0.01, 20), [0, 0.265, 0], [0, 0, 0], aim)
+    add('dark', new THREE.CylinderGeometry(0.125, 0.125, 0.06, 20), [0, -0.12, 0], [0, 0, 0], aim)
+    add('metal', new THREE.BoxGeometry(0.04, 0.3, 0.3), [0, S.headY + 0.42, 0])
   }
+  add('metal', new THREE.CylinderGeometry(0.012, 0.016, S.beaconY - S.headY - 0.3, 8), [0.22, (S.beaconY + S.headY + 0.3) / 2, -0.1])
 
-  // ── The seismometer under its foil skirt, cabled to the station ──
+  // ── The terminal: a slanted console on a post, facing south (out over the pad's edge) ──
   {
-    const at = V(1.1, 0, -1.05)
-    add('foil', new THREE.CylinderGeometry(0.12, 0.34, 0.07, 28, 1, true), [at.x, 0.035, at.z]) // skirt
-    add('metal', new THREE.CylinderGeometry(0.11, 0.12, 0.2, 24), [at.x, 0.13, at.z])
-    add('white', new THREE.SphereGeometry(0.11, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), [at.x, 0.23, at.z])
-    ribbon(V(at.x - 0.2, 0, at.z + 0.12), V(0.45, 0, -0.42), -0.12)
+    const [tx, , tz] = S.terminal
+    add('metal', new THREE.CylinderGeometry(0.06, 0.08, 0.95, 12), [tx, y0 + 0.475, tz])
+    add('dark', new THREE.CylinderGeometry(0.2, 0.24, 0.06, 16), [tx, y0 + 0.03, tz])
+    add('white', new RoundedBoxGeometry(0.66, 0.44, 0.12, 3, 0.03), [tx, y0 + 1.06, tz + 0.02], [-0.75, 0, 0])
+    light(new THREE.PlaneGeometry(0.52, 0.3), [tx, y0 + 1.06 + 0.05 * Math.sin(0.75), tz + 0.02 + 0.062 * Math.cos(0.75)], [-0.75, 0, 0])
+    // a cable from the console to the cabinet, laid on the pad
+    strut('dark', V(tx, y0 + 0.02, tz - 0.2), V(0, y0 + 0.02, S.baseR * 0.86), 0.02)
   }
 
-  const out = {} as Record<StationFinish, THREE.BufferGeometry>
+  const geos = {} as Record<StationFinish, THREE.BufferGeometry>
   for (const f of STATION_FINISHES) {
-    out[f] = mergeGeometries(parts[f], false)!
+    geos[f] = mergeGeometries(parts[f], false)!
     for (const g of parts[f]) g.dispose()
   }
-  return out
+  const lights = mergeGeometries(glow, false)!
+  for (const g of glow) g.dispose()
+  return { geos, lights }
 }
 
 const SPECS: Record<StationFinish, { color: string; roughness: number; metalness: number; side?: THREE.Side }> = {
   // (Under a black sky a fully metallic surface has almost nothing to reflect: the foil and the dark
   // parts keep a share of diffuse colour so they read as gold and as anodised grey, not brown and black.)
   foil: { color: '#d8a640', roughness: 0.38, metalness: 0.7 },
-  white: { color: '#e6e4de', roughness: 0.55, metalness: 0, side: THREE.DoubleSide },
+  white: { color: '#e9e7e1', roughness: 0.5, metalness: 0 },
   metal: { color: '#c3c7cc', roughness: 0.32, metalness: 0.85 },
-  dark: { color: '#55585f', roughness: 0.5, metalness: 0.3 },
+  dark: { color: '#4a4d54', roughness: 0.5, metalness: 0.3 },
   glass: { color: '#3a4458', roughness: 0.08, metalness: 0.6 },
+  solar: { color: '#1c2a4a', roughness: 0.22, metalness: 0.55 },
+  paver: { color: '#8d8a84', roughness: 0.92, metalness: 0 },
 }
 
 /**
  * Materials: three's physically based one, with (in the station's own coordinates, so it's the same on
- * every station) crinkles in the foil, the retroreflector's grid of cells, and regolith settled on every
- * upward face (the local up: from the moon's centre).
+ * every station) crinkles in the foil, the solar cells' grid, the pad's hexagonal pavers, and regolith
+ * settled on every upward face (the local up: from the moon's centre).
  */
 export function createStationMaterials(): Record<StationFinish, THREE.MeshStandardMaterial> {
   const out = {} as Record<StationFinish, THREE.MeshStandardMaterial>
@@ -196,21 +230,34 @@ vSW = (modelMatrix * vec4(position, 1.0)).xyz;
 vSN = normalize(mat3(modelMatrix) * normal);
 #endif`,
         )
+      const pattern =
+        f === 'solar'
+          ? `// The cells: a grid of dark-blue squares, thin silver busbars between them.
+{ vec2 c = vec2(length(vSP.xz), vSP.y); vec2 g = abs(fract(c * vec2(7.0, 5.0)) - 0.5);
+  float fw = fwidth(c.y) * 6.0;
+  float bus = smoothstep(0.47 - fw, 0.47, max(g.x, g.y)) * (1.0 - smoothstep(0.02, 0.06, fw)); // (faded with distance: no moiré)
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.45, 0.5), bus * 0.6); }`
+          : f === 'paver'
+            ? `// Hexagonal sintered-regolith pavers (0.5 m), dark joints between them, each a slightly different tone.
+{ vec2 p = vSP.xz * 2.3; vec2 r = vec2(1.0, 1.7320508); vec2 h = r * 0.5;
+  vec2 a = mod(p, r) - h, b = mod(p - h, r) - h; vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+  vec2 id = p - gv; vec2 ga = abs(gv); float d = max(dot(ga, normalize(vec2(1.0, 1.7320508))), ga.x);
+  float joint = smoothstep(0.44, 0.48, d);
+  float tone = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+  diffuseColor.rgb *= (0.88 + 0.16 * tone) * (1.0 - 0.32 * joint) * (vSP.y > 0.05 ? 1.0 : 0.82); }`
+            : f === 'glass'
+              ? `diffuseColor.rgb *= 0.8;`
+              : ''
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\nvarying vec3 vSP;\nvarying vec3 vSW;\nvarying vec3 vSN;\n${TNOISE_GLSL}\n${PERTURB_GLSL}`)
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-${
-  f === 'glass'
-    ? `// The retroreflector's cells: a grid of corner cubes, dark seams between them.
-{ vec2 g = abs(fract(vSP.xz * 21.0) - 0.5); diffuseColor.rgb *= 0.55 + 0.45 * smoothstep(0.38, 0.46, 1.0 - max(g.x, g.y) * 2.0 + 0.4); }`
-    : ''
-}
+${pattern}
 // Regolith settled on the upward faces, a little everywhere.
 float sDust = smoothstep(0.45, 0.95, dot(normalize(vSN), normalize(vSW + vec3(0.0, ${PLANET_R.toFixed(3)}, 0.0))));
 float sBlot = tnoise3(vSW * 7.0) * 0.6 + tnoise3(vSW * 23.0) * 0.4;
-float sAmt = clamp(sDust * (0.25 + 0.5 * sBlot) + 0.05, 0.0, 0.8) * ${f === 'glass' ? '0.4' : '1.0'};
+float sAmt = clamp(sDust * (0.25 + 0.5 * sBlot) + 0.05, 0.0, 0.8) * ${f === 'glass' || f === 'solar' ? '0.3' : f === 'paver' ? '0.45' : '1.0'};
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.295, 0.285), sAmt);`,
         )
         .replace(
@@ -235,7 +282,7 @@ metalnessFactor = mix(metalnessFactor, 0.0, sAmt);`,
 }`,
         )
     }
-    m.customProgramCacheKey = () => `station-${f}-v2`
+    m.customProgramCacheKey = () => `station-${f}-v4`
     out[f] = m
   }
   return out

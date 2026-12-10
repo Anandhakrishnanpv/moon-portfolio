@@ -18,7 +18,7 @@ import { stationGlow } from './stationGlow'
  *  - a scale of ticks up its foot, like a survey pole;
  *  - a label at the beam's head, set like the page: the station's number in mono and its name in the
  *    display serif's italic ("Undiscovered" until it has been found), facing the camera, a constant size
- *    on screen, fading out up close (the hologram guide takes over there) and far away.
+ *    on screen, fading out up close (the spire's own lights take over there) and far away.
  * Earthlight blue (guidance); the next station on the route in sunlight. Both step aside for "View the
  * Work" and fade as the rover arrives (stationGlow.beam).
  *
@@ -26,7 +26,7 @@ import { stationGlow } from './stationGlow'
  * drawn by its shader in metres across and up the ribbon.
  */
 const H = 120 // m: the beam's height
-const AT = new THREE.Vector3(-0.45, 0, 0.35) // the beam's foot (the station's mast), station frame
+const AT = new THREE.Vector3(0.22, 0, -0.1) // the beam's foot (the spire's beacon mast, stationModel.ts), station frame
 const LABEL_Y = 9.5 // m: the label's height
 
 const VERT = /* glsl */ `
@@ -192,7 +192,7 @@ export function SignalBeam({ id, index }: { id: string; index: number }) {
     const fade = (stationGlow.beam[index] ?? 1) * mat.userData.tourK
     u.uFade.value = fade
     // The label: a constant size on screen; out up close (the hologram's) and beyond ~260 m.
-    const near = THREE.MathUtils.smoothstep(d, 12, 22) // (out up close: the hologram guide takes over)
+    const near = THREE.MathUtils.smoothstep(d, 12, 22) // (out up close: the spire's lights take over)
     const far = 1 - THREE.MathUtils.smoothstep(d, 200, 280)
     tag.spriteMat.opacity = fade * near * far
     // (without size attenuation a sprite's scale is in view units: ~0.06 is ~5% of the view's height)
