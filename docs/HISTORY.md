@@ -1828,3 +1828,11 @@ database.
   - If the file fails to load, the procedural ground stands in.
 - Speed: a ground chunk builds in 19–29 ms, against 53–88 ms before (same worker, side by side, headless
   Chrome). The terrain streams ~3× faster; the GPU cost is unchanged (same meshes).
+
+## 2026-12-10 — The hallucination wears off again; the spaceplane by Experience removed
+
+- The hallucination (the colour split and swim, after you drive up to a watcher) never ended. Its fade lived in
+  the cave's director (world/Cave.tsx), archived with the underground on 2026-11-28. It now wears off in
+  world/MoonEvents.tsx, from 0.75 to nothing in about 10 s.
+- The spaceplane landmark beside the Experience station is removed, at the owner's request (content/stations.ts;
+  the model stays in landmarks/models.ts, unused).

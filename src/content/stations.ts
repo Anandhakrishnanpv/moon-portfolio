@@ -30,7 +30,7 @@ export const STATIONS: StationDef[] = [
   { id: 'about', title: 'About', x: -16, z: -11, built: { kind: 'satellite', offset: [-15, -9] } },
   { id: 'skills', title: 'Skills', x: 64, z: -28, built: { kind: 'probe', offset: [-15, -12] } },
   { id: 'projects', title: 'Projects', x: -104, z: -82, built: { kind: 'habitat', offset: [15, -12] } },
-  { id: 'experience', title: 'Experience', x: 142, z: 73, built: { kind: 'spaceplane', offset: [-17, 11] } },
+  { id: 'experience', title: 'Experience', x: 142, z: 73 }, // (its spaceplane removed at the owner's request, 2026-12-10)
   { id: 'education', title: 'Education', x: -63, z: 105, built: { kind: 'observatory', offset: [16, 11] } },
   { id: 'certifications', title: 'Certifications', x: 205, z: -134 },
   { id: 'contact', title: 'Contact', x: -200, z: 24, built: { kind: 'antenna', offset: [-17, -11] } },

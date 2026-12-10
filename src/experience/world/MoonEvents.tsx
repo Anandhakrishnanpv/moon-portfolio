@@ -113,6 +113,9 @@ export function MoonEvents({ pose }: { pose: React.RefObject<RoverPose> }) {
   useFrame(({ clock, camera }, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
     const t = clock.elapsedTime
+    // The hallucination wears off: ~10 s from the watcher's 0.75 to nothing. (Its fade lived in the cave's
+    // director, world/Cave.tsx, archived with the underground on 2026-11-28; since then it never ended.)
+    if (story.trip > 0 && story.phase !== 'encounter' && story.phase !== 'trip') story.trip = Math.max(0, story.trip - dt * 0.075)
     const P = pose.current
     const s = st.current
     if (!P.ready) return
