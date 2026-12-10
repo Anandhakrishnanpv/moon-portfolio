@@ -4,7 +4,9 @@
  * still reachable (no wall right at it). Picked by a search of the terrain, at least 75 m apart and clear
  * of the stations and ramps. Chart metres from the landing point (x east, z south).
  */
-export const PATCHES: [number, number][] = [
+import { L } from './scale'
+
+const SPOTS: [number, number][] = [
   [-68, 180],
   [204, 244],
   [212, -276],
@@ -18,3 +20,5 @@ export const PATCHES: [number, number][] = [
   [-116, -228],
   [364, -52],
 ]
+/** (spread out with the moon: content/scale.ts) */
+export const PATCHES: [number, number][] = SPOTS.map(([x, z]) => [L(x), L(z)])

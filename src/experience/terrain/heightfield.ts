@@ -24,6 +24,7 @@
  */
 
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
+import { L, PLANET_CIRCUMFERENCE } from '../../content/scale'
 import { CAVE_OPEN, CAVE_UP, caveShape, insideOnTube, localOf, MOUTH, TUBE } from '../world/cavePlace'
 
 // ── The real ground: NASA's elevation model of Tranquility Base ──
@@ -33,9 +34,9 @@ import { CAVE_OPEN, CAVE_UP, caveShape, insideOnTube, localOf, MOUTH, TUBE } fro
 // where the rover lands — is centred on the Lunar Module's own spot, Little West crater ~60 m to the east;
 // the other five are the most cratered squares of the strip with no more than ~20 m of relief (deeper ones
 // would dent a moon 191 m round). Craters finer than the model resolves (under ~6 m) are added on top.
-const DTM_N = 181
+const DTM_N = 305 // (181 on the 1.2 km moon: ±304 m now covers a face of the 2.2 km one and its blend)
 const DTM_STEP = 2 // m between posts
-const DTM_HALF = ((DTM_N - 1) * DTM_STEP) / 2 // 180 m: the squares overlap the face edges, where faces blend
+const DTM_HALF = ((DTM_N - 1) * DTM_STEP) / 2 // 304 m: the squares overlap the face edges, where faces blend
 const DTM_URL = new URL('./apollo11-dtm.bin', import.meta.url)
 let dtm: Int16Array | null = null
 async function loadDtm(): Promise<void> {
@@ -93,7 +94,7 @@ function dtmSlope(f: number, u: number, v: number): number {
 
 export const MOON_RADIUS = 1737.4e3
 /** The little moon: 1.2 km round (3 km until 2026-11-11, then 1.5 km until 2026-11-20). Its centre is (0, −PLANET_R, 0): the landing point is on top. */
-export const PLANET_CIRCUMFERENCE = 1200 // m (1.5 km until 2026-11-20: made a fifth smaller at the owner's request)
+export { PLANET_CIRCUMFERENCE }
 export const PLANET_R = PLANET_CIRCUMFERENCE / (2 * Math.PI)
 
 // ── Deterministic hashing and value noise ──
@@ -472,11 +473,12 @@ export const MASSIF_SITES = [
   // (scaled with the moon, ×0.8 on 2026-11-20: the same places in angle, the same slopes)
   // (×0.3 in height on 2026-11-22: at 26–36 m on a 191 m moon they bulged its outline into a potato
   // shape, seen from the tour's flights and from afar; now rolling highlands, the moon round)
+  // (×11/6 with the moon on 2026-12-10, heights ×1.4 only: relative to the moon a little lower — rounder)
   { x: 264, z: 264, r: 104, h: 10 },
   { x: -240, z: -160, r: 104, h: 11 },
   { x: 72, z: -208, r: 80, h: 8 },
   { x: -48, z: 240, r: 104, h: 10 },
-]
+].map((m) => ({ x: L(m.x), z: L(m.z), r: L(m.r), h: Math.round(m.h * 1.4) }))
 const MASSIFS = MASSIF_SITES.map((m, i) => {
   const d = chartDir(m.x, m.z)
   return { d, r: m.r, h: m.h, seed: 61 + i * 7, cosR: Math.cos(m.r / PLANET_R) }

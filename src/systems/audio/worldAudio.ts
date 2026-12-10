@@ -715,8 +715,10 @@ export function updateWorldAudio(dt: number, camera: THREE.Camera) {
   updateSiteSounds(camera, t)
   for (const fn of extra) fn({ ctx: c, master: g.master, verbIn: g.verbIn, noise: g.noise, brown: g.brown }, t, dt, camera)
   // Beds.
-  // (the constant outdoor bed — drone, hum, the suit's air hiss — is off: the owner heard it as background noise)
-  g.bed.gain.setTargetAtTime(0, t, 0.4)
+  // The constant outdoor bed — drone, hum, the suit's air hiss — the moon's own sound, always there: back on
+  // at the owner's request (2026-12-10) at half the level it had before it was turned off (0.5 → 0.25: then
+  // it read as background noise); it falls away in the cave and under the hallucination, as before.
+  g.bed.gain.setTargetAtTime(0.25 * (1 - cave) * (1 - S.trip * 0.7), t, 0.4)
   g.cave.gain.setTargetAtTime(0.45 * cave * (1 - S.trip * 0.5), t, 0.5)
   g.verbIn.gain.setTargetAtTime(0.35 + 0.65 * cave, t, 0.5)
   g.caveWhistle.frequency.setTargetAtTime(380 + 120 * Math.sin(t * 0.13) + 60 * Math.sin(t * 0.37), t, 0.5)

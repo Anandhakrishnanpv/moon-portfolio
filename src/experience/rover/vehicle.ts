@@ -249,23 +249,36 @@ function stability(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelDef[
   if (!STABILITY.on) return
   let on = 0
   for (let i = 0; i < wheels.length; i++) if (vc.wheelIsInContact(i)) on++
-  if (on < 2) return
   const body = vc.chassis()
   const v = vc.currentVehicleSpeed()
-  const fade = Math.max(0, Math.min(1, (Math.abs(v) - 2.5) / 2.5)) * (on / wheels.length)
-  if (fade <= 0) return
   const bp = body.translation()
   const ul = Math.hypot(bp.x, bp.y + PLANET_R, bp.z)
   const ux = bp.x / ul,
     uy = (bp.y + PLANET_R) / ul,
     uz = bp.z / ul
   const m = body.mass()
-  // Yaw.
   const w = body.angvel()
   const yaw = w.x * ux + w.y * uy + w.z * uz
+  const inertia0 = (m * (3.6 * 3.6 + 1.9 * 1.9)) / 12
+  // In the air (or on one wheel, launched off a crater's rim): the spin is damped gently (1.2/s), so the
+  // rover lands pointing roughly where it took off instead of spinning broadside into a skid (owner's
+  // recording, 2026-12-10). Tumbling end over end stays free.
+  if (on < 2) {
+    const tj = -inertia0 * Math.min(1, 1.2 * dt) * yaw
+    body.applyTorqueImpulse({ x: ux * tj, y: uy * tj, z: uz * tj }, true)
+    return
+  }
+  // (faded in by the speed over the ground, not along the rover's axis: sliding broadside the forward speed
+  // is near zero, and the correction switched itself off just when it was needed)
+  const lv0 = body.linvel()
+  const vu = lv0.x * ux + lv0.y * uy + lv0.z * uz
+  const ground = Math.hypot(lv0.x - vu * ux, lv0.y - vu * uy, lv0.z - vu * uz)
+  const fade = Math.max(0, Math.min(1, (Math.max(Math.abs(v), ground) - 2) / 2.5)) * Math.min(1, (on + 1) / wheels.length)
+  if (fade <= 0) return
+  // Yaw.
   const cap = (VEHICLE.lateralGrip * 1.6) / Math.max(Math.abs(v), 0.5)
   const want = Math.max(-cap, Math.min(cap, v * Math.tan(steer) * k))
-  const inertia = (m * (3.6 * 3.6 + 1.9 * 1.9)) / 12 // about the vertical, as a 3.6 × 1.9 m slab
+  const inertia = inertia0 // about the vertical, as a 3.6 × 1.9 m slab
   // (holding a straight line, wheel centred, the heading is held harder: bumps don't twitch it)
   const gain = STABILITY.yaw * (Math.abs(driver) < 0.1 ? 2.2 : 1)
   const tj = inertia * Math.min(1 / dt, gain) * (want - yaw) * fade * dt

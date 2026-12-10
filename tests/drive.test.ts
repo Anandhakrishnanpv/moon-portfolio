@@ -144,8 +144,9 @@ describe('rover handling', () => {
   })
 
   it('still floats off a big crest at speed and lands on its wheels', async () => {
-    // A steep drop near [-62, 220] heading north: a real jump (~4.6 s in the air: the small moon's ground
-    // curves away beneath it). Re-found 2026-11-22 by simulating 54 starts round the old one (rocks now sit
+    // Off the shoulder of a massif near [213, -381] heading east: ~1.8 s in the air (found 2026-12-10 by
+    // simulating 32 starts round the massifs, on the 2.2 km moon and its real ground). Before: a steep drop
+    // near [-62, 220] heading north on the 1.2 km moon (~4.6 s: its ground curved away faster). Re-found 2026-11-22 by simulating 54 starts round the old one (rocks now sit
     // half-buried, rockScatter.ts; before, [-68, 220] with the stability control, and [-80, 220]), [140, 220]
     // heading east on the 1.5 km moon, [-500, 700] on the 3 km one.
     let run = 0,
@@ -154,7 +155,7 @@ describe('rover handling', () => {
     const log = await simulate(
       () => ({ ...idle, throttle: 1, turbo: true }),
       20,
-      [-62, 220],
+      [213, -381],
       0.5,
       true,
       (t, vc) => {
@@ -167,7 +168,7 @@ describe('rover handling', () => {
         }
         longest = Math.max(longest, run)
       },
-      Math.PI / 2,
+      0, // (east)
     )
     expect(longest).toBeGreaterThan(1.5)
     expect(Math.min(...log.map((r) => r.up))).toBeGreaterThan(0.5)

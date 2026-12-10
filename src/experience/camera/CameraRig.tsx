@@ -31,6 +31,31 @@ const HANDOVER = 2.6 // s: from the opening shot to the driving view, once the h
 const LANDMARKS = STATIONS.flatMap((s, i) =>
   s.landmark ? [{ c: stationLocal(i, s.landmark.offset[0], s.landmark.height * 0.45, s.landmark.offset[1]), r: s.landmark.height * 0.75 }] : [],
 )
+/**
+ * Follow a moving point with exponential lag, exactly for any frame time: the solution of dx/dt = k(w − x) for
+ * a target w moving in a straight line from w0 to w1 over the frame (k along the ground, kUp along `up`).
+ * The usual x += (w1 − x)(1 − e^(−k·dt)) is exact only for a still target: chasing one moving at v, its lag
+ * changes with the frame time by ~v·dt/2 — at 10 m/s and frames of 25 to 50 ms, 12 cm back and forth each
+ * frame: the rover jittered on screen while the camera trailed it (owner's recording, 2026-12-10).
+ */
+const fo = new THREE.Vector3(),
+  fd = new THREE.Vector3()
+function follow(x: THREE.Vector3, w0: THREE.Vector3, w1: THREE.Vector3, k: number, kUp: number, dt: number, up: THREE.Vector3) {
+  if (dt <= 0) return
+  fo.copy(x).sub(w0) // where it trails the target
+  fd.copy(w1).sub(w0) // the target's move this frame
+  const oUp = fo.dot(up),
+    dUp = fd.dot(up)
+  fo.addScaledVector(up, -oUp)
+  fd.addScaledVector(up, -dUp)
+  const e = Math.exp(-k * dt),
+    eu = Math.exp(-kUp * dt)
+  x.copy(w1)
+    .addScaledVector(fo, e)
+    .addScaledVector(fd, -(1 - e) / (k * dt))
+    .addScaledVector(up, oUp * eu - (dUp * (1 - eu)) / (kUp * dt))
+}
+
 function keepOut(p: THREE.Vector3) {
   for (const { c, r } of LANDMARKS) {
     const d = p.distanceTo(c)
@@ -82,6 +107,10 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     handover: -1, // seconds into the move to the driving view (−1: not started)
     shot: { pos: new THREE.Vector3(), target: new THREE.Vector3() }, // the opening shot, in local coordinates
     target: new THREE.Vector3(),
+    // (where the chase camera and its aim were headed last frame: the follow above needs the target's move)
+    lastWant: new THREE.Vector3(),
+    lastAim: new THREE.Vector3(),
+    chasing: false,
     frozen: false,
     holo: 0, // 0…1: how far into the station framing (a panel is open)
     under: 0, // 0…1: under an overhang (the lens dropped low beneath it)
@@ -181,6 +210,10 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     pollGamepad()
     if (useFlight.getState().on) return // (the rocket has the camera: rocket/Rocket.tsx)
     const dt = Math.min(rawDt, 0.1)
+    // (the follow below is primed only by an unbroken run of chase frames: any other branch, an early return,
+    // clears it — so a stale "last target" never jolts the lens)
+    const chased = state.current.chasing
+    state.current.chasing = false
     const p = pose.current
     const s = state.current
     const cam = camera as THREE.PerspectiveCamera
@@ -440,10 +473,9 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       camera.position.lerp(v.want, aiming ? 1 : 1 - Math.exp(-dt * 12))
       ride.primed = false
     } else {
-      v.a.copy(v.want).sub(camera.position)
-      const up = v.a.dot(f.up)
-      v.a.addScaledVector(f.up, -up) // along the ground
-      camera.position.addScaledVector(v.a, 1 - Math.exp(-dt * 11)).addScaledVector(f.up, up * (1 - Math.exp(-dt * 3.2)))
+      // (tight along the ground, its height slow; from where the target was last frame, so the lag is steady)
+      if (!chased || s.lastWant.distanceToSquared(v.want) > 25) s.lastWant.copy(v.want)
+      follow(camera.position, s.lastWant, v.want, 11, 3.2, dt, f.up)
       // Landing: the rover's fall along the local vertical, stopped within a frame or two.
       const vUp = ride.primed && dt > 0 ? v.b.copy(p.position).sub(ride.last).dot(f.up) / dt : 0
       if (ride.primed && ride.vUp < -2.2 && vUp - ride.vUp > 1.8) ride.vel -= Math.min(1.6, (vUp - ride.vUp) * 0.35)
@@ -485,10 +517,11 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     if (cinema.shake > 0) camera.position.add(v.b.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(cinema.shake * 2))
     cam.up.copy(f.up)
     // The aim: along the ground at once, its height eased (the rover's bounce doesn't nod the view).
-    v.a.copy(v.aim).sub(s.target)
-    const aimUp = v.a.dot(f.up)
-    v.a.addScaledVector(f.up, -aimUp)
-    s.target.addScaledVector(v.a, 1 - Math.exp(-dt * 14)).addScaledVector(f.up, aimUp * (1 - Math.exp(-dt * (aiming || foot ? 14 : 4.5))))
+    if (!chased || s.lastAim.distanceToSquared(v.aim) > 25) s.lastAim.copy(v.aim)
+    follow(s.target, s.lastAim, v.aim, 14, aiming || foot ? 14 : 4.5, dt, f.up)
+    s.lastAim.copy(v.aim)
+    s.lastWant.copy(v.want)
+    s.chasing = true
     camera.lookAt(s.target)
     // The story draws the eye (world/story.ts): the view turns toward its subject — the mothership, the
     // ship crossing the sky, what stands in the cave — as strongly as it asks, and lets go.

@@ -1,4 +1,5 @@
 import { asset } from '../utils/asset'
+import { L } from './scale'
 /**
  * The stations: one per portfolio section, set down across the valley. Each is a small surface
  * instrument package (experience/stations) the rover drives up to; pressing E there opens its section.
@@ -22,7 +23,7 @@ export interface StationDef {
   built?: { kind: 'satellite' | 'probe' | 'habitat' | 'spaceplane' | 'observatory' | 'antenna'; offset: [number, number] }
 }
 
-export const STATIONS: StationDef[] = [
+const STATION_LIST: StationDef[] = [
   // The landing point: the lunar lander the rover drove off, and the first stop. The rover starts here.
   { id: 'start', title: 'Building our portfolio', x: 7, z: -6, landmark: { url: asset('models/lander/lander.glb'), height: 7, offset: [7, -5], yaw: 0.6 } },
   // Then the waypoints, in this order (systems/interaction/waypoint.ts).
@@ -35,6 +36,8 @@ export const STATIONS: StationDef[] = [
   { id: 'certifications', title: 'Certifications', x: 205, z: -134 },
   { id: 'contact', title: 'Contact', x: -200, z: 24, built: { kind: 'antenna', offset: [-17, -11] } },
 ]
+/** (spread out with the moon, 2026-12-10: content/scale.ts — except the start, by the lander) */
+export const STATIONS: StationDef[] = STATION_LIST.map((s) => (s.id === 'start' ? s : { ...s, x: L(s.x), z: L(s.z) }))
 
 /** Within this distance (m) of a station's centre, the rover can interact with it. */
 export const INTERACT_RADIUS = 7

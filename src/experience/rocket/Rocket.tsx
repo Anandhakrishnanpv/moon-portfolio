@@ -9,6 +9,7 @@ import { CylinderCollider, BallCollider, RigidBody, type RapierRigidBody } from 
 import { CENTRE, PLANET_R, altitude, chartPoint, frameAt, groundPoint, keepAbove } from '../world/planet'
 import { MOON_GRAVITY } from '../world/constants'
 import { STATIONS } from '../../content/stations'
+import { L } from '../../content/scale'
 import { MOTHERSHIP_DIR } from '../sky/Mothership'
 import { skyFrame } from '../world/skyFrame'
 import { fly, useFlight, ROCKET_FLIGHT } from '../../systems/flight/flight'
@@ -44,9 +45,9 @@ const COM = 11 // m: the centre of mass above the feet (the stack is ~33 m)
 const TRUE_DISTANCE = 9500
 /** Landing pads (chart m): set down on one for a score — closer to the middle and softer is better. */
 export const PADS = [
-  { id: 'north', name: 'North Pad', x: 40, z: -230 },
-  { id: 'east', name: 'East Pad', x: 260, z: 60 },
-  { id: 'west', name: 'West Pad', x: -230, z: 170 },
+  { id: 'north', name: 'North Pad', x: L(40), z: L(-230) },
+  { id: 'east', name: 'East Pad', x: L(260), z: L(60) },
+  { id: 'west', name: 'West Pad', x: L(-230), z: L(170) },
 ]
 const PAD_R = 12
 const FUEL_MAIN = 1 / 150 // of the tank per second at full throttle

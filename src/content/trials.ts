@@ -1,3 +1,4 @@
+import { L, LAYOUT } from './scale'
 /**
  * The time-trial courses: laps through glowing gates, start and finish at the first. Each is a ring of gates
  * round a centre (chart metres from the landing point), found by a search of the terrain for loops whose
@@ -12,17 +13,21 @@ export interface Course {
   medals: [number, number, number]
 }
 
+/** Medal times for the 1.2 km layout, stretched with the laps. */
+const M = (g: number, s: number, b: number): [number, number, number] => [Math.round(g * LAYOUT), Math.round(s * LAYOUT), Math.round(b * LAYOUT)]
+
 function ring(cx: number, cz: number, r: number, n: number, phase: number): [number, number][] {
   return Array.from({ length: n }, (_, i) => {
     const a = phase + (i / n) * Math.PI * 2
-    return [Math.round(cx + Math.cos(a) * r), Math.round(cz + Math.sin(a) * r)]
+    // (spread out with the moon: content/scale.ts)
+    return [L(cx + Math.cos(a) * r), L(cz + Math.sin(a) * r)]
   })
 }
 
 export const COURSES: Course[] = [
-  { id: 'crater-sprint', name: 'Crater Sprint', gates: ring(100, 150, 55, 5, 0.5), medals: [38, 45, 55] },
-  { id: 'ridge-circuit', name: 'Ridge Circuit', gates: ring(100, -50, 80, 7, 0.5), medals: [59, 70, 85] },
-  { id: 'grand-loop', name: 'Grand Loop', gates: ring(150, 0, 130, 9, 0), medals: [91, 108, 132] },
+  { id: 'crater-sprint', name: 'Crater Sprint', gates: ring(100, 150, 55, 5, 0.5), medals: M(38, 45, 55) },
+  { id: 'ridge-circuit', name: 'Ridge Circuit', gates: ring(100, -50, 80, 7, 0.5), medals: M(59, 70, 85) },
+  { id: 'grand-loop', name: 'Grand Loop', gates: ring(150, 0, 130, 9, 0), medals: M(91, 108, 132) },
 ]
 
 export type Medal = 'gold' | 'silver' | 'bronze' | null

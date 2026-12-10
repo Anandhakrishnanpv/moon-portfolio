@@ -1,3 +1,4 @@
+import { L, PLANET_CIRCUMFERENCE } from '../../content/scale'
 /**
  * The hidden crater and its cave, on the far side of the moon from the landing point — and where the
  * alien ship sets down beside it. Pure math, no three.js: the terrain worker shapes the ground with it
@@ -11,10 +12,10 @@
  *    carries, so the rover drives on real ground), and covered again (world/Cave.tsx): a lid shaped as the
  *    ground was, and a rock outcrop round the mouth. From outside you see only the mouth.
  */
-const R = 1200 / (2 * Math.PI) // (terrain/heightfield.ts PLANET_R; not imported: it imports this)
+const R = PLANET_CIRCUMFERENCE / (2 * Math.PI) // (terrain/heightfield.ts PLANET_R; not imported: it imports this)
 
 /** The crater's centre, in chart metres from the landing point (x east, z south, along the ground). */
-export const CAVE_CHART = { x: 300, z: -60 }
+export const CAVE_CHART = { x: L(300), z: L(-60) }
 export const CRATER = { r: 30, depth: 8, rim: 2.6 }
 
 type V3 = [number, number, number]

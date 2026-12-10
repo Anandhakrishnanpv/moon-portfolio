@@ -1,3 +1,4 @@
+import { L } from '../../content/scale'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -37,9 +38,9 @@ function parties(): One[] {
     out.push({ caste, places, at: 0, p: places[0].p.clone(), f: places[0].face.clone(), dist: 0, speed: 0, to: 0, next: 8 + Math.random() * 20, seed: Math.random(), ship, carry: 0 })
   // four parties out on the plains (clear of the stations and their roads)
   const SITES: [number, number][] = [
-    [118, 150],
-    [-170, 40],
-    [40, -205],
+    [L(118), L(150)],
+    [L(-170), L(40)],
+    [L(40), L(-205)],
     [CAVE_CHART.x - 52, CAVE_CHART.z + 24],
   ]
   SITES.forEach(([x, z], k) => {

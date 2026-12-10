@@ -108,7 +108,7 @@ void main() {
     }
   }, [gl, scene])
   const fresh = useRef({ frames: 90, children: -1, count: 0, drawn: new THREE.Vector3(Infinity, 0, 0) })
-  const [innerSun, sunDir] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3()], [])
+  const [innerSun, sunDir, lx, ly] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], [])
   useFrame(() => {
     // (the tour's subject while "View the Work" has the camera: every station in sunlight)
     const f = useTour.getState().mode === 'work' && tourFocus.lengthSq() > 0 ? tourFocus : focus.current
@@ -168,19 +168,32 @@ void main() {
       s.frames = Math.max(s.frames, 30)
     }
     if (s.frames <= 0) return
-    // (on a fast screen the shadow is drawn every other frame: 7 ms behind can't be seen; it's a sixth of the frame)
-    if (pipeline.hz > 75 && s.count % 2 === 1 && s.frames < 20) return
+    // (on a fast screen the shadow is drawn every other frame — a sixth of the frame — but only while the rover
+    // is nearly still: driving, a skipped frame left the rover's own shadows a step behind it on every other
+    // frame, and its panels flickered light and dark at half the frame rate — owner's recording, 2026-12-10)
+    const moving = f.distanceToSquared(s.drawn) > 0.03 * 0.03
+    if (pipeline.hz > 75 && !moving && s.count % 2 === 1 && s.frames < 20) return
     // (at night there's no sunlight to cast it)
     if (dayNight.k > 0.999) return
     s.frames--
     s.drawn.copy(f)
     // Centre the shadow camera on the focus, snapped to whole shadow texels (no shimmering), and redraw.
     const texel = 70 / mapSize
-    target.position.set(Math.round(f.x / texel) * texel, f.y, Math.round(f.z / texel) * texel)
-    target.updateMatrixWorld()
     // (the hollow's sun: 55° up over wherever you are, from the east; blended in as you leave the rock)
     innerSun.copy(skyFrame.frame.up).multiplyScalar(0.82).addScaledVector(skyFrame.frame.east, 0.5).addScaledVector(skyFrame.frame.south, 0.28).normalize()
     sunDir.copy(skyFrame.sun).lerp(innerSun, cinema.innerOpen).normalize()
+    // Snapped across the light's own axes (the shadow map's rows and columns): on this moon the Sun's
+    // direction turns as you drive, so snapping along world x and z — as before — left the map sliding by
+    // fractions of a texel each redraw, and shadow edges crawled.
+    lx.crossVectors(skyFrame.frame.up, sunDir).normalize()
+    ly.crossVectors(sunDir, lx)
+    const a = f.dot(lx),
+      b = f.dot(ly)
+    target.position
+      .copy(f)
+      .addScaledVector(lx, Math.round(a / texel) * texel - a)
+      .addScaledVector(ly, Math.round(b / texel) * texel - b)
+    target.updateMatrixWorld()
     l.position.copy(target.position).addScaledVector(sunDir, 400)
     gl.shadowMap.needsUpdate = true
     timed('shadowRedraw', () => 0)

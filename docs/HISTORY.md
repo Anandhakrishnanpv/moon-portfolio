@@ -1836,3 +1836,40 @@ database.
   world/MoonEvents.tsx, from 0.75 to nothing in about 10 s.
 - The spaceplane landmark beside the Experience station is removed, at the owner's request (content/stations.ts;
   the model stays in landmarks/models.ts, unused).
+
+## 2026-12-10: a bigger, rounder moon; no more spin-outs, flicker or jitter
+
+From the owner's two screen recordings.
+- **The moon is 2.2 km round**, a kilometre more (radius ≈ 350 m; it was 1.2 km). The size lives in
+  content/scale.ts. Everything laid out on it moved out with it (×11/6): stations (except the start by the
+  lander), massifs (heights ×1.4 only), stunt jumps, trial gates (medal times stretched too), rocket pads,
+  patches, the keepers' camps and the old cave site. Each keeps its angle from the landing point; things'
+  own sizes and offsets stay in metres.
+- **Its shape is round again.** The real elevation model (LRO NAC, Apollo 11) was re-baked for the bigger
+  faces (scripts/terrain/dtm_bake2.py): 305 × 305 posts at 2 m per face (±304 m). The top face is still
+  centred on the Lunar Module; the other five are the gentlest windows of the model (5–6 m of relief). The
+  relief eases toward each patch's edge so neighbouring faces meet smoothly. The ground now stays within
+  −3 to +15 m of a perfect sphere.
+- The terrain has one more detail level (quadtree.ts: smallest chunk ≈ 17 m), so the near ground stays as fine.
+- **The rover no longer spins out.** Stability control (vehicle.ts) used to switch itself off at the wrong
+  moments:
+  - Sliding broadside: it faded in by the speed along the rover's own axis, which is near zero when sideways.
+    It now uses the speed over the ground.
+  - With fewer than two wheels down: it did nothing. Now the spin is damped gently in the air, so the rover
+    lands pointing where it took off.
+  - Result: a test drive that spun at 1.6 rad/s before now peaks at 0.3–0.6 over eight drives.
+- **The rover's shading no longer flickers.** On screens above 75 Hz the shadow map was redrawn only every
+  other frame, even while driving, so the rover's own shadows lagged on alternate frames. Now it is redrawn
+  every frame while moving. The shadow camera is also snapped to texels along the light's own axes, not
+  world x/z: on this moon the Sun's direction turns as you drive, so shadow edges crawled.
+- **The rover no longer jitters on screen.** The chase camera's smoothing (CameraRig.tsx `follow`) is now
+  exact for any frame time. The usual per-frame lerp lagged a moving target by an amount that changed with
+  each frame's length. Measured in headless Chrome at 36 km/h: the rover's frame-to-frame screen-speed jump
+  fell from 10 to 5 px/s (median) and from 39 to 12 px/s (95th percentile).
+- **The moon's sound is on again**, continuously (the drone, the far hum, the suit's hiss), at half its old
+  level. It still falls away in the cave and under the hallucination.
+- The NPC rovers steer round obstacles instead of only pushing straight away from them. A route running
+  through a mission site had left one creeping at its edge.
+- Tests: the driving test's jump crest was re-found (a massif's shoulder, [213, −381] heading east, ~1.8 s
+  in the air). The terrain test now checks 2.2 km and no longer compares the top face with the procedural
+  field, which has been replaced by the real ground since 2026-12-08. 63/63 tests pass.

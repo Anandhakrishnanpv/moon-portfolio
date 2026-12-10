@@ -11,9 +11,9 @@ import { dirFromFace, PLANET_R } from './heightfield'
  * Keys are stable ("face:level:ix:iz"), so a chunk built once is reused while it stays in the set.
  */
 
-export const FACE_SIZE = (PLANET_R * Math.PI) / 2 // m: a face's side, in face coordinates (≈ 375 m)
+export const FACE_SIZE = (PLANET_R * Math.PI) / 2 // m: a face's side, in face coordinates (≈ 550 m)
 // Integrated graphics: fewer cells per chunk (48: 0.49 m spacing; 36 on phones).
-export const MIN_SIZE = FACE_SIZE / 16 // (≈23 m; the moon was halved, so one level fewer keeps the chunk size)
+export const MIN_SIZE = FACE_SIZE / 32 // (≈17 m on the 2.2 km moon: a level more since 2026-12-10, so the near ground stays as fine)
 // Cells per chunk side.
 export const RES = GPU.dedicated ? 64 : GPU.mobile ? 44 : 48
 // How far each detail level reaches (× the chunk's size).

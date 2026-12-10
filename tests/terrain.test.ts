@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dirFromFace, faceCoords, faceOf, height2D, heightAtDir, nearestCraters, PLANET_R, surfaceAt } from '../src/experience/terrain/heightfield'
+import { dirFromFace, faceCoords, faceOf, heightAtDir, nearestCraters, PLANET_R, surfaceAt } from '../src/experience/terrain/heightfield'
 import { buildChunk } from '../src/experience/terrain/chunk'
 import { FACE_SIZE, selectLeaves } from '../src/experience/terrain/quadtree'
 import { scatter } from '../src/experience/terrain/rockScatter'
@@ -14,8 +14,8 @@ const randDir = (i: number) => {
 }
 
 describe('the little moon', () => {
-  it('is 1.2 km round', () => {
-    expect(2 * Math.PI * PLANET_R).toBeCloseTo(1200, 6)
+  it('is 2.2 km round', () => {
+    expect(2 * Math.PI * PLANET_R).toBeCloseTo(2200, 6)
   })
 
   it('has a deterministic, finite surface with plausible relief everywhere', () => {
@@ -49,8 +49,8 @@ describe('the little moon', () => {
     const [u, v] = faceCoords(2, d)
     expect(u).toBeCloseTo(60, 6)
     expect(v).toBeCloseTo(40, 6)
-    // Mid-face, the height is that face's own field.
-    expect(heightAtDir(d[0], d[1], d[2])).toBeCloseTo(height2D(60, 40), 6)
+    // (The height there is the real ground since 2026-12-08 — the Apollo 11 elevation model, heightfield.ts —
+    // not the procedural field: only the coordinates are checked.)
   })
 
   it('makes craters no deeper than a fresh bowl (depth/diameter ≤ 0.2)', () => {
