@@ -25,7 +25,7 @@ import { ROCKET_FLIGHT } from '../flight/flight'
  */
 
 export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'turbo' | 'brake'
-export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo' | 'garage' | 'reset' | 'night'
+export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo' | 'garage' | 'reset' | 'night' | 'item'
 
 const HELD: Record<string, HeldAction> = {
   KeyW: 'forward',
@@ -51,6 +51,7 @@ const PRESS: Record<string, PressAction> = {
   KeyG: 'garage',
   KeyO: 'reset',
   KeyL: 'night',
+  KeyF: 'item', // (the Moon Rally's power-up: experience/race/Race.tsx)
 }
 
 const held: Record<HeldAction, boolean> = { forward: false, back: false, left: false, right: false, turbo: false, brake: false }

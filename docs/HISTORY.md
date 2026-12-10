@@ -1899,3 +1899,45 @@ At the owner's request, an entirely new station design, with no holographic astr
   - The hologram panel that opens over a station, and the astronaut portrait in the About panel's line art,
     are kept.
 - stations/HoloAstronaut.tsx is removed. 63/63 tests pass.
+
+## 2026-12-10: the Moon Rally
+
+- A five-rover race on the far side of the moon: you and four rivals, three laps of a ~1.24 km circuit
+  (chart [-560, 620], at least 319 m from any station).
+- The circuit (systems/race/trackShape.ts, track.ts):
+  - a long start straight, a fast sweeper, a chicane, a hairpin, esses and a long left-hander onto the back
+    straight; 16 m wide;
+  - the ground grades the road (terrain/heightfield.ts): level across, averaged over ±14 m along, and blended
+    into the moon over 6 m past its edges; rocks are cleared from it.
+- The scene (experience/race/Race.tsx):
+  - a road of compacted regolith with white edge lines, red-and-white kerbs on the corners, a chequered start
+    line and grid boxes;
+  - marker pylons with lit tips every 12 m (red on the left, blue on the right) and chevrons on the outside of
+    corners;
+  - a start gantry with a "Moon Rally" banner and five race lights.
+- The rivals are the game's own rover in their own colours: Vega red, Orion amber, Lyra violet, Nova green.
+  - They drive the racing line: fast on the straights, braking for each corner by its curvature, and taking
+    the inside.
+  - They overtake around whoever is ahead.
+  - They are held close to you: a little faster when behind, a little slower when far ahead.
+  - They are solid (kinematic bodies), so you can bump them.
+- Power-ups (an original set) come from glowing pods in three rows round the lap:
+  - Ion Boost: a burst of speed;
+  - EMP Pulse: stalls every rover within 30 m;
+  - Dust Mine: dropped behind you;
+  - Arc Shield: shrugs off hits for 6 s.
+  - The rivals pick them up and use them too. The back of the field gets the faster ones.
+- The flow:
+  - Drive to the grid and press E, or pick Moon Rally in the pause menu (the guide leads you there, or it
+    starts at once if you're near).
+  - A 3-2-1 on the gantry's lights, then GO.
+  - F fires your power-up; O puts you back on the road.
+  - Calls for each lap and the final lap; a "Wrong way" warning; off the road for 4 s puts you back on it.
+- The HUD (components/RaceHud.tsx):
+  - place, lap and time;
+  - the standings, with each rover's colour and its gap to you;
+  - the power-up slot;
+  - at the finish, the results with Race again and Leave.
+- The turbo's top speed is 40 km/h (vehicle.ts). The race's boosts and hits go through `driveBoost`.
+- One drive test now checks how far the rover got from its start (at 40 km/h it circles back). 63/63 tests
+  pass.

@@ -82,8 +82,9 @@ describe('rover handling', () => {
   it('keeps physics ground under it on a long drive (the patch follows)', async () => {
     const log = await simulate(() => ({ ...idle, throttle: 1, turbo: true, steer: 0.3 }), 40, [96, 48], 1, false)
     expect(Math.min(...log.map((r) => r.clear))).toBeGreaterThan(-0.5)
-    const end = log[log.length - 1]
-    expect(Math.hypot(end.x - log[0].x, end.y - log[0].y, end.z - log[0].z)).toBeGreaterThan(30)
+    // (it drives a wide circle: how far it got from where it began, not where it stopped)
+    const far = Math.max(...log.map((r) => Math.hypot(r.x - log[0].x, r.y - log[0].y, r.z - log[0].z)))
+    expect(far).toBeGreaterThan(30)
   })
 
   // At turbo the rover used to hop off every small crest (only ~9 cm of wheel droop, and the grip force

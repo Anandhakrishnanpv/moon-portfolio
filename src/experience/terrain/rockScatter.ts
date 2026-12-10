@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { dirFromFace, faceCoords, faceOf, hash2, heightAtDir, PLANET_R, surfaceAtDir } from './heightfield'
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
+import { HALF_W as ROAD_HALF, nearestSample } from '../../systems/race/trackShape'
 import { roadDistance } from '../../content/orbit'
 import { STATION_POS, stationLocal } from '../stations/stationPlace'
 import { CAVE_CLEARINGS, dirOfLocal } from '../world/cavePlace'
@@ -167,6 +168,11 @@ export function scatter(c: P3, extraClear: [number, number, number, number][] = 
       // The autodrive loop (content/orbit.ts) is kept free of boulders, 3 m either side: unseen, but the
       // rover can drive it unattended. (Small cobbles stay: they're driven over.)
       if (rock.d >= 0.3 && roadDistance(rock) < 3 + rock.d / 2) continue
+      // The Moon Rally's circuit (systems/race/track.ts): clear of anything a racer would hit, 4 m past its edges.
+      if (rock.d >= 0.2) {
+        const l = Math.hypot(rock.x, rock.y + PLANET_R, rock.z)
+        if (nearestSample(rock.x / l, (rock.y + PLANET_R) / l, rock.z / l, ROAD_HALF + 4)) continue
+      }
       out[rock.variant].push(rock)
     }
   })

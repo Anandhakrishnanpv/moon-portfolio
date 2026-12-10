@@ -25,6 +25,7 @@
 
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
 import { L, PLANET_CIRCUMFERENCE } from '../../content/scale'
+import { HALF_W, N as ROAD_N, SHAPE as ROAD, nearestSample } from '../../systems/race/trackShape'
 import { CAVE_OPEN, CAVE_UP, caveShape, insideOnTube, localOf, MOUTH, TUBE } from '../world/cavePlace'
 
 // ── The real ground: NASA's elevation model of Tranquility Base ──
@@ -399,11 +400,43 @@ export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.2
     const w = 1 - smooth(p.r, p.r + 9, dist)
     h += (p.h - h) * w
   }
+  // The Moon Rally's road (systems/race/trackShape.ts): graded — level across, smooth along — and blended
+  // into the ground over 6 m past its edges.
+  const ns = nearestSample(dx, dy, dz, HALF_W + 7)
+  if (ns) {
+    const w = 1 - smooth(HALF_W + 0.6, HALF_W + 7, ns.dist)
+    h += (roadGrade()[ns.i] - h) * w
+  }
   // The hidden crater, its cave and the alien ship's pad (world/cavePlace.ts).
   // (cut at every level of detail alike: cut only on the fine chunks, a fine chunk's edge met a coarse
   // neighbour's uncut one — cracks along the chunk seams showed the cave's dark through the ground and
   // drew pale ribbons and dotted lines over the hill; the lid over the passage covers the cut everywhere)
   return caveShape(dx, dy, dz, h, caveBase(), carve)
+}
+let grade: Float32Array | null = null
+/** The road's level along its centreline: the natural ground across its width, averaged over ±14 m along. */
+function roadGrade() {
+  if (grade) return grade
+  const n = ROAD_N
+  const raw = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const d = ROAD.d[i]
+    raw[i] = groundAtDir(d.x, d.y, d.z, 0.25)
+  }
+  const out = new Float32Array(n)
+  const K = 14
+  for (let i = 0; i < n; i++) {
+    let sum = 0,
+      wsum = 0
+    for (let k = -K; k <= K; k++) {
+      const w = 1 - Math.abs(k) / (K + 1)
+      sum += raw[(i + k + n) % n] * w
+      wsum += w
+    }
+    out[i] = sum / wsum
+  }
+  grade = out
+  return out
 }
 let caveH0: number | null = null
 /**
