@@ -2133,3 +2133,24 @@ The ending:
 - The deep-space antenna brings Earth's answer.
 - ECHO sends you to your ship, the rocket by the Relay Tower (key 2).
 - The finale card reads "Earth is listening".
+
+## 2026-12-11: A puzzle at every station
+
+The hold-to-repair placeholders are replaced with one puzzle per station (components/puzzles/Puzzles.tsx).
+The rules live in systems/puzzles/logic.ts, with tests. Each puzzle is seeded, so a station is the same
+every visit, and each works by mouse, touch and keyboard.
+- Power Relay: five breakers. Throwing one flips it and its neighbours; get all five on (a one-row lights-out,
+  started from a solvable state).
+- Solar Array: four panels turn in 45° steps to face the Sun. Pairs are geared, so turning one turns its
+  partner.
+- Habitat Uplink: watch the uplink flash a code, then repeat it, three blocks of 3, 4 and 5. Never the same
+  key twice running.
+- Signal Decoder: tune frequency and phase until the noisy wave sits on the faint carrier, and hold the lock.
+- Observatory Dish: drag or use the arrow keys to track a drifting Earth with a dish that slews at a limited
+  rate; keep it in the reticle for 3 s.
+- Relay Tower: turn the nodes on a 4×5 grid to route the signal from the input to the output. The lit path
+  shows as you go.
+- Deep Space Antenna: transmit as the sweep crosses Earth, three bursts in a row. The window narrows each
+  time, and a miss restarts the call.
+
+The briefing text in a repair panel is set smaller, so the puzzle fits on screen with it.

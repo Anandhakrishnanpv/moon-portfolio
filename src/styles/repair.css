@@ -83,3 +83,8 @@
   border-bottom: 2px solid #8fe3b0;
   transform: translateY(-3px) rotate(-45deg);
 }
+/* (the briefing set smaller than a section's lead was: the repair below has to fit on the screen with it) */
+.tx .tx__lead {
+  max-width: 46ch;
+  font-size: clamp(17px, 1.45vw, 22px);
+}

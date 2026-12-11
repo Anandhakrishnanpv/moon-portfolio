@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { STATIONS } from '../content/stations'
 import { useInteraction } from '../systems/interaction/interaction'
 import { REPAIRS } from '../content/story'
@@ -11,6 +11,7 @@ import { Key } from './Key'
 import '../styles/holo.css'
 import '../styles/transmission.css'
 import '../styles/repair.css'
+import { PUZZLES } from './puzzles'
 import { Wordmark } from './Wordmark'
 
 /** "E Open About": shown while the rover is in reach of a station and no panel is open. */
@@ -202,7 +203,7 @@ export function StationPanel() {
       {/* the index: every signal, received or not */}
       <nav className="tx__index" aria-label="Sections">
         {STATIONS.map((s, i) => {
-          const ok = s.id === open || discovered.includes(s.id)
+          const ok = s.id === open || discovered.includes(s.id) || done.includes(s.id)
           const cur = s.id === shown.id
           return (
             <button key={s.id} type="button" className={`tx__item${cur ? ' is-current' : ''}${ok ? '' : ' is-locked'}`} disabled={!ok} aria-current={cur ? 'true' : undefined} onClick={() => pick(s.id)} style={{ '--i': i } as React.CSSProperties} data-cursor={ok ? 'Open' : undefined}>
@@ -238,39 +239,16 @@ export function StationPanel() {
   )
 }
 
-const HOLD_MS = 2400
-
 /**
  * The repair, in the panel: the damage, then the fix — the landing site's in Moon Shards (its first fields re-align
- * the star tracker), the rest a hold-to-repair for now (each station's own puzzle comes in later rounds). Repairs
- * happen at the station itself; the others' panels, read from the index, only show their state.
+ * the star tracker), each of the others its own puzzle (components/puzzles/Puzzles.tsx). Repairs happen at the
+ * station itself; the others' panels, read from the index, only show their state.
  */
 function RepairBody({ id, here, fixed }: { id: string; here: boolean; fixed: boolean }) {
   const rp = REPAIRS[id]
   const best = useShards((s) => s.best)
-  const [p, setP] = useState(0)
-  const hold = useRef<{ t0: number; raf: number } | null>(null)
-  const stop = () => {
-    if (hold.current) cancelAnimationFrame(hold.current.raf)
-    hold.current = null
-    setP((v) => (v >= 1 ? v : 0))
-  }
-  const start = () => {
-    if (hold.current || fixed) return
-    const t0 = performance.now()
-    const step = () => {
-      const k = Math.min(1, (performance.now() - t0) / HOLD_MS)
-      setP(k)
-      if (k >= 1) {
-        hold.current = null
-        useRepairs.getState().repair(id)
-        return
-      }
-      hold.current = { t0, raf: requestAnimationFrame(step) }
-    }
-    hold.current = { t0, raf: requestAnimationFrame(step) }
-  }
-  useEffect(() => () => stop(), [])
+  const solved = useCallback(() => useRepairs.getState().repair(id), [id])
+  const Game = rp.puzzle === 'shards' ? null : PUZZLES[rp.puzzle]
   return (
     <div className="rp">
       <p className={`rp-status${fixed ? ' is-fixed' : ''}`}>
@@ -281,7 +259,7 @@ function RepairBody({ id, here, fixed }: { id: string; here: boolean; fixed: boo
         <p className="rp-done">{rp.done}</p>
       ) : !here ? (
         <p className="rp-note">Drive to the station to repair it.</p>
-      ) : rp.puzzle === 'shards' ? (
+      ) : !Game ? (
         <>
           <p className="rp-note">
             Fields aligned <b>{trackerAligned(best)}</b> / {TRACKER_FIELDS}
@@ -300,21 +278,7 @@ function RepairBody({ id, here, fixed }: { id: string; here: boolean; fixed: boo
           </button>
         </>
       ) : (
-        <>
-          <button
-            type="button"
-            className="rp-btn rp-btn--hold"
-            style={{ '--p': p } as React.CSSProperties}
-            onPointerDown={start}
-            onPointerUp={stop}
-            onPointerLeave={stop}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), start())}
-            onKeyUp={(e) => (e.key === 'Enter' || e.key === ' ') && stop()}
-          >
-            <span>{rp.task}</span>
-          </button>
-          <p className="rp-note">Hold to repair</p>
-        </>
+        <Game onSolved={solved} />
       )}
     </div>
   )

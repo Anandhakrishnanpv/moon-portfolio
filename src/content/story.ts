@@ -9,7 +9,7 @@
  * Each station (content/stations.ts, by id) is one link in the chain: its name, the damage, ECHO's briefing,
  * the repair (a puzzle: `puzzle`), and what ECHO says once it's fixed.
  */
-export type Puzzle = 'shards' | 'quick'
+export type Puzzle = 'shards' | 'breakers' | 'panels' | 'codes' | 'tune' | 'dish' | 'route' | 'call'
 
 export interface Repair {
   title: string // the station's name in the game
@@ -17,7 +17,7 @@ export interface Repair {
   damage: string // what's wrong
   brief: string // ECHO's briefing, in the panel
   task: string // the button: what you do
-  puzzle: Puzzle // 'shards': Moon Shards (levels to align: `levels`); 'quick': a guided repair (its own puzzle to come)
+  puzzle: Puzzle // 'shards': Moon Shards (levels to align: `levels`); the rest: components/puzzles/Puzzles.tsx
   levels?: number
   done: string // ECHO, once it's repaired
 }
@@ -42,7 +42,7 @@ export const REPAIRS: Record<string, Repair> = {
     damage: 'Breakers tripped, the chain is dark',
     brief: 'This relay feeds every station in the valley. The landing shock tripped its breakers. Bring them back in the right order or it trips again.',
     task: 'Restore power',
-    puzzle: 'quick',
+    puzzle: 'breakers',
     done: 'Power is flowing. The stations are waking up one by one. Head for the solar array.',
   },
   skills: {
@@ -51,7 +51,7 @@ export const REPAIRS: Record<string, Repair> = {
     damage: 'Panels facing away from the Sun',
     brief: "The array's panels are frozen facing the wrong way. Turn them back toward the Sun so the chain has power through the night.",
     task: 'Turn the panels',
-    puzzle: 'quick',
+    puzzle: 'panels',
     done: 'Full charge. That will carry us. The habitat uplink is next — it lost its codes.',
   },
   projects: {
@@ -60,7 +60,7 @@ export const REPAIRS: Record<string, Repair> = {
     damage: 'Uplink codes scrambled',
     brief: "The habitat's uplink is up but talking gibberish: its codes were scrambled in the crash. Put the code sequence back together.",
     task: 'Restore the codes',
-    puzzle: 'quick',
+    puzzle: 'codes',
     done: "Uplink talking sense again. I'm getting fragments from home, too faint to read. The signal decoder can clean them up.",
   },
   experience: {
@@ -69,7 +69,7 @@ export const REPAIRS: Record<string, Repair> = {
     damage: 'Tuned off frequency',
     brief: 'Fragments are coming in from Earth, but the decoder has drifted off frequency. Tune it until the noise falls away and the carrier is clean.',
     task: 'Tune the decoder',
-    puzzle: 'quick',
+    puzzle: 'tune',
     done: "Carrier locked. It's Earth, Commander — mission control's beacon. We need the observatory dish to answer it.",
   },
   education: {
@@ -78,7 +78,7 @@ export const REPAIRS: Record<string, Repair> = {
     damage: 'Dish pointing at empty sky',
     brief: "The observatory's dish is pointing at nothing. Bring it round onto Earth and hold it steady.",
     task: 'Aim the dish',
-    puzzle: 'quick',
+    puzzle: 'dish',
     done: 'Dish on Earth. One relay tower stands between us and the deep-space antenna. Your ship is parked beside it.',
   },
   certifications: {
@@ -87,7 +87,7 @@ export const REPAIRS: Record<string, Repair> = {
     damage: 'Signal path broken',
     brief: "The relay tower carries the signal over the ridge to the deep-space antenna. Its path is broken: route the signal through the tower's nodes.",
     task: 'Route the signal',
-    puzzle: 'quick',
+    puzzle: 'route',
     done: 'Path open. Your ship is right here, Commander — but first the last link: the deep-space antenna.',
   },
   contact: {
@@ -96,7 +96,7 @@ export const REPAIRS: Record<string, Repair> = {
     damage: 'Final link offline',
     brief: "This is it. The big antenna. Everything we've fixed feeds into it. Bring it online and call home.",
     task: 'Call Earth',
-    puzzle: 'quick',
+    puzzle: 'call',
     done: '"Commander, this is Earth. We hear you. We hear you loud and clear." — You did it. Now get to your ship by the relay tower, and I\'ll guide you home.',
   },
 }
