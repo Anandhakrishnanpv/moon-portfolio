@@ -29,6 +29,7 @@ import { PhotoCapture } from '../components/PhotoMode'
 import { usePhoto } from '../systems/photo/photo'
 import { Ramps } from './stunts/Ramps'
 import { Patches } from './collect/Patches'
+import { AlienParty } from './collect/AlienParty'
 import { Life } from './world/Life'
 import { WheelTracks } from './vfx/WheelTracks'
 import { RevealDirector } from './reveal/RevealDirector'
@@ -129,6 +130,8 @@ export function Experience() {
       <FrameClock />
       <PhotoCapture />
       <Patches player={player} />
+      {/* Every patch found: the locals dance (collect/AlienParty.tsx) */}
+      <AlienParty rover={pose} />
       <SurfaceOnly>{!flag('nolife') && <Life player={player} />}</SurfaceOnly>
       {/* Keepers up on the surface, and the visitor's crew by its ship (world/SurfaceKeepers.tsx). */}
       {!flag('nolife') && !flag('nocave') && <SurfaceKeepers pose={player} />}

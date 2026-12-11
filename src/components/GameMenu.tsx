@@ -8,6 +8,7 @@ import { useMap } from '../systems/map/pauseMap'
 import { usePhoto } from '../systems/photo/photo'
 import { useRewards } from '../systems/rewards/rewards'
 import { useShards } from '../systems/shards/shards'
+import { allPatches, useParty } from '../systems/party/party'
 import { mouse } from '../systems/input/mouse'
 import { setVolume, toggleMute, useMusic } from '../systems/audio/music'
 import { usePrefs, type Picture } from '../systems/settings/prefs'
@@ -41,7 +42,7 @@ export const useGameMenu = create<{ open: boolean; tab: Tab; set: (open: boolean
 }))
 
 const busy = () =>
-  !!useInteraction.getState().open || useMap.getState().open || usePhoto.getState().on || useRewards.getState().open || useShards.getState().open || !useReveal.getState().started
+  !!useInteraction.getState().open || useMap.getState().open || usePhoto.getState().on || useRewards.getState().open || useShards.getState().open || useParty.getState().on || !useReveal.getState().started
 
 export function GameMenu() {
   const open = useGameMenu((s) => s.open)
@@ -168,6 +169,7 @@ const ICONS: Record<string, string> = {
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   page: 'M6 3.5h8.5L19 8v12.5H6zM14 3.5V8h5M9 12h7M9 15.5h7',
   shards: 'M12 3.5l4 6.5H8zM5.5 13l3.5 6.5H2zM18.5 12.5l3.5 7h-7z',
+  party: 'M12 4a4 4 0 0 1 4 4c0 2-1.5 3-1.5 5h-5C9.5 11 8 10 8 8a4 4 0 0 1 4-4zM10 9.5h.01M14 9.5h.01M9.5 16.5h5M10 19.5h4M6 4.5 4.5 3M18 4.5 19.5 3',
 }
 const Glyph = ({ name }: { name: string }) => (
   <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
@@ -207,6 +209,7 @@ function Play() {
         <Tile icon="camera" label="Cinematic camera" keyName="R" on={cine} run={go('cinematic')} />
         <Tile icon="radio" label="Next radio station" keyName="N" off={onFoot} run={() => controls.touch.press('radio')} />
         <Tile icon="shards" label="Moon Shards" run={() => (useGameMenu.getState().set(false), useShards.getState().setOpen(true))} />
+        {allPatches() && <Tile icon="party" label="Alien party" run={() => (useGameMenu.getState().set(false), useParty.getState().start())} />}
         <Tile icon="reset" label="Reset rover" keyName="O" off={onFoot} run={go('reset')} />
         <Tile icon={muted ? 'muted' : 'sound'} label={muted ? 'Sound off' : 'Sound on'} keyName="M" on={!muted} run={() => toggleMute()} />
         <Tile icon={night ? 'moon' : 'sun'} label={night ? 'Night' : 'Day'} keyName="L" on={night} run={() => useDayNight.getState().toggle()} />

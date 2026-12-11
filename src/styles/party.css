@@ -1,0 +1,89 @@
+/* The alien party's captions (components/PartyBanner.tsx): top centre, over the world. */
+.party {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  z-index: 40;
+  width: min(560px, calc(100vw - 32px));
+  padding: 14px 20px 14px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+  color: #e9ecf2;
+  background: rgb(8 10 16 / 0.72);
+  border: 1px solid rgb(228 172 76 / 0.35);
+  border-radius: 12px;
+  animation: party-in 0.5s ease both;
+}
+.party p,
+.party h2 {
+  margin: 0;
+}
+.party__kind {
+  font: 600 10px var(--f-mono, monospace);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #e4ac4c;
+}
+.party__title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.party__line {
+  min-height: 1.5em;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgb(233 236 242 / 0.85);
+  animation: party-line 0.35s ease both;
+}
+.party__skip {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 5px 10px;
+  border: 1px solid rgb(233 236 242 / 0.2);
+  border-radius: 6px;
+  background: transparent;
+  color: rgb(233 236 242 / 0.75);
+  font: 600 12px inherit;
+  cursor: pointer;
+}
+.party__skip:hover {
+  color: #e9ecf2;
+  border-color: rgb(233 236 242 / 0.45);
+}
+.party__skip:focus-visible {
+  outline: 2px solid #e4ac4c;
+  outline-offset: 2px;
+}
+.party__skip kbd {
+  margin-left: 4px;
+  font: 10px var(--f-mono, monospace);
+  opacity: 0.6;
+}
+@media (max-width: 560px) {
+  .party {
+    padding-top: 38px;
+  }
+}
+@keyframes party-in {
+  from {
+    opacity: 0;
+    translate: -50% -12px;
+  }
+}
+@keyframes party-line {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .party,
+  .party__line {
+    animation: none;
+  }
+}

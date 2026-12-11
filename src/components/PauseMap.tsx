@@ -359,6 +359,42 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
           g.fillText(j.name, sx + 12, sy + 12)
         }
       })
+      // Mission patches: a gold coin where each one waits; a dim one with a tick once picked up.
+      const got = usePatches.getState().found
+      PATCHES.forEach(([x, z], i) => {
+        const [sx, sy] = toScreen(x, z)
+        const ok = got.includes(i)
+        g.fillStyle = 'rgba(10, 12, 18, 0.8)'
+        g.beginPath()
+        g.arc(sx, sy, 8, 0, Math.PI * 2)
+        g.fill()
+        g.globalAlpha = ok ? 0.45 : 1
+        g.fillStyle = '#e4ac4c'
+        g.beginPath()
+        g.arc(sx, sy, 6, 0, Math.PI * 2)
+        g.fill()
+        g.fillStyle = '#ffd27a'
+        g.beginPath()
+        g.arc(sx - 1.2, sy - 1.2, 3.2, 0, Math.PI * 2)
+        g.fill()
+        g.globalAlpha = 1
+        if (ok) {
+          g.strokeStyle = '#0a0c12'
+          g.lineWidth = 2
+          g.beginPath()
+          g.moveTo(sx - 3, sy)
+          g.lineTo(sx - 0.8, sy + 2.4)
+          g.lineTo(sx + 3.4, sy - 2.6)
+          g.stroke()
+        } else if (st.scale > 1.6) {
+          g.font = "600 11px ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
+          g.lineWidth = 3
+          g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
+          g.strokeText('Patch', sx + 11, sy)
+          g.fillStyle = '#ffd27a'
+          g.fillText('Patch', sx + 11, sy)
+        }
+      })
       // Time-trial starts: a cyan ring with the course's name (a medal's colour once one is won).
       const tb = useTrials.getState().best
       // (the time trials are off for now: 2026-11-22)
@@ -501,6 +537,9 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
         </li>
         <li>
           <i className="pmap__dot pmap__dot--jump" /> Stunt jump
+        </li>
+        <li>
+          <i className="pmap__dot pmap__dot--patch" /> Mission patch
         </li>
       </ul>
       <p className="pmap__touch">Tap to set a waypoint, tap it again to clear. Pinch to zoom.</p>

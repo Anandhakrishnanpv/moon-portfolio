@@ -2024,3 +2024,21 @@ sent).
   start; angle and distance both required; drift round trip; boulders never in front; scanner; stars).
 - Also committed: a Moon Shards entry in the touch menu (TouchControls), made in another session.
 - Checked headless at 1440×900, 844×390 and 390×844: all ten fields play through; screenshots in `shots/v2-*`.
+
+## 2026-12-11: The alien party, and patches on the map
+
+- **Alien party** (experience/collect/AlienParty.tsx, systems/party/party.ts, components/PartyBanner.tsx): picking
+  up the twelfth mission patch brings ten of the moon's locals up out of the ground in an arc in front of the rover,
+  and they belly dance for 34 s, in time with the song: hip sways with snake arms, a coin-belt shimmy, turn round
+  and wiggle, spins and belly rolls (number 4 falls over and gets up dizzy), a Mexican wave, one big slow moon
+  jump with confetti and fireworks, a bow, and back into the ground. Red lanterns rise behind them. Captions run a
+  comic commentary; Skip or Esc ends it. Once all twelve are found, the pause menu has an "Alien party" tile to
+  see it again. The aliens are an original design (round bellies, three eyes, glowing antennae, flared skirts, hip
+  scarves hung with gold coins), built from shared primitives, 2.5 m tall; no lights added (emissive only).
+- **The song** (systems/audio/partySong.ts): an original tune in the style of Chinese festival music, written for
+  the game and synthesised (no recordings): D major pentatonic at 120 BPM, a plucked zither (bending into each note,
+  tremolo on long ones), a bamboo flute with vibrato, bass, drum, woodblock, cymbal, a gong to open and close,
+  firecrackers in the finale. Follows mute and the volume slider.
+- **Patches on the map** (PauseMap): a gold coin at each of the twelve patch spots; a dim one with a tick once
+  picked up; "Mission patch" in the legend.
+- Checked headless at 1440×900: the whole dance plays in order, captions in time; the map shows all twelve.

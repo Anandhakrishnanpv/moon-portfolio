@@ -32,6 +32,7 @@ import { useReveal } from '../stores/reveal'
 import { useMap } from '../systems/map/pauseMap'
 import { PauseMap } from '../components/PauseMap'
 import { CollectToast } from '../components/CollectToast'
+import { PartyBanner } from '../components/PartyBanner'
 import { PhotoMode, RadioToast } from '../components/PhotoMode'
 import { Garage, RewardDirector } from '../components/Garage'
 import { Shards } from '../components/Shards'
@@ -154,6 +155,7 @@ export default function Game() {
         <WaypointMarker />
         <PauseMap />
         <CollectToast />
+        <PartyBanner />
         <PhotoMode />
         <Garage />
         <RewardDirector />
