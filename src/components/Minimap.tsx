@@ -426,7 +426,7 @@ export function Objective() {
         </p>
       ) : here ? (
         <p className="objective__text" key={`open-${here.id}`}>
-          Open <b>{here.title}</b>
+          Open and read <b>{here.title}</b>
           <span className="objective__how">
             <Key action="interact" />
             <span className="objective__touch">tap Open</span>
@@ -449,7 +449,8 @@ export function Objective() {
 
 /** The goal, under the objective: the signals reached, the completion, and where the rest lives (Esc). */
 function Goal() {
-  const signals = useInteraction((s) => STATIONS.filter((st) => s.discovered.includes(st.id)).length)
+  // (missions done: stations opened and read)
+  const signals = useWaypoint((s) => s.reached.length)
   const pct = useAchievements((s) => completion(s.earned))
   return (
     <button type="button" className="objective__goal" onClick={() => useGameMenu.getState().set(true, 'progress')} title="Progress (Esc)">
@@ -461,7 +462,7 @@ function Goal() {
       <b>
         {signals}/{STATIONS.length}
       </b>
-      signals · <b>{pct}%</b> complete <kbd className="objective__esc">Esc</kbd>
+      done · <b>{pct}%</b> complete <kbd className="objective__esc">Esc</kbd>
     </button>
   )
 }

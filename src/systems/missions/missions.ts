@@ -32,7 +32,7 @@ export function startBanner(i: number): Omit<Banner, 'key'> {
     kind: 'start',
     number: `Mission ${i + 1} / ${MISSION_COUNT}`,
     title: missionTitle(i),
-    sub: i === 0 ? 'Open the station by the lander' : 'Drive to the station',
+    sub: i === 0 ? 'Open the station by the lander and read it' : 'Drive to the station, open it and read it',
   }
 }
 /** The card for mission i passed. */
@@ -41,7 +41,7 @@ export function passedBanner(i: number): Omit<Banner, 'key'> {
     kind: 'passed',
     number: `Mission ${i + 1} / ${MISSION_COUNT}`,
     title: 'Mission passed',
-    sub: `${missionTitle(i)} — open the station to read the section`,
+    sub: `${missionTitle(i)} — read`,
   }
 }
 export function completeBanner(): Omit<Banner, 'key'> {

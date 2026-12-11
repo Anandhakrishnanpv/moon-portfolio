@@ -2090,3 +2090,15 @@ rover's radio on arriving at the Moon, with the world and the driving following 
   flare the bloom, open the vignette, kick the lens and, held on Shift, surge the turbo's push (acceleration
   only; the 40 km/h top speed is unchanged).
 - Mute: the colours stay, the hits stop. On foot: the mood eases with the fading radio.
+
+## 2026-12-11: Missions pass on reading; a smaller objective
+
+- The owner: a mission should count only once its station is opened (E) and read, not on driving into the
+  ring. Now a station's panel has to stay open 2.5 s, then be closed, to pass its mission
+  (systems/interaction/InteractionSystem.tsx); the lander's station is no longer passed quietly at the start.
+  The objective's bar counts missions done (it counted stations seen within 40 m, which ran ahead).
+- The objective card made small and quiet, in a story-driven open-world style (styles/mission.css):
+  - a muted "Objective · Mission 02 / 08" line and the destination in 21 px condensed capitals with the
+    distance beside it (it was a gold chip and 56 px capitals);
+  - the key on one line, a hairline progress bar;
+  - no card, a soft shadow behind the text.

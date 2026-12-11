@@ -27,9 +27,7 @@ export function MissionDirector() {
     if (stage !== 'done') return
     const m = useMissions.getState()
     if (seen.current === null) {
-      // The game begins beside the lander's station: it counts as reached at once (quietly), so the guide,
-      // marker and objective lead on to the next one straight away (it can still be opened).
-      if (STATIONS[0].id === 'start') useWaypoint.getState().reach('start')
+      // (A mission passes only once its station has been opened and read: systems/interaction/InteractionSystem.tsx.)
       // The current mission's card.
       seen.current = [...useWaypoint.getState().reached]
       since.current = performance.now()

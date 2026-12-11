@@ -11,6 +11,9 @@ import { STATIONS } from '../../content/stations'
 import { STATION_POS } from '../../experience/stations/stationPlace'
 import * as THREE from 'three'
 
+/** How long a station's panel has to stay open to count as read. */
+const READ_MS = 2500
+
 /**
  * Wires interaction to the world: feeds the rover's position to the interaction store each frame, maps
  * E and Esc to it, and holds the rover still while a panel is open.
@@ -22,6 +25,15 @@ export function InteractionSystem({ pose }: { pose: React.RefObject<RoverPose> }
     controls.setLock('panel', !!open)
     if (open && document.pointerLockElement) document.exitPointerLock() // (the panel wants the mouse)
   }, [open])
+  // A mission is done when its station has been read: its panel opened (E) and kept open a moment, then
+  // closed — not on merely driving into the ring.
+  useEffect(() => {
+    let since = 0
+    return useInteraction.subscribe((s, o) => {
+      if (s.open && !o.open) since = performance.now()
+      if (!s.open && o.open && performance.now() - since >= READ_MS) useWaypoint.getState().reach(o.open)
+    })
+  }, [])
   useEffect(
     () =>
       controls.onPress((a) => {
@@ -38,9 +50,6 @@ export function InteractionSystem({ pose }: { pose: React.RefObject<RoverPose> }
     if (!p.ready) return
     if (stage === 'done') {
       useInteraction.getState().update(p.position)
-      // Reaching a station (its ring) completes it as a waypoint.
-      const near = useInteraction.getState().nearby
-      if (near) useWaypoint.getState().reach(near)
     }
     // For the HUD: the camera's and the rover's headings, and where the rover is.
     camera.getWorldDirection(fwd.current)
