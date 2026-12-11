@@ -19,14 +19,14 @@ const site = 'https://anandhakrishnanpv.github.io/moon-portfolio/'
 const jobs = d.experience.jobs.filter((j) => j.title)
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(o.name)} — Résumé</title>
 <style>
-@page { size: A4; margin: 11mm 13mm; }
+@page { size: A4; margin: 10mm 12mm; }
 * { box-sizing: border-box; }
-body { margin: 0; font: 9.2pt/1.33 "Segoe UI", Inter, Arial, sans-serif; color: #1a1c22; }
+body { margin: 0; font: 9pt/1.3 "Segoe UI", Inter, Arial, sans-serif; color: #1a1c22; }
 h1 { margin: 0; font: 600 22pt/1.1 Georgia, "Times New Roman", serif; letter-spacing: -0.01em; }
 .role { margin: 2px 0 6px; font-size: 11pt; color: #8a6a1f; font-weight: 600; }
 .contact { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 9pt; color: #444; }
 .contact a { color: inherit; text-decoration: none; }
-h2 { margin: 11px 0 5px; padding-bottom: 3px; border-bottom: 1px solid #d8d2c4; font-size: 9pt; letter-spacing: 0.14em; text-transform: uppercase; color: #8a6a1f; }
+h2 { margin: 9px 0 4px; padding-bottom: 3px; border-bottom: 1px solid #d8d2c4; font-size: 9pt; letter-spacing: 0.14em; text-transform: uppercase; color: #8a6a1f; }
 p { margin: 0 0 4px; }
 .item { margin-bottom: 6px; break-inside: avoid; }
 .row { display: flex; justify-content: space-between; gap: 12px; }

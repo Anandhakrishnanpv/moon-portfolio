@@ -930,10 +930,9 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
           <Rise text={OWNER.first} italic={OWNER.last} />
         </h1>
         <p className="ps-intro">
-          <b>Software developer in Python, Java and the web.</b> I built this moon from NASA's elevation data of the Apollo 11 site — read the portfolio here, or step into the 3D world.
+          <b>Application Engineer at HWYL, building in Python, Java and the web.</b> I built this moon from NASA's elevation data of the Apollo 11 site — read the portfolio here, or step into the 3D world.
         </p>
         <p className="ps-hire">
-          <span className="ps-hire-dot" aria-hidden /> Open to software developer roles
           <a href={asset('resume.pdf')} target="_blank" rel="noreferrer">
             Résumé (PDF) ↗
           </a>

@@ -349,10 +349,9 @@ export function StartScreen() {
           </span>
         </h2>
         <p className="start__subtitle">
-          <b>Software developer in Python, Java and the web.</b> I built this moon from NASA's elevation data of the Apollo 11 site: drive a rover between seven stations, or read it as a page.
+          <b>Application Engineer at HWYL, building in Python, Java and the web.</b> I built this moon from NASA's elevation data of the Apollo 11 site: drive a rover between seven stations, or read it as a page.
         </p>
         <p className="start__hire">
-          <span className="start__hire-dot" aria-hidden /> Open to software developer roles
           <a href={asset('resume.pdf')} target="_blank" rel="noreferrer">
             Résumé (PDF) ↗
           </a>

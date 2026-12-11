@@ -1966,3 +1966,8 @@ At the owner's request, an entirely new station design, with no holographic astr
   - an empty phone number no longer leaves a nameless link.
 - The build ships no source maps (about 12 MB), and the archived Hollow Moon's textures
   (public/textures/inner, 2 MB) are deleted. The deploy is down from 39 MB to 26 MB.
+- From the owner's LinkedIn (read with their permission):
+  - the current role (Application Engineer, HWYL Private Ltd, since Apr 2026);
+  - the internship's dates;
+  - the Google Cloud skill badges.
+- The first screen names the current role instead of "open to work": LinkedIn shows that to recruiters only.

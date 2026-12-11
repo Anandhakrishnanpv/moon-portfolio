@@ -38,8 +38,8 @@
     "experience": {
       "title": "Experience",
       "kicker": "Flight record",
-      "lead": "An internship, a flagship event’s website and the workshops along the way.",
-      "chip": "Internship · 2 workshops"
+      "lead": "Application engineering at HWYL, an internship, a flagship event’s website and the workshops along the way.",
+      "chip": "Current role · internship · 2 workshops"
     },
     "education": {
       "title": "Education",
@@ -51,12 +51,12 @@
       "title": "Certifications",
       "kicker": "Credentials",
       "lead": "Cloud and security certifications.",
-      "chip": "3 credentials"
+      "chip": "4 credentials"
     },
     "contact": {
       "title": "Contact",
       "kicker": "Open channel",
-      "lead": "Open to software developer roles — get in touch.",
+      "lead": "Get in touch — email is quickest.",
       "chip": "3 channels"
     }
   },
@@ -273,12 +273,24 @@
   "experience": {
     "jobs": [
       {
+        "title": "Application Engineer",
+        "company": "HWYL Private Ltd",
+        "type": "Full-time",
+        "location": "Bengaluru, Karnataka, India · On-site",
+        "start": "Apr 2026",
+        "end": "",
+        "current": true,
+        "points": [
+          "Technical support and technical writing for machine-vision and camera systems"
+        ]
+      },
+      {
         "title": "Digital Marketing Intern",
-        "company": "ipsr Solutions Limited",
+        "company": "ipsr solutions ltd",
         "type": "Internship",
         "location": "",
-        "start": "",
-        "end": "",
+        "start": "Mar 2022",
+        "end": "Sep 2022",
         "current": false,
         "points": []
       }
@@ -340,6 +352,11 @@
       "title": "AWS Certified Cloud Practitioner",
       "date": "March 2025",
       "issuer": "CIR, Amrita Vishwa Vidyapeetham, Coimbatore"
+    },
+    {
+      "title": "Google Cloud Skills Boost: 8 skill badges",
+      "date": "Apr – Jul 2022",
+      "issuer": "Google Cloud · Kubernetes, DevOps Essentials, BigQuery data warehouses, networking and security, monitoring and logging, cloud resources and infrastructure"
     }
   ]
 }
