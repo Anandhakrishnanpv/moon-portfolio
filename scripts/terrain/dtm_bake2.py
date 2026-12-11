@@ -51,5 +51,12 @@ for f, (r, c) in enumerate(order):
     gy, gx = np.gradient(d, 2.0); L = np.array([-1, -1, 1.2]); L /= np.linalg.norm(L)
     n = np.dstack([-gx, -gy, np.ones_like(d)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
     tiles.append(np.clip((n @ L) * 255, 0, 255).astype(np.uint8))
-out.astype('<i2').tofile(sys.argv[2])
+# Stored as residuals of a planar prediction (left + up − up-left), which gzip packs to about half (841 → 432 KB
+# over the wire); experience/terrain/heightfield.ts rebuilds the heights as it loads them.
+A = out.astype(np.int32)
+P = np.zeros_like(A)
+P[:, 1:, 1:] = A[:, 1:, :-1] + A[:, :-1, 1:] - A[:, :-1, :-1]
+P[:, 0, 1:] = A[:, 0, :-1]
+P[:, 1:, 0] = A[:, :-1, 0]
+(A - P).astype('<i2').tofile(sys.argv[2])
 Image.fromarray(np.hstack(tiles)).save(sys.argv[3])

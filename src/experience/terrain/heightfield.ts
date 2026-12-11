@@ -30,7 +30,7 @@ import { CAVE_OPEN, CAVE_UP, caveShape, insideOnTube, localOf, MOUTH, TUBE } fro
 // ── The real ground: NASA's elevation model of Tranquility Base ──
 // LRO's narrow-angle camera stereo model of the Apollo 11 site (NAC_DTM_APOLLO11, NASA/GSFC/Arizona State
 // University, 2 m per post): six 360 m squares of it, one per cube face, each with its regional tilt removed
-// (apollo11-dtm.bin: 6 × 181 × 181 signed 16-bit millimetres, scripts/terrain/dtm_bake.py). The top face —
+// (apollo11-dtm.bin: 6 × 305 × 305 signed 16-bit millimetres, predicted: see unpredict(); scripts/terrain/dtm_bake2.py). The top face —
 // where the rover lands — is centred on the Lunar Module's own spot, Little West crater ~60 m to the east;
 // the other five are the most cratered squares of the strip with no more than ~20 m of relief (deeper ones
 // would dent a moon 191 m round). Craters finer than the model resolves (under ~6 m) are added on top.
@@ -52,10 +52,27 @@ async function loadDtm(): Promise<void> {
       dtm = new Int16Array(await r.arrayBuffer())
     }
     if (dtm.length !== 6 * DTM_N * DTM_N) dtm = null
+    else unpredict(dtm)
   } catch (e) {
     // (unreachable: the procedural ground stands in — the game still plays)
     console.warn('terrain: the NASA elevation model did not load; using the procedural ground', e)
     dtm = null
+  }
+}
+/**
+ * The file holds each post's difference from a planar prediction (left + up − up-left: smooth ground predicts
+ * well, so gzip halves it; scripts/terrain/dtm_bake2.py). Rebuilt in place, face by face, row by row.
+ */
+function unpredict(h: Int16Array) {
+  const n = DTM_N
+  for (let f = 0; f < 6; f++) {
+    const o = f * n * n
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const i = o + y * n + x
+        const pred = y === 0 ? (x === 0 ? 0 : h[i - 1]) : x === 0 ? h[i - n] : h[i - 1] + h[i - n] - h[i - n - 1]
+        h[i] = h[i] + pred
+      }
   }
 }
 // Everything that samples the ground waits for it (the game's bundle and the workers; ~0.4 MB, fetched while

@@ -1972,3 +1972,10 @@ At the owner's request, an entirely new station design, with no holographic astr
   - the Google Cloud skill badges.
 - The first screen names the current role instead of "open to work": LinkedIn shows that to recruiters only.
 - The phone page's headings and index button read cleanly to screen readers: Lighthouse accessibility 100 on mobile.
+
+## 2026-12-11: a lighter download to start the game
+- Models re-encoded with meshopt at its highest level (scripts/models/squeeze.mjs), with the same triangles:
+  - rover 1.82 → 1.24 MB, Perseverance 1.72 → 1.18 MB, astronaut 1.07 → 0.72 MB.
+- The lander, seen from metres away, simplified from 120k to 36k triangles with 1024² WebP textures: 1.95 → 0.54 MB. It looks the same.
+- The NASA terrain stored as differences from a planar prediction: 841 → 432 KB over the wire; heightfield.ts rebuilds it exactly.
+- About 2.7 MB less to download in all; the deploy is 26 → 23 MB.
