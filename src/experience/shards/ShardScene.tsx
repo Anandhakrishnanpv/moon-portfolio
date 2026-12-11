@@ -28,6 +28,12 @@ function Cloud({ built, level, active, onClose, onAligned, view }: Props & { vie
   const keys = useRef(new Set<string>())
   const lock = useRef<{ t: number; from: { yaw: number; pitch: number } } | null>(null)
   const aligned = useRef(false)
+  // The drawing's extent (its units), to frame it beside the result card once solved.
+  const box = useMemo(() => {
+    const xs = level.lines.flat().map((p) => p[0])
+    const ys = level.lines.flat().map((p) => p[1])
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
+  }, [level])
 
   // The rock: a faceted lump, warm grey, lit gold when the shape is found.
   const geo = useMemo(() => new THREE.IcosahedronGeometry(1, 0), [])
@@ -146,6 +152,35 @@ function Cloud({ built, level, active, onClose, onAligned, view }: Props & { vie
         im.instanceMatrix.needsUpdate = true
       }
     }
+    // Solved: the shape eases into the space the result card leaves (beside it on a wide or short screen, above
+    // it otherwise), smaller if it must be, so the card never covers it.
+    const cam = camera as THREE.PerspectiveCamera
+    const card = lock.current ? document.querySelector('.shards__card')?.getBoundingClientRect() : null
+    if (card && card.width) {
+      const e = 1 - Math.pow(1 - lock.current!.t, 3)
+      const W = size.width
+      const H = size.height
+      const side = card.left > W * 0.45
+      const top = 112 // (the level's title)
+      const free = side ? { x0: 16, x1: card.left - 24, y0: top, y1: H - 24 } : { x0: 16, x1: W - 16, y0: top, y1: card.top - 20 }
+      // pixels per drawing unit at zoom 1
+      const ppu = (H / 2) * (DRAW_SCALE / Math.tan((cam.fov * Math.PI) / 360))
+      const bw = (box.x1 - box.x0) * ppu
+      const bh = (box.y1 - box.y0) * ppu
+      const zoom = Math.min(1, ((free.x1 - free.x0) * 0.94) / bw, ((free.y1 - free.y0) * 0.94) / bh)
+      const z = 1 + (zoom - 1) * e
+      // where the drawing's centre lands, and where it should
+      const cx = W / 2 + ((box.x0 + box.x1) / 2) * ppu * z
+      const cy = H / 2 - ((box.y0 + box.y1) / 2) * ppu * z
+      const dx = (cx - (free.x0 + free.x1) / 2) * e
+      const dy = (cy - (free.y0 + free.y1) / 2) * e
+      cam.zoom = z
+      cam.setViewOffset(W, H, dx, dy, W, H)
+    } else if (cam.view?.enabled || cam.zoom !== 1) {
+      cam.clearViewOffset()
+      cam.zoom = 1
+    }
+    cam.updateProjectionMatrix()
     const { pos } = eye(view.yaw, view.pitch)
     camera.position.set(...pos)
     camera.up.set(0, 1, 0)

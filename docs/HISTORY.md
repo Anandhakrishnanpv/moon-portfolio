@@ -1998,3 +1998,4 @@ At the owner's request, an entirely new station design, with no holographic astr
   - Screen: components/Shards.tsx.
   - 3D view: experience/shards/ShardScene.tsx, its own 2.4 KB chunk loaded on first open.
 - tests/shards.test.ts (13 tests): every level's fragments sit exactly on the drawing from the answer and are scattered from the start.
+- The result card no longer covers a solved shape: on wide screens it sits on the right, and on every screen the shape eases into the space the card leaves (smaller if it must be).

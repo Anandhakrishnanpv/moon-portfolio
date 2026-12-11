@@ -281,6 +281,17 @@
   font-size: 13px;
   color: rgb(233 236 242 / 0.55);
 }
+/* A wide screen: the card on the right, the solved shape framed to its left (ShardScene.tsx). */
+@media (min-width: 1100px) and (min-height: 561px) {
+  .shards__card {
+    left: auto;
+    right: max(32px, env(safe-area-inset-right));
+    bottom: auto;
+    top: 50%;
+    translate: 0 -50%;
+    width: 320px;
+  }
+}
 /* A short screen (a phone on its side): the card beside the shape, not over it. */
 @media (max-height: 560px) {
   .shards__card {
