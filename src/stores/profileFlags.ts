@@ -10,7 +10,6 @@ export const flag = (
     | 'noshadow'
     | 'nolife'
     | 'nonpc'
-    | 'norace'
     | 'nobloom'
     | 'noaa'
     | 'norover'

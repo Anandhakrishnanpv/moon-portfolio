@@ -1941,3 +1941,9 @@ At the owner's request, an entirely new station design, with no holographic astr
 - The turbo's top speed is 40 km/h (vehicle.ts). The race's boosts and hits go through `driveBoost`.
 - One drive test now checks how far the rover got from its start (at 40 km/h it circles back). 63/63 tests
   pass.
+
+## 2026-12-11: the Moon Rally removed
+
+- At the owner's request the race is gone: the circuit, its graded road and rock clearing, the rivals, the
+  power-ups, the race HUD, the F key and the pause-menu tile (the commit above, reverted).
+- Kept: the turbo's 40 km/h, and the drive test that checks how far the rover got from its start.

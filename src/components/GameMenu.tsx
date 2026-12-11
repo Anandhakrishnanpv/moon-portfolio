@@ -1,4 +1,3 @@
-import { raceCommands, raceLive, useRace } from '../systems/race/race'
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import '../styles/menu.css'
@@ -166,7 +165,6 @@ const ICONS: Record<string, string> = {
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4',
   moon: 'M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z',
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
-  flag: 'M5 21V4M5 4h13l-2.5 4L18 12H5',
   page: 'M6 3.5h8.5L19 8v12.5H6zM14 3.5V8h5M9 12h7M9 15.5h7',
 }
 const Glyph = ({ name }: { name: string }) => (
@@ -197,14 +195,6 @@ function Play() {
     useGameMenu.getState().set(false)
     controls.touch.press(a)
   }
-  const rally = () => {
-    useGameMenu.getState().set(false)
-    if (useRace.getState().phase === 'idle') {
-      // close by: straight onto the grid; further: the guide leads there
-      if (raceLive.toGrid >= 0 && raceLive.toGrid < 60) raceCommands.start()
-      else useRace.getState().set({ heading: true })
-    }
-  }
   return (
     <div className="pz__play">
       <div className="pz__tiles">
@@ -214,7 +204,6 @@ function Play() {
         <Tile icon="auto" label={auto ? 'Stop autodrive' : 'Autodrive'} keyName="Q" on={auto} off={onFoot} run={go('autodrive')} />
         <Tile icon="camera" label="Cinematic camera" keyName="R" on={cine} run={go('cinematic')} />
         <Tile icon="radio" label="Next radio station" keyName="N" off={onFoot} run={() => controls.touch.press('radio')} />
-        <Tile icon="flag" label="Moon Rally" off={onFoot} run={rally} />
         <Tile icon="reset" label="Reset rover" keyName="O" off={onFoot} run={go('reset')} />
         <Tile icon={muted ? 'muted' : 'sound'} label={muted ? 'Sound off' : 'Sound on'} keyName="M" on={!muted} run={() => toggleMute()} />
         <Tile icon={night ? 'moon' : 'sun'} label={night ? 'Night' : 'Day'} keyName="L" on={night} run={() => useDayNight.getState().toggle()} />

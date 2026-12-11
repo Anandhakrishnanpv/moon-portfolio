@@ -34,7 +34,6 @@ import { WheelTracks } from './vfx/WheelTracks'
 import { RevealDirector } from './reveal/RevealDirector'
 import { Stations } from './stations/Stations'
 import { NpcRovers } from './npc/NpcRover'
-import { Race } from './race/Race'
 import { Starship } from './world/Starship'
 import { StationHologram } from './stations/StationHologram'
 import { Astronaut } from './astronaut/Astronaut'
@@ -98,8 +97,6 @@ export function Experience() {
             <SurfaceOnly>
               {!flag('nostations') && <Stations />}
               <Ramps />
-              {/* The Moon Rally: the far-side circuit and its four rivals (race/Race.tsx). */}
-              {!flag('norace') && <Race rover={pose} />}
             </SurfaceOnly>
             {/* The twins: two Perseverance-class rovers on their own survey, with a story (npc/NpcRover.tsx). */}
             {/* (loaded after landing: not needed for the first view, and ~2 MB off the wait) */}

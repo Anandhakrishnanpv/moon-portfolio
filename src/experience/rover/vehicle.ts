@@ -117,24 +117,13 @@ export interface DriveState {
   rb?: RockerBogie
 }
 
-/**
- * A boost on top of the driver's input (the Moon Rally's power-ups, experience/race/Race.tsx): `top` m/s
- * added to the top speed, `force` × the drive force, while `until` (performance.now(), ms) is ahead; `slow`
- * caps the top speed while it lasts (hit by a rival's pulse or a mine).
- */
-export const driveBoost = { top: 0, force: 1, until: 0, slow: 0, slowUntil: 0 }
-
 /** How the middle wheels steer (see drive()). */
 export const steering = { middle: 'ackermann' as 'fixed' | 'front' | 'ackermann' | 'speed', lockScale: 1 }
 
 /** Applies the driver's input to the wheels for one physics step, then steps the vehicle. */
 export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelDef[], input: DriveInput, state: DriveState, dt: number) {
   const v = vc.currentVehicleSpeed()
-  const nowMs = typeof performance !== 'undefined' ? performance.now() : 0
-  const boosted = driveBoost.until > nowMs
-  const slowed = driveBoost.slowUntil > nowMs
-  let top = (input.turbo ? VEHICLE.turboSpeed : VEHICLE.topSpeed) + (boosted ? driveBoost.top : 0)
-  if (slowed) top = Math.min(top, driveBoost.slow)
+  const top = input.turbo ? VEHICLE.turboSpeed : VEHICLE.topSpeed
   // Steering: rate-limited, and at speed limited to the lock whose turn the regolith can hold. The rear
   // corners counter-steer for tight turns at walking pace and straighten out by 3.5 m/s (rear steer at
   // speed makes a vehicle oversteer). The turn radius is R ≈ L / ((1 + r) tan δ), r the rear share;
@@ -204,11 +193,10 @@ export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
     else {
       const limit = t > 0 ? top : VEHICLE.reverseSpeed
       const fade = Math.max(0, Math.min(1, (limit - Math.abs(v)) / 0.6))
-      force = t * (input.turbo || boosted ? VEHICLE.turboEngine : VEHICLE.engine) * fade * (boosted ? driveBoost.force : 1)
+      force = t * (input.turbo ? VEHICLE.turboEngine : VEHICLE.engine) * fade
     }
   }
   if (input.brake) force = against(VEHICLE.brake)
-  if (slowed && Math.abs(v) > top + 0.3) force = against(VEHICLE.brake * 0.6) // (stunned: the motors drag it down)
   if ((input.brake || t === 0) && Math.abs(v) < 0.3) {
     // Parked: the motors hold it (no coasting drag, which flips sign about zero and rocks it).
     brake = VEHICLE.hold
