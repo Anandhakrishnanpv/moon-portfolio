@@ -5,7 +5,8 @@ import { controls } from '../systems/input/controls'
 import { useInteraction } from '../systems/interaction/interaction'
 import { useMap } from '../systems/map/pauseMap'
 import { useReveal } from '../stores/reveal'
-import { radioInRover, useRadio, STATIONS as RADIO } from '../systems/audio/radio'
+import { radioArrive, radioInRover, useRadio, STATIONS as RADIO } from '../systems/audio/radio'
+import { TRACKS } from '../content/radioTracks'
 import { useOnFoot } from '../systems/player/onFoot'
 import { Key } from './Key'
 import '../styles/photo.css'
@@ -107,18 +108,25 @@ export function RadioToast() {
       useRadio.getState().next()
     })
     const unsub = useOnFoot.subscribe((s) => radioInRover(!s.onFoot))
+    // Arriving at the Moon (the world handed over): Moon FM comes on.
+    const arrive = (stage: string) => stage === 'done' && radioArrive()
+    arrive(useReveal.getState().stage)
+    const unArrive = useReveal.subscribe((s) => arrive(s.stage))
     return () => {
       off()
       unsub()
+      unArrive()
     }
   }, [])
   const changed = useRadio((s) => s.changed)
   const station = useRadio((s) => s.station)
+  const song = useRadio((s) => s.song)
   if (!changed) return null
   return (
     <div className="radio" key={changed} role="status" aria-live="polite">
       <span className="radio__label">Radio</span>
       <b className="radio__name">{RADIO[station]}</b>
+      {station === 1 && <span className="radio__song">{TRACKS[song].title}</span>}
     </div>
   )
 }

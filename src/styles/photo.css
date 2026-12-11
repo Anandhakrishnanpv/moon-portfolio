@@ -127,6 +127,10 @@ body.is-pad .photo__mouse {
 .radio__name {
   font-size: 16px;
 }
+.radio__song {
+  font-size: 13px;
+  opacity: 0.8;
+}
 @media (prefers-reduced-motion: reduce) {
   .photo__saved,
   .radio {

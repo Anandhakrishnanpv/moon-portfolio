@@ -1,3 +1,4 @@
+import { moodUniforms } from '../../systems/audio/moodState'
 import { useReveal } from '../../stores/reveal'
 import { dayNight } from '../world/daynight'
 import { useMemo, useRef } from 'react'
@@ -163,13 +164,13 @@ void main() { vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Po
 #include <logdepthbuf_vertex>
 }`,
         fragmentShader: `#include <logdepthbuf_pars_fragment>
-uniform float uRevealSky; varying vec3 vC;
+uniform float uRevealSky; uniform float uStarGain; varying vec3 vC;
 void main() {
 #include <logdepthbuf_fragment>
   float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard;
-  gl_FragColor = vec4(vC * exp(-d * d * 14.0) * uRevealSky, 1.0);
+  gl_FragColor = vec4(vC * exp(-d * d * 14.0) * uRevealSky * uStarGain, 1.0);
 }`,
-        uniforms: { uRevealSky: revealUniforms.uRevealSky },
+        uniforms: { uRevealSky: revealUniforms.uRevealSky, uStarGain: moodUniforms.uStarGain }, // (the stars brighten with the music's quiet moods: audio/mood.ts)
         vertexColors: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,

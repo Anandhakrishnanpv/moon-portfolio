@@ -1,6 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type { RockerBogie } from './rockerBogie'
 import { heightAtDir, PLANET_R } from '../terrain/heightfield'
+import { mood } from '../../systems/audio/moodState'
 
 /**
  * The rover as a six-wheel ray-cast vehicle (Rapier's DynamicRayCastVehicleController): a rigid chassis
@@ -193,7 +194,8 @@ export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
     else {
       const limit = t > 0 ? top : VEHICLE.reverseSpeed
       const fade = Math.max(0, Math.min(1, (limit - Math.abs(v)) / 0.6))
-      force = t * (input.turbo ? VEHICLE.turboEngine : VEHICLE.engine) * fade
+      // (the radio's music pushes the turbo on its hits: systems/audio/mood.ts — the top speed is unchanged)
+      force = t * (input.turbo ? VEHICLE.turboEngine * (1 + mood.surge) : VEHICLE.engine) * fade
     }
   }
   if (input.brake) force = against(VEHICLE.brake)

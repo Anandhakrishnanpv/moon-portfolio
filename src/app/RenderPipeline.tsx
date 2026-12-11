@@ -1,3 +1,4 @@
+import { mood } from '../systems/audio/moodState'
 import { story } from '../experience/world/story'
 import { cinema, updateBars } from '../experience/world/cinema'
 import { useEffect, useMemo, useRef } from 'react'
@@ -67,6 +68,7 @@ uniform float uCave; // 0…1, deep in the cave: a heavier vignette, a colder da
 uniform float uStreak; // the anamorphic streak's strength
 uniform float uTrip; // the hallucination (world/story.ts): the picture breathes, doubles, splits, shifts colour
 uniform float uFlash; // a white-out (0…1)
+uniform vec3 uMoodTint; uniform float uMoodSat, uMoodPulse; // the radio's music (systems/audio/mood.ts): a balance, a saturation, its hits
 uniform float uBlur; // speed: radial motion blur and colour fringe toward the edges (camera/speedFx.ts)
 // The comic edition (styles/comic.css, in the world too): ink outlines where the depth breaks, the tones flattened
 // into a few bands with halftone dots between the darker ones, and print misregistration (the colour plates
@@ -106,9 +108,11 @@ vec3 grade(vec3 c, vec2 p) {
   float cool = smoothstep(0.0, 0.08, c.b - c.r) + 0.6 * smoothstep(0.0, 0.08, min(c.b, c.r) - c.g);
   float vib = smoothstep(0.06, 0.22, chroma) * (1.0 - smoothstep(0.75, 1.0, l2)) * (0.22 + 0.22 * min(cool, 1.0));
   c = max(mix(vec3(l2), c, 1.0 + vib), 0.0);
+  // The music's mood: the section's colour balance and saturation (neutral with no song on).
+  c = max(mix(vec3(dot(c, LUM)), c, uMoodSat), 0.0) * uMoodTint;
   // Vignette: a gentle oval lens fall-off (the corners settle, the centre stays clean), heavier in the cave.
   vec2 q = (p - 0.5) * vec2(uAspect, 1.0);
-  c *= 1.0 - (0.24 + 0.4 * uCave) * smoothstep(0.35, 1.15, length(q * vec2(0.85, 1.0)));
+  c *= 1.0 - (0.24 + 0.4 * uCave - 0.06 * uMoodPulse) * smoothstep(0.35, 1.15, length(q * vec2(0.85, 1.0)));
   // Fine grain, strongest in the mid-tones (not in pure black or white): texture, never haze.
   c += (hash(p * 1013.0 + fract(uTime * 7.13)) - 0.5) * (0.012 + 0.03 * uCave) * (1.0 - abs(l * 2.0 - 1.0));
   // The letterbox: 2.39:1 bars easing in for cinematic moments.
@@ -282,6 +286,9 @@ export function RenderPipeline({ msaa, initialScale = 1, sharpen = true }: { msa
         uFlare: { value: 0 },
         uBlur: { value: 0 },
         uBars: { value: 0 },
+        uMoodTint: { value: new THREE.Vector3(1, 1, 1) },
+        uMoodSat: { value: 1 },
+        uMoodPulse: { value: 0 },
         uCave: { value: 0 },
         uStreak: { value: 0 },
         uTrip: { value: 0 },
@@ -497,7 +504,7 @@ void main() {
     gl.setRenderTarget(null)
     const u = blit.mat.uniforms
     u.uBloom.value = blit.bloom[0]?.texture ?? null
-    u.uBloomK.value = flag('nobloom') || !blit.bloom[0] ? 0 : 0.35
+    u.uBloomK.value = flag('nobloom') || !blit.bloom[0] ? 0 : 0.35 + mood.bloom
     u.uTex.value = rt.texture
     u.uScale.value.set(w / W, h / H)
     u.uTexel.value.set(1 / W, 1 / H)
@@ -514,11 +521,14 @@ void main() {
     u.uFlare.value = fl.strength * (1 - dayNight.k) * (flag('comic') ? 0.55 : 1)
     // night: the camera opened up for the earthlit ground (the Sun's flare and glare gone with it)
     stepDayNight(rawDt)
-    u.uExposure.value = 1.2 + 1.15 * dayNight.k
+    u.uExposure.value = (1.2 + 1.15 * dayNight.k) * mood.exposure
+    u.uMoodTint.value.set(mood.tint[0], mood.tint[1], mood.tint[2])
+    u.uMoodSat.value = mood.sat
+    u.uMoodPulse.value = mood.hit * mood.on
     // (the speed's radial blur: off, the owner's call 2026-12-01)
     u.uBlur.value = 0
     updateBars(rawDt)
-    u.uBars.value = flag('nograde') ? 0 : cinema.bars
+    u.uBars.value = flag('nograde') ? 0 : Math.max(cinema.bars, mood.bars)
     u.uCave.value = flag('nograde') ? 0 : Math.min(1.6, cinema.cave * (1 - 0.75 * cinema.lab) + 0.55 * cinema.dread) // (the lit lab: the dark grade eased)
     u.uStreak.value = flag('nograde') || flag('nobloom') || GPU.mobile || pipeline.hz > 75 ? 0 : 0.09 // (fourteen reads of every pixel: not on a phone, nor on a fast screen)
     // The comic edition: ink and banded tones on the surface (from orbit the moon stays as it is, the ink coming

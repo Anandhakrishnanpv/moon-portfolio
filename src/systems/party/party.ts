@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { PATCHES } from '../../content/patches'
 import { usePatches } from '../collect/patches'
 import { PARTY_SONG, playPartySong, stopPartySong } from '../audio/partySong'
+import { radioDuck } from '../audio/radio'
 
 /**
  * The alien party (experience/collect/AlienParty.tsx, components/PartyBanner.tsx): when the last of the twelve
@@ -17,11 +18,13 @@ export const useParty = create<{ run: number; on: boolean; t0: number; start: ()
   t0: 0,
   start: () => {
     playPartySong()
+    radioDuck(true) // (the radio steps aside for the party's song)
     set({ run: get().run + 1, on: true, t0: performance.now() })
   },
   stop: () => {
     if (!get().on) return
     stopPartySong()
+    radioDuck(false)
     set({ on: false })
   },
 }))

@@ -1,3 +1,4 @@
+import { mood } from '../../systems/audio/moodState'
 import { firstHit } from '../physics/physicsQuery'
 import { story } from '../world/story'
 import { cinema } from '../world/cinema'
@@ -385,7 +386,8 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     speedFx.amount = s.fast * s.fast
     // Where the orbit puts the camera.
     // (the story's directed moments narrow or widen the lens: world/story.ts)
-    const fov = THREE.MathUtils.lerp(aiming ? 48 : 62 + 11 * s.fast, story.look.fov, story.look.w)
+    // (and the radio's music: a narrower or wider lens by the section, a kick on its hits — audio/mood.ts)
+    const fov = THREE.MathUtils.lerp(aiming ? 48 : 62 + 11 * s.fast + (foot ? 0 : mood.fov), story.look.fov, story.look.w)
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 10))
       cam.updateProjectionMatrix()
@@ -515,6 +517,8 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     }
     // The ground shivering (world/MoonEvents.tsx): the lens shakes with it.
     if (cinema.shake > 0) camera.position.add(v.b.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(cinema.shake * 2))
+    // (the music's bass, in its heavy outro)
+    if (mood.shake > 0.0005 && !foot) camera.position.add(v.b.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(mood.shake))
     cam.up.copy(f.up)
     // The aim: along the ground at once, its height eased (the rover's bounce doesn't nod the view).
     if (!chased || s.lastAim.distanceToSquared(v.aim) > 25) s.lastAim.copy(v.aim)

@@ -2059,3 +2059,34 @@ ones. New model, `experience/collect/alienModel.ts` (original design, procedural
 - A rigid rig matching the dance (hips, chest, head, shoulders, elbows, legs); parts merged per material per bone,
   ~24 draw calls a dancer (the party adds ~240 while it runs).
 - Checked headless: close-ups (rendered with a dev-only camera from `__partyAliens`) and the full dance.
+
+## 2026-12-11: Moon FM — the owner's two songs, and the world in their mood
+
+The owner gave two songs, *The Clockwork Moon* and *The Lunar Expedition* (public/audio/radio/), to play on the
+rover's radio on arriving at the Moon, with the world and the driving following their mood.
+- Analysis (in the browser, from the decoded audio; written up in content/radioTracks.ts):
+  - Method: loudness, spectral centroid, bass and air bands, spectral flux and stereo width per half second;
+    tempo by autocorrelating the onset envelope; key against the Krumhansl–Kessler profiles; sections by a
+    checkerboard novelty kernel.
+  - Shared shape: both are cinematic electronic pieces in F♯ major at about 122 and 128 bpm, with soft
+    percussion. Each has a dark intro, a build, a long bright body, a drop to near silence (≈ −29 dB against
+    −16), a return and a heavy, bass-led outro.
+  - The Clockwork Moon is the brighter, steadier "driving" song; The Lunar Expedition the wider, mellower
+    "travelling" one.
+- Radio (systems/audio/radio.ts):
+  - A new first station, Moon FM, plays the two songs back to back. They stream through an `<audio>`
+    element, so nothing is fetched until it plays.
+  - It tunes in by itself when the world is handed over, unless the visitor picked another station before
+    (remembered in localStorage). The toast names the song.
+  - It steps aside for the alien party's song.
+- Moods (systems/audio/mood.ts), each section's mood picked from the analysis:
+  - dawn: cold blue, the stars up, a narrow lens.
+  - rise: a build, the hits starting to push.
+  - cruise: near neutral, richer.
+  - drive: warm, saturated, a wide lens.
+  - hush: near monochrome and dim, the stars brightest, the letterbox in.
+  - dusk: amber against violet, the camera shivering on the bass.
+- Live analyser on the song: its hits (spectral flux over its running average, which lands on the beat)
+  flare the bloom, open the vignette, kick the lens and, held on Shift, surge the turbo's push (acceleration
+  only; the 40 km/h top speed is unchanged).
+- Mute: the colours stay, the hits stop. On foot: the mood eases with the fading radio.
