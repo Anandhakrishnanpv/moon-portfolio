@@ -143,8 +143,8 @@ export function Finale() {
         <Wordmark text="Earth is listening" all className="is-display" />
       </h2>
       <p>
-        All {STATIONS.length} stations repaired, and the link with home is back. Your ship is by the relay tower: press 2 to
-        climb in and fly.
+        All {STATIONS.length} stations repaired, and the link with home is back. Your ship is by the relay tower: drive up to
+        it and press E to board.
       </p>
       <p>There's more to find: twelve mission patches, five stunt jumps, three landing pads, and a mothership's hangar.</p>
       <div className="dock-panel__row">

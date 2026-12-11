@@ -385,7 +385,6 @@ export function Objective() {
   const custom = useCustomWaypoint((s) => s.point)
   const dist = useRef<HTMLSpanElement>(null)
   useEffect(() => {
-    if (next < 0 && !custom) return
     let raf = 0
     const frame = () => {
       raf = requestAnimationFrame(frame)
@@ -434,9 +433,9 @@ export function Objective() {
         </p>
       ) : !st ? (
         <p className="objective__text" key="free">
-          Fly home: <b>your ship</b>
+          Fly home: <b>Your ship</b> <span className="objective__dist" ref={dist} />
           <span className="objective__how">
-            <kbd>2</kbd> board it, by the relay tower
+            <Key action="autodrive" /> <span className="objective__desk">autodrive</span> · <Key action="interact" /> board
           </span>
         </p>
       ) : (

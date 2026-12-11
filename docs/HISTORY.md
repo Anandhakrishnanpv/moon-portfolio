@@ -2154,3 +2154,20 @@ every visit, and each works by mouse, touch and keyboard.
   time, and a miss restarts the call.
 
 The briefing text in a repair panel is set smaller, so the puzzle fits on screen with it.
+
+## 2026-12-11: The ending — board your ship and fly home
+
+The rocket by the Relay Tower can't be flown (ROCKET_FLIGHT has been off since 2026-12-01). So the ending is
+a scripted launch (systems/story/ending.ts, components/Ending.tsx, experience/rocket/Rocket.tsx):
+- Once every station is repaired, the guide, minimap, marker, objective ("Fly home: Your ship", with its
+  distance) and autodrive all lead to the ship.
+- Beside it (within 22 m), "E Board your ship" starts the launch. The rover's controls are held, the HUD goes,
+  and the letterbox comes in.
+- A camera on the ground off to one side watches. ECHO says "All systems green", then a countdown (T-minus 3,
+  2, 1), ignition with a ground rumble, and lift-off. The rocket's own physics carries it up with its engines
+  lit, and the camera tilts after it with the lens closing in. Then ECHO: "Earth is waiting for you. Welcome
+  home."
+- After 16 s, the closing card: "Welcome home, Commander", the story in a few lines, and three choices: Keep
+  exploring (the rocket stands back on its pad and the rover is yours), Play the story again (repairs reset),
+  or Read the portfolio.
+- ECHO's line and the finale text no longer say "press 2"; boarding is E.

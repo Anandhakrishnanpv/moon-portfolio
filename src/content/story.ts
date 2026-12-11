@@ -109,5 +109,5 @@ export const ECHO_LINES = {
     'Start at the landing site. Press E at the station.',
   ],
   near: (title: string) => `That's the ${title}. Press E and let's see the damage.`,
-  ship: 'Your ship is by the relay tower. Climb in — press 2 — and fly us home.',
+  ship: 'Your ship is by the relay tower. Drive up to it and press E to climb in. Let\'s go home.',
 }

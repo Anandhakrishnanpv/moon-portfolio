@@ -1,3 +1,4 @@
+import { useEnding } from '../../systems/story/ending'
 import { mood } from '../../systems/audio/moodState'
 import { firstHit } from '../physics/physicsQuery'
 import { story } from '../world/story'
@@ -210,6 +211,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
   useFrame((_, rawDt) => {
     pollGamepad()
     if (useFlight.getState().on) return // (the rocket has the camera: rocket/Rocket.tsx)
+    if (useEnding.getState().phase !== 'idle') return // (the ending's launch has it too, and the shot under its card: systems/story/ending.ts)
     const dt = Math.min(rawDt, 0.1)
     // (the follow below is primed only by an unbroken run of chase frames: any other branch, an early return,
     // clears it — so a stale "last target" never jolts the lens)

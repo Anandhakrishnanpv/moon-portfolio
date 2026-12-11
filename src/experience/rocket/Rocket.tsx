@@ -1,3 +1,4 @@
+import { IGNITION_S, LAUNCH_S, launchTime, ship, useEnding } from '../../systems/story/ending'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -413,7 +414,7 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), f.up)
     // turned so its ladder faces the station
     q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 2.2))
-    return { p, v: new THREE.Vector3(), q, w: new THREE.Vector3(), throttle: 0, landed: true, keys: new Set<string>(), cam: null as null | { p: THREE.Vector3; q: THREE.Quaternion; u: number }, off: new THREE.Vector3(), up: new THREE.Vector3(), fov: 62, wasLanded: true, wasBoost: false, hitSpeed: 0, maxAlt: 0, docked: false, clear: true, mouth: new THREE.Vector3(), out: new THREE.Vector3() }
+    return { home: q.clone(), resets: 0, p, v: new THREE.Vector3(), q, w: new THREE.Vector3(), throttle: 0, landed: true, keys: new Set<string>(), cam: null as null | { p: THREE.Vector3; q: THREE.Quaternion; u: number }, off: new THREE.Vector3(), up: new THREE.Vector3(), fov: 62, wasLanded: true, wasBoost: false, hitSpeed: 0, maxAlt: 0, docked: false, clear: true, mouth: new THREE.Vector3(), out: new THREE.Vector3() }
   }, [])
   const t = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), n: new THREE.Vector3(), top: new THREE.Vector3(), up: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), m: new THREE.Matrix4() }), [])
   const group = useRef<THREE.Group>(null)
@@ -475,7 +476,20 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     // throttle spools up and down (a real engine isn't a switch)
     const gp = controls.pad()
     const padOn = on && gp.connected
-    const want = on && fly.fuel > 0 ? Math.max(has('Space') ? 1 : 0, padOn ? Math.max(0, gp.throttle) : 0) : 0
+    // the story's ending (systems/story/ending.ts): the launch lights the engines after the countdown
+    const ending = useEnding.getState()
+    const lt = ending.phase !== 'idle' ? launchTime() : -1 // (the launch, and behind the closing card)
+    if (ending.resets !== st.resets) {
+      // (keep exploring: back on its legs where it stood)
+      st.resets = ending.resets
+      st.p.copy(chartPoint(SPOT.x, SPOT.z))
+      st.v.set(0, 0, 0)
+      st.w.set(0, 0, 0)
+      st.q.copy(st.home)
+      st.landed = true
+    }
+    const launchWant = lt < IGNITION_S ? 0 : lt < IGNITION_S + 1.2 ? 0.55 : 1
+    const want = lt >= 0 ? launchWant : on && fly.fuel > 0 ? Math.max(has('Space') ? 1 : 0, padOn ? Math.max(0, gp.throttle) : 0) : 0
     st.throttle += (want - st.throttle) * (1 - Math.exp(-dt * 7))
     if (st.throttle < 0.002) st.throttle = 0
     const boost = on && fly.fuel > 0 && (has('ShiftLeft', 'ShiftRight') || (padOn && gp.turbo))
@@ -560,6 +574,10 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     if (st.landed || st.docked) fly.fuel = Math.min(1, fly.fuel + dt / (st.docked ? 2 : 14))
     if (on && fly.fuel <= 0 && st.throttle > 0.05) callout('OUT OF FUEL!', 'coral', { gap: 6, y: 30 })
     rocketLive.p = st.p
+    if (!ship.ready && st.landed) {
+      ship.pos.copy(st.p)
+      ship.ready = true
+    }
     rocketLive.q = st.q
     // the model, and its flame
     const g = group.current
@@ -647,6 +665,34 @@ export function Rocket({ rover }: { rover: React.RefObject<RoverPose> }) {
     } else beacon.g.scale.setScalar(1e-6)
     // (the pads' marks go with the ground once the round globe has taken over, high up: camera/OrbitMoon.tsx)
     padMarks.visible = ROCKET_FLIGHT && fly.high < 0.9
+    // ── the launch, watched from the ground: a camera set off to one side, low, tilting up as it climbs ──
+    if (lt >= 0) {
+      const U = t.up.copy(CENTRE).negate().add(chartPoint(SPOT.x, SPOT.z)).normalize()
+      const base = chartPoint(SPOT.x, SPOT.z)
+      const side = t.c.set(1, 0, 0).applyQuaternion(st.home).projectOnPlane(U).normalize()
+      const back = t.b.set(0, 0, 1).applyQuaternion(st.home).projectOnPlane(U).normalize()
+      // (drifting slowly round as the countdown runs, then held while it climbs)
+      const sweep = Math.min(1, lt / IGNITION_S)
+      camera.position.copy(base).addScaledVector(side, 62 - 14 * sweep).addScaledVector(back, 40 + 8 * sweep)
+      keepAbove(camera.position, 3)
+      camera.position.addScaledVector(U, 1.5)
+      const climb = Math.max(0, altitude(st.p, 1))
+      const look = t.a.copy(st.p).addScaledVector(U, 12 + climb * 0.15)
+      camera.up.copy(U)
+      camera.lookAt(look)
+      // (a shake as the engines light, the ground rumbling)
+      const rumble = lt > IGNITION_S && lt < IGNITION_S + 4 ? 0.06 * (1 - (lt - IGNITION_S) / 4) : 0
+      if (rumble) camera.position.add(t.n.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(rumble))
+      const cam = camera as THREE.PerspectiveCamera
+      const fov = THREE.MathUtils.clamp(46 - climb * 0.02, 30, 46)
+      if (Math.abs(cam.fov - fov) > 0.01) {
+        cam.fov = fov
+        cam.updateProjectionMatrix()
+      }
+      camera.updateMatrixWorld()
+      if (lt > LAUNCH_S && ending.phase === 'launch') useEnding.setState({ phase: 'end' })
+      return
+    }
     if (!on) return
     // ── the camera: a chase above and behind, steady, leaning into the turns; flown over from where it was ──
     const N = t.n.set(0, 1, 0).applyQuaternion(st.q)
