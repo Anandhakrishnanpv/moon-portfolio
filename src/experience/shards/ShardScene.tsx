@@ -1,79 +1,269 @@
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { ShardLevel } from '../../content/shards'
-import { closeness, DRAW_SCALE, eye, FOV, VIEW_DIST, viewError, type BuiltLevel } from '../../systems/shards/shards'
+import {
+  angleError,
+  closeness,
+  DRAW_SCALE,
+  eye,
+  FOV,
+  isAligned,
+  MAX_DIST,
+  MIN_DIST,
+  pointTowards,
+  posOf,
+  rangeError,
+  rotate,
+  toLocal,
+  toWorld,
+  VARIANTS,
+  VIEW_DIST,
+  type BuiltLevel,
+  type V3,
+  type View,
+} from '../../systems/shards/shards'
+import { asset } from '../../utils/asset'
 
 /**
- * Moon Shards' 3D view (components/Shards.tsx owns the screen around it): its own small canvas, the game's world
- * paused behind it. The fragments are one instanced mesh of faceted rock; the sun is fixed in the cloud's space, so
- * turning the cloud turns its light. Inside the tolerance the view glides onto the answer, the stray fragments
- * shrink away and the drawing lights up between the rest.
+ * Moon Shards' 3D view (components/Shards.tsx owns the screen around it): its own canvas, the game's world paused
+ * behind it. An asteroid field off the moon — tumbling rocks of five procedural shapes with real regolith on them,
+ * boulders, drifting dust — in front of the moon itself and the Milky Way (textures the start page has already
+ * fetched). The whole field may drift about its own axis; the hidden shapes turn with it.
+ *
+ * Found, a shape's rocks fuse: they light gold, a shock ring and sparks burst from the field, its drawing glows
+ * between them, and the view glides onto the answer, upright. In a two-shape field the first stays lit and play goes
+ * on. The scanner (a ping from the screen) lights the nearest unfound shape's rocks for a moment and reports which
+ * way to drag.
  */
+export interface Pointer {
+  x: number
+  y: number
+  range: -1 | 0 | 1
+}
 interface Props {
   built: BuiltLevel
   level: ShardLevel
+  /** Playing (not the briefing, not over). */
   active: boolean
+  /** Incremented by the screen for each scanner ping. */
+  scan: number
   onClose: (c: number) => void
-  onAligned: () => void
+  onPointer: (p: Pointer | null) => void
+  onFound: (k: number, last: boolean) => void
+  /** The screen's zoom buttons add to `zoom` (log distance); the frame loop takes it. */
+  ctl: { zoom: number }
 }
 
 const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const wrapDeg = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180
 
-function Cloud({ built, level, active, onClose, onAligned, view }: Props & { view: { yaw: number; pitch: number; vy: number; vp: number } }) {
-  const mesh = useRef<THREE.InstancedMesh>(null)
-  const line = useRef<THREE.LineSegments>(null)
+// ── Rock shapes: a lumpy, cratered icosphere; five of them, each its own seed and stretch ──
+function hash(x: number, y: number, z: number) {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453
+  return s - Math.floor(s)
+}
+function noise(x: number, y: number, z: number) {
+  const xi = Math.floor(x)
+  const yi = Math.floor(y)
+  const zi = Math.floor(z)
+  const xf = x - xi
+  const yf = y - yi
+  const zf = z - zi
+  const u = xf * xf * (3 - 2 * xf)
+  const v = yf * yf * (3 - 2 * yf)
+  const w = zf * zf * (3 - 2 * zf)
+  const l = (a: number, b: number, t: number) => a + (b - a) * t
+  const c = (i: number, j: number, k: number) => hash(xi + i, yi + j, zi + k)
+  return l(l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), v), l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), v), w)
+}
+function rockGeometry(seed: number, detail: number) {
+  const g = new THREE.IcosahedronGeometry(1, detail)
+  const pos = g.attributes.position as THREE.BufferAttribute
+  const r = (k: number) => hash(seed, k, seed * 0.37)
+  const stretch = new THREE.Vector3(1 + r(1) * 0.5, 0.7 + r(2) * 0.35, 0.8 + r(3) * 0.3)
+  // a few craters: dents with a raised rim
+  const craters = Array.from({ length: 4 }, (_, i) => ({
+    c: new THREE.Vector3(r(10 + i) * 2 - 1, r(20 + i) * 2 - 1, r(30 + i) * 2 - 1).normalize(),
+    size: 0.25 + r(40 + i) * 0.3,
+  }))
+  const colors: number[] = []
+  const v = new THREE.Vector3()
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).normalize()
+    let h = 0
+    let amp = 0.28
+    let f = 1.6
+    for (let o = 0; o < 4; o++) {
+      h += (noise(v.x * f + seed * 3.1, v.y * f, v.z * f) - 0.5) * amp
+      amp *= 0.5
+      f *= 2.1
+    }
+    let shade = 0
+    for (const cr of craters) {
+      const d = v.distanceTo(cr.c) / cr.size
+      if (d < 1) {
+        h -= (1 - d * d) * 0.16 * cr.size
+        shade -= (1 - d) * 0.25
+      } else if (d < 1.3) h += (1.3 - d) * 0.08 * cr.size
+    }
+    const k = 1 + h
+    pos.setXYZ(i, v.x * k * stretch.x, v.y * k * stretch.y, v.z * k * stretch.z)
+    const c = 0.95 + h * 1.1 + shade
+    colors.push(c, c * 0.97, c * 0.92)
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  g.computeVertexNormals()
+  return g
+}
+
+/** A soft round sprite for dust and sparks. */
+function dotTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const x = c.getContext('2d')!
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32)
+  g.addColorStop(0, 'rgba(255,255,255,1)')
+  g.addColorStop(0.35, 'rgba(255,255,255,0.45)')
+  g.addColorStop(1, 'rgba(255,255,255,0)')
+  x.fillStyle = g
+  x.fillRect(0, 0, 64, 64)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
+const GOLD = new THREE.Color('#e4ac4c')
+
+function Field({ built, level, active, scan, onClose, onPointer, onFound, ctl, view }: Props & { view: View & { vy: number; vp: number; vz: number } }) {
   const { camera, size } = useThree()
+  const field = useRef<THREE.Group>(null)
   const keys = useRef(new Set<string>())
-  const lock = useRef<{ t: number; from: { yaw: number; pitch: number } } | null>(null)
-  const aligned = useRef(false)
-  // The drawing's extent (its units), to frame it beside the result card once solved.
-  const box = useMemo(() => {
-    const xs = level.lines.flat().map((p) => p[0])
-    const ys = level.lines.flat().map((p) => p[1])
-    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
-  }, [level])
+  const rock = useLoader(THREE.TextureLoader, asset('textures/moon/regolith-detail.jpg'))
+  const dot = useMemo(dotTexture, [])
 
-  // The rock: a faceted lump, warm grey, lit gold when the shape is found.
-  const geo = useMemo(() => new THREE.IcosahedronGeometry(1, 0), [])
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b8b2a6', roughness: 0.86, metalness: 0.05, flatShading: true, emissive: '#d9a84a', emissiveIntensity: 0 }), [])
-  // Each fragment's resting transform (non-uniform: shards, not balls).
+  // Geometry: five rock shapes for rubble, two finer ones for boulders.
+  const geos = useMemo(() => Array.from({ length: VARIANTS }, (_, i) => rockGeometry(i + 1, 2)), [])
+  const bigGeos = useMemo(() => [rockGeometry(11, 4), rockGeometry(12, 4)], [])
+  useEffect(() => {
+    rock.wrapS = rock.wrapT = THREE.RepeatWrapping
+    rock.colorSpace = THREE.SRGBColorSpace
+    rock.repeat.set(1.5, 1.5)
+  }, [rock])
+  // One material per hidden shape (it lights when found or scanned), one for the decoys.
   const mats = useMemo(() => {
-    const m = new THREE.Matrix4()
-    const q = new THREE.Quaternion()
-    const e = new THREE.Euler()
-    return built.shards.map((s, i) => {
-      e.set(...s.rot)
-      q.setFromEuler(e)
-      const k = 0.7 + ((i * 0.618) % 1) * 0.6
-      return m.compose(new THREE.Vector3(...s.p), q, new THREE.Vector3(s.size * 1.25, s.size * k, s.size * 0.8)).clone()
-    })
-  }, [built])
+    const m = () =>
+      new THREE.MeshStandardMaterial({ vertexColors: true, map: rock, bumpMap: rock, bumpScale: 2.2, roughness: 0.94, metalness: 0.04, emissive: GOLD, emissiveIntensity: 0 })
+    return { shapes: level.shapes.map(m), decoy: m() }
+  }, [level, rock])
+
+  // The instanced meshes: per (owner, variant); boulders on their own.
+  const groups = useMemo(() => {
+    const out: { key: string; geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; idx: number[]; owner: number }[] = []
+    const owners = [...level.shapes.map((_, k) => k), -1]
+    for (const o of owners)
+      for (let v = 0; v < VARIANTS; v++) {
+        const idx = built.shards.flatMap((s, i) => (s.target === o && !s.big && s.variant === v ? [i] : []))
+        if (idx.length) out.push({ key: `${o}:${v}`, geo: geos[v], mat: o < 0 ? mats.decoy : mats.shapes[o], idx, owner: o })
+      }
+    for (let v = 0; v < 2; v++) {
+      const idx = built.shards.flatMap((s, i) => (s.big && s.variant % 2 === v ? [i] : []))
+      if (idx.length) out.push({ key: `big:${v}`, geo: bigGeos[v], mat: mats.decoy, idx, owner: -1 })
+    }
+    return out
+  }, [built, level, geos, bigGeos, mats])
+  const meshes = useRef<(THREE.InstancedMesh | null)[]>([])
+  // A tint per rock: greys with a little warmth or cold.
   useLayoutEffect(() => {
-    const im = mesh.current
-    if (!im) return
-    mats.forEach((m, i) => im.setMatrixAt(i, m))
-    im.instanceMatrix.needsUpdate = true
-  }, [mats])
+    const c = new THREE.Color()
+    groups.forEach((g, gi) => {
+      const m = meshes.current[gi]
+      if (!m) return
+      g.idx.forEach((si, j) => {
+        const h = (si * 0.618) % 1
+        c.setRGB(0.78 + h * 0.2, 0.76 + h * 0.18, 0.72 + ((si * 0.37) % 1) * 0.2)
+        m.setColorAt(j, c)
+      })
+      if (m.instanceColor) m.instanceColor.needsUpdate = true
+    })
+  }, [groups])
 
-  // The drawing, laid in the plane through the cloud's centre square to the answer (where it reads, it sits under the fragments).
-  const lineGeo = useMemo(() => {
-    const { r, u } = eye(built.secret.yaw, built.secret.pitch)
-    const k = DRAW_SCALE * VIEW_DIST
-    const pts: number[] = []
-    for (const l of level.lines)
-      for (let i = 1; i < l.length; i++)
-        for (const [x, y] of [l[i - 1], l[i]]) pts.push((r[0] * x + u[0] * y) * k, (r[1] * x + u[1] * y) * k, (r[2] * x + u[2] * y) * k)
+  // Each shape's drawing, laid in the plane through the field's centre square to its answer.
+  const lines = useMemo(
+    () =>
+      level.shapes.map((shape, k) => {
+        const { r, u } = eye(built.targets[k])
+        const s = DRAW_SCALE * built.targets[k].dist
+        const pts: number[] = []
+        for (const l of shape.lines)
+          for (let i = 1; i < l.length; i++) for (const [x, y] of [l[i - 1], l[i]]) pts.push((r[0] * x + u[0] * y) * s, (r[1] * x + u[1] * y) * s, (r[2] * x + u[2] * y) * s)
+        const g = new THREE.BufferGeometry()
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+        return g
+      }),
+    [built, level],
+  )
+  const lineRefs = useRef<(THREE.LineSegments | null)[]>([])
+  // Each drawing's extent (its units), to frame the last one found beside the result card.
+  const boxes = useMemo(
+    () =>
+      level.shapes.map((shape) => {
+        const xs = shape.lines.flat().map((p) => p[0])
+        const ys = shape.lines.flat().map((p) => p[1])
+        return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
+      }),
+    [level],
+  )
+
+  // Dust through the field.
+  const dust = useMemo(() => {
+    const p: number[] = []
+    let s = 3
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647) * 2 - 1
+    for (let i = 0; i < 1600; i++) {
+      const v = new THREE.Vector3(r(), r(), r())
+      if (v.lengthSq() > 1) {
+        i--
+        continue
+      }
+      v.multiplyScalar(VIEW_DIST * 0.95)
+      p.push(v.x, v.y, v.z)
+    }
     const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
     return g
-  }, [built, level])
+  }, [])
 
-  // The keys (arrows or WASD; Shift for fine turns), while the level plays.
+  // The burst when a shape fuses: a ring and sparks.
+  const ring = useRef<THREE.Mesh>(null)
+  const sparks = useRef<THREE.Points>(null)
+  const SPARKS = 420
+  const sparkGeo = useMemo(() => {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(SPARKS * 3), 3))
+    return g
+  }, [])
+  const sparkVel = useMemo(() => new Float32Array(SPARKS * 3), [])
+  const burst = useRef(-1)
+
+  // State over frames.
+  const st = useRef({
+    t: 0,
+    drift: 0, // the field's angle (degrees)
+    driftOn: 1,
+    found: level.shapes.map(() => false),
+    lock: null as null | { k: number; t: number; from: View; to: View; upFrom: THREE.Vector3; upTo: THREE.Vector3; last: boolean },
+    up: new THREE.Vector3(0, 1, 0),
+    upBack: 0,
+    scanT: -10,
+    scanK: -1,
+    lastScan: scan,
+  })
+
+  // Keys (while the level plays): arrows/WASD turn, Q/E or −/= distance, Shift fine.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (/^(Arrow|Key[WASD]$|Shift)/.test(e.code)) {
+      if (/^(Arrow|Key[WASDQE]$|Shift|Minus|Equal|NumpadAdd|NumpadSubtract)/.test(e.code)) {
         keys.current.add(e.code)
         if (e.code.startsWith('Arrow')) e.preventDefault()
       }
@@ -90,167 +280,361 @@ function Cloud({ built, level, active, onClose, onAligned, view }: Props & { vie
     }
   }, [])
 
-  // A tall screen widens the view so the drawing still fits across.
+  // A tall screen widens the view so the drawings still fit across.
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera
     const a = size.width / Math.max(1, size.height)
     cam.fov = a >= 1 ? FOV * 1.06 : (2 * Math.atan(Math.tan((FOV * 1.06 * Math.PI) / 360) / a) * 180) / Math.PI
+    cam.far = 600
     cam.updateProjectionMatrix()
   }, [camera, size])
 
+  const fixedRange = level.rangeTol >= 1
+  const m4 = useMemo(() => new THREE.Matrix4(), [])
+  const q = useMemo(() => new THREE.Quaternion(), [])
+  const v3 = useMemo(() => new THREE.Vector3(), [])
+  const s3 = useMemo(() => new THREE.Vector3(), [])
+  const ax = useMemo(() => new THREE.Vector3(), [])
+  const fieldAxis = useMemo(() => new THREE.Vector3(...built.axis), [built])
+
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05)
-    if (active && !lock.current) {
-      // Keys and the controller's left stick turn the view; a drag adds its own turn (view.vy/vp, from the pointer).
+    const S = st.current
+    S.t += dt
+    // The drift (held while a found shape is shown).
+    S.driftOn += ((S.lock ? 0 : 1) - S.driftOn) * Math.min(1, dt * 3)
+    S.drift += level.drift * dt * S.driftOn
+    field.current?.quaternion.setFromAxisAngle(fieldAxis, (S.drift * Math.PI) / 180)
+    if (import.meta.env.DEV) Object.assign((window as unknown as { __shards: object }).__shards ?? {}, { drift: S.drift }) // (QA)
+
+    // Input.
+    if (active && !S.lock) {
       const k = keys.current
-      const speed = k.has('ShiftLeft') || k.has('ShiftRight') ? 16 : 64
+      const fine = k.has('ShiftLeft') || k.has('ShiftRight')
+      const speed = fine ? 16 : 64
       let dy = (k.has('ArrowLeft') || k.has('KeyA') ? 1 : 0) - (k.has('ArrowRight') || k.has('KeyD') ? 1 : 0)
       let dp = (k.has('ArrowUp') || k.has('KeyW') ? 1 : 0) - (k.has('ArrowDown') || k.has('KeyS') ? 1 : 0)
+      let dz = (k.has('KeyQ') || k.has('Minus') || k.has('NumpadSubtract') ? 1 : 0) - (k.has('KeyE') || k.has('Equal') || k.has('NumpadAdd') ? 1 : 0)
       const pad = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null
       if (pad) {
-        const ax = Math.abs(pad.axes[0]) > 0.15 ? pad.axes[0] : 0
-        const ay = Math.abs(pad.axes[1]) > 0.15 ? pad.axes[1] : 0
-        dy -= ax * Math.abs(ax)
-        dp -= ay * Math.abs(ay)
+        const dead = (x: number) => (Math.abs(x) > 0.15 ? x * Math.abs(x) : 0)
+        dy -= dead(pad.axes[0] ?? 0)
+        dp -= dead(pad.axes[1] ?? 0)
+        dz += dead(pad.axes[3] ?? 0) + (pad.buttons[6]?.value ?? 0) - (pad.buttons[7]?.value ?? 0)
       }
       view.yaw = wrapDeg(view.yaw + dy * speed * dt + view.vy)
       view.pitch = Math.max(-78, Math.min(78, view.pitch + dp * speed * dt + view.vp))
-      view.vy = 0
-      view.vp = 0
-      const err = viewError(view, built.secret)
-      onClose(closeness(err))
-      if (err < level.tolerance && !aligned.current) {
-        aligned.current = true
-        lock.current = { t: REDUCED ? 1 : 0, from: { yaw: view.yaw, pitch: view.pitch } }
-        onAligned()
+      if (!fixedRange) view.dist = Math.max(MIN_DIST, Math.min(MAX_DIST, view.dist * Math.exp(dz * (fine ? 0.25 : 0.8) * dt + view.vz + ctl.zoom)))
+      view.vy = view.vp = view.vz = 0
+      ctl.zoom = 0
+
+      // How close, to the nearest unfound shape; found when inside both tolerances.
+      const local = toLocal(view, built.axis, S.drift)
+      let best = 0
+      let nearest = -1
+      let nearestErr = Infinity
+      for (let k2 = 0; k2 < built.targets.length; k2++) {
+        if (S.found[k2]) continue
+        const T = built.targets[k2]
+        const a = angleError(local, T)
+        const r = rangeError(local, T)
+        best = Math.max(best, closeness(level, a, r))
+        if (a < nearestErr) {
+          nearestErr = a
+          nearest = k2
+        }
+        if (isAligned(level, a, r)) {
+          S.found[k2] = true
+          const last = S.found.every(Boolean)
+          const to = toWorld(T, built.axis, S.drift)
+          S.lock = {
+            k: k2,
+            t: REDUCED ? 1 : 0,
+            from: { yaw: view.yaw, pitch: view.pitch, dist: view.dist },
+            to,
+            upFrom: S.up.clone(),
+            upTo: new THREE.Vector3(...rotate([0, 1, 0], built.axis, S.drift)),
+            last,
+          }
+          burst.current = 0
+          startSparks(k2)
+          onFound(k2, last)
+          break
+        }
       }
+      onClose(best)
+      // The scanner: a new ping lights the nearest unfound shape and points the way for a few seconds.
+      if (scan !== S.lastScan) {
+        S.lastScan = scan
+        S.scanT = 0
+        S.scanK = nearest
+      }
+      if (S.scanT >= 0 && S.scanT < 4.5 && S.scanK >= 0 && !S.found[S.scanK]) {
+        onPointer(pointTowards(view, toWorld(built.targets[S.scanK], built.axis, S.drift)))
+      } else if (S.scanT >= 4.5 && S.scanT - dt < 4.5) onPointer(null)
     }
-    // Gliding onto the answer.
-    if (lock.current) {
-      const L = lock.current
-      L.t = Math.min(1, L.t + dt / 0.8)
+    S.scanT += dt
+
+    // Gliding onto a found shape; then, in a two-shape field, play goes on.
+    if (S.lock) {
+      const L = S.lock
+      L.t = Math.min(1, L.t + dt / 0.9)
       const e = 1 - Math.pow(1 - L.t, 3)
-      view.yaw = L.from.yaw + wrapDeg(built.secret.yaw - L.from.yaw) * e
-      view.pitch = L.from.pitch + (built.secret.pitch - L.from.pitch) * e
+      view.yaw = L.from.yaw + wrapDeg(L.to.yaw - L.from.yaw) * e
+      view.pitch = L.from.pitch + (L.to.pitch - L.from.pitch) * e
+      view.dist = L.from.dist + (L.to.dist - L.from.dist) * e
+      S.up.copy(L.upFrom).lerp(L.upTo, e).normalize()
       onClose(1)
-      mat.emissiveIntensity = 0.55 * e
-      const lm = line.current?.material as THREE.LineBasicMaterial | undefined
-      if (lm) lm.opacity = 0.85 * Math.max(0, (L.t - 0.4) / 0.6)
-      // (the strays shrink away)
-      const im = mesh.current
-      if (im) {
-        const m = new THREE.Matrix4()
-        const s = new THREE.Matrix4()
-        built.shards.forEach((sh, i) => {
-          if (sh.real) return
-          m.copy(mats[i])
-          const p = new THREE.Vector3().setFromMatrixPosition(m)
-          s.makeScale(1 - e, 1 - e, 1 - e)
-          m.setPosition(0, 0, 0).premultiply(s).setPosition(p)
-          im.setMatrixAt(i, m)
-        })
-        im.instanceMatrix.needsUpdate = true
+      onPointer(null)
+      if (L.t >= 1 && !L.last) {
+        // (held a moment, then released)
+        if (L.t >= 1 && (S.upBack += dt) > 1.4) {
+          S.lock = null
+          S.upBack = 0
+        }
+      }
+    } else if (S.up.y < 0.9999) S.up.lerp(ax.set(0, 1, 0), Math.min(1, dt * 2)).normalize()
+
+    // The materials: found shapes glow; a scanned one flashes; the strays fade once everything is found.
+    const allFound = S.found.every(Boolean)
+    mats.shapes.forEach((m, k) => {
+      const flash = S.scanK === k && S.scanT < 2.4 ? Math.abs(Math.sin((S.scanT / 1.2) * Math.PI)) * 1.1 : 0
+      const target = S.found[k] ? 0.55 : 0
+      m.emissiveIntensity += (Math.max(target, flash) - m.emissiveIntensity) * Math.min(1, dt * (flash ? 12 : 4))
+    })
+    lineRefs.current.forEach((l, k) => {
+      const mm = l?.material as THREE.LineBasicMaterial | undefined
+      // (at the end only the last shape's drawing: the others' would be strays from this side)
+      const on = S.found[k] && (!allFound || S.lock?.k === k)
+      if (mm) mm.opacity += ((on ? (allFound ? 0.85 : 0.5) : 0) - mm.opacity) * Math.min(1, dt * 2.5)
+    })
+
+    // The rocks: each tumbles in place (which never spoils the alignment); at the end everything but the last shape
+    // (the decoys, the boulders, a shape found earlier) shrinks away.
+    const fade = allFound && S.lock ? 1 - Math.pow(1 - S.lock.t, 2) : 0
+    groups.forEach((g, gi) => {
+      const m = meshes.current[gi]
+      if (!m) return
+      g.idx.forEach((si, j) => {
+        const s = built.shards[si]
+        ax.set(...s.axis)
+        q.setFromAxisAngle(ax, s.phase + s.spin * S.t * (REDUCED ? 0 : 1))
+        const k = s.size * (g.owner !== S.lock?.k ? 1 - fade : 1)
+        m4.compose(v3.set(...s.p), q, s3.set(k, k, k))
+        m.setMatrixAt(j, m4)
+      })
+      m.instanceMatrix.needsUpdate = true
+    })
+
+    // The burst.
+    if (burst.current >= 0) {
+      burst.current += dt
+      const b = burst.current
+      const rm = ring.current
+      if (rm) {
+        rm.visible = b < 1.4
+        rm.position.set(0, 0, 0)
+        rm.lookAt(camera.position)
+        const k = 0.5 + b * 11
+        rm.scale.set(k, k, k)
+        ;(rm.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - b / 1.4) * 0.8
+      }
+      const sp = sparks.current
+      if (sp) {
+        sp.visible = b < 2.2
+        const a = sp.geometry.attributes.position as THREE.BufferAttribute
+        for (let i = 0; i < SPARKS; i++) {
+          a.setXYZ(i, a.getX(i) + sparkVel[i * 3] * dt, a.getY(i) + sparkVel[i * 3 + 1] * dt, a.getZ(i) + sparkVel[i * 3 + 2] * dt)
+          sparkVel[i * 3] *= 1 - dt * 1.2
+          sparkVel[i * 3 + 1] *= 1 - dt * 1.2
+          sparkVel[i * 3 + 2] *= 1 - dt * 1.2
+        }
+        a.needsUpdate = true
+        ;(sp.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - b / 2.2)
       }
     }
-    // Solved: the shape eases into the space the result card leaves (beside it on a wide or short screen, above
+
+    // Solved: the last shape eases into the space the result card leaves (beside it on a wide or short screen, above
     // it otherwise), smaller if it must be, so the card never covers it.
     const cam = camera as THREE.PerspectiveCamera
-    const card = lock.current ? document.querySelector('.shards__card')?.getBoundingClientRect() : null
-    if (card && card.width) {
-      const e = 1 - Math.pow(1 - lock.current!.t, 3)
+    const card = S.lock?.last ? document.querySelector('.shards__card')?.getBoundingClientRect() : null
+    if (card && card.width && S.lock) {
+      const box = boxes[S.lock.k]
+      const e = 1 - Math.pow(1 - S.lock.t, 3)
       const W = size.width
       const H = size.height
       const side = card.left > W * 0.45
-      const top = 112 // (the level's title)
+      const top = 120 // (the level's title)
       const free = side ? { x0: 16, x1: card.left - 24, y0: top, y1: H - 24 } : { x0: 16, x1: W - 16, y0: top, y1: card.top - 20 }
-      // pixels per drawing unit at zoom 1
       const ppu = (H / 2) * (DRAW_SCALE / Math.tan((cam.fov * Math.PI) / 360))
-      const bw = (box.x1 - box.x0) * ppu
-      const bh = (box.y1 - box.y0) * ppu
-      const zoom = Math.min(1, ((free.x1 - free.x0) * 0.94) / bw, ((free.y1 - free.y0) * 0.94) / bh)
+      const zoom = Math.min(1, ((free.x1 - free.x0) * 0.94) / ((box.x1 - box.x0) * ppu), ((free.y1 - free.y0) * 0.94) / ((box.y1 - box.y0) * ppu))
       const z = 1 + (zoom - 1) * e
-      // where the drawing's centre lands, and where it should
       const cx = W / 2 + ((box.x0 + box.x1) / 2) * ppu * z
       const cy = H / 2 - ((box.y0 + box.y1) / 2) * ppu * z
-      const dx = (cx - (free.x0 + free.x1) / 2) * e
-      const dy = (cy - (free.y0 + free.y1) / 2) * e
       cam.zoom = z
-      cam.setViewOffset(W, H, dx, dy, W, H)
+      cam.setViewOffset(W, H, (cx - (free.x0 + free.x1) / 2) * e, (cy - (free.y0 + free.y1) / 2) * e, W, H)
+      cam.updateProjectionMatrix()
     } else if (cam.view?.enabled || cam.zoom !== 1) {
       cam.clearViewOffset()
       cam.zoom = 1
+      cam.updateProjectionMatrix()
     }
-    cam.updateProjectionMatrix()
-    const { pos } = eye(view.yaw, view.pitch)
-    camera.position.set(...pos)
-    camera.up.set(0, 1, 0)
+
+    // The camera.
+    const p = posOf(view)
+    camera.position.set(...p)
+    camera.up.copy(S.up)
     camera.lookAt(0, 0, 0)
   })
 
+  /** Sparks from a found shape's rocks (in world space: the field's turn applied), flying outwards. */
+  function startSparks(k: number) {
+    const own = built.shards.filter((s) => s.target === k)
+    const a = sparkGeo.attributes.position as THREE.BufferAttribute
+    const turn = st.current.drift
+    for (let i = 0; i < SPARKS; i++) {
+      const s = own[Math.floor(Math.random() * own.length)]
+      const w: V3 = rotate(s.p, built.axis, turn)
+      a.setXYZ(i, w[0], w[1], w[2])
+      const out = new THREE.Vector3(...w).normalize().multiplyScalar(1.5 + Math.random() * 4)
+      out.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2.5))
+      sparkVel.set([out.x, out.y, out.z], i * 3)
+    }
+    a.needsUpdate = true
+  }
+
   return (
     <>
-      <instancedMesh ref={mesh} args={[geo, mat, built.shards.length]} />
-      <lineSegments ref={line} geometry={lineGeo}>
-        <lineBasicMaterial color="#f0c66a" transparent opacity={0} depthWrite={false} />
-      </lineSegments>
+      <group ref={field}>
+        {groups.map((g, gi) => (
+          <instancedMesh
+            key={g.key}
+            ref={(m) => {
+              meshes.current[gi] = m
+            }}
+            args={[g.geo, g.mat, g.idx.length]}
+            frustumCulled={false}
+          />
+        ))}
+        {lines.map((g, k) => (
+          <lineSegments
+            key={k}
+            ref={(l) => {
+              lineRefs.current[k] = l
+            }}
+            geometry={g}
+          >
+            <lineBasicMaterial color="#ffd27a" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
+          </lineSegments>
+        ))}
+        <points geometry={dust}>
+          <pointsMaterial map={dot} color="#d9c7a6" size={0.07} sizeAttenuation transparent opacity={0.4} depthWrite={false} blending={THREE.AdditiveBlending} />
+        </points>
+      </group>
+      <mesh ref={ring} visible={false}>
+        <ringGeometry args={[0.96, 1, 128]} />
+        <meshBasicMaterial color="#ffd27a" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} />
+      </mesh>
+      <points ref={sparks} geometry={sparkGeo} visible={false} frustumCulled={false}>
+        <pointsMaterial map={dot} color="#ffcf6e" size={0.16} sizeAttenuation transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </points>
     </>
   )
 }
 
-/** A thin field of stars far behind the cloud. */
-function Stars() {
-  const geo = useMemo(() => {
+/** The backdrop: the moon close by, the Milky Way and stars behind. */
+function Backdrop() {
+  const [moon, sky] = useLoader(THREE.TextureLoader, [asset('textures/moon/moon-color-1k.jpg'), asset('textures/planets/milky-way.jpg')])
+  useEffect(() => {
+    moon.colorSpace = THREE.SRGBColorSpace
+    sky.colorSpace = THREE.SRGBColorSpace
+  }, [moon, sky])
+  const stars = useMemo(() => {
     const p: number[] = []
+    const c: number[] = []
     let s = 7
     const r = () => ((s = (s * 16807) % 2147483647) / 2147483647) * 2 - 1
-    for (let i = 0; i < 900; i++) {
-      const v = new THREE.Vector3(r(), r(), r()).normalize().multiplyScalar(80)
+    const col = new THREE.Color()
+    for (let i = 0; i < 1400; i++) {
+      const v = new THREE.Vector3(r(), r(), r()).normalize().multiplyScalar(300)
       p.push(v.x, v.y, v.z)
+      col.setHSL(0.08 + (r() + 1) * 0.3, 0.35, 0.65 + (r() + 1) * 0.15)
+      c.push(col.r, col.g, col.b)
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3))
     return g
   }, [])
   return (
-    <points geometry={geo}>
-      <pointsMaterial color="#cfd6e6" size={1.4} sizeAttenuation={false} transparent opacity={0.7} />
-    </points>
+    <>
+      <mesh>
+        <sphereGeometry args={[420, 48, 24]} />
+        <meshBasicMaterial map={sky} side={THREE.BackSide} color={new THREE.Color(0.55, 0.55, 0.62)} depthWrite={false} />
+      </mesh>
+      <points geometry={stars}>
+        <pointsMaterial vertexColors size={1.6} sizeAttenuation={false} transparent opacity={0.85} depthWrite={false} />
+      </points>
+      {/* the moon, big below the field (its far side to the sun, a crescent from most views) */}
+      <mesh position={[-90, -150, -160]} rotation={[0.3, 2.2, 0]}>
+        <sphereGeometry args={[120, 96, 48]} />
+        <meshStandardMaterial map={moon} roughness={1} metalness={0} />
+      </mesh>
+    </>
   )
 }
 
 export default function ShardScene(props: Props) {
-  // The view (degrees) and the drag's pending turn, shared by the pointer handlers and the frame loop.
-  const view = useMemo(() => ({ ...props.built.start, vy: 0, vp: 0 }), [props.built])
-  const drag = useRef<{ x: number; y: number; id: number } | null>(null)
-  if (import.meta.env.DEV) Object.assign(window, { __shards: { view, built: props.built } }) // (QA: steer to the answer)
+  // The view and the pending turn and zoom from the pointer, shared with the frame loop.
+  const view = useMemo(() => ({ ...props.built.start, vy: 0, vp: 0, vz: 0 }), [props.built])
+  const pointers = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef(0)
+  if (import.meta.env.DEV) Object.assign(window, { __shards: { view, built: props.built } }) // (QA: steer to the answers)
   return (
     <div
       className="shards__stage"
       onPointerDown={(e) => {
-        drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+        pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
         ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+        pinch.current = 0
       }}
       onPointerMove={(e) => {
-        const d = drag.current
-        if (!d || d.id !== e.pointerId) return
-        // (a full screen's width turns the cloud about 200°; finer with Shift)
+        const p = pointers.current.get(e.pointerId)
+        if (!p) return
+        const all = [...pointers.current.values()]
+        if (all.length >= 2) {
+          // two fingers: pinch for distance
+          const [a, b] = all
+          const before = Math.hypot(a.x - b.x, a.y - b.y)
+          p.x = e.clientX
+          p.y = e.clientY
+          const after = Math.hypot(a.x - b.x, a.y - b.y)
+          if (before > 0 && after > 0) view.vz -= Math.log(after / before)
+          return
+        }
+        // (a full screen's width turns the field about 200°; finer with Shift)
         const k = (200 / Math.max(320, innerWidth)) * (e.shiftKey ? 0.3 : 1)
-        view.vy -= (e.clientX - d.x) * k
-        view.vp += (e.clientY - d.y) * k
-        d.x = e.clientX
-        d.y = e.clientY
+        view.vy -= (e.clientX - p.x) * k
+        view.vp += (e.clientY - p.y) * k
+        p.x = e.clientX
+        p.y = e.clientY
       }}
-      onPointerUp={() => (drag.current = null)}
-      onPointerCancel={() => (drag.current = null)}
+      onPointerUp={(e) => pointers.current.delete(e.pointerId)}
+      onPointerCancel={(e) => pointers.current.delete(e.pointerId)}
+      onWheel={(e) => {
+        view.vz += Math.max(-0.25, Math.min(0.25, e.deltaY * 0.0012))
+      }}
     >
-      <Canvas dpr={[1, 1.75]} camera={{ fov: FOV, near: 0.1, far: 200, position: [0, 0, VIEW_DIST] }} gl={{ antialias: true }}>
-        <color attach="background" args={['#05060a']} />
-        <ambientLight intensity={0.45} />
-        <directionalLight position={[6, 9, 4]} intensity={2.4} />
-        <directionalLight position={[-5, -3, -6]} intensity={0.35} color="#7f8db0" />
-        <Stars />
-        <Cloud {...props} view={view} />
+      <Canvas dpr={[1, 1.5]} camera={{ fov: FOV, near: 0.1, far: 600, position: [0, 0, VIEW_DIST] }} gl={{ antialias: true }}>
+        <color attach="background" args={['#04050a']} />
+        <ambientLight intensity={0.5} />
+        <hemisphereLight args={['#9fb0d8', '#3a2c20', 0.8]} />
+        <directionalLight position={[60, 40, 30]} intensity={6} color="#fff2dc" />
+        <directionalLight position={[-40, -10, -50]} intensity={1.4} color="#7f96d0" />
+        <Backdrop />
+        <Field {...props} view={view} />
       </Canvas>
     </div>
   )
 }
+

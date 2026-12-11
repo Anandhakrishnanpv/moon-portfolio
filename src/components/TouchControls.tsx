@@ -58,6 +58,7 @@ const ICON: Record<string, ReactNode> = {
   photo: <path d="M4 8h4l1.5-2h5L16 8h4v10H4zM12 10a3 3 0 100 6 3 3 0 000-6z" />,
   radio: <path d="M5 10h14v9H5zM8 10l8-5M8 14h5M16 13v2" />,
   garage: <path d="M4 20V9l8-5 8 5v11M8 20v-7h8v7M8 16h8" />,
+  shards: <path d="M12 3.5l4 6.5H8zM5.5 13l3.5 6.5H2zM18.5 12.5l3.5 7h-7z" />,
   reset: <path d="M6 12a6 6 0 106-6H8M11 3L8 6l3 3" />,
   sound: <path d="M5 10v4h3l4 4V6L8 10zM15 9a4 4 0 010 6M17 6a8 8 0 010 12" />,
   muted: <path d="M5 10v4h3l4 4V6L8 10zM15 10l4 4M19 10l-4 4" />,
@@ -322,6 +323,10 @@ function Menu({ close }: { close: () => void }) {
         {item('camera', 'Cinematic camera', press('cinematic'))}
         {item('photo', 'Photo mode', press('photo'))}
         {item('garage', 'Garage', press('garage'))}
+        {item('shards', 'Moon Shards', () => {
+          close()
+          useShards.getState().setOpen(true)
+        })}
         {item('radio', 'Next radio station', press('radio'), onFoot)}
         {item('reset', 'Reset rover', press('reset'), onFoot)}
         {item(muted ? 'muted' : 'sound', muted ? 'Sound on' : 'Sound off', () => toggleMute())}

@@ -1999,3 +1999,28 @@ At the owner's request, an entirely new station design, with no holographic astr
   - 3D view: experience/shards/ShardScene.tsx, its own 2.4 KB chunk loaded on first open.
 - tests/shards.test.ts (13 tests): every level's fragments sit exactly on the drawing from the answer and are scattered from the start.
 - The result card no longer covers a solved shape: on wide screens it sits on the right, and on every screen the shape eases into the space the card leaves (smaller if it must be).
+
+## 2026-12-11: Moon Shards v2, asteroid fields
+
+The first version was too simple (turn a still cloud until it lines up). Reworked into asteroid fields with more to
+solve, still an original design (only the idea of finding a viewpoint is shared with the reference site the owner
+sent).
+- **Distance matters** from field 3: a view is direction *and* distance; fragments sit on rays from a secret eye
+  at varied depths, sized by depth, so only the right spot lines them up. Scroll, pinch, Q/E, the − / + buttons or a
+  controller's right stick move closer or back.
+- **Drifting fields** from field 6: the whole field turns slowly about its own axis, the answer with it.
+- **Two shapes** in fields 9 and 10 (Flag + Footprint; Saturn V + Earthrise), each from its own direction at least
+  70° apart. The first one found fuses, stays lit, the field holds a moment, then play goes on.
+- **Scanner** (H or its button; 2–3 a level): the nearest hidden shape's rocks pulse gold, and an arrow says which
+  way to drag, and closer or back.
+- **Stars**: 3, minus one for using the scanner, minus one for taking over half the time. Best times and stars are
+  kept on this device (old saves are carried over).
+- **Briefing** before each field: the shapes to find, the new idea the level teaches, time, scans and tags.
+- **The look**: five procedural rock shapes (noise and craters, real regolith texture as colour and bump), tumbling,
+  finer boulders behind every shape, drifting dust, the moon close by and the Milky Way behind. Found: the shape's
+  rocks light gold with sparks and a shock ring; at the end everything else shrinks away and the drawing glows,
+  framed clear of the result card.
+- New shapes: Flag, Footprint. 16 tests for the puzzle (each shape exact from its answer and scattered from the
+  start; angle and distance both required; drift round trip; boulders never in front; scanner; stars).
+- Also committed: a Moon Shards entry in the touch menu (TouchControls), made in another session.
+- Checked headless at 1440×900, 844×390 and 390×844: all ten fields play through; screenshots in `shots/v2-*`.
