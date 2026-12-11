@@ -244,11 +244,13 @@ export function Tour() {
               GitHub <i aria-hidden>↗</i>
             </a>
           </li>
-          <li>
-            <a href={OWNER.phoneHref}>
-              {OWNER.phone} <i aria-hidden>↗</i>
-            </a>
-          </li>
+          {OWNER.phone && (
+            <li>
+              <a href={OWNER.phoneHref}>
+                {OWNER.phone} <i aria-hidden>↗</i>
+              </a>
+            </li>
+          )}
         </ul>
         <div className="tour__credits" data-reveal style={{ '--d': 3 } as React.CSSProperties}>
           <button type="button" className="tour__explore" onClick={() => switchMode('explore')} data-cursor="Drive">

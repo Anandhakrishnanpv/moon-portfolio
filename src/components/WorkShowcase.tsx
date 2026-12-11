@@ -195,6 +195,18 @@ function Case({ i, onClose, onGo }: { i: number; onClose: () => void; onGo: (i: 
             <dt>Stack</dt>
             <dd>{p.stack.join(' · ')}</dd>
           </div>
+          {p.links && p.links.length > 0 && (
+            <div>
+              <dt>Links</dt>
+              <dd className="cs-links">
+                {p.links.map((l) => (
+                  <a key={l.url} href={l.url} target="_blank" rel="noreferrer">
+                    {l.label} ↗
+                  </a>
+                ))}
+              </dd>
+            </div>
+          )}
         </dl>
       </header>
 

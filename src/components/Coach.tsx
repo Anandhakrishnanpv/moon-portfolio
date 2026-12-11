@@ -84,7 +84,7 @@ export function Coach() {
       ]
   return (
     <div className={`coach${touch ? ' is-touch' : ''}`} role="status" aria-live="polite" key={step} onClick={() => setHidden(step)}>
-      <span className="coach__dots" aria-label={`Tip ${step + 1} of 3`}>
+      <span className="coach__dots" role="img" aria-label={`Tip ${step + 1} of 3`}>
         {[0, 1, 2].map((i) => (
           <i key={i} className={i === step ? 'is-on' : i < step ? 'is-done' : ''} />
         ))}

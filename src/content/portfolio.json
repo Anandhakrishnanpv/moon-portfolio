@@ -7,7 +7,7 @@
     "monogram": "AP",
     "email": "ananthak676@gmail.com",
     "phone": "",
-    "linkedin": "https://linkedin.com/in/anandhakrishnan-pv",
+    "linkedin": "https://www.linkedin.com/in/anandhakrishnan-pv",
     "github": "https://github.com/Anandhakrishnanpv"
   },
   "intros": {
@@ -20,7 +20,7 @@
     "about": {
       "title": "About",
       "kicker": "Mission profile",
-      "lead": "Python, Java, web applications and databases — built to scale and to be kept.",
+      "lead": "Python, Java and the web — from data pipelines to the 3D world you're standing in.",
       "chip": "Profile · objective"
     },
     "skills": {
@@ -32,8 +32,8 @@
     "projects": {
       "title": "Selected work",
       "kicker": "Field experiments",
-      "lead": "Two projects, from a machine-learning pipeline to a working point of sale.",
-      "chip": "2 case studies"
+      "lead": "Three projects: this 3D moon, a machine-learning pipeline and a working point of sale.",
+      "chip": "3 case studies"
     },
     "experience": {
       "title": "Experience",
@@ -50,14 +50,14 @@
     "certifications": {
       "title": "Certifications",
       "kicker": "Credentials",
-      "lead": "Cloud, security and office certifications.",
-      "chip": "4 credentials"
+      "lead": "Cloud and security certifications.",
+      "chip": "3 credentials"
     },
     "contact": {
       "title": "Contact",
       "kicker": "Open channel",
-      "lead": "Available for software development roles.",
-      "chip": "4 channels"
+      "lead": "Open to software developer roles — get in touch.",
+      "chip": "3 channels"
     }
   },
   "about": {
@@ -87,22 +87,27 @@
       "items": [
         "Python",
         "Java",
-        "MySQL"
+        "JavaScript",
+        "TypeScript",
+        "SQL (MySQL)",
+        "PHP"
       ]
     },
     {
       "group": "Cloud & platforms",
       "items": [
         "Amazon Web Services",
-        "Android Studio",
-        "Figma",
-        "VS Code",
-        "Linux"
+        "Linux",
+        "Figma"
       ]
     },
     {
       "group": "Technologies & frameworks",
       "items": [
+        "React",
+        "three.js",
+        "Scikit-learn",
+        "Pandas",
         "Machine Learning",
         "Deep Learning"
       ]
@@ -118,6 +123,61 @@
     }
   ],
   "projects": [
+    {
+      "id": "moon",
+      "title": "Moon Portfolio: a 3D world on real lunar terrain",
+      "date": "2026",
+      "year": "2026",
+      "kind": "Personal project · interactive 3D web",
+      "summary": "This site: a small moon you can drive around in the browser, its ground built from NASA's elevation model of the Apollo 11 landing site, with a physics-driven rover and stations that hold the portfolio.",
+      "points": [
+        "Interactive 3D world in React, React Three Fiber and three.js, with a custom render pipeline that adapts its resolution to hold the frame rate",
+        "Terrain from the **LRO NAC** digital elevation model of Tranquility Base, baked onto the six faces of a cube-sphere and streamed in quadtree level-of-detail chunks",
+        "A ray-cast vehicle on a **2.2 km** spherical moon with Rapier physics: suspension, traction, steering and roll-over recovery tuned with headless driving simulations",
+        "**63** automated tests (Vitest) covering handling, terrain, physics, routing and interaction, and a GitHub Actions pipeline that deploys every push to GitHub Pages",
+        "Accessible by design: a text version of the whole portfolio, keyboard and gamepad controls, reduced-motion support and a lighter rover for integrated graphics"
+      ],
+      "stats": [
+        {
+          "value": "2.2 km",
+          "label": "Moon circumference"
+        },
+        {
+          "value": "63",
+          "label": "Automated tests"
+        },
+        {
+          "value": "6",
+          "label": "Terrain faces from real lunar data"
+        }
+      ],
+      "highlights": [
+        "Terrain from NASA's LRO NAC elevation model of the Apollo 11 site, streamed in level-of-detail chunks",
+        "A physics-driven rover on a spherical moon, tuned with headless driving simulations",
+        "63 automated tests and a CI pipeline that deploys every push"
+      ],
+      "stack": [
+        "TypeScript",
+        "React",
+        "three.js",
+        "React Three Fiber",
+        "Rapier",
+        "Vite",
+        "Vitest",
+        "GitHub Actions"
+      ],
+      "media": [],
+      "links": [
+        {
+          "label": "Live site",
+          "url": "https://anandhakrishnanpv.github.io/moon-portfolio/"
+        },
+        {
+          "label": "Source on GitHub",
+          "url": "https://github.com/Anandhakrishnanpv/moon-portfolio"
+        }
+      ]
+    },
     {
       "id": "ids",
       "title": "Intrusion Detection System",
@@ -244,13 +304,13 @@
       "degree": "Master of Computer Applications",
       "date": "2024 – 2026",
       "school": "Amrita Vishwa Vidyapeetham, Kochi",
-      "score": "CGPA:  7.2"
+      "score": ""
     },
     {
       "degree": "Bachelor of Computer Applications",
       "date": "2021 – 2024",
       "school": "Marian College Kuttikkanam (Autonomous), Idukki",
-      "score": "CGPA: 6.68"
+      "score": ""
     },
     {
       "degree": "Higher Secondary Education",
@@ -266,11 +326,6 @@
     }
   ],
   "certifications": [
-    {
-      "title": "Microsoft Office Specialist: Associate (Office 2019)",
-      "date": "2023",
-      "issuer": "Issued by Certiport"
-    },
     {
       "title": "Practical Malware Analysis & Triage",
       "date": "March 2, 2025",

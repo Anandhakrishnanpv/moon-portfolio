@@ -25,6 +25,8 @@ export interface Portfolio {
     stack: string[]
     /** images, GIFs and videos: the first leads the project's gallery */
     media?: Media[]
+    /** where to see it: the live site, the source… */
+    links?: { label: string; url: string }[]
   }[]
   experience: {
     /** work experience: jobs, internships, freelance — most recent first */

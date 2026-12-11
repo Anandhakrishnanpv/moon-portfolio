@@ -363,7 +363,7 @@ function Contact() {
           </a>
         </li>
         <li>
-          <a href={OWNER.phoneHref}>{OWNER.phone}</a>
+          {OWNER.phone && <a href={OWNER.phoneHref}>{OWNER.phone}</a>}
         </li>
         <li>
           <a href="#portfolio" onClick={() => useGameMenu.getState().set(false)}>

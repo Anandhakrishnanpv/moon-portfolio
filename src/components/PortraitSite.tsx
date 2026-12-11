@@ -267,7 +267,8 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
   // the opening: a counter to 100 (and the fonts in), then the curtain lifts off the hero
   useEffect(() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const dur = reduce || wide ? 0 : 1500
+    const dur = 0 // (the hero comes up as soon as the fonts are in: no staged count, 2026-12-11)
+    void reduce
     const t0 = performance.now()
     let raf = 0
     let fonts = false
@@ -928,7 +929,15 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
         <h1 className="ps-name" data-par="-0.12">
           <Rise text={OWNER.first} italic={OWNER.last} />
         </h1>
-        <p className="ps-intro">An interactive portfolio on a small moon — read it here, or step into the 3D world and drive between the stations.</p>
+        <p className="ps-intro">
+          <b>Software developer in Python, Java and the web.</b> I built this moon from NASA's elevation data of the Apollo 11 site — read the portfolio here, or step into the 3D world.
+        </p>
+        <p className="ps-hire">
+          <span className="ps-hire-dot" aria-hidden /> Open to software developer roles
+          <a href={asset('resume.pdf')} target="_blank" rel="noreferrer">
+            Résumé (PDF) ↗
+          </a>
+        </p>
         <button type="button" className="ps-enter" onClick={enter}>
           <span>Explore the moon in 3D</span> <i aria-hidden>→</i>
         </button>
@@ -962,13 +971,16 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
           {OWNER.email}
         </a>
         <p className="ps-links ps-in">
+          <a href={asset('resume.pdf')} target="_blank" rel="noreferrer">
+            Résumé (PDF) ↗
+          </a>
           <a href={OWNER.linkedin} target="_blank" rel="noreferrer">
             LinkedIn ↗
           </a>
           <a href={OWNER.github} target="_blank" rel="noreferrer">
             GitHub ↗
           </a>
-          <a href={OWNER.phoneHref}>{OWNER.phone}</a>
+          {OWNER.phone && <a href={OWNER.phoneHref}>{OWNER.phone}</a>}
         </p>
         <button type="button" className="ps-enter ps-in" onClick={enter}>
           <span>Explore the moon in 3D</span> <i aria-hidden>→</i>

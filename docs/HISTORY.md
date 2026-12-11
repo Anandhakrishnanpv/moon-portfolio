@@ -1947,3 +1947,22 @@ At the owner's request, an entirely new station design, with no holographic astr
 - At the owner's request the race is gone: the circuit, its graded road and rock clearing, the rivals, the
   power-ups, the race HUD, the F key and the pause-menu tile (the commit above, reverted).
 - Kept: the turbo's 40 km/h, and the drive test that checks how far the rover got from its start.
+
+## 2026-12-11: quick wins from the audit (docs/AUDIT-2026-12-11.md)
+
+- Content (src/content/portfolio.json):
+  - this moon is now project #1, with links to the live site and its source;
+  - the skills name languages and frameworks, not editors;
+  - the Office certificate and the CGPAs are gone;
+  - the LinkedIn address is the full www one.
+- A one-page résumé, public/resume.pdf, built from the same content by `node scripts/resume/build.mjs`
+  (headless Chrome or Edge prints it). Rebuild it after editing the content.
+- A clearer first screen:
+  - the start screen and the phone page lead with "Software developer in Python, Java and the web";
+  - an "Open to software developer roles" line, with the résumé and the email.
+- The phone page's opening no longer counts to 100: the hero comes up as soon as the fonts are in.
+- Accessibility:
+  - the coach's tip dots are an image with a label;
+  - an empty phone number no longer leaves a nameless link.
+- The build ships no source maps (about 12 MB), and the archived Hollow Moon's textures
+  (public/textures/inner, 2 MB) are deleted. The deploy is down from 39 MB to 26 MB.

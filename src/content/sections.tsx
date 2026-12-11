@@ -182,10 +182,14 @@ export const SECTION_CONTENT: Record<string, ReactNode> = {
       <dd>
         <a href={`mailto:${OWNER.email}`}>{OWNER.email}</a>
       </dd>
-      <dt>Phone</dt>
-      <dd>
-        <a href={OWNER.phoneHref}>{OWNER.phone}</a>
-      </dd>
+      {OWNER.phone && (
+        <>
+          <dt>Phone</dt>
+          <dd>
+            <a href={OWNER.phoneHref}>{OWNER.phone}</a>
+          </dd>
+        </>
+      )}
       <dt>LinkedIn</dt>
       <dd>
         <a href={OWNER.linkedin} target="_blank" rel="noreferrer">

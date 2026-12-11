@@ -6,6 +6,7 @@ import { useDevice } from '../systems/input/device'
 import { useTour, type Mode } from '../systems/tour/tour'
 import { goLandscape, useTouchDevice } from '../systems/input/touchDevice'
 import { OWNER } from '../content/work'
+import { asset } from '../utils/asset'
 import { DotNum } from './DotNum'
 import { SignalField } from './SignalField'
 import { orbit } from '../stores/orbit'
@@ -348,7 +349,14 @@ export function StartScreen() {
           </span>
         </h2>
         <p className="start__subtitle">
-          <b>An interactive portfolio on a small moon.</b> Drive a lunar rover between seven stations, or read it as a page while the camera flies the tour.
+          <b>Software developer in Python, Java and the web.</b> I built this moon from NASA's elevation data of the Apollo 11 site: drive a rover between seven stations, or read it as a page.
+        </p>
+        <p className="start__hire">
+          <span className="start__hire-dot" aria-hidden /> Open to software developer roles
+          <a href={asset('resume.pdf')} target="_blank" rel="noreferrer">
+            Résumé (PDF) ↗
+          </a>
+          <a href={`mailto:${OWNER.email}`}>{OWNER.email}</a>
         </p>
       </div>
 
