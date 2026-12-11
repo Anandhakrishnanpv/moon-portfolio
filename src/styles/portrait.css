@@ -1216,3 +1216,16 @@
   pointer-events: none;
   background: #000;
 }
+
+/* text for screen readers only */
+.ps-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

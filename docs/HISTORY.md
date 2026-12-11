@@ -1971,3 +1971,4 @@ At the owner's request, an entirely new station design, with no holographic astr
   - the internship's dates;
   - the Google Cloud skill badges.
 - The first screen names the current role instead of "open to work": LinkedIn shows that to recruiters only.
+- The phone page's headings and index button read cleanly to screen readers: Lighthouse accessibility 100 on mobile.

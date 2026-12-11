@@ -181,7 +181,9 @@ const SKILLS = PORTFOLIO.skills.flatMap((g) => g.items).map((s) => s.match(/\(([
 function Rise({ text, className, italic }: { text: string; className?: string; italic?: string }) {
   const words = text.split(' ')
   return (
-    <span className={`ps-rise ${className ?? ''}`} aria-label={italic ? `${text} ${italic}` : text}>
+    <span className={`ps-rise ${className ?? ''}`}>
+      {/* (the words rise one by one, hidden from screen readers; they read the whole line once) */}
+      <span className="ps-sr">{italic ? `${text} ${italic}` : text}</span>
       {words.map((w, i) => (
         <span className="ps-word" key={i} aria-hidden>
           <span style={{ '--i': i } as React.CSSProperties}>{w}</span>
@@ -876,8 +878,9 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
             ))}
           </nav>
         )}
-        <button type="button" className="ps-idx" aria-expanded={menu} aria-controls="ps-menu" aria-label={menu ? 'Close the index' : 'Open the index'} onClick={() => setMenu((m) => !m)}>
-          <span className="ps-idx-n" aria-hidden>
+        <button type="button" className="ps-idx" aria-expanded={menu} aria-controls="ps-menu" onClick={() => setMenu((m) => !m)}>
+          <span className="ps-sr">{menu ? 'Close the index' : 'Open the index'}, </span>
+          <span className="ps-idx-n">
             <span ref={idx}>00</span> / {pad(SECTIONS.length)}
           </span>
           <span className="ps-burger" aria-hidden>
