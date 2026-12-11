@@ -1,3 +1,4 @@
+import { REPAIRS } from '../../content/story'
 import { create } from 'zustand'
 import { STATIONS } from '../../content/stations'
 
@@ -17,7 +18,7 @@ export interface Banner {
 }
 
 export const MISSION_COUNT = STATIONS.length
-export const missionTitle = (i: number) => (STATIONS[i].id === 'start' ? 'Portfolio' : STATIONS[i].title)
+export const missionTitle = (i: number) => STATIONS[i].title
 
 let key = 0
 export const useMissions = create<{ queue: Banner[]; push: (b: Omit<Banner, 'key'>) => void; shift: () => void }>((set) => ({
@@ -32,7 +33,7 @@ export function startBanner(i: number): Omit<Banner, 'key'> {
     kind: 'start',
     number: `Mission ${i + 1} / ${MISSION_COUNT}`,
     title: missionTitle(i),
-    sub: i === 0 ? 'Open the station by the lander and read it' : 'Drive to the station, open it and read it',
+    sub: `Repair the ${REPAIRS[STATIONS[i].id].system.toLowerCase()}`,
   }
 }
 /** The card for mission i passed. */
@@ -41,9 +42,9 @@ export function passedBanner(i: number): Omit<Banner, 'key'> {
     kind: 'passed',
     number: `Mission ${i + 1} / ${MISSION_COUNT}`,
     title: 'Mission passed',
-    sub: `${missionTitle(i)} — read`,
+    sub: `${missionTitle(i)} repaired`,
   }
 }
 export function completeBanner(): Omit<Banner, 'key'> {
-  return { kind: 'complete', number: `${MISSION_COUNT} / ${MISSION_COUNT}`, title: 'All missions passed', sub: 'The whole portfolio is yours to roam' }
+  return { kind: 'complete', number: `${MISSION_COUNT} / ${MISSION_COUNT}`, title: 'Earth is listening', sub: 'Get to your ship by the relay tower and fly home' }
 }

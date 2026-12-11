@@ -407,7 +407,7 @@ export function Objective() {
         <span className="objective__kicker">Objective</span>{' '}
         <span className="objective__progress">
           {next < 0 ? (
-            'All missions passed'
+            'Earth is listening'
           ) : (
             <>
               Mission <b>{String(next + 1).padStart(2, '0')}</b> / {String(STATIONS.length).padStart(2, '0')}
@@ -426,14 +426,19 @@ export function Objective() {
         </p>
       ) : here ? (
         <p className="objective__text" key={`open-${here.id}`}>
-          Open and read <b>{here.title}</b>
+          Repair <b>{here.title}</b>
           <span className="objective__how">
             <Key action="interact" />
             <span className="objective__touch">tap Open</span>
           </span>
         </p>
       ) : !st ? (
-        <p className="objective__text" key="free">Free roam: every station visited</p>
+        <p className="objective__text" key="free">
+          Fly home: <b>your ship</b>
+          <span className="objective__how">
+            <kbd>2</kbd> board it, by the relay tower
+          </span>
+        </p>
       ) : (
         <p className="objective__text" key={`go-${st.id}`}>
           Drive to <b>{st.title}</b> <span className="objective__dist" ref={dist} />
@@ -449,7 +454,7 @@ export function Objective() {
 
 /** The goal, under the objective: the signals reached, the completion, and where the rest lives (Esc). */
 function Goal() {
-  // (missions done: stations opened and read)
+  // (missions done: stations repaired)
   const signals = useWaypoint((s) => s.reached.length)
   const pct = useAchievements((s) => completion(s.earned))
   return (

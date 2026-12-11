@@ -50,3 +50,11 @@ body.is-cinematic .twin-radio {
     animation: none;
   }
 }
+/* ECHO, the relay satellite (components/EchoCaptions.tsx): above the rovers' chatter, so the two never sit on each
+   other */
+.echo-radio {
+  bottom: max(230px, calc(env(safe-area-inset-bottom) + 210px));
+}
+html body .echo-radio .twin-radio__who {
+  color: #9fe2ff;
+}

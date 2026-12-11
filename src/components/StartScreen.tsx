@@ -39,7 +39,7 @@ const TIPS = [
   'Twelve mission patches are hidden in hollows. They glow only up close.',
   'P for photo mode: the world holds still and the HUD steps aside.',
   'N tunes the rover’s radio. Three stations, all made up as they play.',
-  'Every station is a section of the portfolio. Drive up and open it.',
+  'The link with Earth is down. Repair the stations one by one; ECHO will guide you.',
 ]
 const TOUCH_TIPS = [
   'Left thumb drives. Drag anywhere else to look around, pinch to zoom.',

@@ -46,6 +46,7 @@ import { useTouchDevice, waitingToTurn } from '../systems/input/touchDevice'
 import { TouchControls } from '../components/TouchControls'
 import { Tour } from '../components/Tour'
 import { RadioCaptions } from '../components/RadioCaptions'
+import { EchoCaptions } from '../components/EchoCaptions'
 import { ModeEffects, SiteHeader } from '../components/SiteChrome'
 import { useTour } from '../systems/tour/tour'
 import { useWorkSite } from '../stores/workSite'
@@ -163,6 +164,7 @@ export default function Game() {
         <MissionDirector />
         <MissionBanner />
         <RadioCaptions />
+        <EchoCaptions />
         <InteractionPrompt />
         <StationPanel />
       </div>

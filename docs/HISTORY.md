@@ -2102,3 +2102,34 @@ rover's radio on arriving at the Moon, with the world and the driving following 
     distance beside it (it was a gold chip and 56 px capitals);
   - the key on one line, a hairline progress bar;
   - no card, a soft shadow behind the text.
+
+## 2026-12-11: The story — stranded on the Moon, repair the link with Earth
+
+The owner turned the 3D game into a story and took the résumé out of it. The résumé stays on the site's pages
+(the scroll tour, the phone and desktop pages, the SEO document). Their choices:
+- a talking guide satellite;
+- the résumé kept on the website;
+- a different puzzle at each station;
+- an ending where Earth answers and you fly home.
+
+The story (content/story.ts):
+- You landed hard, and the link with Earth is lost. ECHO, the mission's relay satellite in orbit, talks you
+  through it on the radio (components/EchoCaptions.tsx).
+- The eight stations are now the comms chain, in order: Landing Site (star tracker), Power Relay, Solar Array,
+  Habitat Uplink, Signal Decoder, Observatory Dish, Relay Tower, Deep Space Antenna. The ids are unchanged; the
+  names come from the story.
+- A station's panel is now its repair: ECHO's briefing, the damage, then the fix. The station index shows which
+  are repaired.
+- A mission passes only when its station is repaired (systems/story/repairs.ts). Old progress starts over
+  (`moon_poto.reached.v2`).
+
+The repairs:
+- Landing Site: Moon Shards. Aligning its first three fields re-aligns the star tracker. Fields already aligned
+  calibrate it at once.
+- The other seven: a hold-to-repair for now. Their own puzzles (breakers, panels, codes, tuning, dish, routing,
+  the final call) are to come in later rounds.
+
+The ending:
+- The deep-space antenna brings Earth's answer.
+- ECHO sends you to your ship, the rocket by the Relay Tower (key 2).
+- The finale card reads "Earth is listening".

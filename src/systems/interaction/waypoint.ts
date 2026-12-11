@@ -8,7 +8,7 @@ import { STATIONS } from '../../content/stations'
  * device), or none once all are. The HUD points to it, the ground shows the way, its beacon turns gold,
  * and autodrive (Q) drives there.
  */
-const STORAGE_KEY = 'moon_poto.reached'
+const STORAGE_KEY = 'moon_poto.reached.v2' // (v2, 2026-12-11: the story's repairs — progress from the résumé tour starts over)
 
 function load(): string[] {
   try {
