@@ -1,11 +1,11 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { BEAT, SONG } from '../../systems/audio/partySong'
 import { partyTime, PARTY_LENGTH, useParty } from '../../systems/party/party'
 import { frameAt, frameQuaternion, groundPoint } from '../world/planet'
 import type { RoverPose } from '../rover/pose'
+import { makeAlien, setCloth } from './alienModel'
 
 /**
  * The alien party (systems/party/party.ts): ten of the moon's locals pop up out of the ground in an arc in front
@@ -16,13 +16,10 @@ import type { RoverPose } from '../rover/pose'
  *   23–29    a Mexican wave              ·  29–31 one big slow moon jump, confetti, fireworks
  *   31–33    a bow and a wave            ·  33–34 back into the ground
  *
- * Red lanterns rise behind them all the while. The aliens are an original design: round bellies, three eyes (the
- * middle one bigger), glowing antennae, a flared skirt and a hip scarf hung with gold coins. Built from shared
- * primitives; no lights are added (that would recompile every material in the world) — the glow is emissive.
+ * Red lanterns rise behind them all the while. The dancers (collect/alienModel.ts) are lifelike aliens in belly-dance
+ * costume. No lights are added (that would recompile every material in the world): the glow is emissive.
  */
 const N = 10
-const SKINS = ['#8fd14f', '#5cc9a7', '#b5e35a', '#7ac4e8', '#c3e06a']
-const SCARVES = ['#d23c7a', '#7b3fd1', '#e0662b', '#2a8fd6', '#d6a02a']
 const FALLER = 3 // (number 4)
 const LANTERNS = 9
 
@@ -38,58 +35,17 @@ const backOut = (x: number) => {
   return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2)
 }
 
-interface Alien {
-  root: THREE.Group
-  dancer: THREE.Group
-  hips: THREE.Group
-  belly: THREE.Mesh
-  belt: THREE.Group
-  chest: THREE.Group
-  head: THREE.Group
-  eyes: THREE.Group
-  sl: THREE.Group
-  sr: THREE.Group
-  el: THREE.Group
-  er: THREE.Group
-  al: THREE.Group
-  ar: THREE.Group
-  legL: THREE.Group
-  legR: THREE.Group
-}
-
+/** The lanterns' parts. */
 function useKit() {
   return useMemo(() => {
     const sphere = new THREE.SphereGeometry(1, 28, 18)
-    const limb = new THREE.CapsuleGeometry(1, 1, 4, 12)
     const torus = new THREE.TorusGeometry(1, 0.12, 10, 40)
-    const smile = new THREE.TorusGeometry(0.08, 0.018, 8, 20, Math.PI)
     const stalk = new THREE.CylinderGeometry(0.012, 0.016, 0.3, 6)
-    const skirt = new THREE.CylinderGeometry(0.34, 0.56, 0.46, 28, 1, true)
-    // the coin belt: fourteen little coins round the hip scarf, merged into one mesh
-    const coins = mergeGeometries(
-      Array.from({ length: 14 }, (_, k) => {
-        const a = (k / 14) * Math.PI * 2
-        const g = new THREE.CylinderGeometry(0.045, 0.045, 0.012, 14)
-        g.rotateX(Math.PI / 2)
-        g.rotateY(a)
-        g.translate(Math.sin(a) * 0.4, -0.05 - (k % 2) * 0.035, Math.cos(a) * 0.4)
-        return g
-      }),
-    )
-    const std = (c: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, ...o })
-    const skins = SKINS.map((c) => std(c, { emissive: c, emissiveIntensity: 0.18 }))
-    const scarves = SCARVES.map((c) => std(c, { roughness: 0.45, emissive: c, emissiveIntensity: 0.12 }))
-    const skirts = SCARVES.map((c) => std(c, { transparent: true, opacity: 0.72, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.15, depthWrite: false }))
-    const gold = std('#e4ac4c', { metalness: 0.85, roughness: 0.3, emissive: '#6b4a10', emissiveIntensity: 0.35 })
-    const white = std('#f6f7f2', { roughness: 0.3, emissive: '#ffffff', emissiveIntensity: 0.08 })
-    const black = std('#101014', { roughness: 0.2 })
-    const mouth = std('#3a1020', { roughness: 0.6 })
-    const bulb = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 1.6, 0.28), toneMapped: false })
-    const lantern = std('#c8102e', { emissive: '#ff3a12', emissiveIntensity: 1.4, roughness: 0.7 })
-    return { sphere, limb, torus, smile, stalk, skirt, coins, skins, scarves, skirts, gold, white, black, mouth, bulb, lantern }
+    const gold = new THREE.MeshStandardMaterial({ color: '#e4ac4c', metalness: 0.85, roughness: 0.3, emissive: '#6b4a10', emissiveIntensity: 0.35 })
+    const lantern = new THREE.MeshStandardMaterial({ color: '#c8102e', emissive: '#ff3a12', emissiveIntensity: 1.4, roughness: 0.7 })
+    return { sphere, torus, stalk, gold, lantern }
   }, [])
 }
-type Kit = ReturnType<typeof useKit>
 
 function mesh(g: THREE.BufferGeometry, m: THREE.Material, p: [number, number, number], s: [number, number, number] | number = 1, r?: [number, number, number]) {
   const o = new THREE.Mesh(g, m)
@@ -104,56 +60,6 @@ function group(p: [number, number, number] = [0, 0, 0], ...kids: THREE.Object3D[
   g.position.set(...p)
   if (kids.length) g.add(...kids)
   return g
-}
-
-function makeAlien(k: Kit, i: number): Alien {
-  const skin = k.skins[i % k.skins.length]
-  const scarf = k.scarves[(i * 3) % k.scarves.length]
-  const skirtM = k.skirts[(i * 3) % k.skirts.length]
-  const arm = (side: 1 | -1) => {
-    const elbow = group([0, -0.38, 0], mesh(k.limb, skin, [0, -0.16, 0], [0.05, 0.14, 0.05]), mesh(k.sphere, skin, [0, -0.35, 0], 0.075), mesh(k.torus, k.gold, [0, -0.26, 0], [0.055, 0.055, 0.12], [Math.PI / 2, 0, 0]))
-    const shoulder = group([0.25 * side, 0.12, 0], mesh(k.limb, skin, [0, -0.19, 0], [0.055, 0.15, 0.055]), elbow)
-    return { shoulder, elbow }
-  }
-  const L = arm(-1)
-  const R = arm(1)
-  const antenna = (side: 1 | -1) => group([0.12 * side, 0.46, 0], mesh(k.stalk, skin, [0, 0.15, 0]), mesh(k.sphere, k.bulb, [0, 0.31, 0], 0.05))
-  const al = antenna(-1)
-  const ar = antenna(1)
-  al.rotation.z = 0.35
-  ar.rotation.z = -0.35
-  const eye = (x: number, y: number, r: number) => group([x, y, 0.26], mesh(k.sphere, k.white, [0, 0, 0], r), mesh(k.sphere, k.black, [0, 0, r * 0.75], r * 0.45))
-  const eyes = group([0, 0, 0], eye(0, 0.29, 0.1), eye(-0.15, 0.19, 0.07), eye(0.15, 0.19, 0.07))
-  const head = group(
-    [0, 0.3, 0],
-    mesh(k.sphere, skin, [0, 0.2, 0], [0.36, 0.32, 0.32]),
-    eyes,
-    mesh(k.smile, k.mouth, [0, 0.07, 0.29], 1, [0, 0, Math.PI]),
-    mesh(k.torus, k.gold, [0, 0.33, 0], [0.33, 0.33, 0.25], [Math.PI / 2 - 0.15, 0, 0]),
-    al,
-    ar,
-  )
-  const chest = group(
-    [0, 0.62, 0],
-    mesh(k.sphere, skin, [0, 0.06, 0], [0.26, 0.24, 0.22]),
-    mesh(k.torus, k.gold, [0, 0.16, 0.02], [0.19, 0.19, 0.2], [Math.PI / 2 - 0.3, 0, 0]),
-    L.shoulder,
-    R.shoulder,
-    head,
-  )
-  const belt = group([0, 0.12, 0], mesh(k.torus, scarf, [0, 0, 0], [0.38, 0.38, 0.4], [Math.PI / 2, 0, 0]), mesh(k.coins, k.gold, [0, 0, 0]))
-  const belly = mesh(k.sphere, skin, [0, 0.3, 0], [0.4, 0.38, 0.36])
-  const hips = group([0, 0.5, 0], belly, mesh(k.sphere, k.mouth, [0, 0.3, 0.355], 0.03), belt, mesh(k.skirt, skirtM, [0, -0.14, 0]), chest)
-  const leg = (side: 1 | -1) => group([0.13 * side, 0.5, 0], mesh(k.limb, skin, [0, -0.25, 0], [0.09, 0.17, 0.09]), mesh(k.sphere, skin, [0, -0.46, 0.05], [0.12, 0.06, 0.18]))
-  const legL = leg(-1)
-  const legR = leg(1)
-  const dancer = group([0, 0, 0], legL, legR, hips)
-  const root = group([0, 0, 0], dancer)
-  root.scale.setScalar(1.3) // (a head taller than the rover's deck)
-  root.traverse((o) => {
-    o.frustumCulled = false
-  })
-  return { root, dancer, hips, belly, belt, chest, head, eyes, sl: L.shoulder, sr: R.shoulder, el: L.elbow, er: R.elbow, al, ar, legL, legR }
 }
 
 /** Where everything is, fixed when the party starts: a frame on the ground ahead of the rover. */
@@ -196,7 +102,7 @@ const G = -1.62 // m/s², the moon's
 function Party({ rover }: { rover: React.RefObject<RoverPose> }) {
   const kit = useKit()
   const stage = useStage(rover)
-  const aliens = useMemo(() => Array.from({ length: N }, (_, i) => makeAlien(kit, i)), [kit])
+  const aliens = useMemo(() => Array.from({ length: N }, (_, i) => makeAlien(i)), [])
   const lanterns = useMemo(
     () =>
       stage.lanterns.map(() =>
@@ -299,8 +205,8 @@ function Party({ rover }: { rover: React.RefObject<RoverPose> }) {
       const up1 = within(t, 1.2, 9)
       sl += (-2.45 - 0.15 * Math.sin(b * Math.PI + ph) + 0.35) * up1
       sr += (2.45 + 0.15 * Math.sin(b * Math.PI + ph) - 0.35) * up1
-      el += (-1.4 - 0.45 * Math.sin(b * Math.PI + ph)) * up1
-      er += (1.4 + 0.45 * Math.sin(b * Math.PI + ph + 1)) * up1
+      el += (-1.25 - 0.4 * Math.sin(b * Math.PI + ph)) * up1
+      er += (1.25 + 0.4 * Math.sin(b * Math.PI + ph + 1)) * up1
       // 9–13: the shimmy
       const w2 = within(t, 9, 13, 0.25)
       hipsX += 0.035 * Math.sin(t * 38) * w2
@@ -377,8 +283,9 @@ function Party({ rover }: { rover: React.RefObject<RoverPose> }) {
       A.head.position.x = headX
       A.head.rotation.set(0, headY, headZ)
       A.belt.rotation.y = beltY
-      A.belly.scale.set(0.4 * (2 - bellyS) ** 0.5, 0.38 * bellyS, 0.36 * bellyS)
-      A.belly.position.z = bellyZ
+      const bb = A.belly.userData.base as THREE.Vector3
+      A.belly.scale.set(bb.x * (2 - bellyS) ** 0.5, bb.y * bellyS, bb.z * bellyS)
+      A.belly.position.z = (A.belly.userData.z as number) + bellyZ * 0.6
       A.sl.rotation.z = sl
       A.sr.rotation.z = sr
       A.el.rotation.z = el
@@ -386,8 +293,12 @@ function Party({ rover }: { rover: React.RefObject<RoverPose> }) {
       A.legL.rotation.x = legKick
       A.legR.rotation.x = -legKick
       // antennae wobble behind the beat; eyes blink now and then
-      A.al.rotation.z = 0.35 + 0.25 * Math.sin(t * 9 + ph) + (i === FALLER ? 2 * within(t, 22.1, 24) * Math.sin(t * 20) : 0)
-      A.ar.rotation.z = -0.35 + 0.25 * Math.sin(t * 9 + ph + 1)
+      // the headpiece's coin chains swing against the head's sway
+      A.al.rotation.z = -0.8 * (hipsZ + chestZ + headZ) + 0.12 * Math.sin(t * 9 + ph) + (i === FALLER ? 0.6 * within(t, 22.1, 24) * Math.sin(t * 14) : 0)
+      A.ar.rotation.z = -0.8 * (hipsZ + chestZ + headZ) + 0.12 * Math.sin(t * 9 + ph + 1)
+      A.al.rotation.x = A.ar.rotation.x = -0.5 * rotX
+      // the skirt follows the hips and flares on spins and jumps
+      setCloth(A, t, -(hipsX * 3 + hipsZ), Math.min(1, w4 * 0.8 + (jumping ? 0.9 : 0)))
       A.eyes.scale.y = (t * 0.7 + ph) % 3 < 0.08 ? 0.15 : 1
     })
 
@@ -430,6 +341,8 @@ function Party({ rover }: { rover: React.RefObject<RoverPose> }) {
       ;((P as THREE.Points).material as THREE.PointsMaterial).opacity = 1 - a / 2.6
     })
   })
+
+  if (import.meta.env.DEV) Object.assign(window, { __partyAliens: aliens }) // (QA: close-ups)
 
   return (
     <group position={stage.C} quaternion={stage.q}>

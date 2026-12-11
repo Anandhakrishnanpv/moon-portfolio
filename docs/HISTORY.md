@@ -2042,3 +2042,20 @@ sent).
 - **Patches on the map** (PauseMap): a gold coin at each of the twelve patch spots; a dim one with a tick once
   picked up; "Mission patch" in the legend.
 - Checked headless at 1440×900: the whole dance plays in order, captions in time; the map shows all twelve.
+
+## 2026-12-11: The party's dancers remodelled
+
+The owner liked the party and asked for lifelike aliens in a proper belly-dance costume in place of the cartoon
+ones. New model, `experience/collect/alienModel.ts` (original design, procedural):
+- 2.2 m, slender: a large domed cranium narrowing to a small chin, big glossy black almond eyes tilted up (with
+  catchlights and a lid crease), nostril slits, a thin mouth; a long neck rising behind the chin; long arms, hands
+  of three long fingers and a thumb; three-toed feet; a soft round belly.
+- Skin: procedural mottling, freckles, faint veins and pores (colour and bump), sheen and a light clear coat,
+  five tones (grey-green, blue-grey, lavender-grey, teal, sage).
+- Costume, five colourways: a sequined top with a beaded fringe; a low sequined hip belt pointed at the front with
+  two rows of coins and a jewel; a sheer chiffon skirt with folds that ripples, swings with the hips and flares on
+  spins and jumps (a vertex wave); coin collar, stacked bangles, coin anklets, a coin headpiece with a forehead
+  jewel and side chains that swing.
+- A rigid rig matching the dance (hips, chest, head, shoulders, elbows, legs); parts merged per material per bone,
+  ~24 draw calls a dancer (the party adds ~240 while it runs).
+- Checked headless: close-ups (rendered with a dev-only camera from `__partyAliens`) and the full dance.
