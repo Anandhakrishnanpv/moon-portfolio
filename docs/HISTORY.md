@@ -1979,3 +1979,22 @@ At the owner's request, an entirely new station design, with no holographic astr
 - The lander, seen from metres away, simplified from 120k to 36k triangles with 1024² WebP textures: 1.95 → 0.54 MB. It looks the same.
 - The NASA terrain stored as differences from a planar prediction: 841 → 432 KB over the wire; heightfield.ts rebuilds it exactly.
 - About 2.7 MB less to download in all; the deploy is 26 → 23 MB.
+
+## 2026-12-11: Moon Shards, a 10-level alignment puzzle
+- Asked for: a geometry game in the spirit of an alignment puzzle the owner liked, added "intelligently".
+  - Our own design, drawings and look; nothing copied.
+- Pause menu → Moon Shards, a full screen over the paused world (its frames stop, like the work page).
+- A cloud of moon-rock fragments; from one direction only they line up into a shape.
+  - Turn it by dragging, with the arrow keys or WASD (Shift for fine turns), or with a controller's left stick.
+  - A ring and a rising hum show how close you are. Inside the level's tolerance the view glides onto the answer, stray fragments shrink away and the drawing lights up in gold.
+- The ten levels:
+  - Triangle, Square, Hexagon, Star, Cube (corner-on), Crescent, Lunar Module, Rover, Saturn V, Earthrise.
+  - Each level adds fragments, decoys, depth and steeper answers, and has a tighter tolerance and less time.
+  - Each level opens the next; best times are kept on this device.
+- Rewards: aligning 5 unlocks the Shard Teal paint, all 10 unlocks Starlight (garage, G).
+- Files:
+  - Drawings: content/shards.ts.
+  - Geometry and progress: systems/shards/shards.ts.
+  - Screen: components/Shards.tsx.
+  - 3D view: experience/shards/ShardScene.tsx, its own 2.4 KB chunk loaded on first open.
+- tests/shards.test.ts (13 tests): every level's fragments sit exactly on the drawing from the answer and are scattered from the start.

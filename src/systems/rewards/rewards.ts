@@ -5,6 +5,7 @@ import { COURSES } from '../../content/trials'
 import { usePatches } from '../collect/patches'
 import { useStunts } from '../stunts/stunts'
 import { medals } from '../trials/trials'
+import { shardsSolved, useShards } from '../shards/shards'
 
 /**
  * Rewards: paint jobs for the rover, unlocked by playing — trial medals, stunt jumps, mission patches —
@@ -15,6 +16,8 @@ export interface Progress {
   medals: (string | null)[]
   stunts: number
   patches: number
+  /** Moon Shards levels aligned (components/Shards.tsx). */
+  shards: number
 }
 export interface Paint {
   id: string
@@ -67,10 +70,20 @@ export const PAINTS: Paint[] = [
     how: `Find all ${PATCHES.length} mission patches`,
     unlocked: (p) => p.patches >= PATCHES.length,
   },
+  { id: 'teal', name: 'Shard Teal', color: '#2f6f73', metal: 0.25, rough: 0.34, how: 'Align 5 Moon Shards', unlocked: (p) => p.shards >= 5 },
+  {
+    id: 'starlight',
+    name: 'Starlight',
+    color: '#c9d4e8',
+    metal: 0.95,
+    rough: 0.18,
+    how: 'Align all 10 Moon Shards',
+    unlocked: (p) => p.shards >= 10,
+  },
 ]
 
 export function progress(): Progress {
-  return { medals: medals(), stunts: useStunts.getState().done.length, patches: usePatches.getState().found.length }
+  return { medals: medals(), stunts: useStunts.getState().done.length, patches: usePatches.getState().found.length, shards: shardsSolved(useShards.getState().best) }
 }
 export const TOTALS = { courses: COURSES.length, stunts: STUNT_JUMPS.length, patches: PATCHES.length }
 

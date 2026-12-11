@@ -34,6 +34,8 @@ import { PauseMap } from '../components/PauseMap'
 import { CollectToast } from '../components/CollectToast'
 import { PhotoMode, RadioToast } from '../components/PhotoMode'
 import { Garage, RewardDirector } from '../components/Garage'
+import { Shards } from '../components/Shards'
+import { useShards } from '../systems/shards/shards'
 import { useInteraction } from '../systems/interaction/interaction'
 import { WorldBoundary } from './fallback'
 import { watchContext } from './fallbackState'
@@ -87,6 +89,7 @@ export default function Game() {
   const mode = useTour((s) => s.mode)
   const started = useReveal((s) => s.started)
   const workOpen = useWorkSite((s) => s.open) // (the work page over it: the world rests)
+  const shardsOpen = useShards((s) => s.open) // (Moon Shards over it: the same)
   // (upright on a phone, once it's playing: the game waits to be turned)
   const handed = useReveal((s) => s.stage === 'done')
   const waiting = useTouchDevice(waitingToTurn) && handed && mode === 'explore'
@@ -100,7 +103,7 @@ export default function Game() {
             // (the 3D world is the picture: its content is in the page as text, components and the portfolio document)
             aria-hidden="true"
             // (paused behind the pause map: no frames drawn, the GPU idle)
-            frameloop={mapOpen || waiting || workOpen ? 'never' : 'always'}
+            frameloop={mapOpen || waiting || workOpen || shardsOpen ? 'never' : 'always'}
             onCreated={({ gl, scene, camera }) => {
               if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __camera: camera }) // (QA scripts: renderer stats, scene)
               // Shader error checks only in development: in production they made the browser wait for each
@@ -173,6 +176,8 @@ export default function Game() {
       <GameFrame />
       {/* Esc: the pause menu, every action and setting (components/GameMenu.tsx) */}
       <GameMenu />
+      {/* Moon Shards, the alignment puzzle (pause menu → Moon Shards: components/Shards.tsx) */}
+      <Shards />
       {/* comic sound-effect words over the action (components/Callouts.tsx) */}
       <Callouts />
       {/* achievements: watched, announced (components/ProgressDirector.tsx) */}

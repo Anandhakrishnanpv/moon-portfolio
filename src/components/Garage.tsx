@@ -10,6 +10,7 @@ import { useStunts } from '../systems/stunts/stunts'
 import { useTrials } from '../systems/trials/trials'
 import { PAINTS, progress, TOTALS, useRewards } from '../systems/rewards/rewards'
 import { useReveal } from '../stores/reveal'
+import { shardsSolved, useShards } from '../systems/shards/shards'
 import { Key } from './Key'
 import '../styles/garage.css'
 
@@ -34,6 +35,7 @@ export function RewardDirector() {
   const stunts = useStunts((s) => s.done.length)
   const best = useTrials((s) => s.best)
   const paint = useRewards((s) => s.paint)
+  const shards = useShards((s) => shardsSolved(s.best))
   const stage = useReveal((s) => s.stage)
   // The chosen paint, once the rover's material exists (and whenever it changes).
   useEffect(() => {
@@ -55,7 +57,7 @@ export function RewardDirector() {
           .getState()
           .push({ kind: 'passed', number: 'Unlocked', title: `${PAINTS.find((x) => x.id === id)!.name} paint`, sub: 'Open the garage (G) to paint the rover' })
     r.see(fresh)
-  }, [patches, stunts, best, stage])
+  }, [patches, stunts, best, shards, stage])
   return null
 }
 

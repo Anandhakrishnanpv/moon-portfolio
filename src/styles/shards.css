@@ -1,0 +1,310 @@
+/* Moon Shards (components/Shards.tsx): a full screen over the paused game. */
+.shards {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: #05060a;
+  color: #e9ecf2;
+  font-family: var(--f-sans);
+  animation: shards-in 0.3s ease;
+}
+@keyframes shards-in {
+  from {
+    opacity: 0;
+  }
+}
+.shards p,
+.shards h2,
+.shards h3 {
+  margin: 0;
+}
+.shards__stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.shards__stage:active {
+  cursor: grabbing;
+}
+.shards__loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgb(233 236 242 / 0.6);
+}
+.shards__kind {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.shards__title {
+  margin-top: 4px !important;
+  font-size: clamp(22px, 3vw, 30px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.shards__hint {
+  margin-top: 6px !important;
+  max-width: 46ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgb(233 236 242 / 0.7);
+}
+
+/* In a level: the title top left, the meter top right, the help along the bottom (none of it takes the drag). */
+.shards__top {
+  position: absolute;
+  top: max(24px, env(safe-area-inset-top));
+  left: max(24px, env(safe-area-inset-left));
+  right: max(112px, calc(env(safe-area-inset-right) + 112px));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none;
+}
+.shards__top button {
+  pointer-events: auto;
+}
+.shards__meter {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  right: max(24px, env(safe-area-inset-right));
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.shards__meter svg {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+}
+.shards__meter span {
+  font-family: var(--f-mono);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.shards__meter.is-late span {
+  color: #f0a35e;
+}
+.shards__ring-bg,
+.shards__ring {
+  fill: none;
+  stroke-width: 2.5;
+}
+.shards__ring-bg {
+  stroke: rgb(233 236 242 / 0.14);
+}
+.shards__ring {
+  stroke: var(--gold);
+  stroke-linecap: round;
+  stroke-dasharray: 113.1;
+  stroke-dashoffset: 113.1;
+}
+.shards__help {
+  position: absolute;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: rgb(233 236 242 / 0.5);
+  pointer-events: none;
+}
+
+/* The result: a card at the bottom centre, the drawing above the words. */
+.shards__card {
+  position: absolute;
+  left: 50%;
+  bottom: max(56px, calc(env(safe-area-inset-bottom) + 56px));
+  translate: -50% 0;
+  width: min(360px, calc(100vw - 32px));
+  padding: 18px 20px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  background: rgb(10 12 18 / 0.88);
+  border: 1px solid rgb(233 236 242 / 0.12);
+  border-radius: 10px;
+  animation: shards-card 0.4s 0.5s ease both;
+}
+@keyframes shards-card {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.shards__card svg {
+  color: var(--gold);
+}
+.shards__card h3 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.shards__sub {
+  font-size: 13px;
+  color: rgb(233 236 242 / 0.7);
+}
+.shards__row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.shards__btn {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  background: var(--gold);
+  color: #121212;
+  font: 600 14px var(--f-sans);
+  cursor: pointer;
+}
+.shards__btn--ghost {
+  background: transparent;
+  color: #e9ecf2;
+  border-color: rgb(233 236 242 / 0.22);
+}
+.shards__btn:hover {
+  filter: brightness(1.08);
+}
+.shards__btn--ghost:hover {
+  border-color: rgb(233 236 242 / 0.5);
+}
+.shards__btn:focus-visible,
+.shards__tile:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.shards__btn kbd {
+  margin-left: 6px;
+  font: 11px var(--f-mono);
+  opacity: 0.6;
+}
+
+/* The level list. */
+.shards__list {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: max(32px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 32px max(24px, env(safe-area-inset-left));
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 28px;
+}
+.shards__head {
+  width: min(880px, 100%);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.shards__grid {
+  width: min(880px, 100%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .shards__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.shards__tile {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: 10px;
+  background: rgb(233 236 242 / 0.04);
+  border: 1px solid rgb(233 236 242 / 0.12);
+  border-radius: 10px;
+  color: #e9ecf2;
+  font-family: var(--f-sans);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.shards__tile:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: rgb(233 236 242 / 0.07);
+}
+.shards__tile:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.shards__tile.is-done svg {
+  color: var(--gold);
+}
+.shards__num {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  font: 11px var(--f-mono);
+  color: rgb(233 236 242 / 0.55);
+}
+.shards__q {
+  font-size: 34px;
+  font-weight: 300;
+  line-height: 56px;
+  color: rgb(233 236 242 / 0.5);
+}
+.shards__name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.shards__best {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  font: 11px var(--f-mono);
+  color: rgb(233 236 242 / 0.55);
+}
+.shards__foot {
+  font-size: 13px;
+  color: rgb(233 236 242 / 0.55);
+}
+/* A short screen (a phone on its side): the card beside the shape, not over it. */
+@media (max-height: 560px) {
+  .shards__card {
+    left: auto;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    translate: none;
+    width: min(240px, 34vw);
+    padding: 12px 14px;
+  }
+  .shards__card > svg {
+    display: none;
+  }
+  .shards__row {
+    flex-direction: column;
+    width: 100%;
+  }
+  .shards__help {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shards,
+  .shards__card {
+    animation: none;
+  }
+}

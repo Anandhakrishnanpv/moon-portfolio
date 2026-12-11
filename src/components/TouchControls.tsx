@@ -9,6 +9,7 @@ import { useCinematic } from '../experience/camera/cinematic'
 import { usePhoto } from '../systems/photo/photo'
 import { useMap } from '../systems/map/pauseMap'
 import { useRewards } from '../systems/rewards/rewards'
+import { useShards } from '../systems/shards/shards'
 import { useTour } from '../systems/tour/tour'
 import { toggleMute, useMusic } from '../systems/audio/music'
 import { STATIONS } from '../content/stations'
@@ -78,10 +79,11 @@ export function TouchControls() {
   const open = useInteraction((s) => s.open)
   const map = useMap((s) => s.open)
   const garage = useRewards((s) => s.open)
+  const shards = useShards((s) => s.open)
   const work = useTour((s) => s.mode === 'work')
   const photo = usePhoto((s) => s.on)
   const flying = useFlight((s) => s.on)
-  const shown = touch && turned && stage === 'done' && !open && !map && !garage && !work
+  const shown = touch && turned && stage === 'done' && !open && !map && !garage && !shards && !work
   if (!shown) return null
   return photo ? <PhotoTouch /> : flying ? <FlightTouch /> : <DriveTouch />
 }
