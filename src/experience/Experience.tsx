@@ -37,6 +37,7 @@ import { RevealDirector } from './reveal/RevealDirector'
 import { Stations } from './stations/Stations'
 import { NpcRovers } from './npc/NpcRover'
 import { Starship } from './world/Starship'
+import { Satellite } from './world/Satellite'
 import { StationHologram } from './stations/StationHologram'
 import { Astronaut } from './astronaut/Astronaut'
 import { useOnFoot } from '../systems/player/onFoot'
@@ -130,6 +131,14 @@ export function Experience() {
           </Physics>
         )}
         {!flag('nostations') && <StationHologram />}
+        {/* The relay satellite going round the moon, sending to Earth (world/Satellite.tsx); loaded after landing. */}
+        {!flag('nolife') && !flag('nosat') && (
+          <Later>
+            <SurfaceOnly>
+              <Satellite />
+            </SurfaceOnly>
+          </Later>
+        )}
         {!flag('norover') && !flag('nodust') && <WheelDust />}
         {!flag('norover') && !flag('notracks') && (
           <SurfaceOnly>

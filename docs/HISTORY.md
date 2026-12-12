@@ -2371,3 +2371,38 @@ web with scripts/model-build.mjs (meshopt geometry, 2048² WebP textures): 39 MB
 the hull, leg and ramp colliders, and the keep-out circles for the NPC rovers and the autopilot grow to match.
 (The mothership in the sky was swapped for it first by mistake, then put back as it was; it is unchanged.)
 QA: scripts/qa/starship.js (views from the station and round the craft, GPU time each, the animation checked).
+
+## 2026-12-12: void creatures in the Deep, the owner in stardust at the Heart, a relay satellite overhead
+
+At the owner's request:
+
+- **Ten void creatures in the caves** (cave/Creatures.tsx, cave/roam.ts). The owner's model "Void Creature"
+  (Derrick Storm Bilodeau on Sketchfab, Sketchfab Standard licence: see docs/ASSETS.md), a long-tailed,
+  many-legged thing, built for the web with scripts/model-build.mjs: all four meshes, all eight textures (2048²
+  WebP) and its one animation (Idle; the model has no walk clip); 95 000 → 27 500 triangles, 91 MB → 9.4 MB
+  (public/models/creature/void-creature.glb). Three in the Heart Hall (~12 m tall) and seven in the biggest open
+  chambers (~7 m; not the old marks, whose standing stones they would walk through, nor the Shaft Foot). They
+  never attack or chase: each walks slowly from spot to spot inside its home's open middle, stops a while, and
+  moves off; they keep away from the rover and from each other, their idle animation playing out of step. Every
+  spot and the way to it is checked against the rock's distance field with the creature's reach (tests:
+  cave/roam.test.ts). One copy of the model's meshes, materials and textures for all ten (each its own skeleton),
+  a faint violet glow from within so they read in the dark; one out of the fog's reach is neither drawn nor
+  animated. Loaded with the caves (its own Suspense, so the caves never wait for it), freed when you come up.
+- **The owner in stardust in the Heart Hall** (cave/OwnerFigure.tsx, cave/figurePlace.ts). The dotted figure of
+  the owner from their earlier project's About page (space_xp, "ORBIT": public/models/man.pts) — 70 000 of its
+  points (scripts/figure-build.mjs → public/models/figure/owner-dots.bin, 0.56 MB), ~26 m tall at the hall's edge
+  in the widest gap between its three tunnels, facing the Heart. Coloured as on the About page (the outfit cool
+  blue, skin warm, greys white), glowing; it breathes and sways, turns a little, its dots shimmer and one in
+  twelve drift up off it and come home. One draw call, all motion on the GPU.
+- **A relay satellite** (world/Satellite.tsx). The owner's model "Space Satellite" (assetfactory on Sketchfab,
+  Sketchfab Standard licence), 7 500 triangles, 0.65 MB, made big (~57 m across its wings), on a circular orbit
+  420 m up, once round every five minutes, passing over the landing point; its dish kept turned to Earth, a
+  faint beam to Earth and rings of signal running out along it. Loaded after the landing; hidden in the caves.
+  `?x=nosat` leaves it out for profiling.
+- **Checked** headless on the GTX 1650 (dev server, `?x=skipstart,noperf,fixres`, `--enable-privileged-webgl-
+  extensions`). Caves, GPU ms per frame (scripts/qa/creatures.js): before 1.6–3.2 (Heart Hall 2.0–3.2,
+  chambers 1.6–2.2); after 1.8–2.8 (Heart Hall with figure and creatures 2.0–2.6, chambers with a creature
+  1.8–2.8). Surface from the rover (scripts/qa/surfacegpu.js): 6.6–7.3 ms without the satellite, 6.3–7.1 with.
+  The satellite: scripts/qa/satellite.js (it moves ~92 m in 4 s at 420 m up). Shots: benchmarks/shots/cr-after-*.jpg,
+  sat-*.jpg. Type check, lint, all tests and the build pass.
+

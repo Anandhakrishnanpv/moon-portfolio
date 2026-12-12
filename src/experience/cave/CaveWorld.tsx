@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import type RAPIER from '@dimforge/rapier3d-compat'
@@ -8,6 +8,8 @@ import { caveGlowMaterial, caveRockMaterial } from './caveMaterial'
 import { CHAMBERS, LIFT_PAD, U0 } from './layout'
 import { useCave } from '../../stores/cave'
 import { Heart } from './Heart'
+import { OwnerFigure } from './OwnerFigure'
+import { Creatures } from './Creatures'
 
 /**
  * The caves (docs/CAVES.md): loaded only when the player goes down (Experience.tsx mounts this lazily from
@@ -129,6 +131,11 @@ export default function CaveWorld() {
   return (
     <group ref={group} position={U0} userData={{ cave: true }}>
       <Heart />
+      <OwnerFigure />
+      {/* (its model loads while the lift comes down; the rest of the caves never wait for it) */}
+      <Suspense fallback={null}>
+        <Creatures />
+      </Suspense>
       <Lift />
       {CHAMBERS.filter((c) => c.kind === 'lake').map((c) => (
         <Pool key={c.id} x={c.x} y={c.floor} z={c.z} r={Math.min(c.rx, c.rz) * 0.55} />

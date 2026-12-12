@@ -20,6 +20,7 @@ export const flag = (
     | 'nostars'
     | 'nomother'
     | 'nofleet' // (profiling: the mothership's fleet of craft left out)
+    | 'nosat' // (profiling: the relay satellite left out)
     | 'nocave'
     | 'noinner'
     | 'nosun'

@@ -29,6 +29,9 @@ built yet.*
   (no holes, tested), and the same triangles are the physics' ground and walls. Grown on them: stalactites,
   stalagmites, boulders, glowing crystals, lamp-moss caps, standing stones with an original script. The rock's
   material is triplanar (no stretching), with a normal map, iron-stained strata and pale dust where it faces up.
+- **Who lives there.** Ten void creatures (`Creatures.tsx`, `roam.ts`): three in the Heart Hall, seven in the
+  biggest open chambers, roaming slowly, never attacking, shy of the rover. And at the Heart Hall's edge, facing
+  the Heart, the owner in stardust: the dotted figure from their earlier project's About page (`OwnerFigure.tsx`).
 - **Level gravity below.** Deep in the moon gravity points straight down (`world/deep.ts`), so the caves are
   built as level chambers round the core; on the surface it pulls toward the centre as before.
 - **Measured** (headless, `scripts/qa/caves.js`, GPU time per frame from timer queries, full resolution):
