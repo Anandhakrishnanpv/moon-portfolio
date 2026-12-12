@@ -1,3 +1,4 @@
+import { DEEP_R, upAt } from '../world/deep'
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type { RockerBogie } from './rockerBogie'
 import { heightAtDir, PLANET_R } from '../terrain/heightfield'
@@ -146,10 +147,7 @@ export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
     lv = body.linvel(),
     bp = body.translation()
   // The local vertical, and the chassis forward and velocity along the ground (square to it).
-  const ul = Math.hypot(bp.x, bp.y + PLANET_R, bp.z)
-  const ux = bp.x / ul,
-    uy = (bp.y + PLANET_R) / ul,
-    uz = bp.z / ul
+  const [ux, uy, uz] = upAt(bp.x, bp.y, bp.z)
   let fx = 1 - 2 * (q.y * q.y + q.z * q.z),
     fy = 2 * (q.x * q.y + q.w * q.z),
     fz = 2 * (q.x * q.z - q.w * q.y) // chassis forward (world)
@@ -254,10 +252,7 @@ function stability(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelDef[
   const body = vc.chassis()
   const v = vc.currentVehicleSpeed()
   const bp = body.translation()
-  const ul = Math.hypot(bp.x, bp.y + PLANET_R, bp.z)
-  const ux = bp.x / ul,
-    uy = (bp.y + PLANET_R) / ul,
-    uz = bp.z / ul
+  const [ux, uy, uz] = upAt(bp.x, bp.y, bp.z)
   const m = body.mass()
   const w = body.angvel()
   const yaw = w.x * ux + w.y * uy + w.z * uz
@@ -310,10 +305,8 @@ function groundForces(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
   const q = body.rotation()
   // Gravity, toward the moon's centre (the physics world has none of its own).
   const bp = body.translation()
-  const gl = Math.hypot(bp.x, bp.y + PLANET_R, bp.z)
-  const lx = bp.x / gl,
-    ly = (bp.y + PLANET_R) / gl,
-    lz = bp.z / gl
+  const [lx, ly, lz, gl] = upAt(bp.x, bp.y, bp.z)
+  const deep = gl < DEEP_R
   const gj = -m * MOON_G * dt
   body.applyImpulse({ x: lx * gj, y: ly * gj, z: lz * gj }, true)
   // Chassis up (the grip force acts along it, as a ground-normal load would).
@@ -345,7 +338,8 @@ function groundForces(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
   // The grip force: in proportion to the wheels on the ground, or in full while the chassis is still
   // close over the ground (terrain following: its height over the drawn surface; the chassis origin
   // rests ~0.02 m up, and the band starts 0.1 m up), plus downforce growing with the square of the ground speed.
-  const gap = gl - PLANET_R - heightAtDir(lx, ly, lz, 0.45)
+  // (deep in the moon there's no surface under it: the wheels on the cave's floor are all it has)
+  const gap = deep ? Infinity : gl - PLANET_R - heightAtDir(lx, ly, lz, 0.45)
   const near = Math.max(0, Math.min(1, 1 - (gap - 0.1) / VEHICLE.followBand))
   const share = Math.max(on / wheels.length, near)
   if (share === 0) return
@@ -399,10 +393,7 @@ function groundForces(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
 function recover(body: RAPIER.RigidBody, state: DriveState, dt: number) {
   const q = body.rotation()
   const p = body.translation()
-  const l = Math.hypot(p.x, p.y + PLANET_R, p.z)
-  const ux = p.x / l,
-    uy = (p.y + PLANET_R) / l,
-    uz = p.z / l // the local vertical
+  const [ux, uy, uz, l] = upAt(p.x, p.y, p.z) // the local vertical
   // chassis up · local up
   const up = 2 * (q.x * q.y - q.w * q.z) * ux + (1 - 2 * (q.x * q.x + q.z * q.z)) * uy + 2 * (q.y * q.z + q.w * q.x) * uz
   const lv = body.linvel()
@@ -432,9 +423,9 @@ function recover(body: RAPIER.RigidBody, state: DriveState, dt: number) {
   let rx = fy * uz - fz * uy,
     ry = fz * ux - fx * uz,
     rz = fx * uy - fy * ux
-  // Deep inside the hollow moon (inner/plan.ts), the surface's ground means nothing: stood upright where it
-  // is, a little above, to settle onto whatever it lay on.
-  if (l < PLANET_R - 22) {
+  // Deep inside the moon (the caves: world/deep.ts), the surface's ground means nothing: stood upright where
+  // it is, a little above, to settle onto whatever it lay on.
+  if (l < DEEP_R) {
     body.setTranslation({ x: p.x + ux * 1.2, y: p.y + uy * 1.2, z: p.z + uz * 1.2 }, true)
     body.setRotation(quatFromBasis(fx, fy, fz, ux, uy, uz, rx, ry, rz), true)
     body.setLinvel({ x: 0, y: 0, z: 0 }, true)

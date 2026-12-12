@@ -175,6 +175,8 @@ void main() {
     if (pipeline.hz > 75 && !moving && s.count % 2 === 1 && s.frames < 20) return
     // (at night there's no sunlight to cast it)
     if (dayNight.k > 0.999) return
+    // (nor in the caves: the Sun is out, and the surface is undrawn)
+    if (cinema.cave > 0.99) return
     s.frames--
     s.drawn.copy(f)
     // Centre the shadow camera on the focus, snapped to whole shadow texels (no shimmering), and redraw.

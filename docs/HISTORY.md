@@ -2250,3 +2250,30 @@ The owner said the distance felt empty and flat, and asked for the moon to be 2 
   - The jump crest was re-found by simulating 320 starts: [770, 770] heading west, ~1.5 s in the air,
     since the slower-curving ground gives shorter flights.
   - The NPC tests run long enough for the longer drives.
+
+## 2026-12-12: The Deep — the caves under the moon, environment first
+
+The owner asked for the underground back, redesigned as a real cave world: about 50 chambers in a maze, a
+great hall at the moon's core, no long ramp down, nothing of it loaded or drawn on the surface, 60 FPS. The
+environment is built; the story and game flow are proposed in **docs/CAVES.md** for the owner to decide on.
+- **The mouth** in the hidden crater: a dark rock outcrop with an arch, amber beacons, darkness inside
+  (cave/CaveMouth.tsx). The old dug passage stays off (`CAVE_OPEN = false`): the mouth sits on the ground.
+- **The lift:** drive into the arch; black, a depth count to 652 m, and you're on the pad at the Shaft Foot.
+  Hold still on the pad (after leaving it once) to ride back up (cave/CaveDirector.tsx,
+  components/CaveTransit.tsx). Getting out on foot is off below for now (one of the open questions).
+- **Lazy:** the caves are their own bundle, loaded when the lift starts down and built in up to four workers
+  under the black; dropped entirely (meshes, colliders, materials) back on the surface. The surface's own
+  things (stations, rocks, NPC rovers, tracks, patches, keepers, rocket, visitor's ship) are hidden below.
+- **50 chambers** (cave/layout.ts, seeded): 49 on a ring round the core, a Gabriel graph cut to a maze
+  (spanning tree + ~1 loop in 5: 62 tunnels, 6 dead ends), three ways into the Heart Hall, ≤ 12° tunnels.
+  Ten kinds: grotto, gallery, crystal, lamp moss, shaft, the old marks, lake, choir, the Shaft Foot, the Heart.
+- **Real rock:** a signed distance field (cave/sdf.ts) meshed with surface nets in 32 m chunks
+  (cave/build.ts): ~920k triangles, closed (tested: 0 open edges), the same triangles as the colliders. Baked
+  glow light and AO; stalactites, stalagmites, boulders, crystals, lamp moss, standing stones grown on it. A
+  triplanar rock material with a normal map (cave/caveMaterial.ts). The Heart: a sphere of folding light
+  with two rings of rock turning round it (cave/Heart.tsx).
+- **Level gravity deep in the moon** (world/deep.ts; rover/vehicle.ts and world/planet.ts use it).
+- **Measured** (scripts/qa/caves.js, GPU ms per frame): GTX 1650 caves 1.5–2.2 ms vs surface 6.5 ms;
+  Iris Xe caves 8.3–9.6 ms vs surface 17–19 ms. Ride down 4–6 s (to ~11 s on a busy CPU).
+- **Agents:** moon-cave-builder and moon-narrative-designer added; the hollow-moon-* agents marked as the
+  archived design.

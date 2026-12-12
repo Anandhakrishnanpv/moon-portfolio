@@ -1,0 +1,79 @@
+/* The lift's ride to the caves and back (components/CaveTransit.tsx). */
+.cave-transit {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+  display: grid;
+  place-items: center;
+}
+.cave-transit.is-black {
+  opacity: 1;
+}
+.cave-transit__card,
+.cave-lift {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  color: var(--ink, #efe9df);
+  font-family: var(--f-mono, ui-monospace, monospace);
+}
+.cave-transit__label {
+  font-size: 11px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.cave-transit__depth {
+  font-size: 40px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.cave-transit__depth small {
+  font-size: 15px;
+  opacity: 0.55;
+}
+.cave-transit__bar {
+  display: block;
+  width: 140px;
+  height: 2px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: hidden;
+}
+.cave-transit__bar i {
+  display: block;
+  height: 100%;
+  background: #ffb35c;
+  transform-origin: left;
+  transition: transform 0.2s linear;
+}
+.cave-lift {
+  position: fixed;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  z-index: 30;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 10px 16px;
+  background: rgb(5 7 13 / 0.6);
+  border: 1px solid rgb(255 179 92 / 0.35);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cave-transit {
+    transition: none;
+  }
+}
+
+/* Below, the surface's guides mean nothing: its map, objective, marker and tips step aside (ECHO stays). */
+body.is-deep .minimap,
+body.is-deep .objective,
+body.is-deep .wpmark,
+body.is-deep .coach {
+  display: none !important;
+}

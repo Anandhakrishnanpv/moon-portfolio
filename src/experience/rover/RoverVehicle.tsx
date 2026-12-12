@@ -9,6 +9,7 @@ import { createVehicle, drive, staticSag, VEHICLE, type DriveState, type WheelDe
 import { createRockerBogie } from './rockerBogie'
 import { GroundTracker } from '../physics/groundPatch'
 import { MOON_GRAVITY } from '../world/constants'
+import { isDeep } from '../world/deep'
 import { altitude, chartPoint, frameAt, headingAt, newFrame } from '../world/planet'
 import { controls } from '../../systems/input/controls'
 import { useDrive } from '../../stores/drive'
@@ -136,10 +137,12 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     }
     const p = b.translation()
     const lv = b.linvel()
-    ground.current.update(p, lv)
+    // (deep in the moon the caves' own rock is the ground: experience/cave/)
+    const deep = isDeep(p.x, p.y, p.z)
+    if (!deep) ground.current.update(p, lv)
     // Autodrive (Q) drives the ORBIT circuit until any driving key takes over.
     const auto = useAutodrive.getState()
-    if (auto.on && controls.driving()) auto.set(false)
+    if (auto.on && (controls.driving() || deep)) auto.set(false)
     const q = b.rotation()
     pv.set(p.x, p.y, p.z)
     pf.set(1, 0, 0).applyQuaternion(pq.set(q.x, q.y, q.z, q.w))

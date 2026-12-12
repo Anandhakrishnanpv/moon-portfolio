@@ -1,0 +1,401 @@
+import { PLANET_CIRCUMFERENCE } from '../../content/scale'
+
+/**
+ * THE DEEP — the master layout of the caves under the hidden crater (docs/CAVES.md). Pure math, no three.js:
+ * the cave's builder (cave.worker.ts) carves the rock from it, the game places things by it, the tests pin it.
+ *
+ * The caves sit round the moon's core, in their own level frame: x east, y up, z south, metres, with the
+ * origin on the Heart Hall's floor (U0 in world space, 18 m under the moon's centre, so the Heart itself hangs
+ * at the very centre). Gravity there is level (world/deep.ts).
+ *
+ *  - 49 chambers scattered over a ring 115–330 m out from the core, at least ~62 m apart, each joined to its
+ *    neighbours by tunnels that never cross (a Gabriel graph), cut back to a maze: a random spanning tree
+ *    (every chamber reachable, by one way only) plus about one loop in five, so there are dead ends,
+ *    shortcuts and circuits — and three ways only into the Heart Hall.
+ *  - The floors rise outward (the outermost chambers ~70 m over the Heart Hall's floor), no tunnel climbing
+ *    more than 12° between its ends.
+ *  - The Shaft Foot (the arrival: the lift down from the cave's mouth) is the outermost, highest chamber.
+ */
+const R = PLANET_CIRCUMFERENCE / (2 * Math.PI)
+/** The caves' origin in world space (the Heart Hall's floor, under the moon's centre at (0, −R, 0)). */
+export const U0: [number, number, number] = [0, -R - 18, 0]
+
+export type ChamberKind = 'heart' | 'arrival' | 'grotto' | 'gallery' | 'crystal' | 'fungal' | 'shaft' | 'ruin' | 'lake' | 'choir'
+
+export interface Chamber {
+  id: number
+  kind: ChamberKind
+  name: string
+  /** Centre (m, cave frame) and floor height. */
+  x: number
+  z: number
+  floor: number
+  /** Half-extents across (along its own axes, turned by `rot` about y) and the ceiling's height over the floor. */
+  rx: number
+  rz: number
+  h: number
+  rot: number
+  /** Tunnels leaving it (indices into TUNNELS). */
+  links: number[]
+}
+
+export interface Tunnel {
+  id: number
+  a: number
+  b: number
+  /** The path: points (x, floor, z), from the edge of chamber a to the edge of b. */
+  path: [number, number, number][]
+  /** Half-width at the floor-ish (m) and the height of its roof over the floor (m). */
+  w: number
+  h: number
+  /** Whether it's part of the maze's spanning tree (false: a loop, a second way round). */
+  tree: boolean
+}
+
+export interface GlowLight {
+  /** Position (cave frame), colour (linear RGB, HDR), range (m). */
+  p: [number, number, number]
+  c: [number, number, number]
+  range: number
+}
+
+// ── seeded random (mulberry32): the same caves for everyone, every time ──
+function rng(seed: number) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+export const SEED = 0x6d00e5
+export const RING = { inner: 115, outer: 330 }
+export const CHAMBER_COUNT = 49 // + the Heart Hall = 50
+export const MAX_SLOPE = Math.tan((12 * Math.PI) / 180)
+export const HEART = { r: 60, h: 50 } // the Heart Hall: ~120 m across, a 50 m dome
+
+const NAMES: Record<ChamberKind, string[]> = {
+  heart: ['The Heart'],
+  arrival: ['Shaft Foot'],
+  grotto: [
+    'Low Grotto',
+    'Drip Hollow',
+    'The Narrows',
+    'Basalt Room',
+    'Cold Pocket',
+    'Ash Grotto',
+    'The Elbow',
+    'Split Rock',
+    'Hush Room',
+    'Dust Cellar',
+    'The Knot',
+    'Grey Vault',
+    'Slate Hollow',
+    'The Ledges',
+    'Quiet Bend',
+    'Iron Grotto',
+    'Ember Pocket',
+    'The Fold',
+  ],
+  gallery: ['Long Gallery', 'Strata Hall', 'The Causeway', 'Ribbon Gallery', 'Wind Gallery'],
+  crystal: ['Glass Garden', 'Prism Vault', 'The Lantern', 'Frost Chapel', 'Shard Hall', 'Blue Cellar', 'Halo Room'],
+  fungal: ['Lamp Moss', 'Spore Hollow', 'The Orchard', 'Pale Garden', 'Glow Warren', 'Velvet Room'],
+  shaft: ['Chimney', 'The Well', 'Sky Pipe', 'Long Drop'],
+  ruin: ['Gate of Marks', 'The Archive', 'Pillar Court', 'The Ledger', 'Signal Room'],
+  lake: ['Still Water', 'Black Mirror', 'Cold Lake'],
+  choir: ['The Choir', 'Bell Hollow', 'Hum Room'],
+}
+// How many of each (the rest are grottoes): 1 arrival + these + grottoes = 49.
+const QUOTA: Partial<Record<ChamberKind, number>> = { gallery: 5, crystal: 7, fungal: 6, shaft: 4, ruin: 5, lake: 3, choir: 3 }
+
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+
+function build() {
+  const rand = rng(SEED)
+  // ── 1. Where the chambers are: Poisson-disc samples over the ring ──
+  const pts: [number, number][] = []
+  let spacing = 66
+  for (let tries = 0; pts.length < CHAMBER_COUNT; tries++) {
+    if (tries > 0 && tries % 4000 === 0) spacing -= 2
+    const a = rand() * Math.PI * 2
+    const r = Math.sqrt(RING.inner ** 2 + rand() * (RING.outer ** 2 - RING.inner ** 2))
+    const x = Math.cos(a) * r,
+      z = Math.sin(a) * r
+    if (pts.every(([px, pz]) => Math.hypot(px - x, pz - z) >= spacing)) pts.push([x, z])
+  }
+  // ── 2. Chambers: kinds, sizes ──
+  const chambers: Chamber[] = []
+  chambers.push({ id: 0, kind: 'heart', name: 'The Heart', x: 0, z: 0, floor: 0, rx: HEART.r, rz: HEART.r, h: HEART.h, rot: 0, links: [] })
+  // The arrival: the farthest out.
+  let far = 0
+  pts.forEach(([x, z], i) => {
+    if (Math.hypot(x, z) > Math.hypot(pts[far][0], pts[far][1])) far = i
+  })
+  const kinds: ChamberKind[] = []
+  for (const [k, n] of Object.entries(QUOTA)) for (let i = 0; i < n!; i++) kinds.push(k as ChamberKind)
+  while (kinds.length < CHAMBER_COUNT - 1) kinds.push('grotto')
+  for (let i = kinds.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    ;[kinds[i], kinds[j]] = [kinds[j], kinds[i]]
+  }
+  const used: Record<string, number> = {}
+  pts.forEach(([x, z], i) => {
+    const kind: ChamberKind = i === far ? 'arrival' : kinds.pop()!
+    const n = used[kind] ?? 0
+    used[kind] = n + 1
+    const name = NAMES[kind][n % NAMES[kind].length]
+    let rx = 13 + rand() * 9,
+      rz = 13 + rand() * 9,
+      h = 11 + rand() * 7
+    if (kind === 'gallery') {
+      rx = 24 + rand() * 4
+      rz = 11 + rand() * 3
+      h = 13 + rand() * 4
+    }
+    if (kind === 'shaft') {
+      rx = rz = 12 + rand() * 3
+      h = 34 + rand() * 10
+    }
+    if (kind === 'arrival') {
+      rx = rz = 18
+      h = 22
+    }
+    if (kind === 'crystal' || kind === 'choir') {
+      rx *= 1.15
+      rz *= 1.15
+      h += 6
+    }
+    if (kind === 'lake') {
+      rx = 22 + rand() * 3
+      rz = 18 + rand() * 3
+    }
+    if (kind === 'ruin') {
+      rx = 20 + rand() * 3
+      rz = 20 + rand() * 3
+      h = 18
+    }
+    chambers.push({ id: chambers.length, kind, name, x, z, floor: 0, rx, rz, h, rot: rand() * Math.PI, links: [] })
+  })
+  const reach = (c: Chamber) => Math.max(c.rx, c.rz)
+  const inner = (c: Chamber) => Math.min(c.rx, c.rz)
+  // ── 3. Candidate tunnels: the Gabriel graph (no two cross; none passes another chamber's centre) ──
+  type Edge = { a: number; b: number; len: number }
+  const edges: Edge[] = []
+  for (let i = 1; i < chambers.length; i++)
+    for (let j = i + 1; j < chambers.length; j++) {
+      const A = chambers[i],
+        B = chambers[j]
+      const mx = (A.x + B.x) / 2,
+        mz = (A.z + B.z) / 2
+      const r2 = ((A.x - B.x) ** 2 + (A.z - B.z) ** 2) / 4
+      let ok = true
+      for (let k = 1; k < chambers.length && ok; k++) {
+        if (k === i || k === j) continue
+        const C = chambers[k]
+        // (with a margin: the circle must be clear of the other chamber's body, not just its centre)
+        if ((C.x - mx) ** 2 + (C.z - mz) ** 2 < r2 + reach(C) ** 2) ok = false
+      }
+      const len = Math.hypot(A.x - B.x, A.z - B.z)
+      if (ok && len < 140) edges.push({ a: i, b: j, len })
+    }
+  // ── 4. The maze: a random spanning tree (Kruskal over shuffled edges) plus some loops ──
+  const parent = chambers.map((_, i) => i)
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])))
+  const order = edges.map((e) => ({ e, k: rand() + e.len / 400 })).sort((p, q) => p.k - q.k)
+  const chosen: { e: Edge; tree: boolean }[] = []
+  const rest: Edge[] = []
+  for (const { e } of order) {
+    const ra = find(e.a),
+      rb = find(e.b)
+    if (ra !== rb) {
+      parent[ra] = rb
+      chosen.push({ e, tree: true })
+    } else rest.push(e)
+  }
+  for (const e of rest) if (rand() < 0.22) chosen.push({ e, tree: false })
+  // The three ways into the Heart: from the innermost chambers, spread round it (≥ 90° apart).
+  const byIn = chambers
+    .slice(1)
+    .filter((c) => c.kind !== 'arrival')
+    .sort((p, q) => Math.hypot(p.x, p.z) - Math.hypot(q.x, q.z))
+  const gates: Chamber[] = []
+  // (a way in must run clear: past no other chamber, across no other tunnel)
+  const cross = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number, dx: number, dz: number) => {
+    const o = (px: number, pz: number, qx: number, qz: number, rx: number, rz: number) => Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px))
+    return o(ax, az, bx, bz, cx, cz) !== o(ax, az, bx, bz, dx, dz) && o(cx, cz, dx, dz, ax, az) !== o(cx, cz, dx, dz, bx, bz)
+  }
+  const clear = (c: Chamber) => {
+    const L = Math.hypot(c.x, c.z)
+    for (const o of chambers) {
+      if (o.id === 0 || o.id === c.id) continue
+      const k = Math.max(0, Math.min(1, (o.x * c.x + o.z * c.z) / (L * L)))
+      if (Math.hypot(o.x - c.x * k, o.z - c.z * k) < reach(o) + 10) return false
+    }
+    for (const { e } of chosen) {
+      if (e.a === c.id || e.b === c.id) continue
+      const A = chambers[e.a],
+        B = chambers[e.b]
+      if (cross(0, 0, c.x, c.z, A.x, A.z, B.x, B.z)) return false
+    }
+    return true
+  }
+  for (const c of byIn) {
+    if (gates.length === 3) break
+    const a = Math.atan2(c.z, c.x)
+    if (gates.every((g) => Math.abs(((Math.atan2(g.z, g.x) - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) > (Math.PI * 4) / 9) && clear(c)) gates.push(c)
+  }
+  for (const g of gates) chosen.push({ e: { a: 0, b: g.id, len: Math.hypot(g.x, g.z) }, tree: true })
+  // ── 5. Floors: rising outward, no tunnel steeper than MAX_SLOPE (relaxed until every edge holds) ──
+  for (const c of chambers) {
+    if (c.kind === 'heart') continue
+    const t = (Math.hypot(c.x, c.z) - RING.inner) / (RING.outer - RING.inner)
+    c.floor = 14 + 58 * smooth(0, 1, t) + (rand() - 0.5) * 10
+  }
+  const edgeRun = (A: Chamber, B: Chamber) => Math.max(8, Math.hypot(A.x - B.x, A.z - B.z) - 0.75 * (endR(A) + endR(B)))
+  const endR = (c: Chamber) => (c.kind === 'heart' ? HEART.r * 0.92 : inner(c) * 0.9)
+  for (let pass = 0; pass < 200; pass++) {
+    let moved = false
+    for (const { e } of chosen) {
+      const A = chambers[e.a],
+        B = chambers[e.b]
+      const rise = MAX_SLOPE * edgeRun(A, B)
+      if (A.kind !== 'heart' && A.floor > B.floor + rise + 1e-6) {
+        A.floor = B.floor + rise
+        moved = true
+      }
+      if (B.kind !== 'heart' && B.floor > A.floor + rise + 1e-6) {
+        B.floor = A.floor + rise
+        moved = true
+      }
+    }
+    if (!moved) break
+  }
+  // ── 6. Tunnels' paths: from edge to edge, with a gentle swing to one side ──
+  const tunnels: Tunnel[] = chosen.map(({ e, tree }, id) => {
+    const A = chambers[e.a],
+      B = chambers[e.b]
+    const dx = B.x - A.x,
+      dz = B.z - A.z
+    const d = Math.hypot(dx, dz)
+    const ux = dx / d,
+      uz = dz / d
+    const ra = endR(A),
+      rb = endR(B)
+    const sx = A.x + ux * ra * 0.75,
+      sz = A.z + uz * ra * 0.75
+    const ex = B.x - ux * rb * 0.75,
+      ez = B.z - uz * rb * 0.75
+    const swing = (rand() - 0.5) * Math.min(14, d * 0.16)
+    const path: [number, number, number][] = []
+    const N = 6
+    for (let i = 0; i <= N; i++) {
+      const t = i / N
+      const off = swing * Math.sin(Math.PI * t)
+      // (flat for a little at each end, so it meets the chamber's floor level)
+      const ft = smooth(0.08, 0.92, t)
+      path.push([sx + (ex - sx) * t - uz * off, A.floor + (B.floor - A.floor) * ft, sz + (ez - sz) * t + ux * off])
+    }
+    const heartWay = A.kind === 'heart' || B.kind === 'heart'
+    const w = heartWay ? 6.5 : 4.6 + rand() * 1.4
+    const h = heartWay ? 9 : 6.2 + rand() * 1.6
+    A.links.push(id)
+    B.links.push(id)
+    return { id, a: e.a, b: e.b, path, w, h, tree }
+  })
+  return { chambers, tunnels, gates: gates.map((g) => g.id) }
+}
+
+const BUILT = build()
+export const CHAMBERS: readonly Chamber[] = BUILT.chambers
+export const TUNNELS: readonly Tunnel[] = BUILT.tunnels
+/** The chambers with a tunnel into the Heart Hall. */
+export const HEART_GATES: readonly number[] = BUILT.gates
+export const ARRIVAL: Chamber = CHAMBERS.find((c) => c.kind === 'arrival')!
+
+/** Where the lift comes down in the Shaft Foot (cave frame): its pad, on the floor at the chamber's centre. */
+export const LIFT_PAD = { x: ARRIVAL.x, y: ARRIVAL.floor, z: ARRIVAL.z, r: 5 }
+
+/** The glow lights of the caves (crystals, lamp moss, the old marks, the Heart): baked into the rock's colour. */
+export const GLOWS: readonly GlowLight[] = (() => {
+  const rand = rng(SEED ^ 0x51ab)
+  const out: GlowLight[] = []
+  const at = (c: Chamber, f: number, y: number) => {
+    const a = rand() * Math.PI * 2
+    return [c.x + Math.cos(a) * c.rx * f, c.floor + y, c.z + Math.sin(a) * c.rz * f] as [number, number, number]
+  }
+  for (const c of CHAMBERS) {
+    switch (c.kind) {
+      case 'heart':
+        out.push({ p: [0, 18, 0], c: [0.9, 1.4, 0.4], range: 150 })
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2
+          out.push({ p: [Math.cos(a) * 40, 2, Math.sin(a) * 40], c: [0.5, 0.9, 0.25], range: 22 })
+        }
+        break
+      case 'arrival':
+        out.push({ p: [c.x, c.floor + 3, c.z], c: [2.2, 1.4, 0.6], range: 26 }) // (our lamps: amber)
+        break
+      case 'crystal':
+        for (let i = 0; i < 3; i++) out.push({ p: at(c, 0.7, 2 + rand() * 6), c: [0.35, 1.1, 2.2], range: 18 })
+        break
+      case 'fungal':
+        for (let i = 0; i < 3; i++) out.push({ p: at(c, 0.75, 1), c: [0.2, 1.4, 1.0], range: 14 })
+        break
+      case 'ruin':
+        out.push({ p: [c.x, c.floor + 4, c.z], c: [0.9, 1.8, 0.35], range: 22 })
+        break
+      case 'lake':
+        out.push({ p: [c.x, c.floor + 0.5, c.z], c: [0.2, 0.6, 1.6], range: 22 })
+        break
+      case 'choir':
+        out.push({ p: [c.x, c.floor + c.h * 0.6, c.z], c: [1.2, 0.5, 1.6], range: 20 })
+        break
+      case 'shaft':
+        out.push({ p: [c.x, c.floor + c.h * 0.85, c.z], c: [0.5, 0.7, 1.0], range: 30 }) // (a pale light high up)
+        break
+      default:
+        if (rand() < 0.4) out.push({ p: at(c, 0.8, 1.5), c: [0.3, 0.8, 1.4], range: 10 }) // (a lone crystal)
+    }
+  }
+  return out
+})()
+
+/** Distance (m, across) from (x, z) to the nearest tunnel's centre line, and that tunnel's half-width. */
+export function nearestTunnel(x: number, z: number) {
+  let best = Infinity,
+    w = 0
+  for (const t of TUNNELS)
+    for (let i = 0; i < t.path.length - 1; i++) {
+      const a = t.path[i],
+        b = t.path[i + 1]
+      const vx = b[0] - a[0],
+        vz = b[2] - a[2]
+      const k = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[2]) * vz) / (vx * vx + vz * vz)))
+      const d = Math.hypot(x - a[0] - vx * k, z - a[2] - vz * k)
+      if (d < best) {
+        best = d
+        w = t.w
+      }
+    }
+  return { d: best, w }
+}
+
+/** The chamber (x, y, z) (cave frame) is in, or null (a tunnel, or the rock). */
+export function chamberAt(x: number, y: number, z: number): Chamber | null {
+  for (const c of CHAMBERS) {
+    const dx = x - c.x,
+      dz = z - c.z
+    const cs = Math.cos(c.rot),
+      sn = Math.sin(c.rot)
+    const u = (dx * cs + dz * sn) / c.rx,
+      v = (-dx * sn + dz * cs) / c.rz
+    if (u * u + v * v < 1 && y > c.floor - 3 && y < c.floor + c.h + 2) return c
+  }
+  return null
+}

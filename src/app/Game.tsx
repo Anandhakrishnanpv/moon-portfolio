@@ -1,3 +1,4 @@
+import { CaveTransit } from '../components/CaveTransit'
 import { Canvas } from '@react-three/fiber'
 import { lazy, Suspense, useEffect } from 'react'
 import { useProgress } from '@react-three/drei'
@@ -166,6 +167,7 @@ export default function Game() {
         <MissionBanner />
         <RadioCaptions />
         <EchoCaptions />
+        <CaveTransit />
         <Ending />
         <InteractionPrompt />
         <StationPanel />

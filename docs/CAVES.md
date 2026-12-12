@@ -1,0 +1,211 @@
+# The Deep — the caves under the moon
+
+*Story and design proposal, for the owner's review before the game flow is built. Status 2026-12-12: the
+environment is built (below, "What exists now"); everything under "Proposal" is a proposal, nothing of it is
+built yet.*
+
+---
+
+## What exists now
+
+- **The mouth.** In the hidden crater (`world/cavePlace.ts`, `CAVE_CHART`) a low outcrop of dark rock with an
+  arch in its face, two amber expedition beacons either side, and darkness inside. It is the only part of the
+  caves on the surface (`experience/cave/CaveMouth.tsx`).
+- **The lift.** Drive into the arch: the picture goes to black, a depth reading counts down to 652 m, and you
+  arrive on the lift's pad at the **Shaft Foot**. Stop on the pad again (after leaving it) and hold still
+  for two seconds to ride back up; you come out in front of the arch. No ramp, no long drive down.
+- **Loaded only when you go in.** The caves' code, layout and meshes are a separate bundle, loaded when the lift
+  starts down; their meshes are built in workers while the screen is black, and everything (geometry,
+  colliders, materials) is dropped when you come back up. On the surface nothing of them is drawn or kept.
+- **50 chambers in a maze** (`experience/cave/layout.ts`): 49 chambers on a ring 115–330 m out from the core,
+  joined by 62 tunnels that never cross (a Gabriel graph cut back to a random spanning tree plus about one loop
+  in five), so there are dead ends, circuits and shortcuts. Every chamber is reachable; no tunnel climbs more
+  than 12°. Three tunnels only lead into the **Heart Hall**, a 120 m dome at the moon's centre.
+- **Kinds of chamber**: grotto (15), crystal (7), lamp moss (6), gallery (5), the old marks (5), shaft (4),
+  lake (3), choir (3), the Shaft Foot and the Heart Hall. Each has its own light baked into the rock.
+- **Real rock.** The caves are a signed distance field (`sdf.ts`): ellipsoid chambers on flat floors, elliptic
+  tunnels on sloping floors, blended with a smooth minimum, roughened by noise and horizontal strata. They are
+  meshed with surface nets on a 1 m grid in 32 m chunks (`build.ts`): ~920 000 triangles in 449 chunks, closed
+  (no holes, tested), and the same triangles are the physics' ground and walls. Grown on them: stalactites,
+  stalagmites, boulders, glowing crystals, lamp-moss caps, standing stones with an original script. The rock's
+  material is triplanar (no stretching), with a normal map, iron-stained strata and pale dust where it faces up.
+- **Level gravity below.** Deep in the moon gravity points straight down (`world/deep.ts`), so the caves are
+  built as level chambers round the core; on the surface it pulls toward the centre as before.
+- **Measured** (headless, `scripts/qa/caves.js`, GPU time per frame from timer queries, full resolution):
+
+  | | surface by the mouth | caves (10 views) |
+  |---|---|---|
+  | GTX 1650 | 6.5–6.7 ms | 1.5–2.2 ms |
+  | Iris Xe (Edge) | 17–19 ms | 8.3–9.6 ms |
+
+  The caves cost about a third (GTX) to a half (Iris Xe) of what the surface does. Building them takes ~2 s of
+  CPU in four workers; the ride down is 4–6 s on the dev machine, up to ~11 s when the CPU is busy.
+
+---
+
+## Research notes (what shaped this)
+
+- **Knowledge as progression.** Outer Wilds is built on curiosity-driven exploration where knowledge is the only
+  lasting reward: every place pays out something you learn, even when it isn't the answer you wanted
+  ([GDC Vault: Sparking Curiosity-Driven Exploration Through Narrative in Outer Wilds](https://gdcvault.com/play/1027008/Independent-Games-Summit-Sparking-Curiosity);
+  [Game Developer: how Outer Wilds piques curiosity](https://www.gamedeveloper.com/design/live-die-repeat-how-i-outer-wilds-i-piques-curiosity-in-an-ambivalent-solar-system)).
+  → The maze should reward every detour with a fact, not a key.
+- **Environmental storytelling.** Arranging the world so that objects suggest a story; when storytelling is
+  central, the level's shape mirrors the story's
+  ([Game Developer: environmental storytelling](https://gamedeveloper.com/design/environmental-storytelling);
+  [GDC Vault](https://gdcvault.com/play/1025178/contactUs)). → The descent into the core *is* the plot.
+- **Sightlines and sound in the dark.** Subnautica's caves work through what you can't see as much as what you
+  can, through location-specific music and positional audio cues
+  ([Game Developer: inside the design of Subnautica](https://www.gamedeveloper.com/design/video-inside-the-design-of-i-subnautica-i-)).
+  → Sound is the navigation aid underground (see Sound).
+- **Procedural caves.** SDF caves combined with a smooth minimum and warped by noise, culled by chunk
+  ([ProcGrotto](https://quinti.itch.io/procgrotto)); caves as unions of passages with varied cross-sections
+  ([Infinite Photorealistic Worlds](https://arxiv.org/pdf/2306.09310)); surface nets as the mesher
+  ([fast-surface-nets](https://docs.rs/fast-surface-nets/0.1.0/src/fast_surface_nets/lib.rs.html)).
+- **The real Moon.** Lava-tube skylights such as the Marius Hills pit (~65 m across, ~34 m deep) are real
+  candidate cave entrances ([NASA](https://science.nasa.gov/photojournal/marius-hills-pit-lava-tube-skylight/);
+  [ESA](https://www.esa.int/ESA_Multimedia/Images/2020/10/Skylight_on_the_Moon)).
+- **The conspiracy.** The "Spaceship Moon" idea (Vasin and Shcherbakov, 1970) and the Apollo 12 "rang like a
+  bell" seismic reading are the root of the hollow-moon theory; science says the Moon is solid with a small
+  dense core ([Wikipedia: Hollow Moon](https://en.wikipedia.org/wiki/Hollow_Moon);
+  [Skeptoid](https://skeptoid.com/episodes/4776)). → We use the theory as in-world folklore the player can test,
+  never as a claim about the real Moon.
+
+---
+
+## Proposal: the story
+
+### Premise
+
+The relay is down. ECHO, the relay satellite, has been carrying the Commander's link home. Repairing the eight
+surface stations restores the network — but one signal ECHO can't account for keeps cutting across every
+channel: a slow pulse, twelve seconds apart, coming from *inside* the moon.
+
+### The three acts
+
+1. **Signal lost (the Shaft Foot and the outer ring).** Going down cuts the Commander off: ECHO's voice breaks up
+   and is gone by the first tunnel. The Shaft Foot holds the last expedition's camp — the amber lamps are
+   theirs — and their logs say they followed the pulse down. The player's tool is a **seismic sounder** on the
+   rover: tap the ground and the rock answers. The pulse is louder toward the core.
+2. **The marks (the middle ring).** The standing stones carry a script that is counted, not written: rows of
+   strokes. The five ruin chambers each give one rule of it. Crystals ring when sung to (the choir chambers);
+   lakes hold perfectly still water that shows the ceiling's marks reflected. The player learns that the marks
+   are a **map of the maze as a sound** — each chamber has a tone, and the script spells routes in tones.
+3. **The Heart (the core).** The three ways in are sealed by tone locks: play a chamber-route in tones and a seal
+   opens. In the Heart Hall the pulse is the Heart itself — a transmitter older than the Moon's crust, broadcasting
+   the same twelve-second beat for four billion years. **The twist:** it isn't calling anyone. It's *listening*,
+   and the pulse is an echo-sounder: it pings the solar system and waits. The relay outage on the surface was the
+   Heart's ping drowning ECHO's carrier. The player re-tunes the Heart's beat to ECHO's carrier, which (a)
+   restores the link home and (b) answers the Heart for the first time in its existence.
+
+### The ending beat (ties into the existing ending)
+
+Back on the surface ECHO's signal is clean. The launch home plays as now — but with the Heart's tone woven into
+the countdown, and one new line from ECHO over the closing card: *"Commander… something just answered us back."*
+
+### Mysteries that unfold
+
+- Who the last expedition were, and why their camp is six hundred metres down with no way they could have built
+  the lift (the lift predates them).
+- Why gravity is level in the caves (the Heart's field holds them — the "hollow moon" isn't hollow, it's *held*).
+- Why the moon "rings like a bell" (in-world: the Heart's ping; the Apollo 12 reading becomes a found document).
+- Whether the visitors' ship in the crater (already in the game) came for the Heart, or because of it.
+
+---
+
+## Proposal: gameplay
+
+**Core loop:** drive → listen (sounder) → read the rock (marks, crystals, water) → learn a rule → open a way.
+Progress is knowledge, not inventory, so nothing is lost if you leave and come back.
+
+| Mechanic | What it does | Uses |
+|---|---|---|
+| Seismic sounder (hold F) | A ring of sound travels out through the rock; the direction and delay of the echo show on the HUD as a soft arc. | Finding the way toward the pulse; finding hollow walls (secret passages). |
+| Tone (E at a crystal/stalagmite) | Each choir pipe and crystal rings a pitch. | Learning chamber tones; opening seals. |
+| Mark reading (E at a stone) | Shows the stroke rows as a staff; one rule per ruin chamber. | Decoding routes. |
+| Tone locks (the Heart's three gates) | Play a route as a sequence of tones. | The last gate. |
+| Survey map | The map fills in as you drive (fog of war), chambers named as found. | Navigation; completion %. |
+| Lamp beacons | Drop an amber beacon (B) to mark where you've been. | Breadcrumbs in the maze. |
+
+Puzzles follow the house rule of the surface stations: original designs, inspired by the clarity of the great
+puzzle games, no copying of any game's look or puzzle set.
+
+## Proposal: controls (additions only)
+
+- **F (hold)** — sounder ping (on foot, F still gets out of the rover: the sounder moves to **T** if that clashes).
+- **E** — interact (ring, read, place on a seal) — as on the surface.
+- **B** — drop a beacon.
+- **M** — the survey map (the pause map shows the caves when you're below).
+- Gamepad: sounder on LB, beacon on D-pad down.
+
+## Proposal: sound design
+
+- **Silence is the base layer.** Below, the surface ambience and radio stop; there is only the rover, the rock and
+  the pulse.
+- **The pulse**: a deep, slow thump every 12 s, positional, low-passed by the rock between you and the Heart —
+  the player can navigate by it with eyes closed.
+- **Each chamber kind has a voice**: drips and their echoes (grottoes, with the echo time set from the chamber's
+  size), crystal shimmer (high, glassy), moss (a soft breathy hiss), choir (resonant hum that swells when you
+  stop), lakes (a dead, damped stillness), the shaft (wind from above).
+- **Reverb by place**: tunnels short and tight, chambers long, the Heart Hall cathedral-long.
+- **ECHO's radio** breaks up with depth (bit-crushed, dropouts) — the "signal lost" feeling is heard first.
+- All Web Audio synthesis, as the rest of the game (no new audio downloads).
+
+## Proposal: interactive things
+
+Choir pipes (ring), crystals (ring, glow brighter when rung), standing stones (read), the lake surfaces (show the
+roof's marks reflected), the last expedition's camp (logs, a broken rover, their lamps), the lift (ride),
+loose boulders on slopes (roll when bumped), stalactites that drop if the sounder is used under them (a hazard).
+
+## Proposal: secrets and easter eggs
+
+- **Hollow walls**: some dead ends ring hollow under the sounder; drive through the thin rock (it crumbles) into a
+  hidden chamber. (The maze's dead ends are where these go.)
+- **The 13th tone**: the script has twelve tones; one stone has a thirteenth. Playing it at the Heart gives a
+  different closing line.
+- **The bell**: tap the sounder exactly on the pulse's beat in the Heart Hall: the whole moon rings, the camera
+  shakes, and a document unlocks — the Apollo 12 seismic reading (a real-history nod, presented as in-world folklore).
+- **Footprints that aren't ours** in one lake chamber's mud, leading into the wall.
+- **The expedition's portfolio**: one of the logs is the owner's own work, written as a field journal
+  (the portfolio content, in-world).
+
+## Proposal: conspiracy threads (in-world folklore only)
+
+- *Spaceship Moon*: a found pamphlet arguing the moon is a hollow ship; the caves half-prove and half-mock it
+  (it isn't hollow — it's held).
+- *It rings like a bell*: the Apollo 12 reading, and the Heart's ping as the in-world explanation.
+- *The far-side lights*: the existing surface events (lights, a streak, a watcher) are the Heart's ping seen
+  from outside.
+- *The visitors*: the crater ship's crew have been down before — their marks are older than ours but younger
+  than the stones.
+
+These are written as things characters believe, never as claims about the real Moon.
+
+---
+
+## Questions for the owner
+
+1. **Tone**: mystery-and-wonder (as proposed), or the older underground's horror? (The archive on branch
+   `archive/hollow-moon` was horror-led.)
+2. **On foot below?** At present the rover only (getting out is off underground). Should the astronaut walk in the
+   caves (closer, more intimate puzzles), or stay a driving game throughout?
+3. **How hard is the maze?** Pure maze with the sounder as the only guide, or a guided route (the waypoint) with
+   the maze as optional exploration?
+4. **The Heart's ending**: is "it was listening; we answered" the right twist, and should it change the existing
+   launch ending as proposed?
+5. **Length**: the whole underground is ~20–40 minutes as proposed. Shorter or longer?
+6. **The portfolio**: should any of the portfolio content live in the caves (the expedition's logs), or keep the
+   caves purely story?
+
+---
+
+## Where things are (for the next session)
+
+- `src/experience/cave/layout.ts` — the master layout (chambers, tunnels, glows, lift pad); pinned by
+  `tests/caveLayout.test.ts`.
+- `sdf.ts` — the field; `build.ts` — chunk meshing, baked light, props; `cave.worker.ts` — the builder's worker.
+- `CaveWorld.tsx` (lazy) — meshes, colliders, culling; `Heart.tsx`; `caveMaterial.ts`.
+- `CaveMouth.tsx` and `CaveDirector.tsx` — the surface entrance and the lift (in the main bundle; small).
+- `stores/cave.ts`, `components/CaveTransit.tsx`, `styles/cave.css` — state and the ride's overlay.
+- `world/deep.ts` — level gravity deep in the moon (`rover/vehicle.ts`, `world/planet.ts` use it).
+- QA: `scripts/qa/caves.js` (the full round trip, frame times, screenshots), `scripts/qa/cavesprobe.js`.

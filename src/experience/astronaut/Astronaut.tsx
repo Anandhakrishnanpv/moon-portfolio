@@ -1,3 +1,4 @@
+import { useCave } from '../../stores/cave'
 import { firstHit } from '../physics/physicsQuery'
 import { useEffect, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
@@ -76,6 +77,8 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
     () =>
       controls.onPress((a) => {
         if (a !== 'vehicle' || useReveal.getState().stage !== 'done' || useInteraction.getState().open) return
+        // (not in the caves: the walk follows the surface's ground — docs/CAVES.md asks whether it should)
+        if (useCave.getState().phase !== 'surface') return
         const r = rover.current,
           p = pose.current
         if (!r.ready) return

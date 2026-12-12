@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { RoverPose } from '../rover/RoverVehicle'
 import { dayNight } from './daynight'
+import { cinema } from './cinema'
 
 /**
  * The rover's headlights: one spotlight from its front, low and wide, reaching ~45 m (no shadow: the scene's one
@@ -19,7 +20,8 @@ export function Headlights({ pose }: { pose: React.RefObject<RoverPose> }) {
   useFrame(() => {
     const p = pose.current
     if (!p.ready) return
-    light.intensity = 120 * dayNight.k
+    // (on at night, and always in the caves)
+    light.intensity = 120 * Math.max(dayNight.k, cinema.cave)
     light.visible = true
     const up = p.frame.up
     light.position.copy(p.position).addScaledVector(p.forward, 1.9).addScaledVector(up, 1.25)

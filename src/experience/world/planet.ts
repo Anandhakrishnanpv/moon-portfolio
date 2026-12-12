@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { heightAtDir, PLANET_R } from '../terrain/heightfield'
+import { isDeep } from './deep'
 
 /**
  * The little moon's geometry, shared by everything that lives on it: a sphere PLANET_R (≈ 191 m) round
@@ -23,6 +24,13 @@ export const newFrame = (): Frame => ({ up: new THREE.Vector3(0, 1, 0), east: ne
 
 /** The local frame at world point `p`. */
 export function frameAt(p: THREE.Vector3, out: Frame = newFrame()): Frame {
+  // (deep in the moon — the caves — gravity is level, the frame the world's own: world/deep.ts)
+  if (isDeep(p.x, p.y, p.z)) {
+    out.up.set(0, 1, 0)
+    out.east.set(1, 0, 0)
+    out.south.set(0, 0, 1)
+    return out
+  }
   out.up.copy(p).sub(CENTRE).normalize()
   out.east.crossVectors(POLE, out.up)
   if (out.east.lengthSq() < 1e-8) out.east.set(1, 0, 0) // (at a pole)
@@ -56,6 +64,7 @@ export function groundPoint(p: THREE.Vector3, out = new THREE.Vector3(), minFeat
 
 /** How far world point p is above the ground (m, along the local up). */
 export function altitude(p: THREE.Vector3, minFeature = 0.45) {
+  if (isDeep(p.x, p.y, p.z)) return Infinity // (the surface's ground is nothing to the caves)
   return p.distanceTo(CENTRE) - PLANET_R - groundHeight(p, minFeature)
 }
 
