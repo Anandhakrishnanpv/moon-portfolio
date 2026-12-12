@@ -13,7 +13,7 @@ import { noiseUniforms, TNOISE_GLSL } from '../../shaders/noiseTextures'
  * crimson hydrogen cloud with a teal heart, a blue reflection nebula with dark globules, a ring of filaments
  * (an old supernova's shell) near the zenith, a rose-and-gold emission nebula carved by dark pillars, a
  * planetary nebula's ring, a dark nebula against a violet glow; galaxies — a great tilted spiral, an edge-on
- * streak, a small smudge, and a scatter of far ones; a faint veil of gas spans the whole sky, and a second,
+ * streak, a small smudge, and a scatter of far ones; five violet clouds at different depths (violetCloud); a faint veil of gas spans the whole sky, and a second,
  * finer layer of dust breaks everything up at two scales (depth).
  *
  * Stored as 8-bit colour, square-rooted (the content is dim and smooth: 8 bits after the root shows no
@@ -26,6 +26,8 @@ export const DEEP_SKY_SCALE = 0.085 // (a long exposure's sky over the sunlit gr
 
 const BAKE_FS = /* glsl */ `
 uniform vec3 uPole, uCentre, uN1, uN2, uN3, uG1, uM1, uM2, uM3, uM4, uM5;
+// The violet clouds: centres, and (angular radius, detail, brightness, nearness 0 far … 1 near).
+uniform vec3 uV[VIOLETS]; uniform vec4 uVp[VIOLETS];
 // (the loops' counts read through a uniform, uZero = 0: with fixed counts Direct3D's compiler unrolled every
 // fbm, ~60 of them, into a program that took 5–12 s to compile, the page frozen meanwhile)
 uniform int uZero;
@@ -56,6 +58,35 @@ float blob(vec3 d, vec3 c, float r) {
   return exp(-pow(a / r, 2.0));
 }
 vec3 dirFrom(vec3 c, vec3 e, float x, float y) { vec3 n = cross(c, e); return normalize(c + e * x + n * y); }
+// A violet cloud, as a long exposure shows one: wisps of violet and purple gas, thin blue at its frayed edges,
+// a teal glow in its densest pockets, cut by dark lanes of dust. Near ones are finer, brighter and more torn
+// by dust; far ones broad, faint, bluer and smooth (the depth). Returns the light; dims what's behind it.
+vec3 violetCloud(vec3 d, vec3 c, vec4 p, inout float behind) {
+  vec3 e1 = normalize(cross(c, abs(c.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+  vec3 e2 = cross(c, e1);
+  vec2 uv = vec2(dot(d - c, e1), dot(d - c, e2)) / p.x;
+  float seed = dot(c, vec3(17.1, 31.7, 7.3));
+  vec3 q = d * p.y + seed;
+  vec3 w = vec3(fbm(q * 0.7, 4), fbm(q * 0.7 + 5.2, 4), fbm(q * 0.7 + 9.7, 4));
+  // An irregular, elongated outline (the warp frays it), turned its own way.
+  float a = seed * 1.7;
+  uv = mat2(cos(a), -sin(a), sin(a), cos(a)) * uv;
+  float env = exp(-pow(max(0.0, length(uv * vec2(0.8, 1.5)) + (w.x - 0.5) * 1.3), 2.0) * 1.3);
+  if (env < 0.01) return vec3(0.0);
+  float body = fbm(q + w * 1.9, 6);
+  float wisp = ridged(q * 1.7 + w * 2.4, 5);
+  float dens = env * smoothstep(0.32, 0.85, body);
+  float fil = env * smoothstep(0.42, 0.8, wisp) * (0.4 + 0.6 * p.w);
+  vec3 violet = vec3(0.52, 0.27, 1.0), purple = vec3(0.86, 0.3, 0.92), blue = vec3(0.24, 0.42, 1.0), teal = vec3(0.18, 0.95, 0.85);
+  vec3 gas = mix(violet, purple, smoothstep(0.4, 0.7, w.y));
+  gas = mix(blue, gas, smoothstep(0.05, 0.45, dens) * (0.45 + 0.55 * p.w)); // (thin parts, and far clouds, bluer)
+  vec3 col = gas * (dens * 0.9 + fil * 0.55);
+  col += teal * pow(env, 3.0) * smoothstep(0.55, 0.85, body) * 0.75;
+  col += vec3(0.9, 0.85, 1.0) * pow(env, 6.0) * smoothstep(0.7, 0.95, body) * 0.25 * p.w; // (a hot core)
+  float dust = smoothstep(0.55, 0.75, fbm(q * 2.3 + w * 1.2 + 3.0, 5)) * env * (0.15 + 0.45 * p.w);
+  behind *= 1.0 - 0.7 * dust;
+  return col * (1.0 - 0.8 * dust) * p.z * 1.7;
+}
 
 void main() {
   vec3 d = normalize(vD);
@@ -204,6 +235,15 @@ void main() {
     neb += (vec3(0.9, 0.85, 0.8) * streak * 1.4 + vec3(1.0, 0.85, 0.65) * bulge5 * 1.2) * (1.0 - 0.8 * lane5);
   }
 
+  // ── The violet clouds (several, at different depths): far ones first, near ones over them.
+  for (int i = 0; i < VIOLETS + uZero; i++) {
+    if (dot(d, uV[i]) < cos(uVp[i].x * 2.4)) continue;
+    float behind = 1.0;
+    vec3 v = violetCloud(d, uV[i], uVp[i], behind);
+    neb = neb * behind + v;
+    col *= behind;
+  }
+
   // ── Depth: a second, finer layer of dust in front of everything, so the glow is broken up at two scales,
   // and a faint scatter of unresolved far galaxies (soft smudges) across the whole sky.
   vec3 qd = d * 6.0 + vec3(fbm(d * 5.0 + 300.0, 3), fbm(d * 5.0 + 310.0, 3), fbm(d * 5.0 + 320.0, 3)) * 0.9;
@@ -229,6 +269,8 @@ export interface DeepSkyPlaces {
   galaxy: THREE.Vector3
   /** The rest: an emission nebula with pillars, a great spiral, a planetary nebula, a dark nebula, an edge-on galaxy. */
   more: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
+  /** Violet clouds, far ones first: centre, angular radius (rad), detail, brightness, nearness (0 far … 1 near). */
+  violets: { dir: THREE.Vector3; r: number; detail: number; bright: number; near: number }[]
 }
 
 /**
@@ -246,7 +288,10 @@ export function createDeepSky(gl: THREE.WebGLRenderer, at: DeepSkyPlaces, size: 
   })
   const scene = new THREE.Scene()
   const mat = new THREE.ShaderMaterial({
+    defines: { VIOLETS: at.violets.length },
     uniforms: {
+      uV: { value: at.violets.map((v) => v.dir.clone().normalize()) },
+      uVp: { value: at.violets.map((v) => new THREE.Vector4(v.r, v.detail, v.bright, v.near)) },
       ...noiseUniforms,
       uZero: { value: 0 },
       uPole: { value: at.pole.clone().normalize() },

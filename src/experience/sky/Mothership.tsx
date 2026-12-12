@@ -8,6 +8,8 @@ import { GPU } from '../../app/gpu'
 import { revealUniforms } from '../reveal/reveal'
 import { skyFrame } from '../world/skyFrame'
 import { fly } from '../../systems/flight/flight'
+import { flag } from '../../stores/profileFlags'
+import { buildFleet } from './fleet'
 
 /**
  * The mothership: a deep-space station hanging in the sky, half veiled in a bank of nebular cloud.
@@ -757,6 +759,25 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
     [built, mats, lights, lightMat, beamMat, beamGeo, cloud, glow, shuttleGeo],
   )
 
+  // The fleet: ~100 craft to and from its bays (sky/fleet.ts) — the hangar most, the nose, the aft and the core's poles.
+  const fleet = useMemo(() => {
+    if (flag('nofleet')) return null
+    const hw = spineSection(HANGAR_X).w
+    return buildFleet(
+      [
+        { at: new THREE.Vector3(HANGAR_X, -10, HS * (hw + 120)), out: new THREE.Vector3(0, 0, HS), share: 5 },
+        { at: new THREE.Vector3(NOSE + 250, 0, 0), out: new THREE.Vector3(1, 0, 0), share: 1.5 },
+        { at: new THREE.Vector3(AFT - 300, 0, HS * 220), out: new THREE.Vector3(-1, 0, 0.4 * HS).normalize(), share: 1.5 },
+        { at: new THREE.Vector3(0, CORE_R + 140, 0), out: new THREE.Vector3(0, 1, 0), share: 1 },
+        { at: new THREE.Vector3(0, -CORE_R - 140, 0), out: new THREE.Vector3(0, -1, 0.3 * HS).normalize(), share: 1 },
+      ],
+      PLACEMENT.toCam,
+      PLACEMENT.up,
+      revealUniforms.uRevealSky,
+    )
+  }, [])
+  useEffect(() => () => fleet?.dispose(), [fleet])
+
   const ringRef = useRef<THREE.Group>(null)
   const beams = useRef<(THREE.Group | null)[]>([])
   const shuttles = useRef<(THREE.Group | null)[]>([])
@@ -798,6 +819,7 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
       }
     }
     msTime.value = t
+    fleet?.update(t, skyFrame.sun, gl.domElement.height)
     const spin = (t * Math.PI * 2) / 240
     if (ringRef.current) ringRef.current.rotation.x = spin
     lightMat.uniforms.uSpin.value = spin
@@ -859,6 +881,8 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
           {shuttleGeo.warm && <mesh geometry={shuttleGeo.warm} material={mats.warm} />}
         </group>
       ))}
+      {fleet && <primitive object={fleet.hulls} />}
+      {fleet && <primitive object={fleet.glows} />}
       <primitive object={glow} />
       <primitive object={cloud} />
     </group>

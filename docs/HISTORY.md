@@ -2294,3 +2294,27 @@ environment is built; the story and game flow are proposed in **docs/CAVES.md** 
   spawn it goes in with a top of 60 km/h, an average of 41, no stalls and no flips. From west, north,
   north-west, east and south it goes in within 19–42 s. Q still drives to the next station at its usual
   speed.
+
+## 2026-12-12: a livelier night sky
+
+The owner asked for the P to wander, more nebulae, and a fleet round the mothership.
+- **The wandering P** (sky/wanderingP.ts, drawn by `WanderingPStars` in sky/Sky.tsx): the figure holds 10 s,
+  then its stars leave one by one and float across the sky on smooth curving paths (chordal Catmull–Rom
+  through random waypoints, eased out and in, a slow sway), and come home one by one about two minutes later;
+  then it holds and goes again. Every cycle has its own order and paths (a session seed and the cycle number).
+  Places come from the clock alone, so it is the same at any frame rate; its clock starts when the visitor
+  does. Tested (holds, one by one, no jumps or speed jumps, new paths each cycle).
+- **Five violet nebulae** in the deep-sky bake (sky/deepSky.ts `violetCloud`, placed in Sky.tsx): wisps of
+  violet and purple, thin blue edges, teal glow in their densest pockets, dust lanes; far ones broad, faint
+  and bluer, near ones finer, brighter and dustier (depth). Baked once with the rest of the cube: nothing per
+  frame.
+- **The fleet** (sky/fleet.ts, in Mothership.tsx): 100 craft of our own design (a six-sided dart, split
+  swept tail, twin engine pods) to and from five bays (the hangar most), out to 5–22 km and back, about a
+  third swinging nearer us; new far point, curve and direction every run. Two draws for the lot (an
+  instanced hull geometry and a point per engine glow), all motion in the vertex shader, no CPU per frame.
+  `?x=nofleet` leaves it out.
+- **Measured** (scripts/qa/skyperf.js, GTX 1650, 1920×1080, `fixres`, median GPU ms, three runs each): the
+  mothership view 13.2–13.3 with the fleet vs 13.2–13.8 without; wide sky 7.9–8.6 vs 8.1–8.5; overhead
+  3.2 vs 3.2; +2 draw calls, +14k triangles. Surface views (scripts/qa/perf.js) ~100 fps either way. The Iris
+  Xe could not be selected headless this session; the fleet's cost there is the same two small draws.
+  Screenshots: scripts/qa/skylife.js.

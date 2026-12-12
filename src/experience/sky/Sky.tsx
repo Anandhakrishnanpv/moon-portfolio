@@ -17,6 +17,7 @@ import { skyFrame } from '../world/skyFrame'
 import { FIGURES, P_FIGURE } from './constellations'
 import { MORE_FIGURES } from './constellationsMore'
 import { Mothership } from './Mothership'
+import { WanderingP } from './wanderingP'
 import { asset } from '../../utils/asset'
 
 /**
@@ -46,6 +47,7 @@ export function Sky() {
       <SkyDome />
       {!flag('nostars') && <StarsAndPlanets />}
       {!flag('nostars') && <Constellations />}
+      {!flag('nostars') && <WanderingPStars />}
       {!flag('nosun') && <Sun />}
       {!flag('noearth') && <Earth />}
       {/* The mothership, in its cloud (Mothership.tsx). */}
@@ -254,6 +256,14 @@ function SkyDome() {
         nebulae: [at(34, 75), at(52, -70), at(74, 170)],
         galaxy: at(26, -135),
         more: [at(18, 120), at(44, 20), at(30, -100), at(62, -150), at(40, 155)],
+        // Violet clouds at different depths (far ones first: broad, faint, bluer; near ones fine, bright, dusty).
+        violets: [
+          { dir: at(48, -125), r: 0.34, detail: 4.5, bright: 0.55, near: 0.1 },
+          { dir: at(24, 100), r: 0.3, detail: 5, bright: 0.6, near: 0.25 },
+          { dir: at(70, -20), r: 0.3, detail: 6.5, bright: 0.75, near: 0.5 },
+          { dir: at(58, 118), r: 0.24, detail: 8, bright: 0.85, near: 0.7 },
+          { dir: at(52, 25), r: 0.28, detail: 9, bright: 1.0, near: 1.0 },
+        ],
       },
       GPU.dedicated ? 1024 : 512,
     )
@@ -310,8 +320,7 @@ void main() {
 
 /**
  * Constellations: all 88 figures' stars (sky/constellations.ts, constellationsMore.ts), a touch brighter than
- * the field, and their stick figures as faint lines stopped short of the stars; and the P, our own figure
- * beside Earth, in warm gold.
+ * the field, and their stick figures as faint lines stopped short of the stars. (The P is WanderingPStars.)
  */
 function Constellations() {
   const { points, pointMat, lines, lineMat } = useMemo(() => {
@@ -319,15 +328,13 @@ function Constellations() {
       ptCol: number[] = [],
       ptSize: number[] = []
     const R = SKY_DISTANCE * 0.98
-    const blue = [0.3, 0.5, 0.85],
-      gold = [1.0, 0.72, 0.32]
-    const add = (dirs: THREE.Vector3[], mags: number[], col: number[]) => {
+    const add = (dirs: THREE.Vector3[], mags: number[]) => {
       dirs.forEach((d, i) => {
         const p = d.clone().multiplyScalar(R)
         pts.push(p.x, p.y, p.z)
         const b = Math.min(2.2, 1.8 * Math.pow(10, -0.4 * (mags[i] - 1)))
-        ptCol.push(col === gold ? b : 0.9 * b, col === gold ? b * 0.85 : 0.95 * b, col === gold ? b * 0.6 : b)
-        ptSize.push(col === gold ? 6 : 2.5 + 2.5 * Math.min(1, b))
+        ptCol.push(0.9 * b, 0.95 * b, b)
+        ptSize.push(2.5 + 2.5 * Math.min(1, b))
       })
     }
     const linePts: number[] = []
@@ -350,18 +357,9 @@ function Constellations() {
       add(
         dirs,
         f.stars.map((st) => st[3]),
-        blue,
       )
     }
-    // The P, beside Earth.
-    const earthAz = Math.atan2(EARTH_DIR.x, -EARTH_DIR.z)
-    const deg = Math.PI / 180
-    const pDirs = P_FIGURE.points.map(([el, daz]) => skyDir(el * deg, earthAz + (P_FIGURE.azimuthFromEarth + daz / Math.cos(el * deg)) * deg))
-    add(
-      pDirs,
-      pDirs.map(() => 0.6),
-      gold,
-    )
+    // (The P, beside Earth, is its own: it wanders — WanderingPStars.)
 
     const pg = new THREE.BufferGeometry()
     pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
@@ -403,6 +401,56 @@ void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1
       <points geometry={points} material={pointMat} renderOrder={902} frustumCulled={false} />
     </>
   )
+}
+
+/**
+ * The P, our own figure beside Earth, in warm gold: it holds for ten seconds, then its stars drift off one by
+ * one across the sky and come home about two minutes later, new paths every time (sky/wanderingP.ts). Ten
+ * points, moved on the CPU from the clock alone (smooth at any frame rate), one draw.
+ */
+function WanderingPStars() {
+  const { geo, mat, wander, pos } = useMemo(() => {
+    const deg = Math.PI / 180
+    const home = P_FIGURE.points.map(([el, daz]) => [el, P_FIGURE.azimuthFromEarth + daz / Math.cos(el * deg)] as [number, number])
+    const wander = new WanderingP(home)
+    const n = home.length
+    const pos = new Float32Array(n * 3)
+    const b = Math.min(2.2, 1.8 * Math.pow(10, -0.4 * (0.6 - 1)))
+    const col = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) col.set([b, b * 0.85, b * 0.6], i * 3)
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage))
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uFade: { value: 0 }, uPx: { value: 1 } },
+      vertexShader: `attribute vec3 color; varying vec3 vC; uniform float uPx;
+void main() { vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = 6.0 * uPx; }`,
+      fragmentShader: `varying vec3 vC; uniform float uFade;
+void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; gl_FragColor = vec4(vC * exp(-r * 4.0) * uFade, 1.0); }`,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+    return { geo, mat, wander, pos }
+  }, [])
+  const s = useMemo(() => ({ t0: -1, p: [0, 0] as [number, number], v: new THREE.Vector3(), earthAz: Math.atan2(EARTH_DIR.x, -EARTH_DIR.z) }), [])
+  useFrame(({ clock, gl }) => {
+    mat.uniforms.uFade.value = revealUniforms.uRevealSky.value
+    mat.uniforms.uPx.value = gl.getPixelRatio()
+    // (its clock starts when the visitor does: the opening always shows the P whole)
+    if (s.t0 < 0 && useReveal.getState().started) s.t0 = clock.elapsedTime
+    const t = s.t0 < 0 ? 0 : clock.elapsedTime - s.t0
+    const R = SKY_DISTANCE * 0.98,
+      deg = Math.PI / 180
+    for (let i = 0; i < wander.home.length; i++) {
+      const [el, az] = wander.at(i, t, s.p)
+      const d = skyDir(el * deg, s.earthAz + az * deg, s.v)
+      pos[i * 3] = d.x * R
+      pos[i * 3 + 1] = d.y * R
+      pos[i * 3 + 2] = d.z * R
+    }
+    geo.attributes.position.needsUpdate = true
+  })
+  return <points geometry={geo} material={mat} renderOrder={902} frustumCulled={false} />
 }
 
 let glare: THREE.Texture | null = null
