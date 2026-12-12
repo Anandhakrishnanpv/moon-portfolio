@@ -20,7 +20,7 @@ import { caveRockMaterial } from './caveMaterial'
  */
 export const MOUTH_AT: [number, number] = [0, -10]
 /** How far in (local −z) the lift takes you. */
-export const MOUTH_TRIGGER_Z = -4.5
+export const MOUTH_TRIGGER_Z = -2.5
 
 /** The mouth's frame in world space: origin and rotation. */
 export function mouthFrame() {

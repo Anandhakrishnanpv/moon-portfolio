@@ -4,6 +4,7 @@ import { STATIONS } from '../../content/stations'
 import { STATION_POS } from '../../experience/stations/stationPlace'
 import { useWaypoint } from '../interaction/waypoint'
 import { allRepaired, ship, useEnding } from '../story/ending'
+import { caveApproach, useCaveRun } from '../autodrive/caveRun'
 
 /**
  * Where the guide leads: a time trial's next gate while one is on; else a waypoint the player set on the pause map (components/PauseMap.tsx), or else
@@ -34,9 +35,15 @@ export const useCustomWaypoint = create<{ point: THREE.Vector3 | null; key: numb
 
 const stationTargets = STATIONS.map((s, i): Target => ({ key: i, pos: STATION_POS[i], title: s.title, station: i, kind: 'station' }))
 const shipTarget: Target = { key: -50, pos: ship.pos, title: 'Your ship', station: -1, kind: 'station' }
+const caveTarget: Target = { key: -60, pos: new THREE.Vector3(), title: 'Cave mouth', station: -1, kind: 'station' }
 const custom: Target = { key: -10, pos: new THREE.Vector3(), title: 'Waypoint', station: -1, kind: 'waypoint' }
 
 export function currentTarget(): Target | null {
+  // the cave run (Y: systems/autodrive/caveRun.ts) leads to the cave mouth while it's on
+  if (useCaveRun.getState().on) {
+    caveTarget.pos.copy(caveApproach())
+    return caveTarget
+  }
   const o = targetOverride.get?.()
   if (o) return o
   const c = useCustomWaypoint.getState()

@@ -240,6 +240,7 @@ const ROVER: [string, string][] = [
   ['Space', 'Brake'],
   ['E', 'Open a station'],
   ['Q', 'Autodrive to the next station'],
+  ['Y', 'Autodrive to the cave (60 km/h)'],
   ['Tab', 'Map (set a waypoint)'],
   ['Click, then mouse', 'Look around'],
   ['Wheel', 'Zoom; scroll up past the farthest for orbit'],

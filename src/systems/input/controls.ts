@@ -6,7 +6,7 @@ import { ROCKET_FLIGHT } from '../flight/flight'
  * need them.
  *
  *   W / ↑ forward · S / ↓ reverse · A / ← steer left · D / → steer right
- *   Shift turbo · Space brake · E interact · Esc leave an interaction · Q autodrive · R cinematic camera
+ *   Shift turbo · Space brake · E interact · Esc leave an interaction · Q autodrive · Y autodrive to the cave · R cinematic camera
  *   L day / night · Tab pause map · N radio · P photo mode
  *   V controller vibration on/off (systems/input/haptics.ts) · O reset the rover: upright on the ground where it is
  *
@@ -25,7 +25,7 @@ import { ROCKET_FLIGHT } from '../flight/flight'
  */
 
 export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'turbo' | 'brake'
-export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo' | 'garage' | 'reset' | 'night'
+export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo' | 'garage' | 'reset' | 'night' | 'caverun'
 
 const HELD: Record<string, HeldAction> = {
   KeyW: 'forward',
@@ -44,6 +44,7 @@ const PRESS: Record<string, PressAction> = {
   KeyE: 'interact',
   Escape: 'exit',
   KeyQ: 'autodrive',
+  KeyY: 'caverun',
   KeyR: 'cinematic',
   Tab: 'map',
   KeyN: 'radio',

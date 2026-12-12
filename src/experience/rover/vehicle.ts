@@ -109,6 +109,8 @@ export interface DriveInput {
   steer: number // −1…1, positive = left
   turbo: boolean
   brake: boolean
+  /** A top speed in place of the usual one (m/s): the cave run's 60 km/h (systems/autodrive/caveRun.ts). */
+  top?: number
 }
 export interface DriveState {
   steer: number // current corner-wheel angle (rad)
@@ -125,7 +127,7 @@ export const steering = { middle: 'ackermann' as 'fixed' | 'front' | 'ackermann'
 /** Applies the driver's input to the wheels for one physics step, then steps the vehicle. */
 export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelDef[], input: DriveInput, state: DriveState, dt: number) {
   const v = vc.currentVehicleSpeed()
-  const top = input.turbo ? VEHICLE.turboSpeed : VEHICLE.topSpeed
+  const top = input.top ?? (input.turbo ? VEHICLE.turboSpeed : VEHICLE.topSpeed)
   // Steering: rate-limited, and at speed limited to the lock whose turn the regolith can hold. The rear
   // corners counter-steer for tight turns at walking pace and straighten out by 3.5 m/s (rear steer at
   // speed makes a vehicle oversteer). The turn radius is R ≈ L / ((1 + r) tan δ), r the rear share;

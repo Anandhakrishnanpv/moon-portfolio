@@ -2277,3 +2277,20 @@ environment is built; the story and game flow are proposed in **docs/CAVES.md** 
   Iris Xe caves 8.3–9.6 ms vs surface 17–19 ms. Ride down 4–6 s (to ~11 s on a busy CPU).
 - **Agents:** moon-cave-builder and moon-narrative-designer added; the hollow-moon-* agents marked as the
   archived design.
+
+## 2026-12-12: Y — autodrive to the cave at 60 km/h
+
+- **Y** (systems/autodrive/caveRun.ts) hands the wheel to autodrive with the cave mouth as its target, at
+  60 km/h (a top speed the drive input can now carry: rover/vehicle.ts `top`). The route guide, marker and
+  minimap lead there. The pilot slows harder for bends at that speed and brakes from further out
+  (autopilot.ts fast mode). Y again, Q or any driving key hands control back.
+- **At the mouth** (within 60 m) the pilot steers itself without the local planner, which reads the ground
+  with the old passage's slot and turned away from the arch. It goes round the outcrop's side when coming
+  from behind, to a point 26 m in front of the arch, then up a cone onto the centreline at ~32 km/h and in.
+  It brakes while the lift's black screen is up.
+- **The lift's trigger** moved from 4.5 m to 2.5 m inside the arch: a slow, slightly off-centre entry rode
+  up the bore's curved side on the crater wall's rising ground before it got there.
+- **Measured** (scripts/qa/caverun.js from the spawn, caverun2.js from five sides of the crater): from the
+  spawn it goes in with a top of 60 km/h, an average of 41, no stalls and no flips. From west, north,
+  north-west, east and south it goes in within 19–42 s. Q still drives to the next station at its usual
+  speed.

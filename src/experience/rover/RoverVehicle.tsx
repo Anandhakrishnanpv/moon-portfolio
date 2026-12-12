@@ -19,7 +19,9 @@ import { ContactShadow } from './ContactShadow'
 import { GPU } from '../../app/gpu'
 import { readWheels, roverInput, wheelContacts } from './telemetry'
 import { PHYSICS_STEP } from '../physics/step'
-import { Autopilot, useAutodrive } from '../../systems/autodrive/autopilot'
+import { Autopilot, CRUISE, useAutodrive } from '../../systems/autodrive/autopilot'
+import { CAVE_RUN_SPEED, caveApproach, ENTRY_SPEED, mouthToWorld, useCaveRun, worldToMouth } from '../../systems/autodrive/caveRun'
+import { useCave } from '../../stores/cave'
 import { useOnFoot } from '../../systems/player/onFoot'
 import { currentTarget } from '../../systems/route/target'
 import { stuntStep } from '../../systems/stunts/stunts'
@@ -143,6 +145,11 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     // Autodrive (Q) drives the ORBIT circuit until any driving key takes over.
     const auto = useAutodrive.getState()
     if (auto.on && (controls.driving() || deep)) auto.set(false)
+    // The cave run (Y: systems/autodrive/caveRun.ts) is autodrive with the cave mouth as its target: it ends
+    // with autodrive, or once the lift has taken the rover (braking while the screen is black).
+    const run = useCaveRun.getState()
+    const cavePhase = useCave.getState().phase
+    if (run.on && (!auto.on || cavePhase !== 'surface') && cavePhase !== 'down') run.set(false)
     const q = b.rotation()
     pv.set(p.x, p.y, p.z)
     pf.set(1, 0, 0).applyQuaternion(pq.set(q.x, q.y, q.z, q.w))
@@ -162,13 +169,39 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
       const ahead = Math.round((9 + 1.6 * Math.abs(s.vc.currentVehicleSpeed())) / STEP)
       aim = route.points[Math.min(route.points.length - 1, guide.at + ahead)]
     }
+    pilot.cruise = run.on ? CAVE_RUN_SPEED : CRUISE
+    pilot.through = run.on ? ENTRY_SPEED : null
+    pilot.direct = false
+    if (run.on && auto.on) {
+      // Near the mouth the pilot steers itself (not the route, nor the planner): to a point in front of the
+      // arch, then, once inside a cone opening south from its face, along the centreline in (a point 8 m
+      // on along it), through the lift's trigger.
+      const l = worldToMouth(pv, ml)
+      if (Math.hypot(l.x, l.z) < 60) {
+        pilot.direct = true
+        if (l.z > 5 && Math.abs(l.x) < 1.5 + 0.4 * (l.z - 5)) {
+          // (the bore is 7 m wide at the floor: in slowly, square to the arch)
+          pilot.cruise = ENTRY_SPEED + 3
+          mouthToWorld(0, 0, -11, goalPos)
+          aim = mouthToWorld(0, 0, Math.max(-11, l.z - 8), mAim)
+        } else if (l.z < 10) {
+          // (beside or behind the outcrop: round its side first)
+          mouthToWorld(Math.sign(l.x || 1) * 18, 0, 16, goalPos)
+          aim = undefined
+        } else {
+          goalPos.copy(caveApproach())
+          aim = undefined
+        }
+      }
+    }
     // Out on foot (systems/player/onFoot.ts): the rover stands parked, brake on; the controls walk.
     const away = useOnFoot.getState().onFoot
-    const input = away
-      ? { throttle: 0, steer: 0, turbo: false, brake: true }
-      : auto.on && !controls.locked()
-        ? pilot.drive(pv, headingAt(frameAt(pv, pfr), pf), s.vc.currentVehicleSpeed(), w.timestep, goal.current !== -1 ? goalPos : undefined, aim)
-        : { throttle: controls.throttle(), steer: controls.steer(), turbo: controls.turbo(), brake: controls.brake() }
+    const input =
+      away || (run.on && cavePhase === 'down')
+        ? { throttle: 0, steer: 0, turbo: false, brake: true }
+        : auto.on && !controls.locked()
+          ? pilot.drive(pv, headingAt(frameAt(pv, pfr), pf), s.vc.currentVehicleSpeed(), w.timestep, goal.current !== -1 ? goalPos : undefined, aim)
+          : { throttle: controls.throttle(), steer: controls.steer(), turbo: controls.turbo(), brake: controls.brake() }
     if (auto.on && pilot.arrived) {
       pilot.arrived = false
       auto.set(false)
@@ -215,13 +248,27 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
 
   const pilot = useMemo(() => new Autopilot(), [])
   const goal = useRef(-2) // autodrive's target key (target.ts; −1: round the moon; −2: off)
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    const w = window as unknown as { __pilot?: unknown }
+    w.__pilot = pilot // (scripts/qa/caverun.js)
+    return () => void delete w.__pilot
+  }, [pilot])
   const goalPos = useMemo(() => new THREE.Vector3(), [])
+  const [ml, mAim] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3()], [])
   const stuntUp = useMemo(() => new THREE.Vector3(), [])
   const [pv, pf, pq, pfr] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), newFrame()] as const, [])
   useEffect(
     () =>
       controls.onPress((a) => {
         if (a === 'autodrive' && !controls.locked() && !useOnFoot.getState().onFoot) useAutodrive.getState().set(!useAutodrive.getState().on)
+        // Y: autodrive to the cave mouth at 60 km/h (systems/autodrive/caveRun.ts); Y again stops it.
+        if (a === 'caverun' && !controls.locked() && !useOnFoot.getState().onFoot && useCave.getState().phase === 'surface') {
+          const on = !useCaveRun.getState().on
+          useCaveRun.getState().set(on)
+          useAutodrive.getState().set(on)
+          goal.current = -2 // (pick the target afresh)
+        }
         // The reset button (O / D-pad down): stuck or rolled, the rover is stood upright on the ground where
         // it is, facing the way it was going (vehicle.ts recover), on the next physics step.
         if (a === 'reset' && !controls.locked() && !useOnFoot.getState().onFoot && sim.current) sim.current.state.reset = true

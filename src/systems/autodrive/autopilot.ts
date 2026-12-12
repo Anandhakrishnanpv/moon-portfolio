@@ -16,7 +16,7 @@ import { frameAt, groundPoint, headingAt, headingDir, newFrame, PLANET_R, type F
  */
 export const useAutodrive = create<{ on: boolean; set: (on: boolean) => void }>((set) => ({ on: false, set: (on) => set({ on }) }))
 
-const CRUISE = 5.5 // m/s
+export const CRUISE = 5.5 // m/s
 const ARRIVE = 5 // m from a waypoint's centre: inside its ring (7 m)
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
@@ -33,6 +33,13 @@ export class Autopilot {
   private v = new THREE.Vector3()
   /** Set once the rover has arrived at its target (within ARRIVE m, stopped). */
   arrived = false
+  /** The speed it drives at (m/s): CRUISE, or the cave run's 60 km/h (caveRun.ts). */
+  cruise = CRUISE
+  /** Set: it drives through the goal at this speed instead of stopping there (the cave run, into the arch). */
+  through: number | null = null
+  /** Set: steer straight for the target, without the local planner (the cave run at the mouth: the planner
+   * reads the ground with the old passage's slot cut in it and turns away from the arch). */
+  direct = false
 
   /**
    * `p`: the rover (world); `heading`: rad in its local frame, as the rover's pose; `goal`: where to go
@@ -44,7 +51,7 @@ export class Autopilot {
     let dist = Infinity
     if (goal) {
       dist = p.distanceTo(goal)
-      if (dist < ARRIVE) {
+      if (dist < ARRIVE && this.through === null) {
         // There: stop, and say so.
         if (Math.abs(speed) < 0.3) this.arrived = true
         return { throttle: 0, steer: 0, turbo: false, brake: true }
@@ -63,7 +70,10 @@ export class Autopilot {
     const f = frameAt(p, this.frame)
     const routeDir = headingAt(f, this.v.copy(target).sub(p))
     this.scan -= dt
-    if (this.scan <= 0) {
+    if (this.direct) {
+      this.choice = 0
+      this.rough = false
+    } else if (this.scan <= 0) {
       this.scan = 0.25
       const pl = plan(p, f, routeDir)
       this.choice = pl.off
@@ -87,12 +97,23 @@ export class Autopilot {
       }
     }
     // Facing well away (just switched on, pointing the wrong way): turn on the spot-ish, slowly.
-    let want2 = Math.abs(err) > 1.2 ? 1.6 : (this.rough ? 3 : CRUISE) - 3 * Math.min(1, Math.abs(err)) * (this.rough ? 0.5 : 1)
-    // Arriving: slow down over the last 25 m (to ~1.5 m/s at the ring).
-    if (dist < 25) want2 = Math.min(want2, 1.2 + (dist - ARRIVE) * 0.2)
+    const fast = this.cruise > CRUISE
+    let want2 =
+      Math.abs(err) > 1.2
+        ? 1.6
+        : fast
+          ? // (fast: slow harder for bends and rough ground — the rover's grip limits the turn at speed)
+            (this.rough ? 5 : this.cruise) * (1 - 0.75 * Math.min(1, Math.abs(err) / 0.9))
+          : (this.rough ? 3 : CRUISE) - 3 * Math.min(1, Math.abs(err)) * (this.rough ? 0.5 : 1)
+    if (fast) want2 = Math.max(want2, 2)
+    // Arriving: slow down over the last 25 m (to ~1.5 m/s at the ring); fast, braking from further out
+    // (~3 m/s², under the 4.4 the brakes give) to the speed it goes through at.
+    if (fast) want2 = Math.min(want2, Math.sqrt((this.through ?? 1.2) ** 2 + 2 * 3 * Math.max(0, dist - ARRIVE)))
+    else if (dist < 25) want2 = Math.min(want2, 1.2 + (dist - ARRIVE) * 0.2)
     const steer = Math.max(-1, Math.min(1, err * 2.2))
-    if (speed > want2 + 0.6) return { throttle: 0, steer, turbo: false, brake: true }
-    return { throttle: speed < want2 ? 1 : 0, steer, turbo: false, brake: false }
+    const top = fast ? this.cruise + 0.5 : undefined
+    if (speed > want2 + (fast ? 1 : 0.6)) return { throttle: 0, steer, turbo: fast, brake: true, top }
+    return { throttle: speed < want2 ? 1 : 0, steer, turbo: fast, brake: false, top }
   }
 }
 
