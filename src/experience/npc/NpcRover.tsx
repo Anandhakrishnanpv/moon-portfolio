@@ -34,8 +34,8 @@ import { asset } from '../../utils/asset'
  *  - the SuperCam laser from the mast head to the rock (a red beam and a flickering spot).
  * Solid: a kinematic body each. Their shadows come from a coarse copy (shadow only).
  */
-const URL = asset('models/npc/perseverance.glb')
-const SHADOW_URL = asset('models/npc/perseverance-shadow.glb')
+export const NPC_URL = asset('models/npc/perseverance.glb')
+export const NPC_SHADOW_URL = asset('models/npc/perseverance-shadow.glb')
 setSiteOffsets((i) => SITES[STATIONS[i].id]?.at)
 
 type Geo = THREE.BufferGeometry
@@ -153,12 +153,15 @@ function runningGear() {
 }
 
 let shared: ReturnType<typeof buildGeometry> | null = null
+export type NpcGeometry = ReturnType<typeof buildGeometry>
+/** The shared geometry, built once (the twins and the player's Perseverance ride: rover/PercyRide.tsx). */
+export const npcGeometry = (scene: THREE.Object3D, shadowScene: THREE.Object3D) => (shared ??= buildGeometry(scene, shadowScene))
 
 /** Both twins, and the story that moves them (stepped once a frame, before either rig poses itself). */
 export function NpcRovers() {
-  const { scene } = useGLTF(URL)
-  const { scene: shadowScene } = useGLTF(SHADOW_URL)
-  const geo = useMemo(() => (shared ??= buildGeometry(scene, shadowScene)), [scene, shadowScene])
+  const { scene } = useGLTF(NPC_URL)
+  const { scene: shadowScene } = useGLTF(NPC_SHADOW_URL)
+  const geo = useMemo(() => npcGeometry(scene, shadowScene), [scene, shadowScene])
   return (
     <>
       <TwinsBrain />

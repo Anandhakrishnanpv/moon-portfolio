@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody, useAfterPhysicsStep, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import type RAPIER from '@dimforge/rapier3d-compat'
@@ -14,6 +14,9 @@ import { altitude, chartPoint, frameAt, headingAt, newFrame } from '../world/pla
 import { controls } from '../../systems/input/controls'
 import { useDrive } from '../../stores/drive'
 import { RigAnimator } from './rig/RigAnimator'
+import { PercyRide, type RideDrive } from './PercyRide'
+import { useRide } from '../../stores/ride'
+import { useReveal } from '../../stores/reveal'
 import { RevealSparks } from '../reveal/RevealSparks'
 import { ContactShadow } from './ContactShadow'
 import { GPU } from '../../app/gpu'
@@ -49,6 +52,14 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   const body = useRef<RapierRigidBody>(null)
   const frame = useRef<THREE.Group>(null)
   const [rig, setRig] = useState<RoverRig | null>(null)
+  // Key 2: the Perseverance-class ride in place of the buggy, on the same chassis (PercyRide.tsx); the buggy
+  // stays drawn until the ride has loaded.
+  const ride = useRide((s) => s.ride)
+  const buggy = useRef<THREE.Group>(null)
+  const rideDrive = useMemo<RideDrive>(() => ({ speed: 0, steer: new Float32Array(6), ready: false }), [])
+  const onRideReady = useCallback((on: boolean) => {
+    if (buggy.current) buggy.current.visible = !on
+  }, [])
   const onRig = useCallback((r: RoverRig) => setRig(r), [])
   // The dish, the camera mast and the astronaut's hands (Phase 5).
   const animator = useMemo(() => (rig ? new RigAnimator(rig, ROVER_SCALE) : null), [rig])
@@ -272,6 +283,8 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
         // The reset button (O / D-pad down): stuck or rolled, the rover is stood upright on the ground where
         // it is, facing the way it was going (vehicle.ts recover), on the next physics step.
         if (a === 'reset' && !controls.locked() && !useOnFoot.getState().onFoot && sim.current) sim.current.state.reset = true
+        // 2: switch to the Perseverance-class rover and back (stores/ride.ts).
+        if (a === 'ride' && !controls.locked() && !useOnFoot.getState().onFoot && useReveal.getState().stage === 'done') useRide.getState().toggle()
       }),
     [],
   )
@@ -345,7 +358,11 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
       }
       w.pivot.rotation.y = lerp(i * 3 + 2)
       w.pivot.rotation.z = -lerp(i * 3 + 1)
+      // (the ride's wheel on the same corner: left front, middle, rear, then right)
+      rideDrive.steer[(w.id[1] === 'L' ? 0 : 3) + (w.id[0] === 'F' ? 0 : w.id[0] === 'M' ? 1 : 2)] = w.pivot.rotation.y
     }
+    rideDrive.speed = s.vc.currentVehicleSpeed()
+    rideDrive.ready = ws.primed
     const steer = s.state.steer / VEHICLE.maxSteer
     const throttle = useOnFoot.getState().onFoot ? 0 : controls.brake() ? -1 : controls.throttle()
     animator?.update(Math.min(dt, 0.1), f, s.vc.currentVehicleSpeed(), steer, throttle)
@@ -383,7 +400,14 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
         <CuboidCollider key={i} args={c.half} position={c.at} mass={c.mass} friction={0.6} />
       ))}
       <group ref={frame}>
-        <Rover onRig={onRig} />
+        <group ref={buggy}>
+          <Rover onRig={onRig} />
+        </group>
+        {ride === 'percy' && (
+          <Suspense fallback={null}>
+            <PercyRide drive={rideDrive} onReady={onRideReady} />
+          </Suspense>
+        )}
         <RevealSparks />
         {!GPU.dedicated && <ContactShadow />}
       </group>

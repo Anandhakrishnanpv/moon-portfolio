@@ -9,11 +9,12 @@ import { ROCKET_FLIGHT } from '../flight/flight'
  *   Shift turbo · Space brake · E interact · Esc leave an interaction · Q autodrive · Y autodrive to the cave · R cinematic camera
  *   L day / night · Tab pause map · N radio · P photo mode
  *   V controller vibration on/off (systems/input/haptics.ts) · O reset the rover: upright on the ground where it is
+ *   2 the Perseverance-class rover in place of the buggy, and back (stores/ride.ts)
  *
  * Gamepad (standard mapping: Xbox, PlayStation and most others in the browser):
  *   RT accelerate · LT reverse/brake (both analogue) · left stick steer · right stick look around
  *   RB turbo · X brake · A interact · B back · Y autodrive · View/Share cinematic camera
- *   Menu pause map · D-pad right radio · right stick click photo mode · D-pad down reset the rover
+ *   Menu pause map · D-pad right radio · right stick click photo mode · D-pad down reset the rover · D-pad left the Perseverance rover
  *
  * Touch (phones, tablets: components/TouchControls.tsx): an on-screen stick (analogue drive and steer),
  * held Brake and Turbo buttons (Turbo drives on its own too), Auto, Open and a menu; drag elsewhere to look
@@ -25,7 +26,7 @@ import { ROCKET_FLIGHT } from '../flight/flight'
  */
 
 export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'turbo' | 'brake'
-export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo' | 'garage' | 'reset' | 'night' | 'caverun'
+export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo' | 'garage' | 'reset' | 'night' | 'caverun' | 'ride'
 
 const HELD: Record<string, HeldAction> = {
   KeyW: 'forward',
@@ -52,6 +53,8 @@ const PRESS: Record<string, PressAction> = {
   KeyG: 'garage',
   KeyO: 'reset',
   KeyL: 'night',
+  // (2 is the rocket's while it flies: experience/rocket/Rocket.tsx)
+  ...(ROCKET_FLIGHT ? {} : { Digit2: 'ride', Numpad2: 'ride' }),
 }
 
 const held: Record<HeldAction, boolean> = { forward: false, back: false, left: false, right: false, turbo: false, brake: false }
@@ -121,6 +124,7 @@ export function pollGamepad() {
     dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2', key: '2' }))
     dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit2', key: '2' }))
   }
+  else if (dl && !pad.nav[14]) press('ride') // (D-pad left: the Perseverance-class rover and back)
   pad.nav[14] = dl
   // A controller in use: the prompts show its buttons (systems/input/device.ts).
   if (g.buttons.some((x) => x.value > 0.5) || g.axes.some((x) => Math.abs(x) > 0.4)) noteInput('gamepad')

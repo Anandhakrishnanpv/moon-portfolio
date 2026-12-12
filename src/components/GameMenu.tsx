@@ -262,6 +262,7 @@ const ROVER: [string, string][] = [
   ['L', 'Day / night'],
   ['N', 'Radio'],
   ['O', 'Put the rover back on its wheels'],
+  ['2', 'Switch to the Perseverance rover and back'],
   ['M', 'Sound on / off'],
 ]
 

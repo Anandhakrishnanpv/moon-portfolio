@@ -2337,3 +2337,23 @@ At the owner's request the repair story (11 Dec) leaves the game and the station
 At the owner's request the last two fields are normal fields like the rest: level 9 "Flag" hides only the flag
 (the boot is gone) and level 10 "Earthrise" only the Earth (the rocket is gone). Their drift, tolerances and
 range stay the hardest of the ten. The test now checks one shape in every level.
+
+## 2026-12-12: key 2 drives the Perseverance rover
+
+At the owner's request ("an option to drive the Perseverance rover by pressing 2"). What was there: key 2 did
+nothing (it opened the rocket flight, switched off: `ROCKET_FLIGHT = false`); the player's rover is the crewed
+buggy; the garage (G) offers paint jobs, not models; the NPC twins are Perseverance-class rovers
+(public/models/npc/perseverance.glb, already in the game).
+- **2 (D-pad left on a controller)** swaps the buggy for the twins' Perseverance-class rover (rover/PercyRide.tsx,
+  stores/ride.ts); 2 again brings the buggy back. No new model: the twins' geometry and finishes, so nothing to
+  download or compile. Painted the garage's paint job.
+- **Same vehicle underneath:** the same chassis and six-wheel ray-cast vehicle, so the controls, handling,
+  autodrive, the cave run and reset are unchanged. The ride poses itself on it: its six wheels steer as the
+  vehicle's do and roll with its speed; each side's rocker and bogie swing to keep their wheels on the drawn
+  ground, and the body rides on what's left over; the mast looks into the turn.
+- The game menu's Rover keys list it: "2 — Switch to the Perseverance rover and back".
+- **Checked** headless on the GTX 1650 (dev server, `?x=skipstart,noperf`, 1280×760): scripts/qa/ride.js
+  (2 hides the buggy and shows the rover; 2 again the buggy; no errors) and scripts/qa/ridelook.js (front,
+  side, rear and wheel close-ups: wheels on the ground, arm forward). Driving 10 s each: buggy 54 fps (p50
+  17.4 ms), Perseverance 53 fps (p50 16.0 ms) — the same within noise on the dev build. Type check, lint,
+  99 tests and the build pass.
