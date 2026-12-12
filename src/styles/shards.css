@@ -95,6 +95,16 @@
   inset: 0;
   rotate: -90deg;
 }
+.shards__meter .shards__aim {
+  position: absolute;
+  inset: auto;
+  rotate: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: rgb(233 236 242 / 0.7);
+  stroke-width: 1.5;
+}
 .shards__meter span {
   font-family: var(--f-mono);
   font-size: 15px;

@@ -217,8 +217,8 @@ export function closeness(level: ShardLevel, angErr: number, rangeErr: number) {
 /** Inside the level's tolerances. */
 export const isAligned = (level: ShardLevel, angErr: number, rangeErr: number) => angErr < level.tolerance && rangeErr < level.rangeTol
 
-/** Stars for a solve: 3, less one for using the scanner, less one for taking more than half the time. */
-export const starsFor = (level: ShardLevel, seconds: number, scans: number) => Math.max(1, 3 - (scans > 0 ? 1 : 0) - (seconds > level.time / 2 ? 1 : 0))
+/** Stars for a solve (no clock): 3 without the scanner, one less for each scan, never below 1. */
+export const starsFor = (scans: number) => Math.max(1, 3 - scans)
 
 /**
  * The scanner's pointer: which way to drag (screen pixels' direction, y down) to bring the eye towards an answer,

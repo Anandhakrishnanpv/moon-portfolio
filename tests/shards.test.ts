@@ -122,10 +122,10 @@ describe('Moon Shards', () => {
     expect(pointTowards(from, { yaw: 0, pitch: 30, dist: 12 }).range).toBe(0)
   })
 
-  it('stars: three for a quick solve without the scanner', () => {
-    const l = SHARD_LEVELS[0]
-    expect(starsFor(l, 10, 0)).toBe(3)
-    expect(starsFor(l, 10, 1)).toBe(2)
-    expect(starsFor(l, l.time, 2)).toBe(1)
+  it('stars: three without the scanner, one less a scan (no clock)', () => {
+    expect(starsFor(0)).toBe(3)
+    expect(starsFor(1)).toBe(2)
+    expect(starsFor(2)).toBe(1)
+    expect(starsFor(5)).toBe(1)
   })
 })

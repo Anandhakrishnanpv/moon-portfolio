@@ -2204,3 +2204,10 @@ rules in systems/puzzles/logic.ts, tested):
 
 The Solar Array (geared panels), Observatory Dish and Deep Space Antenna keep their puzzles. The old breakers,
 codes, tuning and routing puzzles stay in the code, unused.
+
+## 2026-12-12: Moon Shards without a clock
+
+As asked, Moon Shards has no timer now. The countdown, the "Out of time" card, the seconds on the briefing,
+result and level list, and the par time are all gone. The ring in the corner stays, but only as the "how close"
+gauge (a crosshair in place of the number). Stars no longer depend on time: three without the scanner, one
+fewer for each scan, never below one (`starsFor(scans)`). The levels' `time` values are no longer used.

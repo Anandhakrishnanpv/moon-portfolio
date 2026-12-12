@@ -122,7 +122,7 @@ class Hum {
   }
 }
 
-type Phase = 'intro' | 'brief' | 'play' | 'done' | 'timeout'
+type Phase = 'intro' | 'brief' | 'play' | 'done'
 
 /** The opening shot's words, in time (s): a lower third, ECHO, the title. */
 const INTRO_LINES: { at: number; to: number; kind: 'place' | 'echo' | 'title'; a: string; b: string }[] = [
@@ -136,7 +136,7 @@ const INTRO_LINES: { at: number; to: number; kind: 'place' | 'echo' | 'title'; a
  * shape to find, and the new idea the level brings); then turn the field (drag, arrow keys/WASD, a controller's left
  * stick) and set the distance (scroll, pinch, Q/E, the − and + buttons, the right stick) until its fragments line up.
  * The ring and a rising hum say how close; the scanner (H, or its button; a few a level) points the way. Two shapes
- * hide in the last two fields. Stars: three for a solve inside half the time without the scanner. Each level opens
+ * hide in the last two fields. No clock: stars only for solving without the scanner (one less per scan). Each level opens
  * the next; best times and stars are kept on this device; 5 and all 10 aligned earn two paint jobs in the garage.
  * Esc (B on a controller) steps back: from a level to the list, from the list to the game.
  */
@@ -148,7 +148,6 @@ export function Shards() {
   const [level, setLevel] = useState(-1)
   const [attempt, setAttempt] = useState(0)
   const [phase, setPhase] = useState<Phase>('brief')
-  const [time, setTime] = useState(0)
   const [found, setFound] = useState<number[]>([])
   const [toast, setToast] = useState('')
   const [scans, setScans] = useState(0)
@@ -217,21 +216,10 @@ export function Shards() {
   const lv = level >= 0 ? SHARD_LEVELS[level] : null
   const built = useMemo(() => (lv ? buildLevel(lv, (Date.now() ^ (attempt * 7919)) >>> 0) : null), [lv, attempt])
 
-  // The clock.
+  // (no clock: a field takes as long as it takes; the start is kept only for the best-time record)
   useEffect(() => {
     if (!lv || phase !== 'play') return
     started.current = performance.now()
-    setTime(0)
-    const t = setInterval(() => {
-      const s = (performance.now() - started.current) / 1000
-      setTime(s)
-      if (s >= lv.time) {
-        setPhase('timeout')
-        setPointer(null)
-        hum.current.set(0)
-      }
-    }, 100)
-    return () => clearInterval(t)
   }, [lv, phase, attempt])
 
   // H: the scanner.
@@ -278,14 +266,12 @@ export function Shards() {
       return
     }
     const s = Math.round(((performance.now() - started.current) / 1000) * 10) / 10
-    const stars = starsFor(lv, s, scans)
+    const stars = starsFor(scans)
     setResult({ t: s, stars, prev: useShards.getState().best[lv.id] })
     setPhase('done')
-    setTime(s)
     useShards.getState().solve(lv.id, s, stars)
   }
   const solved = shardsSolved(best)
-  const left = lv ? Math.max(0, Math.ceil(lv.time - time)) : 0
   // (the list focuses the first level still to solve)
   const next = SHARD_LEVELS.findIndex((l, i) => shardOpen(i, best) && best[l.id] === undefined)
   const twin = lv ? lv.shapes.length > 1 : false
@@ -349,7 +335,6 @@ export function Shards() {
                 </p>
               )}
               <ul className="shards__tags">
-                <li>{lv.time} s</li>
                 <li>
                   {lv.scans} scan{lv.scans === 1 ? '' : 's'}
                 </li>
@@ -391,12 +376,15 @@ export function Shards() {
                   All levels
                 </button>
               </header>
-              <div className={`shards__meter${left <= 10 && phase === 'play' ? ' is-late' : ''}`} aria-hidden>
+              <div className="shards__meter" aria-hidden>
                 <svg viewBox="0 0 40 40" width={64} height={64}>
                   <circle cx="20" cy="20" r="18" className="shards__ring-bg" />
                   <circle ref={ring} cx="20" cy="20" r="18" className="shards__ring" />
                 </svg>
-                <span>{phase === 'done' ? time.toFixed(1) : left}</span>
+                <svg viewBox="-12 -12 24 24" className="shards__aim" aria-hidden>
+                  <circle r="5" />
+                  <path d="M0 -11V-7M0 7V11M-11 0H-7M7 0H11" />
+                </svg>
               </div>
               {phase === 'play' && (
                 <div className="shards__tools">
@@ -448,11 +436,10 @@ export function Shards() {
                     ))}
                   </div>
                   <Stars n={result.stars} />
-                  <p className="shards__kind">Aligned in {result.t.toFixed(1)} s</p>
+                  <p className="shards__kind">Aligned</p>
                   <h3>{twin ? lv.shapes.map((s) => s.name).join(' + ') : lv.shapes[0].name}</h3>
                   <p className="shards__sub">
-                    {scans ? `${scans} scan${scans > 1 ? 's' : ''} used` : 'No scans'} · par {Math.round(lv.time / 2)} s
-                    {result.prev && result.prev.t < result.t ? ` · best ${result.prev.t.toFixed(1)} s` : result.prev ? ' · new best' : ''}
+                    {scans ? `${scans} scan${scans > 1 ? 's' : ''} used` : 'No scans used'}
                   </p>
                   {solved === 5 && level === 4 && <p className="shards__sub">Unlocked: Shard Teal paint (garage, G)</p>}
                   {solved === SHARD_LEVELS.length && level === SHARD_LEVELS.length - 1 && <p className="shards__sub">All ten aligned. Unlocked: Starlight paint (garage, G)</p>}
@@ -477,21 +464,6 @@ export function Shards() {
                   </div>
                 </div>
               )}
-              {phase === 'timeout' && (
-                <div className="shards__card" role="status">
-                  <p className="shards__kind">Out of time</p>
-                  <h3>The field drifted apart</h3>
-                  <p className="shards__sub">A new field, the same {twin ? 'shapes' : 'shape'}.</p>
-                  <div className="shards__row">
-                    <button type="button" className="shards__btn" autoFocus onClick={() => brief(level)}>
-                      Try again
-                    </button>
-                    <button type="button" className="shards__btn shards__btn--ghost" onClick={() => setLevel(-1)}>
-                      All levels
-                    </button>
-                  </div>
-                </div>
-              )}
             </>
           )}
         </>
@@ -505,7 +477,7 @@ export function Shards() {
               <h2 className="shards__title">Moon Shards</h2>
               <p className="shards__hint">
                 Asteroid fields drift off the moon. In each, fragments line up into a shape from exactly one point in space: the right angle and
-                the right distance. Find it before the field drifts apart.
+                the right distance. Take your time.
               </p>
             </div>
             <button type="button" className="shards__btn shards__btn--ghost" onClick={() => useShards.getState().setOpen(false)}>
@@ -538,8 +510,7 @@ export function Shards() {
                     )}
                     <span className="shards__name">{can ? l.name : 'Locked'}</span>
                     {b ? <Stars n={b.s} label={false} /> : <span className="shards__marks">{l.shapes.length > 1 ? 'Two shapes' : l.drift ? 'Drifting' : l.rangeTol < 1 ? 'Range' : ''}</span>}
-                    {b && <span className="shards__best">{b.t.toFixed(1)} s</span>}
-                  </button>
+                                      </button>
                 </li>
               )
             })}
