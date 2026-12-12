@@ -2357,3 +2357,17 @@ buggy; the garage (G) offers paint jobs, not models; the NPC twins are Persevera
   side, rear and wheel close-ups: wheels on the ground, arm forward). Driving 10 s each: buggy 54 fps (p50
   17.4 ms), Perseverance 53 fps (p50 16.0 ms) — the same within noise on the dev build. Type check, lint,
   99 tests and the build pass.
+
+## 2026-12-12: the starship is now "The Rocket", a colossal hover bike
+
+At the owner's request the KESTREL HEAVY lander beside the Skills station is replaced by their model "Hover bike -
+The Rocket" (TuppsM on Sketchfab, CC BY 4.0: credit required, see docs/ASSETS.md), made huge: ~140 m nose to tail
+and ~40 m high (KESTREL was 64 m), hovering 8 m over the highest ground beneath it with its own idle animation on
+a loop (intake fans turning, wings and flaps working, the craft bobbing; slowed to 0.6× for its size). Every mesh,
+all four textures (colour, normal, metal-roughness-occlusion, emissive) and its animation are kept; built for the
+web with scripts/model-build.mjs (meshopt geometry, 2048² WebP textures): 39 MB → 2.0 MB
+(public/models/starship/hover-bike.glb). It loads after the reveal (Later), off the first load. Its place
+(world/shipPlace.ts) moved out to ~70 m from the station so the bigger craft clears it; one body collider replaces
+the hull, leg and ramp colliders, and the keep-out circles for the NPC rovers and the autopilot grow to match.
+(The mothership in the sky was swapped for it first by mistake, then put back as it was; it is unchanged.)
+QA: scripts/qa/starship.js (views from the station and round the craft, GPU time each, the animation checked).

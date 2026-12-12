@@ -3,14 +3,14 @@ import { chartPoint, frameAt, groundPoint } from './planet'
 import { STATIONS } from '../../content/stations'
 
 /**
- * Where the starship stands (world/Starship.tsx): landed beside the Skills station, 38 m east-south-east of
- * it, its long axis square to the line from the station so its whole length is seen side-on from there
- * (and its nearest end keeps ~30 m from the station and its mission site). Also the circles along its
+ * Where the starship stands (world/Starship.tsx): hovering beside the Skills station, ~70 m east-south-east of
+ * it (38 m for the 64 m KESTREL, until 2026-12-12), its long axis square to the line from the station so its
+ * whole length is seen side-on from there (its near flank ~50 m from the station). Also the circles along its
  * length that the NPC rovers and the astronaut keep out of.
  */
 const SKILLS = STATIONS.findIndex((s) => s.id === 'skills')
-const OFFSET: [number, number] = [34, 18] // east, south of the station (m)
-export const SHIP_LENGTH = 64 // m
+const OFFSET: [number, number] = [62, 33] // east, south of the station (m)
+export const SHIP_LENGTH = 140 // m
 
 const st = STATIONS[SKILLS]
 /** The ship's centre on the ground, its frame (up; forward = toward the nose; right). */
@@ -24,8 +24,7 @@ export const SHIP_RIGHT = new THREE.Vector3().crossVectors(SHIP_UP, SHIP_FWD).no
 export const SHIP_QUAT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(SHIP_RIGHT, SHIP_UP, SHIP_FWD))
 
 /**
- * Circles (on the ground) covering the ship and its legs: for the NPC rovers and the autopilot to keep out
- * of. (11 m until 2026-11-22: the feet stand 11.6 m out from the keel and their pads reach ~13 m — the
- * autodrive ran into a leg and stalled there.)
+ * Circles (on the ground) under the ship, nose to tail and out past its wings: for the NPC rovers and the
+ * autopilot to keep out of (it hovers 8 m up, but nothing is meant to drive under it).
  */
-export const SHIP_KEEP_OUT = [-24, -8, 8, 24].map((z) => ({ c: SHIP_AT.clone().addScaledVector(SHIP_FWD, z), r: 14.5 }))
+export const SHIP_KEEP_OUT = [-56, -28, 0, 28, 56].map((z) => ({ c: SHIP_AT.clone().addScaledVector(SHIP_FWD, z), r: 24 }))
