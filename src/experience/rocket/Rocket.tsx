@@ -768,7 +768,9 @@ export function RocketCollider() {
     return [Math.sin(a) * 5.6, 0.6, Math.cos(a) * 5.6] as [number, number, number]
   })
   return (
-    <RigidBody ref={body} type="kinematicPosition" colliders={false}>
+    // (parked far off until the rocket has a place: at the origin it stood in the rover at the start, and flung
+    // it off the moon whenever the rocket took longer than the rover to load, seen 2026-12-12)
+    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[0, -1e5, 0]}>
       <CylinderCollider args={[14, R0 + 0.1]} position={[0, 16, 0]} />
       <CylinderCollider args={[1.8, R0 * 1.2]} position={[0, 3.6, 0]} />
       {feet.map((f, i) => (

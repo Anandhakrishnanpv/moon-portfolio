@@ -23,7 +23,7 @@ describe('NPC rover', () => {
       armOut = false,
       lased = false,
       steered = 0
-    run(n, 240, null, () => {
+    run(n, 480, null, () => { // (4.2 km moon: the first site is ~2× as far as on the 2.2 km one)
       seen.add(n.mode)
       maxSpeed = Math.max(maxSpeed, Math.abs(n.speed))
       armOut ||= n.arm > 0.5
@@ -61,7 +61,7 @@ describe('NPC rover', () => {
     const n = make()
     let worst = Infinity
     const d = new THREE.Vector3()
-    run(n, 900, null, () => {
+    run(n, 1800, null, () => {
       for (const o of obstacles) worst = Math.min(worst, d.copy(n.pos).sub(o.p).length() - o.r)
     })
     console.log('npc: closest to an obstacle edge over 15 min', worst.toFixed(2), 'm; sites visited', n.stop)

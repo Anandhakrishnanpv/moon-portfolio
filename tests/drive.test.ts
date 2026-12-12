@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { simulate } from './sim/driveSim'
 import { scatter } from '../src/experience/terrain/rockScatter'
+import { PLANET_R } from '../src/experience/terrain/heightfield'
 
 /**
  * The rover's handling, driven headlessly with the app's own ground, chassis and vehicle code. These
@@ -10,9 +11,10 @@ const idle = { throttle: 0, steer: 0, turbo: false, brake: false }
 
 describe('rover handling', () => {
   it('settles upright on its wheels on the far side of the moon too (gravity toward the centre)', async () => {
-    const log = await simulate(() => idle, 6, [520, 80], 1) // (chart spots scale with the moon: 1.2 km round)
+    // (~86° round from the landing point, whatever the moon's size)
+    const log = await simulate(() => idle, 6, [Math.round(1.49 * PLANET_R), Math.round(0.23 * PLANET_R)], 1)
     const end = log[log.length - 1]
-    expect(end.y).toBeLessThan(-320) // (the far side: "below" the moon's centre, y = −R ≈ −191, in world terms)
+    expect(end.y).toBeLessThan(-0.91 * PLANET_R) // (the far side: past the moon's equator, y < −R, in world terms)
     expect(end.up).toBeGreaterThan(0.95)
     expect(end.contacts).toBeGreaterThanOrEqual(5)
     expect(Math.abs(end.clear)).toBeLessThan(1)
@@ -145,8 +147,9 @@ describe('rover handling', () => {
   })
 
   it('still floats off a big crest at speed and lands on its wheels', async () => {
-    // Off the shoulder of a massif near [213, -381] heading east: ~1.8 s in the air (found 2026-12-10 by
-    // simulating 32 starts round the massifs, on the 2.2 km moon and its real ground). Before: a steep drop
+    // Off a massif's shoulder near [770, 770] heading west: ~1.5 s in the air (found 2026-12-12 by simulating
+    // 320 starts round the massifs on the 4.2 km moon: its ground curves away slower, so the longest flights
+    // are shorter). Before: [213, -381] heading east, ~1.8 s, on the 2.2 km moon. Before that: a steep drop
     // near [-62, 220] heading north on the 1.2 km moon (~4.6 s: its ground curved away faster). Re-found 2026-11-22 by simulating 54 starts round the old one (rocks now sit
     // half-buried, rockScatter.ts; before, [-68, 220] with the stability control, and [-80, 220]), [140, 220]
     // heading east on the 1.5 km moon, [-500, 700] on the 3 km one.
@@ -156,7 +159,7 @@ describe('rover handling', () => {
     const log = await simulate(
       () => ({ ...idle, throttle: 1, turbo: true }),
       20,
-      [213, -381],
+      [770, 770],
       0.5,
       true,
       (t, vc) => {
@@ -164,14 +167,14 @@ describe('rover handling', () => {
         for (let i = 0; i < 6; i++) if (vc.wheelIsInContact(i)) c++
         if (c === 0) run += 1 / 60
         else {
-          if (run > 1.5 && landed < 0) landed = t
+          if (run > 1.3 && landed < 0) landed = t
           run = 0
         }
         longest = Math.max(longest, run)
       },
-      0, // (east)
+      Math.PI, // (west)
     )
-    expect(longest).toBeGreaterThan(1.5)
+    expect(longest).toBeGreaterThan(1.3)
     expect(Math.min(...log.map((r) => r.up))).toBeGreaterThan(0.5)
     // On its wheels again within a second of landing.
     expect(log.some((r) => r.t > landed && r.t < landed + 1 && r.contacts >= 5 && r.up > 0.8)).toBe(true)

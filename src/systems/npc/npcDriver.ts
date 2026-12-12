@@ -207,16 +207,19 @@ function avoid(n: Npc, dir: THREE.Vector3, others: Npc[], player: THREE.Vector3 
     tmp2.copy(n.pos).sub(p)
     tmp2.addScaledVector(n.up, -tmp2.dot(n.up))
     const d = tmp2.length()
-    const reach = r + 8
+    // (it starts rounding an obstacle sooner than it's pushed off it: on the 4.2 km moon a route came at a
+    // station's mission site across its edge, 2026-12-12)
+    const reach = r + 13
     if (d > reach || d < 1e-3 || -tmp2.dot(n.fwd) / d < -0.3) return
-    const k = ((reach - d) / 8) * 1.6
+    const k = (Math.max(0, r + 8 - d) / 8) * 1.6
+    const kr = ((reach - d) / 13) * 1.6
     dir.addScaledVector(tmp2, k / d)
     // (and round it, on the side the way already leans: pushed only straight back, a route running through
     // an obstacle — the planner knows only the ground — held the rover creeping at its edge for good; seen
     // when the moon grew and a route came at a mission site head-on, 2026-12-10)
     tmp3.crossVectors(n.up, tmp2)
     if (tmp3.dot(dir) < 0) tmp3.negate()
-    dir.addScaledVector(tmp3, k / d)
+    dir.addScaledVector(tmp3, kr / d)
   }
   for (const o of obstacles) push(o.p, o.r)
   for (const o of others) if (o !== n) push(o.pos, 2.5) // (the others: keep a rover's length)

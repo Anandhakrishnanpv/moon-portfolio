@@ -123,7 +123,8 @@ export function* plan(from: THREE.Vector3, to: THREE.Vector3, chunk = 400): Gene
 
   const half = L / 2
   const margin = 40
-  const W = THREE.MathUtils.clamp(0.4 * L + 30, 50, 140) // m either side of the straight line
+  // m either side of the straight line (wider on a bigger moon: its craters and massifs are bigger too)
+  const W = THREE.MathUtils.clamp(0.4 * L + 30, 50, (140 * PLANET_R) / 350)
   const nx = Math.ceil((L + 2 * margin) / CELL) + 1,
     ny = Math.ceil((2 * W) / CELL) + 1
   const x0 = -half - margin,

@@ -35,7 +35,10 @@ import { CAVE_OPEN, CAVE_UP, caveShape, insideOnTube, localOf, MOUTH, TUBE } fro
 // the other five are the most cratered squares of the strip with no more than ~20 m of relief (deeper ones
 // would dent a moon 191 m round). Craters finer than the model resolves (under ~6 m) are added on top.
 const DTM_N = 305 // (181 on the 1.2 km moon: ±304 m now covers a face of the 2.2 km one and its blend)
-const DTM_STEP = 2 // m between posts
+/** The model was baked for the 2.2 km moon; on a bigger one it is stretched with it, across and up alike (its
+ * craters the same shape, only bigger: stretched across alone, the ground would flatten). */
+const DTM_K = PLANET_CIRCUMFERENCE / 2200
+const DTM_STEP = 2 * DTM_K // m between posts
 const DTM_HALF = ((DTM_N - 1) * DTM_STEP) / 2 // 304 m: the squares overlap the face edges, where faces blend
 const DTM_URL = new URL('./apollo11-dtm.bin', import.meta.url)
 let dtm: Int16Array | null = null
@@ -99,7 +102,7 @@ function dtmAt(f: number, u: number, v: number): number {
     const at = (i: number) => D[o + Math.min(DTM_N - 1, Math.max(0, i))]
     return cr(at(ix - 1), at(ix), at(ix + 1), at(ix + 2), tx)
   }
-  return cr(row(iy - 1), row(iy), row(iy + 1), row(iy + 2), ty) * 0.001
+  return cr(row(iy - 1), row(iy), row(iy + 1), row(iy + 2), ty) * 0.001 * DTM_K
 }
 /** The model's slope (degrees) on face f at (u, v). */
 function dtmSlope(f: number, u: number, v: number): number {
@@ -495,7 +498,7 @@ export const MASSIF_SITES = [
   { x: -240, z: -160, r: 104, h: 11 },
   { x: 72, z: -208, r: 80, h: 8 },
   { x: -48, z: 240, r: 104, h: 10 },
-].map((m) => ({ x: L(m.x), z: L(m.z), r: L(m.r), h: Math.round(m.h * 1.4) }))
+].map((m) => ({ x: L(m.x), z: L(m.z), r: L(m.r), h: Math.round(m.h * 1.4 * Math.pow(PLANET_CIRCUMFERENCE / 2200, 0.75)) })) // (taller with the moon: they stand over its farther horizon)
 const MASSIFS = MASSIF_SITES.map((m, i) => {
   const d = chartDir(m.x, m.z)
   return { d, r: m.r, h: m.h, seed: 61 + i * 7, cosR: Math.cos(m.r / PLANET_R) }

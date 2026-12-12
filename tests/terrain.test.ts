@@ -14,8 +14,8 @@ const randDir = (i: number) => {
 }
 
 describe('the little moon', () => {
-  it('is 2.2 km round', () => {
-    expect(2 * Math.PI * PLANET_R).toBeCloseTo(2200, 6)
+  it('is 4.2 km round', () => {
+    expect(2 * Math.PI * PLANET_R).toBeCloseTo(4200, 6)
   })
 
   it('has a deterministic, finite surface with plausible relief everywhere', () => {

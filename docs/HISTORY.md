@@ -2226,3 +2226,27 @@ The owner's screenshot showed ECHO's line and the mission card piled on the rove
   marks (repaired ones lit green, this one pulsing). A repair keeps the station's name and slams a green
   "Repaired" stamp on it ("Star tracker back online"). The finale reads "All 8 stations online · Earth is
   listening" with a "Signal home" stamp.
+
+## 2026-12-12: The moon grows to 4.2 km, with a fuller surface
+
+The owner said the distance felt empty and flat, and asked for the moon to be 2 km bigger. At 2.2 km round
+(radius ≈ 350 m) the horizon was only ~46 m from the camera, so the ground fell away just ahead.
+- **4.2 km round** (content/scale.ts; radius ≈ 668 m). Stations, sites, pads, jumps, massifs and trial
+  times all follow LAYOUT, so they keep their places in angle.
+- **The real ground grows with it** (terrain/heightfield.ts). The Apollo 11 elevation model was baked
+  for the 2.2 km moon and its source isn't kept, so it is stretched by 4200/2200, across and up alike. Its
+  craters keep their shape and just get bigger; stretching it across alone would have flattened it. The
+  massifs stand a little taller (×k^0.75) above the farther horizon.
+- **A level more of terrain detail** (terrain/quadtree.ts: MIN_SIZE = FACE/64, ≈16 m), so the near ground
+  stays as fine. 102 FPS measured headless on the GTX 1650.
+- **The rocket's collider** waited at the moon's origin until the rocket had loaded. That is right where
+  the rover spawns, and on the bigger moon the rocket loaded later, so it flung the rover off the moon at
+  the start. It is now parked far away until the rocket has a place (rocket/Rocket.tsx).
+- **Routes and NPC rovers:**
+  - The route planner's corridor widens with the moon (its craters are bigger).
+  - NPC rovers start rounding an obstacle sooner (reach r + 13 m, pushed off only within r + 8 m).
+- **Tests:**
+  - The far-side test is in moon-relative terms.
+  - The jump crest was re-found by simulating 320 starts: [770, 770] heading west, ~1.5 s in the air,
+    since the slower-curving ground gives shorter flights.
+  - The NPC tests run long enough for the longer drives.
