@@ -11,13 +11,16 @@ import { STATIONS } from '../../content/stations'
 export interface Banner {
   key: number
   kind: 'start' | 'passed' | 'complete'
-  /** "Mission 3 / 8" */
+  /** "Mission 03 / 08" */
   number: string
+  /** The mission (station) it's about, for the progress marks. */
+  i?: number
   title: string
   sub: string
 }
 
 export const MISSION_COUNT = STATIONS.length
+const pad = (n: number) => String(n).padStart(2, '0')
 export const missionTitle = (i: number) => STATIONS[i].title
 
 let key = 0
@@ -31,7 +34,8 @@ export const useMissions = create<{ queue: Banner[]; push: (b: Omit<Banner, 'key
 export function startBanner(i: number): Omit<Banner, 'key'> {
   return {
     kind: 'start',
-    number: `Mission ${i + 1} / ${MISSION_COUNT}`,
+    i,
+    number: `Mission ${pad(i + 1)}`,
     title: missionTitle(i),
     sub: `Repair the ${REPAIRS[STATIONS[i].id].system.toLowerCase()}`,
   }
@@ -40,11 +44,12 @@ export function startBanner(i: number): Omit<Banner, 'key'> {
 export function passedBanner(i: number): Omit<Banner, 'key'> {
   return {
     kind: 'passed',
-    number: `Mission ${i + 1} / ${MISSION_COUNT}`,
-    title: 'Mission passed',
-    sub: `${missionTitle(i)} repaired`,
+    i,
+    number: `Mission ${pad(i + 1)} · complete`,
+    title: missionTitle(i),
+    sub: `${REPAIRS[STATIONS[i].id].system} back online`,
   }
 }
 export function completeBanner(): Omit<Banner, 'key'> {
-  return { kind: 'complete', number: `${MISSION_COUNT} / ${MISSION_COUNT}`, title: 'Earth is listening', sub: 'Get to your ship by the relay tower and fly home' }
+  return { kind: 'complete', number: `All ${MISSION_COUNT} stations online`, title: 'Earth is listening', sub: 'Get to your ship by the relay tower and fly home' }
 }

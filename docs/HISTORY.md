@@ -2211,3 +2211,18 @@ As asked, Moon Shards has no timer now. The countdown, the "Out of time" card, t
 result and level list, and the par time are all gone. The ring in the corner stays, but only as the "how close"
 gauge (a crosshair in place of the number). Stars no longer depend on time: three without the scanner, one
 fewer for each scan, never below one (`starsFor(scans)`). The levels' `time` values are no longer used.
+
+## 2026-12-12: ECHO's transmissions and the mission cards, redesigned
+
+The owner's screenshot showed ECHO's line and the mission card piled on the rover in the middle of the frame.
+- **ECHO** (components/EchoCaptions.tsx, styles/echo.css) is now a transmission card in the HUD's left
+  column, between the objective and the minimap: the satellite's mark with its signal pulsing, "ECHO · Relay
+  satellite · uplink" in mono capitals, a level meter live while the line comes in, and the line typed out.
+  The card keeps its full size from the start, so it doesn't grow while typing. On touch screens it sits
+  across the top, under the objective.
+- **Mission cards** (components/MissionBanner.tsx, styles/missions.css) moved higher (11vh, clear of the
+  rover), on a soft scrim instead of a box. They show "Mission 03 / 08" between hairlines, the station's
+  name in the display serif (smaller), the objective with its diamond, and the chain of eight stations as
+  marks (repaired ones lit green, this one pulsing). A repair keeps the station's name and slams a green
+  "Repaired" stamp on it ("Star tracker back online"). The finale reads "All 8 stations online · Earth is
+  listening" with a "Signal home" stamp.

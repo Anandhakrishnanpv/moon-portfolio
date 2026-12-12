@@ -1,68 +1,146 @@
 /* ── Mission cards (components/MissionBanner.tsx) ─────────────────────────────────────────────────────────────
-   A cinematic title in the upper middle of the screen: the mission number in small capitals, the name large,
-   a thin rule drawing out from the centre, the task below. "Passed" in gold. In, hold, out over ~3.4 s. */
+   A game's mission stinger in the site's art direction: high in the frame (clear of the rover), on a soft
+   scrim. The mission number in mono capitals between two hairlines, the station's name in the display serif,
+   the objective with its diamond, and the chain of stations as marks below — repaired ones lit, this one
+   pulsing. A repair stamps "Repaired" over the name, in green. In, hold, out over ~3.4 s. */
 .mission {
+  --ok: #8fe3b0;
   position: fixed;
   left: 50%;
-  top: 24vh;
+  top: 11vh;
   z-index: 7;
   translate: -50% 0;
-  width: min(760px, 92vw);
+  display: grid;
+  justify-items: center;
+  width: min(640px, 92vw);
+  padding: 26px 32px 22px;
   text-align: center;
   pointer-events: none;
-  color: #f4f6fa;
+  color: #f4f1ea;
   font-family: var(--f-sans);
-  text-shadow:
-    0 2px 3px rgb(0 0 0 / 0.8),
-    0 0 24px rgb(0 0 0 / 0.55);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.75);
   animation: mission-out 0.5s ease-in 2.9s forwards;
+}
+/* the scrim: dark at the heart, gone at the edges (no box) */
+.mission::before {
+  content: '';
+  position: absolute;
+  inset: -10% -18%;
+  z-index: -1;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgb(4 6 11 / 0.62), rgb(4 6 11 / 0.35) 55%, rgb(4 6 11 / 0) 100%);
+  animation: mission-fade 0.6s ease both;
 }
 .mission p {
   margin: 0;
 }
 .mission__number {
-  font: 500 11px/1 var(--f-mono);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 600 11px/1 var(--f-mono);
   letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: rgb(239 233 223 / 0.75);
-  animation: mission-fade 0.6s ease both;
+  color: var(--earth, #ffd27a);
+  animation: mission-fade 0.5s ease both;
+}
+.mission__number em {
+  margin-left: -6px;
+  font-style: normal;
+  color: rgb(244 241 234 / 0.45);
+}
+.mission__number i {
+  width: 44px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+.mission__number i:last-child {
+  background: linear-gradient(90deg, currentColor, transparent);
 }
 .mission__title {
   margin: 14px 0 0;
-  font: 300 clamp(44px, 7.4vw, 104px) / 0.95 var(--f-display);
+  font: 300 clamp(38px, 5.4vw, 74px) / 0.98 var(--f-display);
   font-optical-sizing: auto;
   font-variation-settings: 'SOFT' 20;
-  letter-spacing: -0.035em;
-  animation: mission-title 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
+  letter-spacing: -0.03em;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.55);
+  animation: mission-title 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s both;
 }
 .mission__rule {
   display: block;
-  width: min(420px, 70vw);
+  width: min(300px, 60vw);
   height: 1px;
-  margin: 16px auto 14px;
-  background: linear-gradient(90deg, transparent, currentColor 25%, currentColor 75%, transparent);
-  opacity: 0.8;
+  margin: 16px auto 13px;
+  background: linear-gradient(90deg, transparent, rgb(244 241 234 / 0.6) 25%, rgb(244 241 234 / 0.6) 75%, transparent);
   animation: mission-rule 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both;
 }
 .mission__sub {
-  font: 400 clamp(15px, 1.6vw, 18px) / 1.4 var(--f-sans);
-  color: rgb(239 233 223 / 0.85);
-  animation: mission-fade 0.6s ease 0.55s both;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 450 clamp(14px, 1.3vw, 16px) / 1.4 var(--f-sans);
+  color: rgb(244 241 234 / 0.9);
+  animation: mission-fade 0.6s ease 0.5s both;
 }
-.mission.is-passed .mission__title,
+.mission__sub svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: var(--earth, #ffd27a);
+  stroke-width: 1.6;
+}
+.mission__sub b {
+  font: 600 10px/1 var(--f-mono);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgb(244 241 234 / 0.55);
+}
+/* the chain of stations */
+.mission__pips {
+  display: flex;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  animation: mission-fade 0.6s ease 0.7s both;
+}
+.mission__pips li {
+  width: 22px;
+  height: 3px;
+  background: rgb(244 241 234 / 0.2);
+}
+.mission__pips li.is-done {
+  background: var(--ok);
+  box-shadow: 0 0 6px rgb(143 227 176 / 0.6);
+}
+.mission__pips li.is-now:not(.is-done) {
+  background: var(--earth, #ffd27a);
+  animation: mission-pip 0.9s ease-in-out infinite alternate;
+}
+.mission.is-passed .mission__pips li.is-now {
+  animation: mission-pip-fill 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s both;
+}
+/* passed and complete: the stamp */
+.mission.is-passed .mission__number,
+.mission.is-complete .mission__number {
+  color: var(--ok);
+}
+.mission__stamp {
+  margin-top: 12px;
+  padding: 6px 12px 5px;
+  border: 1.5px solid var(--ok);
+  border-radius: 3px;
+  font: 700 12px/1 var(--f-mono);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--ok);
+  text-shadow: 0 0 12px rgb(143 227 176 / 0.5);
+  box-shadow: 0 0 18px -4px rgb(143 227 176 / 0.45), inset 0 0 12px -6px rgb(143 227 176 / 0.6);
+  rotate: -3deg;
+  animation: mission-stamp 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) 0.55s both;
+}
 .mission.is-complete .mission__title {
   font-style: italic;
   font-variation-settings: 'SOFT' 100, 'WONK' 1;
-  background: var(--sun);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: none;
-  filter: drop-shadow(0 4px 24px rgb(255 120 50 / 0.35));
-}
-.mission.is-passed .mission__rule,
-.mission.is-complete .mission__rule {
-  color: var(--accent);
 }
 body.is-holo .mission,
 body.is-cinematic .mission {
@@ -71,7 +149,7 @@ body.is-cinematic .mission {
 @keyframes mission-title {
   from {
     opacity: 0;
-    letter-spacing: 0.3em;
+    letter-spacing: 0.2em;
     filter: blur(6px);
   }
 }
@@ -86,6 +164,23 @@ body.is-cinematic .mission {
     translate: 0 6px;
   }
 }
+@keyframes mission-stamp {
+  from {
+    opacity: 0;
+    scale: 1.8;
+  }
+}
+@keyframes mission-pip {
+  to {
+    opacity: 0.35;
+  }
+}
+@keyframes mission-pip-fill {
+  from {
+    background: rgb(244 241 234 / 0.2);
+    box-shadow: none;
+  }
+}
 @keyframes mission-out {
   to {
     opacity: 0;
@@ -94,9 +189,11 @@ body.is-cinematic .mission {
 }
 @media (prefers-reduced-motion: reduce) {
   .mission,
-  .mission * {
+  .mission *,
+  .mission::before {
     animation-duration: 0.01s !important;
     animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
   }
   .mission {
     animation-delay: 3.3s !important;

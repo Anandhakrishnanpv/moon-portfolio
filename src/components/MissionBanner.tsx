@@ -4,6 +4,7 @@ import { useWaypoint } from '../systems/interaction/waypoint'
 import { useReveal } from '../stores/reveal'
 import { completeBanner, passedBanner, startBanner, useMissions } from '../systems/missions/missions'
 import { sting } from '../systems/audio/sting'
+import { useRepairs } from '../systems/story/repairs'
 import '../styles/missions.css'
 
 /**
@@ -68,13 +69,40 @@ export function MissionBanner() {
     show()
     return () => clearTimeout(t)
   }, [banner])
+  const done = useRepairs((s) => s.done)
   if (!banner || showing !== banner.key) return null
   return (
     <div className={`mission is-${banner.kind}`} key={banner.key} role="status" aria-live="polite">
-      <p className="mission__number">{banner.number}</p>
+      <p className="mission__number">
+        <i aria-hidden />
+        <span>{banner.number}</span>
+        {banner.kind === 'start' && <em>/ {String(STATIONS.length).padStart(2, '0')}</em>}
+        <i aria-hidden />
+      </p>
       <h2 className="mission__title">{banner.title}</h2>
+      {banner.kind !== 'start' && (
+        <span className="mission__stamp" aria-hidden>
+          {banner.kind === 'passed' ? 'Repaired' : 'Signal home'}
+        </span>
+      )}
       <i className="mission__rule" />
-      <p className="mission__sub">{banner.sub}</p>
+      <p className="mission__sub">
+        {banner.kind === 'start' && (
+          <>
+            <svg viewBox="-6 -6 12 12" aria-hidden>
+              <path d="M0 -5L5 0L0 5L-5 0Z" />
+            </svg>
+            <b>Objective</b>
+          </>
+        )}
+        {banner.sub}
+      </p>
+      {/* the chain: a mark per station, repaired ones lit, this mission's pulsing */}
+      <ol className="mission__pips" aria-hidden>
+        {STATIONS.map((s, i) => (
+          <li key={s.id} className={`${done.includes(s.id) ? 'is-done' : ''}${i === banner.i ? ' is-now' : ''}`} />
+        ))}
+      </ol>
     </div>
   )
 }
