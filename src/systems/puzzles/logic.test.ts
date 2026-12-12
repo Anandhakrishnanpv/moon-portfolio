@@ -40,3 +40,52 @@ describe('station puzzles', () => {
     }
   })
 })
+
+import { turnRing, ringsSolved, RING_STEPS, CIRCUITS, circuitSolvable, extendPath, circuitSolved, codebookFits, GLYPH_KEY, WORDS, type Word, traceBeam, beamStart, BEAM_SOLUTION, BEAM_TURN, flipMirror } from './logic'
+
+describe('the inspired puzzles', () => {
+  it('ring lock: every start can be opened', () => {
+    // from every one of the 216 starts, some sequence of turns opens it
+    const seen = new Set<string>(['0,0,0'])
+    const q = [[0, 0, 0]]
+    // (search backwards is the same as forwards here: the moves form a group, so reachability from the solved state covers all)
+    while (q.length) {
+      const a = q.shift()!
+      for (let i = 0; i < 3; i++) {
+        let b = a
+        for (let k = 0; k < RING_STEPS - 1; k++) b = turnRing(b, i) // (the inverse of one turn)
+        const key = b.join(',')
+        if (!seen.has(key)) {
+          seen.add(key)
+          q.push(b)
+        }
+      }
+    }
+    expect(seen.size).toBe(RING_STEPS ** 3)
+    expect(ringsSolved([0, 0, 0])).toBe(true)
+  })
+  it('circuit panels each have a solution, and lines step, back up and stop on cuts', () => {
+    for (const p of CIRCUITS) expect(circuitSolvable(p)).toBe(true)
+    const p = CIRCUITS[1]
+    let path = extendPath(p, [], p.start)
+    path = extendPath(p, path, [0, 3])
+    expect(path.length).toBe(2)
+    path = extendPath(p, path, [0, 4]) // back
+    expect(path.length).toBe(1)
+    expect(extendPath(p, [[1, 0]], [2, 0]).length).toBe(1) // (a cut)
+    expect(circuitSolved(p, [p.start])).toBe(false)
+  })
+  it('the codebook has exactly one reading', () => {
+    const perms = (a: Word[]): Word[][] => (a.length <= 1 ? [a] : a.flatMap((w, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((r) => [w, ...r])))
+    const fits = perms([...WORDS]).filter((b) => codebookFits(b))
+    expect(fits).toEqual([GLYPH_KEY])
+  })
+  it('beam: the start fails, the solution lights both receivers', () => {
+    expect(traceBeam(BEAM_SOLUTION).done).toBe(true)
+    expect(traceBeam(beamStart()).done).toBe(false)
+    // and the solution is reachable by turning the turnable mirrors
+    let g = beamStart()
+    for (const [x, y] of BEAM_TURN) g = flipMirror(g, x, y)
+    expect(traceBeam(g).done).toBe(true)
+  })
+})

@@ -24,6 +24,13 @@ import {
   type View,
 } from '../../systems/shards/shards'
 import { asset } from '../../utils/asset'
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 
 /**
  * Moon Shards' 3D view (components/Shards.tsx owns the screen around it): its own canvas, the game's world paused
@@ -53,7 +60,14 @@ interface Props {
   onFound: (k: number, last: boolean) => void
   /** The screen's zoom buttons add to `zoom` (log distance); the frame loop takes it. */
   ctl: { zoom: number }
+  /** The opening shot (from the Landing Site): one unbroken camera move off the moon, through the field, onto the start view. */
+  intro?: boolean
+  onIntroDone?: () => void
+  /** The first frame drawn (the opening shot's clock starts here, not while the scene loads). */
+  onReady?: () => void
 }
+/** How long the opening shot runs (s). */
+export const INTRO_S = 11
 
 const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const wrapDeg = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180
@@ -134,9 +148,12 @@ function dotTexture() {
 }
 
 const GOLD = new THREE.Color('#e4ac4c')
+/** The backdrop's moon: where it hangs, and its size. */
+const MOON_AT: [number, number, number] = [-90, -150, -160]
+const MOON_R = 120
 
-function Field({ built, level, active, scan, onClose, onPointer, onFound, ctl, view }: Props & { view: View & { vy: number; vp: number; vz: number } }) {
-  const { camera, size } = useThree()
+function Field({ built, level, active, scan, onClose, onPointer, onFound, ctl, view, intro, onIntroDone, onReady }: Props & { view: View & { vy: number; vp: number; vz: number } }) {
+  const { camera, size, scene } = useThree()
   const field = useRef<THREE.Group>(null)
   const keys = useRef(new Set<string>())
   const rock = useLoader(THREE.TextureLoader, asset('textures/moon/regolith-detail.jpg'))
@@ -197,13 +214,45 @@ function Field({ built, level, active, scan, onClose, onPointer, onFound, ctl, v
         const pts: number[] = []
         for (const l of shape.lines)
           for (let i = 1; i < l.length; i++) for (const [x, y] of [l[i - 1], l[i]]) pts.push((r[0] * x + u[0] * y) * s, (r[1] * x + u[1] * y) * s, (r[2] * x + u[2] * y) * s)
-        const g = new THREE.BufferGeometry()
-        g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
-        return g
+        // two strokes, traced on when found: a fine bright core, and a wide soft glow round it (made to bloom)
+        const geo = new LineSegmentsGeometry().setPositions(pts)
+        const core = new LineMaterial({ color: new THREE.Color(2.4, 2.0, 1.3), linewidth: 2.6, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
+        const glow = new LineMaterial({ color: new THREE.Color(1.3, 0.8, 0.3), linewidth: 11, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
+        const a = new LineSegments2(geo, core)
+        const b = new LineSegments2(geo, glow)
+        a.frustumCulled = b.frustumCulled = false
+        const segs = pts.length / 6
+        // the corners: stars where the drawing turns (and its ends), the star tracker's points
+        const stars: number[] = []
+        for (const l of shape.lines)
+          l.forEach(([x, y], i) => {
+            const prev = l[i - 1]
+            const next = l[i + 1]
+            let corner = !prev || !next
+            if (prev && next) {
+              const a1 = Math.atan2(y - prev[1], x - prev[0])
+              const a2 = Math.atan2(next[1] - y, next[0] - x)
+              corner = Math.abs(wrapDeg(((a2 - a1) * 180) / Math.PI)) > 28
+            }
+            if (corner && !(i === l.length - 1 && Math.hypot(x - l[0][0], y - l[0][1]) < 1e-3)) stars.push((r[0] * x + u[0] * y) * s, (r[1] * x + u[1] * y) * s, (r[2] * x + u[2] * y) * s)
+          })
+        const sg = new THREE.BufferGeometry()
+        sg.setAttribute('position', new THREE.Float32BufferAttribute(stars, 3))
+        return { geo, core, glow, a, b, segs, sg, trace: 0 }
       }),
     [built, level],
   )
-  const lineRefs = useRef<(THREE.LineSegments | null)[]>([])
+  useEffect(
+    () => () =>
+      lines.forEach((l) => {
+        l.geo.dispose()
+        l.core.dispose()
+        l.glow.dispose()
+        l.sg.dispose()
+      }),
+    [lines],
+  )
+  const starRefs = useRef<({ material: THREE.Material | THREE.Material[] } | null)[]>([])
   // Each drawing's extent (its units), to frame the last one found beside the result card.
   const boxes = useMemo(
     () =>
@@ -258,7 +307,30 @@ function Field({ built, level, active, scan, onClose, onPointer, onFound, ctl, v
     scanT: -10,
     scanK: -1,
     lastScan: scan,
+    intro: 0,
+    introDone: false,
+    ready: false,
   })
+  // the opening shot's path: off the moon's surface (the backdrop's moon), up past the rocks, round to the start
+  const shot = useMemo(() => {
+    const C = new THREE.Vector3(...MOON_AT)
+    const n = C.clone().negate().normalize()
+    const side = new THREE.Vector3().crossVectors(n, new THREE.Vector3(0, 1, 0)).normalize()
+    // (round the limb, where the field sits just above the horizon: the moon's ground fills the frame below it)
+    const at = (k: number, h: number) => C.clone().addScaledVector(n.clone().addScaledVector(side, k).normalize(), MOON_R + h)
+    const ground = at(1.32, 2.5)
+    const up0 = ground.clone().sub(C).normalize()
+    const pts = [
+      ground,
+      at(1.2, 8),
+      at(0.85, 30),
+      new THREE.Vector3(-18, -26, 24),
+      new THREE.Vector3(5.5, -1.5, 9),
+      new THREE.Vector3(-3, 2.2, 5.5),
+      new THREE.Vector3(...posOf(built.start)),
+    ]
+    return { path: new THREE.CatmullRomCurve3(pts, false, 'centripetal'), zero: new THREE.Vector3(), up0, up: new THREE.Vector3() }
+  }, [built])
 
   // Keys (while the level plays): arrows/WASD turn, Q/E or −/= distance, Shift fine.
   useEffect(() => {
@@ -300,6 +372,10 @@ function Field({ built, level, active, scan, onClose, onPointer, onFound, ctl, v
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05)
     const S = st.current
+    if (!S.ready) {
+      S.ready = true
+      onReady?.()
+    }
     S.t += dt
     // The drift (held while a found shape is shown).
     S.driftOn += ((S.lock ? 0 : 1) - S.driftOn) * Math.min(1, dt * 3)
@@ -399,14 +475,25 @@ function Field({ built, level, active, scan, onClose, onPointer, onFound, ctl, v
     const allFound = S.found.every(Boolean)
     mats.shapes.forEach((m, k) => {
       const flash = S.scanK === k && S.scanT < 2.4 ? Math.abs(Math.sin((S.scanT / 1.2) * Math.PI)) * 1.1 : 0
-      const target = S.found[k] ? 0.55 : 0
+      const target = S.found[k] ? 0.7 : 0
       m.emissiveIntensity += (Math.max(target, flash) - m.emissiveIntensity) * Math.min(1, dt * (flash ? 12 : 4))
     })
-    lineRefs.current.forEach((l, k) => {
-      const mm = l?.material as THREE.LineBasicMaterial | undefined
+    lines.forEach((l, k) => {
       // (at the end only the last shape's drawing: the others' would be strays from this side)
       const on = S.found[k] && (!allFound || S.lock?.k === k)
-      if (mm) mm.opacity += ((on ? (allFound ? 0.85 : 0.5) : 0) - mm.opacity) * Math.min(1, dt * 2.5)
+      // traced on from its first stroke to its last, then held
+      l.trace = S.found[k] ? Math.min(1, l.trace + dt / (REDUCED ? 0.01 : 1.1)) : 0
+      l.geo.instanceCount = Math.max(0, Math.ceil(l.segs * (1 - Math.pow(1 - l.trace, 2))))
+      const o = on ? 1 : 0
+      l.core.opacity += (o * 0.95 - l.core.opacity) * Math.min(1, dt * 3)
+      l.glow.opacity += (o * 0.2 - l.glow.opacity) * Math.min(1, dt * 3)
+      l.core.resolution.set(size.width, size.height)
+      l.glow.resolution.set(size.width, size.height)
+      const sm = starRefs.current[k]?.material as THREE.PointsMaterial | undefined
+      if (sm) {
+        sm.opacity += ((on && l.trace > 0.6 ? 1 : 0) - sm.opacity) * Math.min(1, dt * 3)
+        sm.size = 0.42 + 0.06 * Math.sin(S.t * 5 + k)
+      }
     })
 
     // The rocks: each tumbles in place (which never spoils the alignment); at the end everything but the last shape
@@ -482,6 +569,35 @@ function Field({ built, level, active, scan, onClose, onPointer, onFound, ctl, v
 
     // The camera.
     const p = posOf(view)
+    if (intro && !REDUCED) {
+      // the opening shot: one move, skimming the moon, up through the field and round onto the start view
+      S.intro += dt
+      const u = Math.min(1, S.intro / INTRO_S)
+      const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2
+      shot.path.points[shot.path.points.length - 1].set(...p)
+      shot.path.getPoint(e, v3)
+      camera.position.copy(v3)
+      // (looking a little ahead of the move early on, settling on the field's heart)
+      shot.path.getPoint(Math.min(1, e + 0.08), s3)
+      // (tipped down at first, so the moon's horizon sits in the frame below the field)
+      const look = ax.copy(s3).lerp(shot.zero, Math.min(1, 0.6 + e)).addScaledVector(shot.up0, -34 * Math.max(0, 1 - e * 3))
+      // (the moon's own up at first, so its horizon is level; a slow roll through the field; level at the end)
+      const roll = Math.sin(Math.min(1, e * 1.25) * Math.PI) * 0.18
+      shot.up.set(Math.sin(roll), Math.cos(roll), 0).lerp(shot.up0, Math.max(0, 1 - e * 2.2)).normalize()
+      camera.up.copy(shot.up)
+      camera.lookAt(look)
+      if (import.meta.env.DEV) Object.assign(window, { __shardCam: camera, __shardScene: scene }) // (QA)
+      if (u >= 1 && !S.introDone) {
+        S.introDone = true
+        onIntroDone?.()
+      }
+      return
+    }
+    if (intro && !S.introDone) {
+      // (reduced motion: no shot)
+      S.introDone = true
+      onIntroDone?.()
+    }
     camera.position.set(...p)
     camera.up.copy(S.up)
     camera.lookAt(0, 0, 0)
@@ -516,16 +632,20 @@ function Field({ built, level, active, scan, onClose, onPointer, onFound, ctl, v
             frustumCulled={false}
           />
         ))}
-        {lines.map((g, k) => (
-          <lineSegments
-            key={k}
-            ref={(l) => {
-              lineRefs.current[k] = l
-            }}
-            geometry={g}
-          >
-            <lineBasicMaterial color="#ffd27a" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
-          </lineSegments>
+        {lines.map((l, k) => (
+          <group key={k}>
+            <primitive object={l.b} />
+            <primitive object={l.a} />
+            <points
+              geometry={l.sg}
+              ref={(pt) => {
+                starRefs.current[k] = pt
+              }}
+              frustumCulled={false}
+            >
+              <pointsMaterial map={dot} color={new THREE.Color(2.6, 2.2, 1.5)} size={0.42} sizeAttenuation transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
+            </points>
+          </group>
         ))}
         <points geometry={dust}>
           <pointsMaterial map={dot} color="#d9c7a6" size={0.07} sizeAttenuation transparent opacity={0.4} depthWrite={false} blending={THREE.AdditiveBlending} />
@@ -533,10 +653,10 @@ function Field({ built, level, active, scan, onClose, onPointer, onFound, ctl, v
       </group>
       <mesh ref={ring} visible={false}>
         <ringGeometry args={[0.96, 1, 128]} />
-        <meshBasicMaterial color="#ffd27a" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={new THREE.Color(2, 1.6, 0.8)} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} />
       </mesh>
       <points ref={sparks} geometry={sparkGeo} visible={false} frustumCulled={false}>
-        <pointsMaterial map={dot} color="#ffcf6e" size={0.16} sizeAttenuation transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
+        <pointsMaterial map={dot} color={new THREE.Color(2.2, 1.7, 0.9)} size={0.18} sizeAttenuation transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
       </points>
     </>
   )
@@ -576,12 +696,32 @@ function Backdrop() {
         <pointsMaterial vertexColors size={1.6} sizeAttenuation={false} transparent opacity={0.85} depthWrite={false} />
       </points>
       {/* the moon, big below the field (its far side to the sun, a crescent from most views) */}
-      <mesh position={[-90, -150, -160]} rotation={[0.3, 2.2, 0]}>
-        <sphereGeometry args={[120, 96, 48]} />
-        <meshStandardMaterial map={moon} roughness={1} metalness={0} />
+      <mesh position={MOON_AT} rotation={[0.3, 2.2, 0]}>
+        <sphereGeometry args={[MOON_R, 128, 64]} />
+        <meshStandardMaterial map={moon} bumpMap={moon} bumpScale={3} color="#a9a49b" roughness={1} metalness={0} />
       </mesh>
     </>
   )
+}
+
+/** A soft bloom: only what's brighter than white glows (the traced drawings, their stars, the fused rocks, the sparks). */
+function Bloom() {
+  const { gl, scene, camera, size } = useThree()
+  const fx = useMemo(() => {
+    const c = new EffectComposer(gl)
+    c.addPass(new RenderPass(scene, camera))
+    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.45, 0.95)
+    c.addPass(bloom)
+    c.addPass(new OutputPass())
+    return c
+  }, [gl, scene, camera])
+  useEffect(() => {
+    fx.setPixelRatio(gl.getPixelRatio())
+    fx.setSize(size.width, size.height)
+  }, [fx, gl, size])
+  useEffect(() => () => fx.dispose(), [fx])
+  useFrame((_, dt) => fx.render(dt), 1)
+  return null
 }
 
 export default function ShardScene(props: Props) {
@@ -633,6 +773,7 @@ export default function ShardScene(props: Props) {
         <directionalLight position={[-40, -10, -50]} intensity={1.4} color="#7f96d0" />
         <Backdrop />
         <Field {...props} view={view} />
+        <Bloom />
       </Canvas>
     </div>
   )

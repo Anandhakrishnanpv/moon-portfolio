@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { SHARD_LEVELS, type ShardShape } from '../content/shards'
 import type { Pointer } from '../experience/shards/ShardScene'
+
+/** The opening shot's length (experience/shards/ShardScene.tsx INTRO_S: kept equal). */
+const INTRO_S = 11
 import { soundLevel } from '../systems/audio/music'
 import { controls } from '../systems/input/controls'
 import { buildLevel, shardOpen, shardsSolved, shardStars, starsFor, useShards } from '../systems/shards/shards'
@@ -77,6 +80,40 @@ class Hum {
     }
     this.gain?.gain.setTargetAtTime(0, t, 0.05)
   }
+  /** The opening shot's score: a low swell under the move, a shimmer as the title comes up. */
+  swell() {
+    this.start()
+    const ctx = this.ctx
+    if (!ctx) return
+    const t = ctx.currentTime
+    const v = soundLevel()
+    for (const [f, type, peak] of [[55, 'sine', 0.07], [82.4, 'triangle', 0.03], [110.2, 'sine', 0.025]] as const) {
+      const o = ctx.createOscillator()
+      const g = ctx.createGain()
+      o.type = type
+      o.frequency.setValueAtTime(f, t)
+      o.frequency.linearRampToValueAtTime(f * 1.5, t + INTRO_S)
+      g.gain.setValueAtTime(0, t)
+      g.gain.linearRampToValueAtTime(peak * v, t + 6)
+      g.gain.linearRampToValueAtTime(0, t + INTRO_S + 1.5)
+      o.connect(g).connect(ctx.destination)
+      o.start(t)
+      o.stop(t + INTRO_S + 1.6)
+    }
+    for (const [i, f] of [659.25, 987.77, 1318.5].entries()) {
+      const o = ctx.createOscillator()
+      const g = ctx.createGain()
+      o.type = 'sine'
+      o.frequency.value = f
+      const at = t + 7.6 + i * 0.18
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(0.035 * v, at + 0.05)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 2.6)
+      o.connect(g).connect(ctx.destination)
+      o.start(at)
+      o.stop(at + 2.7)
+    }
+  }
   stop() {
     this.ctx?.close().catch(() => {})
     this.ctx = null
@@ -85,7 +122,14 @@ class Hum {
   }
 }
 
-type Phase = 'brief' | 'play' | 'done' | 'timeout'
+type Phase = 'intro' | 'brief' | 'play' | 'done' | 'timeout'
+
+/** The opening shot's words, in time (s): a lower third, ECHO, the title. */
+const INTRO_LINES: { at: number; to: number; kind: 'place' | 'echo' | 'title'; a: string; b: string }[] = [
+  { at: 0.6, to: 3.6, kind: 'place', a: 'Landing Site', b: 'Star tracker · knocked out of alignment' },
+  { at: 3.9, to: 7.3, kind: 'echo', a: 'ECHO', b: 'The tracker lost its stars, Commander. They are hiding in the shards: ten fields of them.' },
+  { at: 7.7, to: 11.5, kind: 'title', a: 'Moon Shards', b: 'Ten fields. One point of view each.' },
+]
 
 /**
  * Moon Shards (pause menu → Moon Shards): ten asteroid fields over the paused world. Each opens on a briefing (the
@@ -98,6 +142,8 @@ type Phase = 'brief' | 'play' | 'done' | 'timeout'
  */
 export function Shards() {
   const open = useShards((s) => s.open)
+  const story = useShards((s) => s.story)
+  const [introT, setIntroT] = useState(0)
   const best = useShards((s) => s.best)
   const [level, setLevel] = useState(-1)
   const [attempt, setAttempt] = useState(0)
@@ -133,6 +179,39 @@ export function Shards() {
       hum.current.stop()
     }
   }, [open])
+  // From the Landing Site: the opening shot over the next field still to align, then its briefing.
+  useEffect(() => {
+    if (!open || !story) return
+    const b = useShards.getState().best
+    const i = SHARD_LEVELS.findIndex((l) => b[l.id] === undefined)
+    setLevel(i < 0 ? 0 : i)
+    setAttempt((a) => a + 1)
+    setFound([])
+    setScans(0)
+    setPointer(null)
+    setResult(null)
+    setPhase('intro')
+    setIntroT(-1)
+  }, [open, story])
+  // the shot's clock (its words), and any key or click skips it
+  const rolling = phase === 'intro' && introT >= 0
+  useEffect(() => {
+    if (phase !== 'intro') return
+    const skip = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') return
+      e.preventDefault()
+      setPhase('brief')
+    }
+    addEventListener('keydown', skip)
+    return () => removeEventListener('keydown', skip)
+  }, [phase])
+  useEffect(() => {
+    if (!rolling) return
+    hum.current.swell()
+    const t0 = performance.now()
+    const id = setInterval(() => setIntroT((performance.now() - t0) / 1000), 100)
+    return () => clearInterval(id)
+  }, [rolling])
   useEffect(() => () => hum.current.stop(), [])
 
   const lv = level >= 0 ? SHARD_LEVELS[level] : null
@@ -227,8 +306,27 @@ export function Shards() {
               onClose={onClose}
               onPointer={setPointer}
               onFound={onFound}
+              intro={phase === 'intro'}
+              onIntroDone={() => setPhase((p) => (p === 'intro' ? 'brief' : p))}
+              onReady={() => setIntroT((t) => (t < 0 ? 0 : t))}
             />
           </Suspense>
+
+          {phase === 'intro' && (
+            <div className="shards-film" onClick={() => setPhase('brief')}>
+              <i className="shards-film__bar" aria-hidden />
+              <i className="shards-film__bar is-low" aria-hidden />
+              {INTRO_LINES.filter((l) => introT >= l.at && introT < l.to).map((l) => (
+                <div key={l.kind} className={`shards-film__line is-${l.kind}`} role="status">
+                  <p className="shards-film__a">{l.a}</p>
+                  <p className="shards-film__b">{l.b}</p>
+                </div>
+              ))}
+              <button type="button" className="shards-film__skip" onClick={() => setPhase('brief')}>
+                Skip <kbd>Space</kbd>
+              </button>
+            </div>
+          )}
 
           {phase === 'brief' && (
             <div className="shards__brief" role="group" aria-label="Briefing">
@@ -270,7 +368,7 @@ export function Shards() {
             </div>
           )}
 
-          {phase !== 'brief' && (
+          {phase !== 'brief' && phase !== 'intro' && (
             <>
               <header className="shards__top">
                 <div>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSolved } from './useSolved'
 import { breakerStart, flow, panelStart, PANEL_STEPS, rng, rot, routeGrid, throwBreaker, turnPanel, UP, RIGHT, DOWN, LEFT } from '../../systems/puzzles/logic'
 import '../../styles/puzzles.css'
 
@@ -10,18 +11,7 @@ export interface PuzzleProps {
   onSolved: () => void
 }
 
-/** Calls onSolved a beat after `done` turns true (so the solved state is seen first). */
-function useSolved(done: boolean, onSolved: () => void) {
-  const fired = useRef(false)
-  useEffect(() => {
-    if (!done || fired.current) return
-    fired.current = true
-    const t = setTimeout(onSolved, 900)
-    return () => clearTimeout(t)
-  }, [done, onSolved])
-}
-
-function Shell({ how, status, done, children }: { how: string; status?: React.ReactNode; done: boolean; children: React.ReactNode }) {
+export function Shell({ how, status, done, children }: { how: string; status?: React.ReactNode; done: boolean; children: React.ReactNode }) {
   return (
     <div className={`pzl${done ? ' is-done' : ''}`}>
       <p className="pzl__how">{how}</p>

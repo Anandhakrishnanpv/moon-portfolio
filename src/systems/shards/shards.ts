@@ -257,13 +257,18 @@ function load(): Record<string, Best> {
 }
 export const useShards = create<{
   open: boolean
+  /** Opened from the Landing Site (the story): the opening shot plays, then straight to the next field. */
+  story: boolean
   best: Record<string, Best>
   setOpen: (o: boolean) => void
+  openStory: () => void
   solve: (id: string, seconds: number, stars: number) => void
 }>((set, get) => ({
   open: false,
+  story: false,
   best: load(),
-  setOpen: (open) => set({ open }),
+  setOpen: (open) => set(open ? { open } : { open, story: false }),
+  openStory: () => set({ open: true, story: true }),
   solve: (id, seconds, stars) => {
     const prev = get().best[id]
     const best = { ...get().best, [id]: { t: prev ? Math.min(prev.t, seconds) : seconds, s: prev ? Math.max(prev.s, stars) : stars } }

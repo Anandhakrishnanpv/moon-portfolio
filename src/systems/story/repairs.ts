@@ -3,6 +3,7 @@ import { STATIONS } from '../../content/stations'
 import { ECHO_LINES, REPAIRS } from '../../content/story'
 import { useWaypoint } from '../interaction/waypoint'
 import { useShards } from '../shards/shards'
+import { useInteraction } from '../interaction/interaction'
 import { SHARD_LEVELS } from '../../content/shards'
 
 /**
@@ -88,6 +89,13 @@ export const TRACKER_FIELDS = need
 // (only while the game is being played: a field aligned with the panel shut, or from the pause menu, counts too)
 useShards.subscribe((s) => {
   if (trackerAligned(s.best) >= need && !repaired('start')) repair('start')
+})
+// E at the Landing Site, still damaged: straight into Moon Shards (its opening shot first), not the panel
+useInteraction.subscribe((s, prev) => {
+  if (s.open === 'start' && prev.open !== 'start' && !repaired('start')) {
+    useInteraction.setState({ open: null })
+    useShards.getState().openStory()
+  }
 })
 function repair(id: string) {
   useRepairs.getState().repair(id)

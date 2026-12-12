@@ -9,7 +9,7 @@
  * Each station (content/stations.ts, by id) is one link in the chain: its name, the damage, ECHO's briefing,
  * the repair (a puzzle: `puzzle`), and what ECHO says once it's fixed.
  */
-export type Puzzle = 'shards' | 'breakers' | 'panels' | 'codes' | 'tune' | 'dish' | 'route' | 'call'
+export type Puzzle = 'shards' | 'breakers' | 'panels' | 'codes' | 'tune' | 'dish' | 'route' | 'call' | 'rings' | 'circuit' | 'codebook' | 'beam'
 
 export interface Repair {
   title: string // the station's name in the game
@@ -30,19 +30,19 @@ export const REPAIRS: Record<string, Repair> = {
     system: 'Star tracker',
     damage: 'Knocked out of alignment by the landing',
     brief:
-      'Commander, ECHO here. You came down hard and the star tracker is scrambled — without it no antenna on this moon knows where to point. Re-align it: turn each field of rock fragments until it lines up into a shape.',
+      'Commander, ECHO here. You came down hard and the star tracker is scrambled — without it no antenna on this moon knows where to point. Re-align it: ten fields of rock fragments, each hiding a shape that lines up from one point in space. Align all ten.',
     task: 'Align the star tracker',
     puzzle: 'shards',
-    levels: 3,
+    levels: 10,
     done: 'Star tracker aligned. I can see you on my map now, Commander. Next link in the chain: the power relay to the west.',
   },
   about: {
     title: 'Power Relay',
     system: 'Power relay',
-    damage: 'Breakers tripped, the chain is dark',
-    brief: 'This relay feeds every station in the valley. The landing shock tripped its breakers. Bring them back in the right order or it trips again.',
+    damage: 'Lock box jammed, the chain is dark',
+    brief: "This relay feeds every station in the valley. Its master switch sits in a geared lock box, and the landing shock spun the rings. Line them back up and the power comes on.",
     task: 'Restore power',
-    puzzle: 'breakers',
+    puzzle: 'rings',
     done: 'Power is flowing. The stations are waking up one by one. Head for the solar array.',
   },
   skills: {
@@ -52,24 +52,24 @@ export const REPAIRS: Record<string, Repair> = {
     brief: "The array's panels are frozen facing the wrong way. Turn them back toward the Sun so the chain has power through the night.",
     task: 'Turn the panels',
     puzzle: 'panels',
-    done: 'Full charge. That will carry us. The habitat uplink is next — it lost its codes.',
+    done: 'Full charge. That will carry us. The habitat uplink is next — its circuits are open.',
   },
   projects: {
     title: 'Habitat Uplink',
     system: 'Habitat uplink',
-    damage: 'Uplink codes scrambled',
-    brief: "The habitat's uplink is up but talking gibberish: its codes were scrambled in the crash. Put the code sequence back together.",
-    task: 'Restore the codes',
-    puzzle: 'codes',
+    damage: 'Circuit panels open',
+    brief: "The habitat's uplink is up but talking gibberish: the crash broke the circuits on its three panels. Trace each one closed — one line, through every node that needs power.",
+    task: 'Close the circuits',
+    puzzle: 'circuit',
     done: "Uplink talking sense again. I'm getting fragments from home, too faint to read. The signal decoder can clean them up.",
   },
   experience: {
     title: 'Signal Decoder',
     system: 'Signal decoder',
-    damage: 'Tuned off frequency',
-    brief: 'Fragments are coming in from Earth, but the decoder has drifted off frequency. Tune it until the noise falls away and the carrier is clean.',
-    task: 'Tune the decoder',
-    puzzle: 'tune',
+    damage: 'Codebook wiped',
+    brief: "Fragments are coming in, relayed through the old station script — and the decoder's codebook was wiped. Rebuild it from four intercepts we already understand.",
+    task: 'Rebuild the codebook',
+    puzzle: 'codebook',
     done: "Carrier locked. It's Earth, Commander — mission control's beacon. We need the observatory dish to answer it.",
   },
   education: {
@@ -85,9 +85,9 @@ export const REPAIRS: Record<string, Repair> = {
     title: 'Relay Tower',
     system: 'Relay tower',
     damage: 'Signal path broken',
-    brief: "The relay tower carries the signal over the ridge to the deep-space antenna. Its path is broken: route the signal through the tower's nodes.",
-    task: 'Route the signal',
-    puzzle: 'route',
+    brief: "The relay tower carries the signal over the ridge to the deep-space antenna as a laser. Its mirrors were knocked round: turn them so the beam reaches both receivers.",
+    task: 'Align the mirrors',
+    puzzle: 'beam',
     done: 'Path open. Your ship is right here, Commander — but first the last link: the deep-space antenna.',
   },
   contact: {

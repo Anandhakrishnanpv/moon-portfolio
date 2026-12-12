@@ -271,7 +271,7 @@ function RepairBody({ id, here, fixed }: { id: string; here: boolean; fixed: boo
               // (fields already aligned on an earlier visit, or from the pause menu: they calibrate it now)
               if (trackerAligned() >= TRACKER_FIELDS) return useRepairs.getState().repair(id)
               useInteraction.getState().close()
-              useShards.getState().setOpen(true)
+              useShards.getState().openStory()
             }}
           >
             {trackerAligned(best) >= TRACKER_FIELDS ? 'Calibrate from the aligned fields' : rp.task}

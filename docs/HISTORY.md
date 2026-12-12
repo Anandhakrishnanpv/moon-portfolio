@@ -2171,3 +2171,36 @@ a scripted launch (systems/story/ending.ts, components/Ending.tsx, experience/ro
   exploring (the rocket stands back on its pad and the rover is yours), Play the story again (repairs reset),
   or Read the portfolio.
 - ECHO's line and the finale text no longer say "press 2"; boarding is E.
+
+## 2026-12-12: The Landing Site's opening shot, ten fields to win, and puzzles with a lineage
+
+**Landing Site.** Pressing E at the Landing Site (while it's still damaged) now goes straight into Moon Shards
+instead of the panel (systems/story/repairs.ts, `useShards.openStory`). First comes an opening shot: one
+unbroken camera move from the moon's surface, with the field just above the horizon, up through the rocks and
+round onto the field's start view (experience/shards/ShardScene.tsx, `INTRO_S` = 11 s). The shot is
+letterboxed with a lower third ("Landing Site · Star tracker"), an ECHO line, the "Moon Shards" title card and
+a low score under it. Any key or a click skips it, and it waits for the 3D scene to load before it starts.
+After the shot comes the briefing of the next field still to align. The star tracker is now repaired only when
+all ten fields are aligned (`REPAIRS.start.levels` = 10).
+
+**Moon Shards visuals.** A found shape now traces itself on as an exact drawing in fat lines (a bright core
+inside a soft glow, LineSegments2), drawn from its first stroke to its last, with a star at every corner. The
+canvas has a soft bloom (UnrealBloomPass, threshold 0.95, so only the HDR drawing, the fused rocks and the sparks
+glow). The backdrop moon has more segments and a bump map.
+
+**Station puzzles inspired by the great puzzle games** (original designs: components/puzzles/Inspired.tsx,
+rules in systems/puzzles/logic.ts, tested):
+- Power Relay, **ring lock** (a mechanical lock box): three geared rings carry six exact marks each. Bring the
+  bolt on every ring to the top notch. The outer ring drags the middle one back, and the middle drags the inner
+  forward. Every start can be solved (tested over all 216 states).
+- Habitat Uplink, **circuit panels** (line panels): draw one line from the big node to the exit through every
+  dot, without crossing itself or a gap. Three panels; drag or use the arrow keys. Each panel is checked
+  solvable by search.
+- Signal Decoder, **codebook** (deducing a language): four intercepts in the relay's own script, which keeps
+  its own word order, so each says only which words it holds. Give each of the five glyphs its word. Right
+  guesses are confirmed only two at a time. The tests prove there is exactly one reading.
+- Relay Tower, **beam** (lasers and splitters): turn four mirrors so the laser, halved by a fixed half-mirror,
+  lights both receivers.
+
+The Solar Array (geared panels), Observatory Dish and Deep Space Antenna keep their puzzles. The old breakers,
+codes, tuning and routing puzzles stay in the code, unused.

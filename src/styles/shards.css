@@ -611,3 +611,105 @@
 .shards__top .shards__btn {
   white-space: nowrap;
 }
+
+/* The opening shot (from the Landing Site): letterboxed, its words as lower thirds, then the title. */
+.shards-film {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  cursor: pointer;
+}
+.shards-film__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 11vh;
+  background: #000;
+  animation: film-bar 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.shards-film__bar.is-low {
+  top: auto;
+  bottom: 0;
+}
+@keyframes film-bar {
+  from {
+    height: 0;
+  }
+}
+.shards-film__line {
+  position: absolute;
+  left: 6vw;
+  bottom: calc(11vh + 36px);
+  max-width: 560px;
+  animation: film-in 0.8s ease both;
+}
+.shards-film__line.is-title {
+  left: 50%;
+  bottom: auto;
+  top: 50%;
+  translate: -50% -50%;
+  max-width: none;
+  text-align: center;
+}
+@keyframes film-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+.shards-film__a {
+  font: 700 11px/1 var(--f-mono);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.shards-film__line.is-echo .shards-film__a {
+  color: #7fd8ff;
+}
+.shards-film__b {
+  margin-top: 10px !important;
+  font-size: 17px;
+  line-height: 1.5;
+  color: rgb(233 236 242 / 0.9);
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.8);
+}
+.shards-film__line.is-title .shards-film__a {
+  font: 300 clamp(44px, 7vw, 96px) / 1 var(--f-display, var(--f-sans));
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: #f4efe4;
+  text-shadow: 0 0 40px rgb(255 200 110 / 0.35);
+}
+.shards-film__line.is-title .shards-film__b {
+  margin-top: 18px !important;
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: rgb(233 236 242 / 0.7);
+}
+.shards-film__skip {
+  position: absolute;
+  right: 4vw;
+  bottom: calc(11vh + 24px);
+  padding: 6px 10px;
+  border: 1px solid rgb(233 236 242 / 0.25);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.3);
+  font: 600 11px/1 var(--f-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgb(233 236 242 / 0.75);
+  cursor: pointer;
+}
+.shards-film__skip kbd {
+  margin-left: 6px;
+  font: inherit;
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shards-film__bar,
+  .shards-film__line {
+    animation: none;
+  }
+}
