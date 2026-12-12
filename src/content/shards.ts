@@ -1,7 +1,7 @@
 /**
  * Moon Shards: ten asteroid-field alignment puzzles (systems/shards/shards.ts, components/Shards.tsx).
  *
- * A field of asteroid fragments hangs off the moon. Hidden in it is a shape (two, in the last fields): each of its
+ * A field of asteroid fragments hangs off the moon. Hidden in it is a shape (one shape a field; two can still be set): each of its
  * fragments sits on a ray from one secret point in space. Only from exactly there, at the right angle and the right
  * distance, do they line up. Every level is a briefing (the shape to find), a field and how hard it is:
  *   shards     fragments per hidden shape
@@ -309,9 +309,9 @@ export const SHARD_LEVELS: ShardLevel[] = [
   },
   {
     id: 'flag',
-    name: 'Footprints and flags',
-    hint: 'Two shapes in one field, from two directions.',
-    shapes: [SHAPES.flag, SHAPES.boot],
+    name: 'Flag',
+    hint: 'Planted where they landed, in a drifting field.',
+    shapes: [SHAPES.flag],
     shards: 100,
     decoys: 120,
     depth: 0.62,
@@ -322,13 +322,12 @@ export const SHARD_LEVELS: ShardLevel[] = [
     drift: 2,
     scans: 2,
     time: 110,
-    teach: 'Two shapes hide in this field, each from its own direction. Find both.',
   },
   {
     id: 'earthrise',
     name: 'Earthrise',
-    hint: 'The rocket that left, and the home it saw. Both.',
-    shapes: [SHAPES.rocket, SHAPES.earthrise],
+    hint: 'Home, rising over the edge of the moon.',
+    shapes: [SHAPES.earthrise],
     shards: 130,
     decoys: 150,
     depth: 0.7,

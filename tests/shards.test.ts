@@ -34,15 +34,14 @@ function toLines(p: [number, number], lines: [number, number][][]) {
 const meanOff = (pts: [number, number][], lines: [number, number][][]) => pts.reduce((a, p) => a + toLines(p, lines), 0) / pts.length
 
 describe('Moon Shards', () => {
-  it('has ten levels that get harder, the last two with two shapes', () => {
+  it('has ten levels that get harder, one shape in each (9 and 10 made single on 2026-12-12)', () => {
     expect(SHARD_LEVELS).toHaveLength(10)
     for (let i = 1; i < SHARD_LEVELS.length; i++) {
       expect(SHARD_LEVELS[i].tolerance).toBeLessThanOrEqual(SHARD_LEVELS[i - 1].tolerance)
       expect(SHARD_LEVELS[i].rangeTol).toBeLessThanOrEqual(SHARD_LEVELS[i - 1].rangeTol)
       expect(SHARD_LEVELS[i].drift).toBeGreaterThanOrEqual(SHARD_LEVELS[i - 1].drift)
     }
-    expect(SHARD_LEVELS[8].shapes).toHaveLength(2)
-    expect(SHARD_LEVELS[9].shapes).toHaveLength(2)
+    for (const l of SHARD_LEVELS) expect(l.shapes).toHaveLength(1)
   })
 
   it('samples the requested number of points on the lines', () => {

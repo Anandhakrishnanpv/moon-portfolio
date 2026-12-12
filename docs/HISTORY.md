@@ -2331,3 +2331,9 @@ At the owner's request the repair story (11 Dec) leaves the game and the station
   ending (their code stays, unmounted: `systems/story/`, `components/puzzles/`, `components/Ending.tsx`).
 - Checked headless (scripts/qa/stations.js): the first panel, the Skills panel, Play opens Moon Shards, no ECHO
   card. Type check, lint, 99 tests and the build pass.
+
+## 2026-12-12: Moon Shards levels 9 and 10 with one shape each
+
+At the owner's request the last two fields are normal fields like the rest: level 9 "Flag" hides only the flag
+(the boot is gone) and level 10 "Earthrise" only the Earth (the rocket is gone). Their drift, tolerances and
+range stay the hardest of the ten. The test now checks one shape in every level.
