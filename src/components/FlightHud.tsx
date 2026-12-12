@@ -78,7 +78,9 @@ export function FlightHud() {
           </div>
           <div>
             <dt>Fuel</dt>
-            <dd data-k="fuel" className="flight__fuel">100%</dd>
+            <dd data-k="fuel" className="flight__fuel">
+              100%
+            </dd>
           </div>
           <div>
             <dt>Nearest pad</dt>
@@ -96,8 +98,8 @@ export function FlightHud() {
           <Wordmark text="Welcome aboard!" className="is-display" />
         </h2>
         <p>
-          You flew a rocket off a little moon and into a mothership's hangar. Thanks for exploring this far: if you'd
-          like to work together, the contact details are one click away.
+          You flew a rocket off a little moon and into a mothership's hangar. Thanks for exploring this far: if you'd like to work together, the contact details
+          are one click away.
         </p>
         <p>
           Unlocked: the <b>Gold Foil</b> rocket livery (Esc, Progress).
@@ -112,13 +114,30 @@ export function FlightHud() {
         </div>
       </div>
       <p className="flight__keys">
-        <span><kbd>Space</kbd> thrust</span>
-        <span><kbd>Shift</kbd> boost</span>
-        <span><kbd>W</kbd><kbd>S</kbd> pitch</span>
-        <span><kbd>A</kbd><kbd>D</kbd> yaw</span>
-        <span><kbd>Q</kbd><kbd>E</kbd> roll</span>
-        <span><kbd>X</kbd> retro</span>
-        <span><kbd>2</kbd> rover</span>
+        <span>
+          <kbd>Space</kbd> thrust
+        </span>
+        <span>
+          <kbd>Shift</kbd> boost
+        </span>
+        <span>
+          <kbd>W</kbd>
+          <kbd>S</kbd> pitch
+        </span>
+        <span>
+          <kbd>A</kbd>
+          <kbd>D</kbd> yaw
+        </span>
+        <span>
+          <kbd>Q</kbd>
+          <kbd>E</kbd> roll
+        </span>
+        <span>
+          <kbd>X</kbd> retro
+        </span>
+        <span>
+          <kbd>2</kbd> rover
+        </span>
       </p>
     </div>
   )

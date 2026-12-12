@@ -167,7 +167,10 @@ export function SignalField({ on }: { on: boolean }) {
       gl.uniform1f(uT, t + 20)
       gl.uniform2f(uPtr, ptr.x, ptr.y)
       gl.uniform1f(uPtrK, ptr.k)
-      gl.uniform3fv(uMelt, melts.map((v, i) => (i % 3 === 2 && v >= 0 ? v + 20 : v)))
+      gl.uniform3fv(
+        uMelt,
+        melts.map((v, i) => (i % 3 === 2 && v >= 0 ? v + 20 : v)),
+      )
       gl.uniform1f(uLive, fade)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }

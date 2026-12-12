@@ -83,10 +83,12 @@ function EndCard() {
     <div className="ending" role="dialog" aria-modal="true" aria-labelledby="ending-title">
       <div className="ending__card">
         <p className="ending__kicker">Mission complete</p>
-        <h2 id="ending-title" className="ending__title">Welcome home, Commander</h2>
+        <h2 id="ending-title" className="ending__title">
+          Welcome home, Commander
+        </h2>
         <p className="ending__text">
-          You came down hard on a silent moon. Station by station you rebuilt the chain — the star tracker, the power, the array, the uplink, the decoder,
-          the dish, the tower and the great antenna — until Earth answered. ECHO stays in orbit, listening.
+          You came down hard on a silent moon. Station by station you rebuilt the chain — the star tracker, the power, the array, the uplink, the decoder, the
+          dish, the tower and the great antenna — until Earth answered. ECHO stays in orbit, listening.
         </p>
         <ul className="ending__stats">
           <li>

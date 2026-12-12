@@ -50,7 +50,9 @@ const ICON: Record<string, ReactNode> = {
   out: <path d="M13 5a1.6 1.6 0 11-3.2 0A1.6 1.6 0 0113 5zM11.5 9v6M11.5 10L8 13M11.5 10l4 2M11.5 15l-3 5M11.5 15l3 5" />,
   in: <path d="M4 15h16l-2-5H8zM9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />,
   map: <path d="M4 7l5-2 6 2 5-2v12l-5 2-6-2-5 2zM9 5v12M15 7v12" />,
-  rocket: <path d="M12 2.5c3 2.4 4.4 5.6 4.4 9.6v4.4H7.6v-4.4c0-4 1.4-7.2 4.4-9.6zM12 9.4a1.6 1.6 0 100 3.2 1.6 1.6 0 000-3.2zM7.6 13.4L4.6 16.6v2.6l3-1.6M16.4 13.4l3 3.2v2.6l-3-1.6M10.2 19.4L12 22l1.8-2.6" />,
+  rocket: (
+    <path d="M12 2.5c3 2.4 4.4 5.6 4.4 9.6v4.4H7.6v-4.4c0-4 1.4-7.2 4.4-9.6zM12 9.4a1.6 1.6 0 100 3.2 1.6 1.6 0 000-3.2zM7.6 13.4L4.6 16.6v2.6l3-1.6M16.4 13.4l3 3.2v2.6l-3-1.6M10.2 19.4L12 22l1.8-2.6" />
+  ),
   go: <path d="M9 5l7 7-7 7" />,
   menu: <path d="M5 8h14M5 12h14M5 16h14" />,
   close: <path d="M7 7l10 10M17 7L7 17" />,
@@ -353,7 +355,12 @@ function PhotoTouch() {
     <div className="touch" aria-label="Photo mode">
       <LookLayer />
       <div className="touch__pad touch__pad--photo">
-        <button type="button" className="touch__btn is-big touch__btn--turbo" aria-label="Save photo" onClick={() => usePhoto.setState((s) => ({ shoot: s.shoot + 1 }))}>
+        <button
+          type="button"
+          className="touch__btn is-big touch__btn--turbo"
+          aria-label="Save photo"
+          onClick={() => usePhoto.setState((s) => ({ shoot: s.shoot + 1 }))}
+        >
           <Icon name="photo" />
           <span>Save</span>
         </button>

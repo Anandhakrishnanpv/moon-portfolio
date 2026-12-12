@@ -42,7 +42,13 @@ export const useGameMenu = create<{ open: boolean; tab: Tab; set: (open: boolean
 }))
 
 const busy = () =>
-  !!useInteraction.getState().open || useMap.getState().open || usePhoto.getState().on || useRewards.getState().open || useShards.getState().open || useParty.getState().on || !useReveal.getState().started
+  !!useInteraction.getState().open ||
+  useMap.getState().open ||
+  usePhoto.getState().on ||
+  useRewards.getState().open ||
+  useShards.getState().open ||
+  useParty.getState().on ||
+  !useReveal.getState().started
 
 export function GameMenu() {
   const open = useGameMenu((s) => s.open)
@@ -134,7 +140,13 @@ function Menu({ tab }: { tab: Tab }) {
           </button>
           <nav className="pz__nav" aria-label="Menu sections">
             {TABS.map(([id, label]) => (
-              <button key={id} type="button" className="pz__navbtn" aria-current={tab === id ? 'page' : undefined} onClick={() => useGameMenu.getState().set(true, id)}>
+              <button
+                key={id}
+                type="button"
+                className="pz__navbtn"
+                aria-current={tab === id ? 'page' : undefined}
+                onClick={() => useGameMenu.getState().set(true, id)}
+              >
                 {label}
               </button>
             ))}
@@ -301,14 +313,30 @@ function Settings() {
           <button type="button" className="gmenu__toggle" aria-pressed={!muted} onClick={() => toggleMute()}>
             {muted ? 'Off' : 'On'}
           </button>
-          <input id="gm-vol" type="range" min={0} max={100} value={Math.round(volume * 100)} disabled={muted} onChange={(e) => setVolume(Number(e.target.value) / 100)} />
+          <input
+            id="gm-vol"
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(volume * 100)}
+            disabled={muted}
+            onChange={(e) => setVolume(Number(e.target.value) / 100)}
+          />
           <output>{Math.round(volume * 100)}%</output>
         </div>
       </div>
       <div className="gmenu__row">
         <label htmlFor="gm-sens">Look sensitivity</label>
         <div className="gmenu__ctl">
-          <input id="gm-sens" type="range" min={40} max={200} step={5} value={Math.round(sensitivity * 100)} onChange={(e) => set({ sensitivity: Number(e.target.value) / 100 })} />
+          <input
+            id="gm-sens"
+            type="range"
+            min={40}
+            max={200}
+            step={5}
+            value={Math.round(sensitivity * 100)}
+            onChange={(e) => set({ sensitivity: Number(e.target.value) / 100 })}
+          />
           <output>{sensitivity.toFixed(2)}×</output>
         </div>
       </div>
@@ -369,9 +397,7 @@ function Contact() {
             GitHub ↗
           </a>
         </li>
-        <li>
-          {OWNER.phone && <a href={OWNER.phoneHref}>{OWNER.phone}</a>}
-        </li>
+        <li>{OWNER.phone && <a href={OWNER.phoneHref}>{OWNER.phone}</a>}</li>
         <li>
           <a href="#portfolio" onClick={() => useGameMenu.getState().set(false)}>
             Read the portfolio as a page
@@ -437,7 +463,14 @@ function Progress() {
           const open = liveryUnlocked(l, earned)
           const need = ACHIEVEMENTS.find((a) => a.id === l.need)
           return (
-            <button key={l.id} type="button" className="gmenu__choice" aria-pressed={livery === l.id} disabled={!open} onClick={() => useAchievements.getState().setLivery(l.id)}>
+            <button
+              key={l.id}
+              type="button"
+              className="gmenu__choice"
+              aria-pressed={livery === l.id}
+              disabled={!open}
+              onClick={() => useAchievements.getState().setLivery(l.id)}
+            >
               <i className="gmenu__swatch" aria-hidden="true">
                 {[l.cream, l.ink, l.yellow, l.coral].map((c, i) => (
                   <span key={i} style={{ background: `#${c.toString(16).padStart(6, '0')}` }} />

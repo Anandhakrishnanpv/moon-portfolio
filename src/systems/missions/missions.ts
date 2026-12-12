@@ -1,4 +1,3 @@
-import { REPAIRS } from '../../content/story'
 import { create } from 'zustand'
 import { STATIONS } from '../../content/stations'
 
@@ -37,7 +36,7 @@ export function startBanner(i: number): Omit<Banner, 'key'> {
     i,
     number: `Mission ${pad(i + 1)}`,
     title: missionTitle(i),
-    sub: `Repair the ${REPAIRS[STATIONS[i].id].system.toLowerCase()}`,
+    sub: i === 0 ? 'Open the station by the lander' : 'Drive to the station, open it and read it',
   }
 }
 /** The card for mission i passed. */
@@ -47,9 +46,9 @@ export function passedBanner(i: number): Omit<Banner, 'key'> {
     i,
     number: `Mission ${pad(i + 1)} · complete`,
     title: missionTitle(i),
-    sub: `${REPAIRS[STATIONS[i].id].system} back online`,
+    sub: `${missionTitle(i)}: read`,
   }
 }
 export function completeBanner(): Omit<Banner, 'key'> {
-  return { kind: 'complete', number: `All ${MISSION_COUNT} stations online`, title: 'Earth is listening', sub: 'Get to your ship by the relay tower and fly home' }
+  return { kind: 'complete', number: `${MISSION_COUNT} / ${MISSION_COUNT}`, title: 'All missions passed', sub: 'The whole portfolio is yours to roam' }
 }

@@ -199,119 +199,120 @@ export function Minimap() {
       g.fillStyle = '#0d1014'
       g.fillRect(-R, -R, 2 * R, 2 * R)
       {
-      // The map, turned so the camera looks up the screen; darkened and cooled, the relief kept.
-      g.save()
-      g.rotate(-H)
-      const m = minimap()
-      if (m) {
-        const dx = tmp.copy(view.pos).sub(m.centre).dot(m.frame.east),
-          dz = tmp.dot(m.frame.south)
-        g.globalAlpha = 0.85
-        g.drawImage(m.canvas, (-HALF - dx) * k, (-HALF - dz) * k, 2 * HALF * k, 2 * HALF * k)
-        g.globalAlpha = 1
-      }
-      g.restore()
-      g.globalCompositeOperation = 'multiply'
-      g.fillStyle = 'rgb(150, 160, 176)'
-      g.fillRect(-R, -R, 2 * R, 2 * R)
-      g.globalCompositeOperation = 'source-over'
-      // (a gentle darkening toward the rim, as a lens)
-      const vg = g.createRadialGradient(0, 0, R * 0.55, 0, 0, R)
-      vg.addColorStop(0, 'rgba(0,0,0,0)')
-      vg.addColorStop(1, 'rgba(0,0,0,0.42)')
-      g.fillStyle = vg
-      g.fillRect(-R, -R, 2 * R, 2 * R)
+        // The map, turned so the camera looks up the screen; darkened and cooled, the relief kept.
+        g.save()
+        g.rotate(-H)
+        const m = minimap()
+        if (m) {
+          const dx = tmp.copy(view.pos).sub(m.centre).dot(m.frame.east),
+            dz = tmp.dot(m.frame.south)
+          g.globalAlpha = 0.85
+          g.drawImage(m.canvas, (-HALF - dx) * k, (-HALF - dz) * k, 2 * HALF * k, 2 * HALF * k)
+          g.globalAlpha = 1
+        }
+        g.restore()
+        g.globalCompositeOperation = 'multiply'
+        g.fillStyle = 'rgb(150, 160, 176)'
+        g.fillRect(-R, -R, 2 * R, 2 * R)
+        g.globalCompositeOperation = 'source-over'
+        // (a gentle darkening toward the rim, as a lens)
+        const vg = g.createRadialGradient(0, 0, R * 0.55, 0, 0, R)
+        vg.addColorStop(0, 'rgba(0,0,0,0)')
+        vg.addColorStop(1, 'rgba(0,0,0,0.42)')
+        g.fillStyle = vg
+        g.fillRect(-R, -R, 2 * R, 2 * R)
       }
       g.rotate(-H)
 
       {
-      const found = useInteraction.getState().discovered
-      const localP = (p: THREE.Vector3) => {
-        const d = tmp.copy(p).sub(view.pos)
-        return [d.dot(view.frame.east) * k, d.dot(view.frame.south) * k]
-      }
-      /** A blip's place: on the map, or pinned to its rim. */
-      const at = (p: THREE.Vector3, pin: boolean, inset = 10) => {
-        let [x, y] = localP(p)
-        const r = Math.hypot(x, y)
-        const lim = R - inset * dpr
-        if (r > lim) {
-          if (!pin) return null
-          x *= lim / r
-          y *= lim / r
+        const found = useInteraction.getState().discovered
+        const localP = (p: THREE.Vector3) => {
+          const d = tmp.copy(p).sub(view.pos)
+          return [d.dot(view.frame.east) * k, d.dot(view.frame.south) * k]
         }
-        return [x, y]
-      }
-      const tgt = currentTarget()
-      const accent = !tgt ? GOLD : tgt.kind === 'waypoint' ? PIN : tgt.kind === 'gate' ? '#9cc2ff' : GOLD
-      // The route: a thick line, cased dark, from you onward to the radar's rim.
-      if (tgt) {
-        const route = guide.goal === tgt.key ? guide.route : null
-        g.lineJoin = g.lineCap = 'round'
-        g.beginPath()
-        g.moveTo(0, 0)
-        if (route) {
-          for (let i = guide.at; i < route.points.length; i += 2) {
-            const [x, y] = localP(route.points[i])
-            g.lineTo(x, y)
-            if (Math.hypot(x, y) > R) break
+        /** A blip's place: on the map, or pinned to its rim. */
+        const at = (p: THREE.Vector3, pin: boolean, inset = 10) => {
+          let [x, y] = localP(p)
+          const r = Math.hypot(x, y)
+          const lim = R - inset * dpr
+          if (r > lim) {
+            if (!pin) return null
+            x *= lim / r
+            y *= lim / r
           }
-        } else {
-          const [x, y] = localP(tgt.pos)
-          g.lineTo(x, y)
+          return [x, y]
         }
-        g.strokeStyle = 'rgba(4, 5, 8, 0.7)'
-        g.lineWidth = 7 * dpr
-        g.stroke()
-        g.strokeStyle = accent
-        g.lineWidth = 4 * dpr
-        if (!route) {
-          g.setLineDash([6 * dpr, 5 * dpr])
-          g.lineDashOffset = (-(now - t0) / 50) * dpr
-        }
-        g.stroke()
-        g.setLineDash([])
-      }
-      const upright = H // (blips stay upright as the map turns)
-      // The stations.
-      STATIONS.forEach((s, i) => {
-        if (i === tgt?.station) return
-        const xy = at(STATION_POS[i], false)
-        if (!xy) return
-        blip(g, GLYPHS[s.id] ?? GLYPHS.start, xy[0], xy[1], 15 * dpr, found.includes(s.id) ? '#f4f1ea' : 'rgba(200, 204, 212, 0.5)', upright)
-      })
-      // The twins: vehicles in their colours, the way they face.
-      for (const who of ['percy', 'opti', 'vega', 'juno'] as Who[]) {
-        const npc = TWIN_NPCS[who]
-        if (!npc.ready) continue
-        const xy = at(npc.pos, false, 8)
-        if (!xy) continue
-        blip(g, GLYPHS.vehicle, xy[0], xy[1], 12 * dpr, TWINS[who].dot, Math.atan2(npc.fwd.dot(view.frame.east), -npc.fwd.dot(view.frame.south)))
-      }
-      // The rover, while you walk: where you left it (pinned to the rim if it's far).
-      if (useOnFoot.getState().onFoot) {
-        const xy = at(view.roverPos, true, 9)
-        if (xy) blip(g, GLYPHS.vehicle, xy[0], xy[1], 14 * dpr, '#9cc2ff', Math.atan2(view.roverFwd.dot(view.frame.east), -view.roverFwd.dot(view.frame.south)))
-      }
-      // The goal: its pictogram in gold, a pulsing ring; pinned to the rim when beyond reach.
-      if (tgt) {
-        const xy = at(tgt.pos, true, 11)!
-        g.strokeStyle = accent
-        g.globalAlpha = 0.3 + 0.45 * pulse
-        g.lineWidth = 2 * dpr
-        g.beginPath()
-        g.arc(xy[0], xy[1], (10 + 3 * pulse) * dpr, 0, Math.PI * 2)
-        g.stroke()
-        g.globalAlpha = 1
-        const glyph = tgt.station !== undefined && tgt.station >= 0 ? (GLYPHS[STATIONS[tgt.station].id] ?? null) : null
-        if (glyph) blip(g, glyph, xy[0], xy[1], 17 * dpr, accent, upright)
-        else {
-          g.fillStyle = accent
+        const tgt = currentTarget()
+        const accent = !tgt ? GOLD : tgt.kind === 'waypoint' ? PIN : tgt.kind === 'gate' ? '#9cc2ff' : GOLD
+        // The route: a thick line, cased dark, from you onward to the radar's rim.
+        if (tgt) {
+          const route = guide.goal === tgt.key ? guide.route : null
+          g.lineJoin = g.lineCap = 'round'
           g.beginPath()
-          g.arc(xy[0], xy[1], 5 * dpr, 0, Math.PI * 2)
-          g.fill()
+          g.moveTo(0, 0)
+          if (route) {
+            for (let i = guide.at; i < route.points.length; i += 2) {
+              const [x, y] = localP(route.points[i])
+              g.lineTo(x, y)
+              if (Math.hypot(x, y) > R) break
+            }
+          } else {
+            const [x, y] = localP(tgt.pos)
+            g.lineTo(x, y)
+          }
+          g.strokeStyle = 'rgba(4, 5, 8, 0.7)'
+          g.lineWidth = 7 * dpr
+          g.stroke()
+          g.strokeStyle = accent
+          g.lineWidth = 4 * dpr
+          if (!route) {
+            g.setLineDash([6 * dpr, 5 * dpr])
+            g.lineDashOffset = (-(now - t0) / 50) * dpr
+          }
+          g.stroke()
+          g.setLineDash([])
         }
-      }
+        const upright = H // (blips stay upright as the map turns)
+        // The stations.
+        STATIONS.forEach((s, i) => {
+          if (i === tgt?.station) return
+          const xy = at(STATION_POS[i], false)
+          if (!xy) return
+          blip(g, GLYPHS[s.id] ?? GLYPHS.start, xy[0], xy[1], 15 * dpr, found.includes(s.id) ? '#f4f1ea' : 'rgba(200, 204, 212, 0.5)', upright)
+        })
+        // The twins: vehicles in their colours, the way they face.
+        for (const who of ['percy', 'opti', 'vega', 'juno'] as Who[]) {
+          const npc = TWIN_NPCS[who]
+          if (!npc.ready) continue
+          const xy = at(npc.pos, false, 8)
+          if (!xy) continue
+          blip(g, GLYPHS.vehicle, xy[0], xy[1], 12 * dpr, TWINS[who].dot, Math.atan2(npc.fwd.dot(view.frame.east), -npc.fwd.dot(view.frame.south)))
+        }
+        // The rover, while you walk: where you left it (pinned to the rim if it's far).
+        if (useOnFoot.getState().onFoot) {
+          const xy = at(view.roverPos, true, 9)
+          if (xy)
+            blip(g, GLYPHS.vehicle, xy[0], xy[1], 14 * dpr, '#9cc2ff', Math.atan2(view.roverFwd.dot(view.frame.east), -view.roverFwd.dot(view.frame.south)))
+        }
+        // The goal: its pictogram in gold, a pulsing ring; pinned to the rim when beyond reach.
+        if (tgt) {
+          const xy = at(tgt.pos, true, 11)!
+          g.strokeStyle = accent
+          g.globalAlpha = 0.3 + 0.45 * pulse
+          g.lineWidth = 2 * dpr
+          g.beginPath()
+          g.arc(xy[0], xy[1], (10 + 3 * pulse) * dpr, 0, Math.PI * 2)
+          g.stroke()
+          g.globalAlpha = 1
+          const glyph = tgt.station !== undefined && tgt.station >= 0 ? (GLYPHS[STATIONS[tgt.station].id] ?? null) : null
+          if (glyph) blip(g, glyph, xy[0], xy[1], 17 * dpr, accent, upright)
+          else {
+            g.fillStyle = accent
+            g.beginPath()
+            g.arc(xy[0], xy[1], 5 * dpr, 0, Math.PI * 2)
+            g.fill()
+          }
+        }
       }
       g.restore()
       // You: a white arrow at the centre, pointing where you face (relative to the view).
@@ -406,7 +407,7 @@ export function Objective() {
         <span className="objective__kicker">Objective</span>{' '}
         <span className="objective__progress">
           {next < 0 ? (
-            'Earth is listening'
+            'All missions passed'
           ) : (
             <>
               Mission <b>{String(next + 1).padStart(2, '0')}</b> / {String(STATIONS.length).padStart(2, '0')}
@@ -425,7 +426,7 @@ export function Objective() {
         </p>
       ) : here ? (
         <p className="objective__text" key={`open-${here.id}`}>
-          Repair <b>{here.title}</b>
+          Open and read <b>{here.title}</b>
           <span className="objective__how">
             <Key action="interact" />
             <span className="objective__touch">tap Open</span>
@@ -433,10 +434,7 @@ export function Objective() {
         </p>
       ) : !st ? (
         <p className="objective__text" key="free">
-          Fly home: <b>Your ship</b> <span className="objective__dist" ref={dist} />
-          <span className="objective__how">
-            <Key action="autodrive" /> <span className="objective__desk">autodrive</span> · <Key action="interact" /> board
-          </span>
+          Free roam: every station visited
         </p>
       ) : (
         <p className="objective__text" key={`go-${st.id}`}>
@@ -453,7 +451,7 @@ export function Objective() {
 
 /** The goal, under the objective: the signals reached, the completion, and where the rest lives (Esc). */
 function Goal() {
-  // (missions done: stations repaired)
+  // (missions done: stations opened and read)
   const signals = useWaypoint((s) => s.reached.length)
   const pct = useAchievements((s) => completion(s.earned))
   return (

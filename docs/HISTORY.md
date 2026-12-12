@@ -2318,3 +2318,16 @@ The owner asked for the P to wander, more nebulae, and a fleet round the mothers
   3.2 vs 3.2; +2 draw calls, +14k triangles. Surface views (scripts/qa/perf.js) ~100 fps either way. The Iris
   Xe could not be selected headless this session; the fleet's cost there is the same two small draws.
   Screenshots: scripts/qa/skylife.js.
+
+## 2026-12-12: the résumé back in the stations, the story out
+
+At the owner's request the repair story (11 Dec) leaves the game and the stations show the portfolio again.
+- **The first station** (by the lander) shows only the owner's name and role, and Moon Shards (the triangle
+  puzzle): fields aligned and a Play button that opens it.
+- **The other stations** open their résumé sections again (About, Skills, Selected work, Experience,
+  Education, Certifications, Contact) under their old names; a mission passes when its panel is opened and
+  read, as before 11 Dec. Mission cards, the objective and the finale read as the portfolio tour again.
+- **Taken out:** ECHO's radio lines, the repair briefings and station puzzles, the ship target and the launch
+  ending (their code stays, unmounted: `systems/story/`, `components/puzzles/`, `components/Ending.tsx`).
+- Checked headless (scripts/qa/stations.js): the first panel, the Skills panel, Play opens Moon Shards, no ECHO
+  card. Type check, lint, 99 tests and the build pass.

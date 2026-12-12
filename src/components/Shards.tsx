@@ -87,7 +87,11 @@ class Hum {
     if (!ctx) return
     const t = ctx.currentTime
     const v = soundLevel()
-    for (const [f, type, peak] of [[55, 'sine', 0.07], [82.4, 'triangle', 0.03], [110.2, 'sine', 0.025]] as const) {
+    for (const [f, type, peak] of [
+      [55, 'sine', 0.07],
+      [82.4, 'triangle', 0.03],
+      [110.2, 'sine', 0.025],
+    ] as const) {
       const o = ctx.createOscillator()
       const g = ctx.createGain()
       o.type = type
@@ -361,7 +365,13 @@ export function Shards() {
                     Field {String(level + 1).padStart(2, '0')} / {SHARD_LEVELS.length} · {lv.name}
                   </p>
                   <h2 className="shards__title">
-                    {phase === 'done' ? (twin ? lv.shapes.map((s) => s.name).join(' + ') : lv.shapes[0].name) : twin ? 'Find both' : `Find: ${lv.shapes[0].name}`}
+                    {phase === 'done'
+                      ? twin
+                        ? lv.shapes.map((s) => s.name).join(' + ')
+                        : lv.shapes[0].name
+                      : twin
+                        ? 'Find both'
+                        : `Find: ${lv.shapes[0].name}`}
                   </h2>
                   <ul className="shards__find">
                     {lv.shapes.map((s, k) => (
@@ -423,11 +433,7 @@ export function Shards() {
                   {toast}
                 </p>
               )}
-              {phase === 'play' && (
-                <p className="shards__help">
-                  Drag to turn{rangeMatters ? ' · scroll or pinch for distance' : ''} · Shift for fine moves
-                </p>
-              )}
+              {phase === 'play' && <p className="shards__help">Drag to turn{rangeMatters ? ' · scroll or pinch for distance' : ''} · Shift for fine moves</p>}
               {phase === 'done' && result && (
                 <div className="shards__card" role="status">
                   <div className="shards__cardglyphs">
@@ -438,11 +444,11 @@ export function Shards() {
                   <Stars n={result.stars} />
                   <p className="shards__kind">Aligned</p>
                   <h3>{twin ? lv.shapes.map((s) => s.name).join(' + ') : lv.shapes[0].name}</h3>
-                  <p className="shards__sub">
-                    {scans ? `${scans} scan${scans > 1 ? 's' : ''} used` : 'No scans used'}
-                  </p>
+                  <p className="shards__sub">{scans ? `${scans} scan${scans > 1 ? 's' : ''} used` : 'No scans used'}</p>
                   {solved === 5 && level === 4 && <p className="shards__sub">Unlocked: Shard Teal paint (garage, G)</p>}
-                  {solved === SHARD_LEVELS.length && level === SHARD_LEVELS.length - 1 && <p className="shards__sub">All ten aligned. Unlocked: Starlight paint (garage, G)</p>}
+                  {solved === SHARD_LEVELS.length && level === SHARD_LEVELS.length - 1 && (
+                    <p className="shards__sub">All ten aligned. Unlocked: Starlight paint (garage, G)</p>
+                  )}
                   <div className="shards__row">
                     {level + 1 < SHARD_LEVELS.length ? (
                       <button type="button" className="shards__btn" autoFocus onClick={() => brief(level + 1)}>
@@ -476,8 +482,8 @@ export function Shards() {
               </p>
               <h2 className="shards__title">Moon Shards</h2>
               <p className="shards__hint">
-                Asteroid fields drift off the moon. In each, fragments line up into a shape from exactly one point in space: the right angle and
-                the right distance. Take your time.
+                Asteroid fields drift off the moon. In each, fragments line up into a shape from exactly one point in space: the right angle and the right
+                distance. Take your time.
               </p>
             </div>
             <button type="button" className="shards__btn shards__btn--ghost" onClick={() => useShards.getState().setOpen(false)}>
@@ -509,8 +515,12 @@ export function Shards() {
                       <span className="shards__q">{can ? '?' : '·'}</span>
                     )}
                     <span className="shards__name">{can ? l.name : 'Locked'}</span>
-                    {b ? <Stars n={b.s} label={false} /> : <span className="shards__marks">{l.shapes.length > 1 ? 'Two shapes' : l.drift ? 'Drifting' : l.rangeTol < 1 ? 'Range' : ''}</span>}
-                                      </button>
+                    {b ? (
+                      <Stars n={b.s} label={false} />
+                    ) : (
+                      <span className="shards__marks">{l.shapes.length > 1 ? 'Two shapes' : l.drift ? 'Drifting' : l.rangeTol < 1 ? 'Range' : ''}</span>
+                    )}
+                  </button>
                 </li>
               )
             })}

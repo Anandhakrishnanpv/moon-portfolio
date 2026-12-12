@@ -4,7 +4,6 @@ import { useWaypoint } from '../systems/interaction/waypoint'
 import { useReveal } from '../stores/reveal'
 import { completeBanner, passedBanner, startBanner, useMissions } from '../systems/missions/missions'
 import { sting } from '../systems/audio/sting'
-import { useRepairs } from '../systems/story/repairs'
 import '../styles/missions.css'
 
 /**
@@ -69,7 +68,7 @@ export function MissionBanner() {
     show()
     return () => clearTimeout(t)
   }, [banner])
-  const done = useRepairs((s) => s.done)
+  const done = useWaypoint((s) => s.reached)
   if (!banner || showing !== banner.key) return null
   return (
     <div className={`mission is-${banner.kind}`} key={banner.key} role="status" aria-live="polite">
@@ -82,7 +81,7 @@ export function MissionBanner() {
       <h2 className="mission__title">{banner.title}</h2>
       {banner.kind !== 'start' && (
         <span className="mission__stamp" aria-hidden>
-          {banner.kind === 'passed' ? 'Repaired' : 'Signal home'}
+          {banner.kind === 'passed' ? 'Read' : 'Complete'}
         </span>
       )}
       <i className="mission__rule" />
@@ -97,7 +96,7 @@ export function MissionBanner() {
         )}
         {banner.sub}
       </p>
-      {/* the chain: a mark per station, repaired ones lit, this mission's pulsing */}
+      {/* the chain: a mark per station, read ones lit, this mission's pulsing */}
       <ol className="mission__pips" aria-hidden>
         {STATIONS.map((s, i) => (
           <li key={s.id} className={`${done.includes(s.id) ? 'is-done' : ''}${i === banner.i ? ' is-now' : ''}`} />

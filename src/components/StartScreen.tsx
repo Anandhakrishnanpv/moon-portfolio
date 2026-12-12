@@ -39,7 +39,7 @@ const TIPS = [
   'Twelve mission patches are hidden in hollows. They glow only up close.',
   'P for photo mode: the world holds still and the HUD steps aside.',
   'N tunes the rover’s radio. Three stations, all made up as they play.',
-  'The link with Earth is down. Repair the stations one by one; ECHO will guide you.',
+  'Every station is a section of the portfolio. Drive up and open it.',
 ]
 const TOUCH_TIPS = [
   'Left thumb drives. Drag anywhere else to look around, pinch to zoom.',
@@ -69,7 +69,6 @@ export function StartScreen() {
   // which output is on screen: the signal, or the camera's feed (the key art)
   // the page's two views: the signal first (one button dives to the moon), then the moon from orbit
   const [view, setView] = useState<'signal' | 'moon'>(useReveal.getState().started ? 'moon' : 'signal')
-
 
   const progress = useWorld((s) => s.assetProgress)
   const active = useWorld((s) => s.assetsActive)
@@ -349,7 +348,8 @@ export function StartScreen() {
           </span>
         </h2>
         <p className="start__subtitle">
-          <b>Application Engineer at HWYL, building in Python, Java and the web.</b> I built this moon from NASA's elevation data of the Apollo 11 site: drive a rover between seven stations, or read it as a page.
+          <b>Application Engineer at HWYL, building in Python, Java and the web.</b> I built this moon from NASA's elevation data of the Apollo 11 site: drive a
+          rover between seven stations, or read it as a page.
         </p>
         <p className="start__hire">
           <a href={asset('resume.pdf')} target="_blank" rel="noreferrer">
@@ -404,12 +404,12 @@ export function StartScreen() {
       <p className="start__ticker" aria-hidden>
         <span key={coarse ? 't' : 'k'}>
           {[0, 1].map((r) => (
-            <b key={r}>{(coarse ? TOUCH_TIPS : TIPS).join('   ✦   ')}   ✦   </b>
+            <b key={r}>{(coarse ? TOUCH_TIPS : TIPS).join('   ✦   ')} ✦ </b>
           ))}
         </span>
       </p>
       <span className="sr-only" role="status">
-        {(coarse ? TOUCH_TIPS[tip % TOUCH_TIPS.length] : TIPS[tip])}
+        {coarse ? TOUCH_TIPS[tip % TOUCH_TIPS.length] : TIPS[tip]}
       </span>
 
       {/* The loader: everything in before the page shows (no stutter under it) */}

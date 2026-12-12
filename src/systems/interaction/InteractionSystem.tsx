@@ -5,10 +5,14 @@ import { controls } from '../input/controls'
 import { useReveal } from '../../stores/reveal'
 import type { RoverPose } from '../../experience/rover/RoverVehicle'
 import { view } from './view'
+import { useWaypoint } from './waypoint'
 import { stationGlow, stationUniforms } from '../../experience/stations/stationGlow'
 import { STATIONS } from '../../content/stations'
 import { STATION_POS } from '../../experience/stations/stationPlace'
 import * as THREE from 'three'
+
+/** How long a station's panel has to stay open to count as read. */
+const READ_MS = 2500
 
 /**
  * Wires interaction to the world: feeds the rover's position to the interaction store each frame, maps
@@ -21,7 +25,15 @@ export function InteractionSystem({ pose }: { pose: React.RefObject<RoverPose> }
     controls.setLock('panel', !!open)
     if (open && document.pointerLockElement) document.exitPointerLock() // (the panel wants the mouse)
   }, [open])
-  // (A mission passes when its station is repaired — its puzzle solved: systems/story/repairs.ts.)
+  // A mission is done when its station has been read: its panel opened (E) and kept open a moment, then
+  // closed — not on merely driving into the ring.
+  useEffect(() => {
+    let since = 0
+    return useInteraction.subscribe((s, o) => {
+      if (s.open && !o.open) since = performance.now()
+      if (!s.open && o.open && performance.now() - since >= READ_MS) useWaypoint.getState().reach(o.open)
+    })
+  }, [])
   useEffect(
     () =>
       controls.onPress((a) => {

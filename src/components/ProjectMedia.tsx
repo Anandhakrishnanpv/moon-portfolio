@@ -64,7 +64,9 @@ export function ProjectMedia({ items, title }: { items: Media[]; title: string }
           </figure>
         ))}
       </div>
-      {open !== null && typeof document !== 'undefined' && createPortal(<Viewer items={items} at={open} onClose={() => setOpen(null)} onGo={setOpen} />, document.body)}
+      {open !== null &&
+        typeof document !== 'undefined' &&
+        createPortal(<Viewer items={items} at={open} onClose={() => setOpen(null)} onGo={setOpen} />, document.body)}
     </>
   )
 }

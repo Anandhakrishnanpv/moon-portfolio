@@ -1,17 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { STATIONS } from '../content/stations'
 import { useInteraction } from '../systems/interaction/interaction'
-import { REPAIRS } from '../content/story'
-import { useRepairs, trackerAligned, TRACKER_FIELDS } from '../systems/story/repairs'
-import { useShards } from '../systems/shards/shards'
+import { SECTION_CONTENT } from '../content/sections'
+import { INTROS, OWNER } from '../content/work'
 import { useWaypoint } from '../systems/interaction/waypoint'
 import { useAutodrive } from '../systems/autodrive/autopilot'
+import { useShards, shardsSolved } from '../systems/shards/shards'
+import { SHARD_LEVELS } from '../content/shards'
 import { DotNum } from './DotNum'
 import { Key } from './Key'
 import '../styles/holo.css'
 import '../styles/transmission.css'
 import '../styles/repair.css'
-import { PUZZLES } from './puzzles'
 import { Wordmark } from './Wordmark'
 
 /** "E Open About": shown while the rover is in reach of a station and no panel is open. */
@@ -22,7 +22,7 @@ export function InteractionPrompt() {
   if (!st || open) return null
   return (
     <p className="prompt" role="status">
-      <Key action="interact" /> {useRepairs.getState().done.includes(st.id) ? 'Open' : 'Repair'} {st.title}
+      <Key action="interact" /> Open {st.title}
     </p>
   )
 }
@@ -45,14 +45,13 @@ export function InteractionPrompt() {
  */
 const LEAVE_MS = 420
 const num = (i: number) => String(i).padStart(2, '0')
-const titleOf = (id: string) => REPAIRS[id]?.title ?? id
+const titleOf = (id: string) => (id === 'start' ? 'Mission brief' : (INTROS[id]?.title ?? STATIONS.find((s) => s.id === id)?.title ?? id))
 
 export function StationPanel() {
   const open = useInteraction((s) => s.open)
   const close = useInteraction((s) => s.close)
   const discovered = useInteraction((s) => s.discovered)
   const next = useWaypoint((s) => s.next)
-  const done = useRepairs((s) => s.done)
   const overlay = useRef<HTMLDivElement>(null)
   const closeBtn = useRef<HTMLButtonElement>(null)
   const [shownStation, setShownStation] = useState<string | null>(open)
@@ -82,7 +81,8 @@ export function StationPanel() {
   // (QA: open any station's panel, every one received: scripts/qa/panels.js)
   useEffect(() => {
     if (!import.meta.env.DEV) return
-    ;(window as unknown as { __openStation?: unknown }).__openStation = (id: string) => useInteraction.setState({ open: id, discovered: STATIONS.map((x) => x.id) })
+    ;(window as unknown as { __openStation?: unknown }).__openStation = (id: string) =>
+      useInteraction.setState({ open: id, discovered: STATIONS.map((x) => x.id) })
   }, [])
   useEffect(() => {
     document.body.classList.toggle('is-holo', !!open)
@@ -138,13 +138,14 @@ export function StationPanel() {
   if (!st) return null
   const shown = STATIONS.find((s) => s.id === section) ?? st
   const idx = STATIONS.indexOf(shown)
-  const rp = REPAIRS[shown.id]
+  const intro = INTROS[shown.id]
+  const found = STATIONS.filter((s) => s.id === open || discovered.includes(s.id)).length
   const goNext = () => {
     close()
     useAutodrive.getState().set(true)
   }
   const nextSt = next >= 0 ? STATIONS[next] : null
-  const lead = rp.brief
+  const lead = shown.id === 'start' ? '' : (intro?.lead ?? '')
   const words = lead.split(' ')
   return (
     <div ref={overlay} className={`tx${leaving ? ' is-leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby="tx-title">
@@ -158,10 +159,10 @@ export function StationPanel() {
       {/* the feed's bar: live, which transmission, the clock, where */}
       <header className="tx__bar">
         <p className="tx__live">
-          <i /> ECHO link
+          <i /> Live transmission
         </p>
         <p className="tx__count">
-          Station <b>{num(idx)}</b> / {num(STATIONS.length - 1)} · {done.length} repaired
+          Signal <b>{num(idx)}</b> / {num(STATIONS.length - 1)} · {found} received
         </p>
         <Clock />
         <button ref={closeBtn} type="button" className="tx__close" onClick={close} aria-label="Close (Esc)" data-cursor="Close">
@@ -176,42 +177,54 @@ export function StationPanel() {
         <DotNum value={num(idx)} size={22} className="tx__ghost" />
         <header className="tx__head">
           <p className="tx__chapter">
-            <DotNum value={num(idx)} size={3.2} label={`Station ${idx}`} />
-            <span>Station {num(idx)}</span>
-            <span>{rp.system}</span>
+            <DotNum value={num(idx)} size={3.2} label={`Chapter ${idx}`} />
+            <span>Chapter {num(idx)}</span>
+            <span>{shown.id === 'start' ? 'Landing site' : (intro?.kicker ?? 'Station')}</span>
           </p>
           <h2 id="tx-title" className="tx__title">
-            <Wordmark text={rp.title} className="is-display" />
+            {shown.id === 'start' ? (
+              <>
+                {OWNER.first} <em>{OWNER.last}</em>
+              </>
+            ) : (
+              <Wordmark text={titleOf(shown.id)} className="is-display" />
+            )}
           </h2>
           {/* the lead lights up word by word, as it's spoken */}
-          <p className="tx__lead">
-            {words.map((w, i) => (
-              <span key={i} style={{ '--w': i } as React.CSSProperties}>
-                {w}{' '}
-              </span>
-            ))}
-            <svg className="tx__scribble" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M2 14 C 60 4, 120 18, 180 9 S 270 6, 298 12" />
-            </svg>
-          </p>
+          {words.length > 0 && lead && (
+            <p className="tx__lead">
+              {words.map((w, i) => (
+                <span key={i} style={{ '--w': i } as React.CSSProperties}>
+                  {w}{' '}
+                </span>
+              ))}
+              <svg className="tx__scribble" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M2 14 C 60 4, 120 18, 180 9 S 270 6, 298 12" />
+              </svg>
+            </p>
+          )}
         </header>
-        <div className="tx__body panel__body">
-          <RepairBody id={shown.id} here={shown.id === open} fixed={done.includes(shown.id)} />
-        </div>
+        <div className="tx__body panel__body">{shown.id === 'start' ? <StartBody /> : SECTION_CONTENT[shown.id]}</div>
       </div>
 
       {/* the index: every signal, received or not */}
       <nav className="tx__index" aria-label="Sections">
         {STATIONS.map((s, i) => {
-          const ok = s.id === open || discovered.includes(s.id) || done.includes(s.id)
+          const ok = s.id === open || discovered.includes(s.id)
           const cur = s.id === shown.id
           return (
-            <button key={s.id} type="button" className={`tx__item${cur ? ' is-current' : ''}${ok ? '' : ' is-locked'}`} disabled={!ok} aria-current={cur ? 'true' : undefined} onClick={() => pick(s.id)} style={{ '--i': i } as React.CSSProperties} data-cursor={ok ? 'Open' : undefined}>
+            <button
+              key={s.id}
+              type="button"
+              className={`tx__item${cur ? ' is-current' : ''}${ok ? '' : ' is-locked'}`}
+              disabled={!ok}
+              aria-current={cur ? 'true' : undefined}
+              onClick={() => pick(s.id)}
+              style={{ '--i': i } as React.CSSProperties}
+              data-cursor={ok ? 'Open' : undefined}
+            >
               <DotNum value={num(i)} size={2.6} boot={false} />
-              <span>
-                {ok ? titleOf(s.id) : 'No signal'}
-                {done.includes(s.id) && <i className="rp-tick" aria-label="repaired" />}
-              </span>
+              <span>{ok ? titleOf(s.id) : 'No signal'}</span>
             </button>
           )
         })}
@@ -222,64 +235,19 @@ export function StationPanel() {
           <span>
             {Array.from({ length: 2 }, (_, r) => (
               <b key={r}>
-                {STATIONS.map((s, i) => `${num(i)} ${titleOf(s.id)}`).join('  ·  ')}  ·  20°11′ N 30°46′ E  ·  Earth link lost  ·  {'  '}
+                {STATIONS.map((s, i) => `${num(i)} ${titleOf(s.id)}`).join('  ·  ')} · 20°11′ N 30°46′ E · {OWNER.name} · {'  '}
               </b>
             ))}
           </span>
         </p>
         <button type="button" className="tx__cta" onClick={next >= 0 ? goNext : close} data-cursor="Go">
-          <span className="tx__cta-k">{nextSt ? `Next · ${num(next)}` : 'Earth is listening'}</span>
-          <span className="tx__cta-t">{nextSt ? (nextSt.id === shown.id ? 'Back to the rover' : `Drive to ${titleOf(nextSt.id)}`) : 'Fly home: to your ship'}</span>
+          <span className="tx__cta-k">{nextSt ? `Next · ${num(next)}` : 'All signals found'}</span>
+          <span className="tx__cta-t">{nextSt ? (st.id === 'start' ? 'Begin the tour' : `Drive to ${titleOf(nextSt.id)}`) : 'Back to the rover'}</span>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 12h13M13 6l6 6-6 6" />
           </svg>
         </button>
       </footer>
-    </div>
-  )
-}
-
-/**
- * The repair, in the panel: the damage, then the fix — the landing site's in Moon Shards (its first fields re-align
- * the star tracker), each of the others its own puzzle (components/puzzles/Puzzles.tsx). Repairs happen at the
- * station itself; the others' panels, read from the index, only show their state.
- */
-function RepairBody({ id, here, fixed }: { id: string; here: boolean; fixed: boolean }) {
-  const rp = REPAIRS[id]
-  const best = useShards((s) => s.best)
-  const solved = useCallback(() => useRepairs.getState().repair(id), [id])
-  const Game = rp.puzzle === 'shards' ? null : PUZZLES[rp.puzzle]
-  return (
-    <div className="rp">
-      <p className={`rp-status${fixed ? ' is-fixed' : ''}`}>
-        <i aria-hidden /> {fixed ? 'Repaired' : 'Damaged'}
-        {!fixed && <span> — {rp.damage}</span>}
-      </p>
-      {fixed ? (
-        <p className="rp-done">{rp.done}</p>
-      ) : !here ? (
-        <p className="rp-note">Drive to the station to repair it.</p>
-      ) : !Game ? (
-        <>
-          <p className="rp-note">
-            Fields aligned <b>{trackerAligned(best)}</b> / {TRACKER_FIELDS}
-          </p>
-          <button
-            type="button"
-            className="rp-btn"
-            onClick={() => {
-              // (fields already aligned on an earlier visit, or from the pause menu: they calibrate it now)
-              if (trackerAligned() >= TRACKER_FIELDS) return useRepairs.getState().repair(id)
-              useInteraction.getState().close()
-              useShards.getState().openStory()
-            }}
-          >
-            {trackerAligned(best) >= TRACKER_FIELDS ? 'Calibrate from the aligned fields' : rp.task}
-          </button>
-        </>
-      ) : (
-        <Game onSolved={solved} />
-      )}
     </div>
   )
 }
@@ -299,4 +267,26 @@ function Clock() {
     return () => clearInterval(id)
   }, [])
   return <span className="tx__clock" ref={ref} />
+}
+
+/** The first station, by the lander: the owner's name, and Moon Shards — the triangle puzzle game. */
+function StartBody() {
+  const best = useShards((s) => s.best)
+  const solved = shardsSolved(best)
+  const play = () => {
+    useInteraction.getState().close()
+    useShards.getState().setOpen(true)
+  }
+  return (
+    <div className="tx__start">
+      <p className="tx__role">{OWNER.role}</p>
+      <h3>Moon Shards</h3>
+      <p>
+        Fields aligned <b>{solved}</b> / {SHARD_LEVELS.length}
+      </p>
+      <button type="button" className="rp-btn" onClick={play} data-cursor="Play">
+        Play Moon Shards
+      </button>
+    </div>
+  )
 }

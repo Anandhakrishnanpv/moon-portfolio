@@ -1,4 +1,3 @@
-import { INTROS } from './work'
 import { STATIONS } from './stations'
 import { SECTION_CONTENT } from './sections'
 import { OWNER } from './work'
@@ -24,7 +23,7 @@ export function PortfolioDocument() {
         <nav className="pf__nav" aria-label="Portfolio sections">
           {SECTIONS.map((s) => (
             <a key={s.id} href={`#pf-${s.id}`}>
-              {INTROS[s.id]?.title ?? s.id}
+              {s.title}
             </a>
           ))}
         </nav>
@@ -36,7 +35,7 @@ export function PortfolioDocument() {
       </header>
       {SECTIONS.map((s) => (
         <section key={s.id} id={`pf-${s.id}`} className="pf__section" aria-labelledby={`pf-${s.id}-h`}>
-          <h2 id={`pf-${s.id}-h`}>{INTROS[s.id]?.title ?? s.id}</h2>
+          <h2 id={`pf-${s.id}-h`}>{s.title}</h2>
           <div className="panel__body pf__body">{SECTION_CONTENT[s.id]}</div>
         </section>
       ))}

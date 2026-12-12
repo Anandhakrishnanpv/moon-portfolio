@@ -12,7 +12,6 @@ import '../styles/site.css'
  *  - the cursor; the film grain.
  */
 
-
 /** Switch between the game and the page: the camera flies between them, nothing cuts. */
 export function switchMode(to: Mode, section?: number) {
   // (the work as its own page, the Moon directed through it: stores/workSite.ts — `?x=tour3d` keeps the old tour)

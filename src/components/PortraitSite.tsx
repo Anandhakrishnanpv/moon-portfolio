@@ -672,7 +672,8 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
           if (sh && sh.name !== siteName) {
             siteName = sh.name
             lab.querySelector('b')!.textContent = sh.name
-            lab.querySelector('small')!.textContent = `${sh.note} · ${Math.abs(sh.lat).toFixed(1)}°${sh.lat >= 0 ? 'N' : 'S'} ${Math.abs(sh.lon).toFixed(1)}°${sh.lon >= 0 ? 'E' : 'W'}`
+            lab.querySelector('small')!.textContent =
+              `${sh.note} · ${Math.abs(sh.lat).toFixed(1)}°${sh.lat >= 0 ? 'N' : 'S'} ${Math.abs(sh.lon).toFixed(1)}°${sh.lon >= 0 ? 'E' : 'W'}`
             lab.querySelector('i')!.textContent = `Site ${pad(near + 1)}`
           }
           let vis = 0
@@ -843,13 +844,13 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
         </div>
       )}
       {!wide && (
-      <div className="ps-load" ref={loader} aria-hidden>
-        <span className="ps-load-name">{OWNER.name}</span>
-        <span className="ps-load-n" ref={count}>
-          000
-        </span>
-        <i className="ps-load-bar" />
-      </div>
+        <div className="ps-load" ref={loader} aria-hidden>
+          <span className="ps-load-name">{OWNER.name}</span>
+          <span className="ps-load-n" ref={count}>
+            000
+          </span>
+          <i className="ps-load-bar" />
+        </div>
       )}
       <header className="ps-top">
         <span className="ps-brand">
@@ -933,7 +934,8 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
           <Rise text={OWNER.first} italic={OWNER.last} />
         </h1>
         <p className="ps-intro">
-          <b>Application Engineer at HWYL, building in Python, Java and the web.</b> I built this moon from NASA's elevation data of the Apollo 11 site — read the portfolio here, or step into the 3D world.
+          <b>Application Engineer at HWYL, building in Python, Java and the web.</b> I built this moon from NASA's elevation data of the Apollo 11 site — read
+          the portfolio here, or step into the 3D world.
         </p>
         <p className="ps-hire">
           <a href={asset('resume.pdf')} target="_blank" rel="noreferrer">

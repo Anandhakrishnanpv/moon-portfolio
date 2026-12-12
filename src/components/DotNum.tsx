@@ -26,14 +26,34 @@ const GLYPHS: Record<string, string[]> = {
   H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
 }
 
-export function DotNum({ value, size = 6, boot = true, className = '', label }: { value: string; size?: number; boot?: boolean; className?: string; label?: string }) {
+export function DotNum({
+  value,
+  size = 6,
+  boot = true,
+  className = '',
+  label,
+}: {
+  value: string
+  size?: number
+  boot?: boolean
+  className?: string
+  label?: string
+}) {
   const chars = [...value.toUpperCase()]
   const gap = size * 0.28
   const W = chars.length * 5 * size + (chars.length - 1) * size * 1.4
   const H = 7 * size
   let k = 0
   return (
-    <svg className={`dotnum${boot ? ' is-boot' : ''} ${className}`} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    <svg
+      className={`dotnum${boot ? ' is-boot' : ''} ${className}`}
+      viewBox={`0 0 ${W} ${H}`}
+      width={W}
+      height={H}
+      role={label ? 'img' : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
       {chars.map((ch, ci) => {
         const g = GLYPHS[ch]
         const ox = ci * (5 * size + size * 1.4)
@@ -41,7 +61,18 @@ export function DotNum({ value, size = 6, boot = true, className = '', label }: 
           [...row].map((b, x) => {
             const lit = b === '1'
             const i = lit ? k++ : 0
-            return <rect key={`${ci}-${x}-${y}`} className={lit ? 'on' : 'off'} x={ox + x * size + gap / 2} y={y * size + gap / 2} width={size - gap} height={size - gap} rx={(size - gap) * 0.18} style={lit ? ({ '--i': i } as CSSProperties) : undefined} />
+            return (
+              <rect
+                key={`${ci}-${x}-${y}`}
+                className={lit ? 'on' : 'off'}
+                x={ox + x * size + gap / 2}
+                y={y * size + gap / 2}
+                width={size - gap}
+                height={size - gap}
+                rx={(size - gap) * 0.18}
+                style={lit ? ({ '--i': i } as CSSProperties) : undefined}
+              />
+            )
           }),
         )
       })}

@@ -65,7 +65,11 @@ function Card({ p, i, onOpen }: { p: Project; i: number; onOpen: () => void }) {
         </span>
         {cover && (
           <span className="wk-cover" aria-hidden>
-            {cover.type === 'video' ? <video src={mediaUrl(cover.src)} muted loop autoPlay playsInline /> : <img src={mediaUrl(cover.src)} alt="" loading="lazy" />}
+            {cover.type === 'video' ? (
+              <video src={mediaUrl(cover.src)} muted loop autoPlay playsInline />
+            ) : (
+              <img src={mediaUrl(cover.src)} alt="" loading="lazy" />
+            )}
           </span>
         )}
       </div>

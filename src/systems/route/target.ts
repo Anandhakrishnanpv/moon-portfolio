@@ -3,7 +3,6 @@ import { create } from 'zustand'
 import { STATIONS } from '../../content/stations'
 import { STATION_POS } from '../../experience/stations/stationPlace'
 import { useWaypoint } from '../interaction/waypoint'
-import { allRepaired, ship, useEnding } from '../story/ending'
 import { caveApproach, useCaveRun } from '../autodrive/caveRun'
 
 /**
@@ -34,7 +33,6 @@ export const useCustomWaypoint = create<{ point: THREE.Vector3 | null; key: numb
 }))
 
 const stationTargets = STATIONS.map((s, i): Target => ({ key: i, pos: STATION_POS[i], title: s.title, station: i, kind: 'station' }))
-const shipTarget: Target = { key: -50, pos: ship.pos, title: 'Your ship', station: -1, kind: 'station' }
 const caveTarget: Target = { key: -60, pos: new THREE.Vector3(), title: 'Cave mouth', station: -1, kind: 'station' }
 const custom: Target = { key: -10, pos: new THREE.Vector3(), title: 'Waypoint', station: -1, kind: 'waypoint' }
 
@@ -54,8 +52,7 @@ export function currentTarget(): Target | null {
   }
   const next = useWaypoint.getState().next
   if (next >= 0) return stationTargets[next]
-  // every station repaired, Earth answering: the guide leads to the ship (systems/story/ending.ts)
-  return ship.ready && useEnding.getState().phase === 'idle' && allRepaired() ? shipTarget : null
+  return null
 }
 
 /** Reaching the map waypoint clears it (the guide goes back to the stations). */

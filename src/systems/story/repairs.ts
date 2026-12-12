@@ -3,7 +3,6 @@ import { STATIONS } from '../../content/stations'
 import { ECHO_LINES, REPAIRS } from '../../content/story'
 import { useWaypoint } from '../interaction/waypoint'
 import { useShards } from '../shards/shards'
-import { useInteraction } from '../interaction/interaction'
 import { SHARD_LEVELS } from '../../content/shards'
 
 /**
@@ -12,17 +11,9 @@ import { SHARD_LEVELS } from '../../content/shards'
  * solved — not on arriving or opening it.
  */
 const KEY = 'moon_poto.repairs'
-const load = (): string[] => {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
-  } catch {
-    return []
-  }
-}
 
 export const useRepairs = create<{ done: string[]; repair: (id: string) => void; reset: () => void }>((set, get) => ({
-  done: load(),
+  done: [] as string[],
   repair: (id) => {
     if (get().done.includes(id)) return
     const done = [...get().done, id]
@@ -86,17 +77,5 @@ const need = REPAIRS.start.levels ?? 3
 /** How many of the star tracker's fields are aligned (for the panel). */
 export const trackerAligned = (best = useShards.getState().best) => Math.min(need, SHARD_LEVELS.filter((l) => best[l.id] !== undefined).length)
 export const TRACKER_FIELDS = need
-// (only while the game is being played: a field aligned with the panel shut, or from the pause menu, counts too)
-useShards.subscribe((s) => {
-  if (trackerAligned(s.best) >= need && !repaired('start')) repair('start')
-})
-// E at the Landing Site, still damaged: straight into Moon Shards (its opening shot first), not the panel
-useInteraction.subscribe((s, prev) => {
-  if (s.open === 'start' && prev.open !== 'start' && !repaired('start')) {
-    useInteraction.setState({ open: null })
-    useShards.getState().openStory()
-  }
-})
-function repair(id: string) {
-  useRepairs.getState().repair(id)
-}
+// (The story was taken out on 2026-12-12 at the owner's request: nothing repairs any more, so the ending never
+// comes; the store stays for the parts that still read it.)
