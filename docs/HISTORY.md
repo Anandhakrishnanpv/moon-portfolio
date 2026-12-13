@@ -2406,3 +2406,20 @@ At the owner's request:
   The satellite: scripts/qa/satellite.js (it moves ~92 m in 4 s at 420 m up). Shots: benchmarks/shots/cr-after-*.jpg,
   sat-*.jpg. Type check, lint, all tests and the build pass.
 
+
+## 2026-12-13: two big relay satellites, no beam
+
+At the owner's request (world/Satellite.tsx):
+- **The beam to Earth is gone** (the beam and its rings of signal).
+- **10× bigger:** ~570 m across the solar wings (scale 140), raised to orbits 720 m and 1 100 m up so the
+  wingtips stay clear of the ground and the two never meet; one turn every 320 s and 430 s.
+- **Two satellites:** one flies flat (wings level with the ground under it, dish down to the moon), one flies on
+  edge (wings standing up from the moon). Each one's frame comes from its orbit alone, so both are smooth at any
+  frame rate. (The model's wings run along its z axis.)
+- **Lighting:** the model's metal toned down to half (the scene reflects a black sky, so full metal read as
+  dark), a faint cold fill on the shadow side, and running lights: a red and a green wingtip blinking once a
+  second, and a white strobe double-flashing on the mast.
+- **Checked** headless on the GTX 1650 (scripts/qa/satellites.js: each satellite close up and from the ground
+  under it). Rover view at 1920×1080, `fixres`, three runs each (scripts/qa/surfacegpu.js): 8.3–12.2 ms
+  without the satellites (`?x=nosat`), 9.4–16.1 with them; medians ~9.9 and ~10.1, within run-to-run noise.
+  Three draws a satellite (7 500 triangles each).

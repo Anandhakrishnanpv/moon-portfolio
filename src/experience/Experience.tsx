@@ -131,7 +131,7 @@ export function Experience() {
           </Physics>
         )}
         {!flag('nostations') && <StationHologram />}
-        {/* The relay satellite going round the moon, sending to Earth (world/Satellite.tsx); loaded after landing. */}
+        {/* The two relay satellites going round the moon (world/Satellite.tsx); loaded after landing. */}
         {!flag('nolife') && !flag('nosat') && (
           <Later>
             <SurfaceOnly>

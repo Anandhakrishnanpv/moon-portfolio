@@ -3,179 +3,156 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { CENTRE, PLANET_R } from './planet'
-import { skyFrame } from './skyFrame'
 import { useCave } from '../../stores/cave'
 import { asset } from '../../utils/asset'
 
 /**
- * The relay satellite: a big one (~57 m across its solar wings), going round the moon on a circular orbit 420 m
- * up, one turn every five minutes, over the landing point once a turn and inclined to it, so it comes over the
- * horizon, crosses the sky and sets. It keeps its antenna turned to Earth and sends to it all the while: a faint
- * beam toward Earth and pulses of signal running out along it, ring after ring.
+ * Two great relay satellites going round the moon (~570 m across their solar wings), each on its own circular
+ * orbit over the landing point, so they come over the horizon, cross the sky and set. One flies flat (its wings
+ * level with the ground below it, its dish down to the moon); the other flies on edge (its wings standing up from
+ * the moon, like a wall turning through the sky). Their orbits are at different heights, so they never meet.
+ *
+ * Lit as metal in sunlight should be over a black sky: the model's metal toned down (the scene's reflections are
+ * black above the horizon, so full metal read as dark), a little cold fill on the shadow side (light off the moon
+ * and Earth), and running lights on the wingtips and mast: red and green, and a white strobe.
  *
  * The model is "Space Satellite" by assetfactory (sketchfab.com/assetfactory), Sketchfab Standard licence (credit in
  * docs/ASSETS.md), supplied by the owner and built for the web by scripts/model-build.mjs
  * (public/models/satellite/satellite.glb: 7 500 triangles, 0.65 MB). Loaded after the landing (Experience.tsx).
- * Three draw calls: its two parts and the signal (beam and rings in one).
+ * Three draw calls a satellite: its two parts and its lights.
  */
 const URL = asset('models/satellite/satellite.glb')
-/** Metres a model unit (the model: 4.06 across its wings, 1.75 tall, its dish down, −y: turned over here, so it
- * faces +y, the satellite's way to Earth). */
-const SCALE = 14
-const SAT_ORBIT_R = PLANET_R + 420
-/** Seconds a turn. */
-const PERIOD = 300
-/** The orbit's plane: through the moon's pole over the landing point (+y), turned 31° from x. */
-const U = new THREE.Vector3(0, 1, 0)
-const N = new THREE.Vector3(1, 0, 0.6).normalize()
-const V = new THREE.Vector3().crossVectors(N, U).normalize()
-/** How far out the signal runs toward Earth (m) and how many rings are on it at once. */
-const BEAM = 1800
-const RINGS = 6
+/** Metres a model unit (the model: 4.06 across its wings, along z; 1.75 tall; its dish down, −y). */
+const SCALE = 140
 
-/** Where the satellite is at time t (s), world space. */
-function satelliteAt(t: number, out = new THREE.Vector3()) {
-  const a = (t / PERIOD) * Math.PI * 2 + 0.6
+interface Orbit {
+  /** Its radius (m from the moon's centre), seconds a turn, phase, and the plane's normal. */
+  r: number
+  period: number
+  phase: number
+  n: THREE.Vector3
+  /** Wings level (horizontal) or standing up from the moon (vertical). */
+  attitude: 'horizontal' | 'vertical'
+}
+/** Both planes pass through the landing point's pole (+y), turned apart, so both cross the sky over the start. */
+const ORBITS: Orbit[] = [
+  { r: PLANET_R + 720, period: 320, phase: 0.6, n: new THREE.Vector3(1, 0, 0.6).normalize(), attitude: 'horizontal' },
+  { r: PLANET_R + 1100, period: 430, phase: 3.4, n: new THREE.Vector3(-0.5, 0, 1).normalize(), attitude: 'vertical' },
+]
+const UP = new THREE.Vector3(0, 1, 0)
+
+/** Where a satellite on orbit o is at time t (s), and which way it's going (unit), world space. */
+function orbitAt(o: Orbit, t: number, out: THREE.Vector3, vel: THREE.Vector3) {
+  const v = new THREE.Vector3().crossVectors(o.n, UP).normalize()
+  const a = (t / o.period) * Math.PI * 2 + o.phase
+  out.copy(CENTRE).addScaledVector(UP, Math.cos(a) * o.r).addScaledVector(v, Math.sin(a) * o.r)
+  vel.copy(UP).multiplyScalar(-Math.sin(a)).addScaledVector(v, Math.cos(a)).normalize()
   return out
-    .copy(CENTRE)
-    .addScaledVector(U, Math.cos(a) * SAT_ORBIT_R)
-    .addScaledVector(V, Math.sin(a) * SAT_ORBIT_R)
 }
 
-const sigVert = /* glsl */ `
-attribute float aRing;
-uniform float uTime;
-varying float vA;
-varying float vRing;
-void main() {
-  vec3 p = position;
-  float a;
-  if (aRing < 0.0) {
-    // the beam: brightest at the antenna, gone by its end
-    a = 0.22 * pow(1.0 - p.y, 2.0);
-    p.y *= ${BEAM.toFixed(1)};
-  } else {
-    // a ring: running out along the beam, opening as it goes
-    float k = fract(uTime * 0.11 + aRing / ${RINGS.toFixed(1)});
-    float r = 6.0 + k * 70.0;
-    p.xz *= r;
-    p.y = 14.0 + k * ${BEAM.toFixed(1)};
-    a = smoothstep(0.0, 0.06, k) * pow(1.0 - k, 1.6);
-  }
-  vA = a;
-  vRing = aRing;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-}`
-const sigFrag = /* glsl */ `
-varying float vA;
-varying float vRing;
-void main() {
-  vec3 c = vRing < 0.0 ? vec3(0.45, 0.85, 1.6) : vec3(0.6, 1.1, 1.9);
-  gl_FragColor = vec4(c * vA, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`
+function tuneMaterial(m: THREE.MeshStandardMaterial) {
+  // (the metal maps kept, scaled down: half metal, so the sunlit side shows its paint and foil, not a black mirror)
+  m.metalness = 0.45
+  m.roughness = 1
+  m.envMapIntensity = 1.4
+  // A faint cold fill on the side away from the Sun (moonlight and earthlight), from its own colour.
+  if (m.map) m.emissiveMap = m.map
+  m.emissive = new THREE.Color(0.07, 0.08, 0.1)
+  m.needsUpdate = true
+}
 
-/** The signal, in the satellite's frame (+y toward Earth): a thin beam and RINGS rings, merged into one mesh. */
-function signalGeometry() {
-  const pos: number[] = [],
-    ring: number[] = [],
-    idx: number[] = []
-  // the beam: a narrow cross of two quads, 0…1 along y (scaled in the shader)
-  for (const [ax, az] of [
-    [1, 0],
-    [0, 1],
-  ]) {
-    const b = pos.length / 3,
-      w = 1.6
-    pos.push(-ax * w, 0, -az * w, ax * w, 0, az * w, ax * w * 0.2, 1, az * w * 0.2, -ax * w * 0.2, 1, -az * w * 0.2)
-    ring.push(-1, -1, -1, -1)
-    idx.push(b, b + 1, b + 2, b, b + 2, b + 3)
-  }
-  // the rings: flat bands of unit radius, a little wide
-  const seg = 48
-  for (let r = 0; r < RINGS; r++) {
-    const b = pos.length / 3
-    for (let i = 0; i <= seg; i++) {
-      const a = (i / seg) * Math.PI * 2
-      const c = Math.cos(a),
-        s = Math.sin(a)
-      pos.push(c * 0.94, 0, s * 0.94, c, 0, s)
-      ring.push(r, r)
-    }
-    for (let i = 0; i < seg; i++) {
-      const k = b + i * 2
-      idx.push(k, k + 1, k + 3, k, k + 3, k + 2)
-    }
-  }
+/** The running lights: red on the port wingtip, green on the starboard, a white strobe on the mast (model units). */
+function lightsFor(box: THREE.Box3) {
   const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setAttribute('aRing', new THREE.Float32BufferAttribute(ring, 1))
-  g.setIndex(idx)
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, BEAM / 2, 0), BEAM / 2 + 80)
-  return g
+  g.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([0, 0, box.min.z * 0.98, 0, 0, box.max.z * 0.98, 0, box.max.y * 0.95, 0, 0, box.min.y * 0.95, 0], 3),
+  )
+  g.setAttribute('color', new THREE.Float32BufferAttribute([3, 0.25, 0.2, 0.25, 3, 0.6, 3, 3, 3, 3, 3, 3], 3))
+  const m = new THREE.PointsMaterial({
+    size: 7,
+    sizeAttenuation: false,
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  })
+  return new THREE.Points(g, m)
 }
 
 export function Satellite() {
   const gltf = useGLTF(URL)
-  const group = useRef<THREE.Group>(null)
-  const model = useMemo(() => {
+  const groups = useRef<(THREE.Group | null)[]>([])
+  const built = useMemo(() => {
     const root = gltf.scene
     root.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       m.castShadow = false
       m.receiveShadow = false
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) if ((mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) tuneMaterial(mat as THREE.MeshStandardMaterial)
     })
     // (its middle at the group's origin)
     const box = new THREE.Box3().setFromObject(root)
     root.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-1)
-    return root
+    box.translate(root.position)
+    return ORBITS.map((_, i) => ({ model: i === 0 ? root : root.clone(), lights: lightsFor(box) }))
   }, [gltf])
-  const signal = useMemo(() => {
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 } },
-      vertexShader: sigVert,
-      fragmentShader: sigFrag,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-    })
-    return new THREE.Mesh(signalGeometry(), mat)
-  }, [])
   useEffect(
     () => () => {
-      signal.geometry.dispose()
-      ;(signal.material as THREE.Material).dispose()
+      for (const b of built) {
+        b.lights.geometry.dispose()
+        ;(b.lights.material as THREE.Material).dispose()
+      }
     },
-    [signal],
+    [built],
   )
   useEffect(() => {
-    if (import.meta.env.DEV) Object.assign(window, { __satellite: group.current })
+    if (import.meta.env.DEV) Object.assign(window, { __satellite: groups.current[0], __satellites: groups.current })
   }, [])
-  const s = useMemo(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), spin: new THREE.Quaternion(), y: new THREE.Vector3(0, 1, 0), first: true }), [])
-  useFrame(({ clock }, dt) => {
-    const g = group.current
-    if (!g) return
-    // (under the rock in the caves: nothing of it to see)
-    g.visible = useCave.getState().phase !== 'below'
-    if (!g.visible) return
+  const s = useMemo(() => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Vector3(), x: new THREE.Vector3(), m: new THREE.Matrix4() }), [])
+  useFrame(({ clock }) => {
+    const below = useCave.getState().phase === 'below'
     const t = clock.elapsedTime
-    g.position.copy(satelliteAt(t, s.p))
-    // antenna to Earth (the sky turns with the rover's place: skyFrame.ts), turning slowly about that axis
-    s.q.setFromUnitVectors(s.y, skyFrame.earth).multiply(s.spin.setFromAxisAngle(s.y, t * 0.05))
-    if (s.first) g.quaternion.copy(s.q)
-    else g.quaternion.slerp(s.q, 1 - Math.exp(-dt * 2))
-    s.first = false
-    ;(signal.material as THREE.ShaderMaterial).uniforms.uTime.value = t
+    ORBITS.forEach((o, i) => {
+      const g = groups.current[i]
+      if (!g) return
+      // (under the rock in the caves: nothing of it to see)
+      g.visible = !below
+      if (below) return
+      orbitAt(o, t, s.p, s.v)
+      g.position.copy(s.p)
+      // Its frame from the orbit alone (the same at any frame rate): forward along its way, the moon below it.
+      s.r.copy(s.p).sub(CENTRE).normalize() // (up, away from the moon)
+      s.x.crossVectors(s.r, s.v).normalize() // (across its way)
+      // (the model's wings run along its z, its dish down −y) Flat: wings across its way, dish to the moon.
+      // On edge: wings standing up from the moon, the dish to one side.
+      if (o.attitude === 'horizontal') s.m.makeBasis(s.v.negate(), s.r, s.x)
+      else s.m.makeBasis(s.v, s.x, s.r)
+      g.quaternion.setFromRotationMatrix(s.m)
+      // The lights: the wingtips blink once a second, the strobe a double flash every two.
+      const k = (t + i * 0.37) % 2
+      const blink = k % 1 < 0.12 ? 1 : 0.15
+      const strobe = k < 0.06 || (k > 0.2 && k < 0.26) ? 1 : 0
+      const col = built[i].lights.geometry.attributes.color as THREE.BufferAttribute
+      col.setXYZ(0, 3 * blink, 0.25 * blink, 0.2 * blink)
+      col.setXYZ(1, 0.25 * blink, 3 * blink, 0.6 * blink)
+      col.setXYZ(2, 3 * strobe, 3 * strobe, 3 * strobe)
+      col.setXYZ(3, 3 * strobe, 3 * strobe, 3 * strobe)
+      col.needsUpdate = true
+    })
   })
   return (
-    <group ref={group} userData={{ orbitKeep: true, noCollide: true }}>
-      <group scale={SCALE} rotation={[Math.PI, 0, 0]}>
-        <primitive object={model} />
-      </group>
-      <primitive object={signal} />
-    </group>
+    <>
+      {built.map((b, i) => (
+        <group key={i} ref={(g) => void (groups.current[i] = g)} userData={{ orbitKeep: true, noCollide: true }}>
+          <group scale={SCALE}>
+            <primitive object={b.model} />
+            <primitive object={b.lights} />
+          </group>
+        </group>
+      ))}
+    </>
   )
 }
