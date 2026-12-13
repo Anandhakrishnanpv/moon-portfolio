@@ -6,7 +6,7 @@ addEventListener('error', (e) => errors.push(String(e.message || e)))
 addEventListener('unhandledrejection', (e) => errors.push('unhandled rejection: ' + String(e.reason)))
 const check = (name, ok, actual) => results.push({ name, status: ok ? 'PASS' : 'FAIL', actual: String(actual) })
 const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, key: code }))
-const tap = async (code, ms = 80) => {
+const tapKey = async (code, ms = 80) => {
   key('keydown', code)
   await sleep(ms)
   key('keyup', code)
@@ -32,7 +32,7 @@ check(
 )
 await sleep(1500)
 // ── Opening skip ──
-await tap('Space')
+await tapKey('Space')
 await sleep(4000)
 const hud = !!document.querySelector('.speedo') && !!document.querySelector('.minimap')
 check('Opening can be skipped; HUD and minimap appear', hud, hud ? 'HUD and minimap shown' : 'missing')
@@ -64,7 +64,7 @@ check('S reverses (R shown)', !!rev, document.querySelector('.speedo__value')?.t
 await sleep(800)
 // Steering: the minimap (turned to the rover's heading) changes while turning.
 const nLeft = () => {
-  const c = document.querySelector('.minimap canvas')
+  const c = document.querySelector('canvas.minimap, .minimap canvas')
   return c ? c.toDataURL().length + ':' + c.toDataURL().slice(-40) : ''
 }
 const c0 = nLeft()
@@ -92,11 +92,12 @@ await sleep(1500)
 check('Gamepad left stick steers', nLeft() !== g0, 'minimap turned')
 pad.axes[0] = 0
 pad.buttons[7].value = 0
-pad.buttons[6].value = 1 // LT
-await sleep(3000)
+const gb0 = speed()
+pad.buttons[6].value = 1 // LT (a brake, then reverse, as S)
+await sleep(1200)
 pad.buttons[6].value = 0
 const gb = speed()
-check('Gamepad LT brakes', gb < 4, `${gb} km/h`)
+check('Gamepad LT brakes', gb < gb0 - 8, `${gb0} → ${gb} km/h in 1.2 s`)
 pad.buttons[8].value = 1 // View
 await sleep(200)
 pad.buttons[8].value = 0
@@ -110,30 +111,30 @@ const cineOff = !document.body.classList.contains('is-cinematic')
 check('Gamepad View toggles the cinematic camera', cineOn && cineOff, `on: ${cineOn}, off: ${cineOff}`)
 navigator.getGamepads = real
 // ── Cinematic by keyboard ──
-await tap('KeyR')
+await tapKey('KeyR')
 await sleep(900)
 const rOn = !!document.querySelector('.letterbox.is-on')
 await shot('audit-cinematic')
-await tap('KeyR')
+await tapKey('KeyR')
 await sleep(900)
 check('R toggles the cinematic camera (letterbox, HUD hidden)', rOn && !document.querySelector('.letterbox.is-on'), `on: ${rOn}`)
-// ── Mute ──
-const btn = document.querySelector('.mute')
-const before = btn?.getAttribute('aria-pressed')
-btn?.click()
+// ── Mute: M toggles it (the menu's switch and the stored setting follow) ──
+const MK = 'moon_poto.muted'
+const before = localStorage.getItem(MK)
+await tapKey('KeyM')
 await sleep(200)
-const afterClick = btn?.getAttribute('aria-pressed')
-await tap('KeyM')
+const afterM1 = localStorage.getItem(MK)
+await tapKey('KeyM')
 await sleep(200)
-const afterM = btn?.getAttribute('aria-pressed')
-check('Mute button and M toggle sound', before !== afterClick && afterM === before, `${before} → ${afterClick} → ${afterM}`)
+const afterM2 = localStorage.getItem(MK)
+check('M toggles sound (and back)', afterM1 !== afterM2 && afterM1 !== null, `${before} → ${afterM1} → ${afterM2}`)
 // ── Autodrive ──
-await tap('KeyQ')
+await tapKey('KeyQ')
 await sleep(5000)
 const av = speed()
 const autoBadge = !!document.querySelector('.speedo__badge.is-auto')
 check('Q autodrive drives on its own', av > 5 && autoBadge, `${av} km/h, badge ${autoBadge ? 'shown' : 'missing'}`)
-await tap('KeyS') // a driving key takes over
+await tapKey('KeyS') // a driving key takes over
 await sleep(300)
 check('A driving key takes back control from autodrive', !document.querySelector('.speedo__badge.is-auto'), 'badge gone')
 key('keydown', 'Space')
@@ -166,12 +167,12 @@ await sleep(3000)
 const vb = speed()
 // (No air drag on the Moon: released, it coasts and slows only gently; held, it would speed up.)
 check('Keys mashed together: no error; focus lost: keys released', errors.length === 0 && vb <= va, `${va} → ${vb} km/h over 3 s after focus was lost`)
-if (document.body.classList.contains('is-cinematic')) await tap('KeyR')
-if (document.querySelector('.mute')?.getAttribute('aria-pressed') !== before) await tap('KeyM')
+if (document.body.classList.contains('is-cinematic')) await tapKey('KeyR')
 // ── Dashboard ──
 await sleep(1500)
 const d = dash()
-check('Developer dashboard reports measured figures', Object.keys(d).length >= 15 && /\d/.test(d['Draw calls (scene pass)'] || ''), JSON.stringify(d))
+// (the dashboard is shown with ?x=dash only)
+if (document.querySelector('.dash')) check('Developer dashboard reports measured figures', Object.keys(d).length >= 15 && /\d/.test(d['Draw calls (scene pass)'] || ''), JSON.stringify(d))
 // ── WebGL context loss and restore ──
 const gl = canvas.getContext('webgl2')
 const lose = gl?.getExtension('WEBGL_lose_context')

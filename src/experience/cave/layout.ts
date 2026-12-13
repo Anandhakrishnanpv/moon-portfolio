@@ -336,10 +336,10 @@ export const GLOWS: readonly GlowLight[] = (() => {
   for (const c of CHAMBERS) {
     switch (c.kind) {
       case 'heart':
-        out.push({ p: [0, 18, 0], c: [0.9, 1.4, 0.4], range: 150 })
+        out.push({ p: [0, 18, 0], c: [0.5, 0.62, 0.42], range: 150 }) // (the Heart: a pale chartreuse, not a green wash)
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2
-          out.push({ p: [Math.cos(a) * 40, 2, Math.sin(a) * 40], c: [0.5, 0.9, 0.25], range: 22 })
+          out.push({ p: [Math.cos(a) * 40, 2, Math.sin(a) * 40], c: [0.12, 0.32, 0.45], range: 22 }) // (the machine's cold light at the hall's rim)
         }
         break
       case 'arrival':
