@@ -10,6 +10,7 @@ import { revealUniforms } from '../reveal/reveal'
 import { shadowPass } from './shadowProxy'
 import { cinema } from './cinema'
 import { dayNight } from './daynight'
+import { SUN_NOW } from './sunClock'
 import { pipeline } from '../../app/pipelineState'
 import { useTour } from '../../systems/tour/tour'
 import { tourFocus } from '../camera/tourCamera'
@@ -20,6 +21,11 @@ export const shadowWake = { frames: 0 }
 const EARTHSHINE = 0.3 * (6371 / SKY.earthDistanceKm) ** 2 * SKY.earthLit
 import { PRESETS, useSettings } from '../../stores/settings'
 
+const UP = new THREE.Vector3(0, 1, 0)
+const SUN_AZ0 = Math.atan2(SUN_DIR.x, -SUN_DIR.z)
+const SUN_STEP = Math.cos(0.12 * (Math.PI / 180))
+const envTurn = new THREE.Quaternion(),
+  envQ = new THREE.Quaternion()
 const NEST_AIR = new THREE.Color(0.009, 0.0078, 0.0068)
 
 /**
@@ -107,7 +113,7 @@ void main() {
       if (l && base) l.shadow.updateMatrices = base
     }
   }, [gl, scene])
-  const fresh = useRef({ frames: 90, children: -1, count: 0, drawn: new THREE.Vector3(Infinity, 0, 0) })
+  const fresh = useRef({ frames: 90, children: -1, count: 0, drawn: new THREE.Vector3(Infinity, 0, 0), sunDrawn: new THREE.Vector3() })
   const [innerSun, sunDir, lx, ly] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], [])
   useFrame(() => {
     // (the tour's subject while "View the Work" has the camera: every station in sunlight)
@@ -116,7 +122,11 @@ void main() {
     if (!f || !l) return
     // The sky over the rover (always daytime: world/skyFrame.ts), and everything lit from it.
     updateSkyFrame(f)
-    scene.environmentRotation.setFromQuaternion(skyFrame.q)
+    // (the reflections' environment was made for the morning Sun: turned round the up axis to the Sun's bearing
+    // now, so the sunlit side of the ground the metals reflect keeps facing the Sun)
+    envTurn.setFromAxisAngle(UP, SUN_AZ0 - Math.atan2(SUN_NOW.x, -SUN_NOW.z))
+    envQ.copy(skyFrame.q).multiply(envTurn)
+    scene.environmentRotation.setFromQuaternion(envQ)
     hemi.current?.position.copy(skyFrame.frame.up)
     earthLight.current?.position.copy(skyFrame.earth).multiplyScalar(100)
     // In the cave the open sky's fill is gone: the reflections' and the fill lights' share falls to a
@@ -146,12 +156,15 @@ void main() {
     if (hemi.current) hemi.current.intensity *= 1 - 0.72 * night
     // (all of it, deep in: the buried passage casts no sunlight shadow — world/Cave.tsx — so the ground
     // overhead is what keeps the Sun out)
-    l.intensity = (SUN_INTENSITY * (1 - cinema.cave) + SUN_INTENSITY * 0.1 * io) * (1 - night)
+    l.intensity = (SUN_INTENSITY * (1 - cinema.cave) + SUN_INTENSITY * 0.1 * io) * dayNight.sun
     l.shadow.camera.up.copy(skyFrame.frame.up) // (never parallel to the low Sun)
     // Shadows come up at the end of the opening (reveal/reveal.ts).
     l.shadow.intensity = revealUniforms.uRevealShadow.value
     const s = fresh.current
     if (f.distanceToSquared(s.drawn) > 0.004 * 0.004) s.frames = Math.max(s.frames, 1)
+    // (and as the Sun moves: redrawn every ~0.12° of its path, about twice a second — shadow tips step by a few
+    // centimetres, where redrawing every frame would cost what the redraw-on-change saves: docs/PERFORMANCE.md)
+    if (skyFrame.sun.dot(s.sunDrawn) < SUN_STEP) s.frames = Math.max(s.frames, 1)
     if (cinema.innerOpen > 0.001 && cinema.innerOpen < 0.999) s.frames = Math.max(s.frames, 1)
     if (shadowWake.frames > 0) {
       s.frames = Math.max(s.frames, shadowWake.frames)
@@ -174,11 +187,12 @@ void main() {
     const moving = f.distanceToSquared(s.drawn) > 0.03 * 0.03
     if (pipeline.hz > 75 && !moving && s.count % 2 === 1 && s.frames < 20) return
     // (at night there's no sunlight to cast it)
-    if (dayNight.k > 0.999) return
+    if (dayNight.sun < 0.001) return
     // (nor in the caves: the Sun is out, and the surface is undrawn)
     if (cinema.cave > 0.99) return
     s.frames--
     s.drawn.copy(f)
+    s.sunDrawn.copy(skyFrame.sun)
     // Centre the shadow camera on the focus, snapped to whole shadow texels (no shimmering), and redraw.
     const texel = 70 / mapSize
     // (the hollow's sun: 55° up over wherever you are, from the east; blended in as you leave the rock)

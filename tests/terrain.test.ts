@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dirFromFace, faceCoords, faceOf, heightAtDir, nearestCraters, PLANET_R, surfaceAt } from '../src/experience/terrain/heightfield'
-import { buildChunk } from '../src/experience/terrain/chunk'
+import { buildChunk, SHADE_STRIDE } from '../src/experience/terrain/chunk'
+import { KEY_DIRS } from '../src/experience/world/sunClock'
 import { FACE_SIZE, selectLeaves } from '../src/experience/terrain/quadtree'
 import { scatter } from '../src/experience/terrain/rockScatter'
 import { EARTH_DIR, SKY, SUN_DIR } from '../src/experience/world/constants'
@@ -74,12 +75,12 @@ describe('the little moon', () => {
 })
 
 describe('terrain chunks', () => {
-  const sun = SUN_DIR.toArray() as [number, number, number]
+  const keys = KEY_DIRS
   const world = (c: ReturnType<typeof buildChunk>, v: number) => [0, 1, 2].map((k) => c.positions[v * 3 + k] + c.origin[k])
   it('match their neighbours along the shared edge (no cracks)', () => {
     const n = 17
-    const a = buildChunk({ key: 'a', face: 2, u0: 0, v0: 0, size: 24, res: 16, sun })
-    const b = buildChunk({ key: 'b', face: 2, u0: 24, v0: 0, size: 24, res: 16, sun })
+    const a = buildChunk({ key: 'a', face: 2, u0: 0, v0: 0, size: 24, res: 16, keys })
+    const b = buildChunk({ key: 'b', face: 2, u0: 24, v0: 0, size: 24, res: 16, keys })
     let worst = 0
     for (let j = 0; j < n; j++) {
       const pa = world(a, j * n + 16),
@@ -89,7 +90,7 @@ describe('terrain chunks', () => {
     expect(worst).toBeLessThan(1e-3)
   })
   it('stand on the sphere, normals pointing out', () => {
-    const c = buildChunk({ key: 'c', face: 0, u0: -40, v0: -40, size: 80, res: 16, sun })
+    const c = buildChunk({ key: 'c', face: 0, u0: -40, v0: -40, size: 80, res: 16, keys })
     for (let v = 0; v < 17 * 17; v++) {
       const [x, y, z] = world(c, v)
       const r = Math.hypot(x, y + PLANET_R, z)
@@ -98,12 +99,20 @@ describe('terrain chunks', () => {
       expect(out).toBeGreaterThan(0)
     }
   })
-  it('bake sun visibility in 0…1', () => {
-    const c = buildChunk({ key: 'c', face: 2, u0: -64, v0: -64, size: 64, res: 16, sun })
+  it('bake horizons toward the Sun at each key hour, mostly below a Sun 20° up', () => {
+    const c = buildChunk({ key: 'c', face: 2, u0: -64, v0: -64, size: 64, res: 16, keys })
+    let lit = 0
     for (let i = 0; i < 17 * 17; i++) {
-      expect(c.shade[i * 2]).toBeGreaterThanOrEqual(0)
-      expect(c.shade[i * 2]).toBeLessThanOrEqual(1)
+      for (let k = 0; k < 7; k++) {
+        const h = c.shade[i * SHADE_STRIDE + k]
+        expect(Number.isFinite(h)).toBe(true)
+        expect(h).toBeGreaterThan(-0.5)
+        expect(h).toBeLessThan(2)
+        if (k === 1 || k === 5) lit += h < Math.tan((20 * Math.PI) / 180) ? 1 : 0
+      }
+      expect(c.shade[i * SHADE_STRIDE + 7]).toBeLessThan(1.5) // (freshness; the skirts carry +2)
     }
+    expect(lit / (2 * 17 * 17)).toBeGreaterThan(0.8)
   })
   it('cover the whole moon, finely near the camera and coarsely beyond its horizon', () => {
     const leaves = selectLeaves(0, 3, 0)

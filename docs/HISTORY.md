@@ -2538,3 +2538,19 @@ Wikipedia, eight phases, risks and seven questions for the owner. Four new agent
 - (this commit) Moon myths: a set for one of eleven Moon conspiracy theories in each of the 48 chambers, a plaque
   on screen with the claim and the record; each set's work lamp lit into the rock. Built one a frame (all at once
   was 0.2 s). Lift round trip, puzzle and Heart rechecked headless.
+
+## 2026-12-13: Phase 1 of the mini workers — a 20-minute day and night
+
+- The Sun moves (`world/sunClock.ts`): a 20-minute cycle, 10 minutes of day and 10 of night, its path the real
+  one for this latitude (it rises in the east, ~49° up at noon, sets in the west). The clock starts with the
+  reveal and stops with the pause map; L (or the menu tile) time-lapses to night or to dawn; `?x=day` /
+  `?x=night` / `?clock=s` hold it. The pause map shows "Sunset in" / "Sunrise in".
+- The ground's own shadows follow it: the terrain bakes, per vertex, the horizon toward the Sun at seven hours
+  of the day and the shader blends them to the hour now (`terrain/chunk.ts`, `terrainMaterial.ts`), stored a
+  byte each (horizon angles) — the same bytes a vertex as the one fixed bake before. The shadow map redraws as
+  the Sun moves (every 0.12° of its path), the reflections' environment turns with it, the sky's glow follows.
+- Measured (headless, GTX 1650, timer queries, three interleaved runs each, `scripts/qa/clock.js` views): by the
+  landing yard 8.5 → 9.3 ms a frame, a wide view 6.7 → 7.4 ms (about +0.7 ms; draw calls and triangles
+  unchanged; the shader's new work and the attributes' size each tested on and off and not the cause — still
+  open). Chunk builds in the workers ~40% longer. The Iris Xe was not measured. Screenshots of dawn, noon,
+  sunset and midnight checked.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { untilTurn, useDayNight } from '../experience/world/daynight'
 import { useThree } from '@react-three/fiber'
 import { STATIONS } from '../content/stations'
 import { STATION_POS } from '../experience/stations/stationPlace'
@@ -40,6 +41,9 @@ const MIN_SCALE = 0.6 // px per metre (the whole moon)
 const MAX_SCALE = 6
 
 /** The map of the surface. */
+/** m:ss */
+const clockText = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
 export function PauseMap() {
   return (
     <>
@@ -527,6 +531,9 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
               </b>
             </span>
           )}
+          <span>
+            {useDayNight.getState().night ? 'Sunrise in' : 'Sunset in'} <b>{clockText(untilTurn())}</b>
+          </span>
           <span>
             Mission patches{' '}
             <b>

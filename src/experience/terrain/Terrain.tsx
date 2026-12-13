@@ -1,14 +1,13 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { TerrainSystem } from './TerrainSystem'
-import { SUN_DIR } from '../world/constants'
 import { useWorld } from '../../stores/world'
 import { useReveal } from '../../stores/reveal'
 import { useTour } from '../../systems/tour/tour'
 
 /** The streamed lunar terrain (TerrainSystem) as a scene object; publishes its build progress. */
 export function Terrain() {
-  const system = useMemo(() => new TerrainSystem(SUN_DIR), [])
+  const system = useMemo(() => new TerrainSystem(), [])
   const setTerrain = useWorld((s) => s.setTerrain)
   useEffect(() => () => system.dispose(), [system])
   useEffect(() => {

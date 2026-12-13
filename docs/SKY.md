@@ -51,8 +51,13 @@ The ephemeris is checked against 2026 events in `tests/ephemeris.test.ts`:
   are in view. From the Moon's southern hemisphere, Earth's north points down.
 - **The clouds are fixed to the globe** and turn with it. The day map has no clouds, so they are
   procedural.
-- **The Sun is held at the epoch.** On the Moon it crosses the sky at 0.5° an hour, too slowly to see
-  in a visit, and the terrain's long shadows are baked for that Sun.
+- **The Sun runs on the game's clock** (since 2026-12-13, `world/sunClock.ts`, `world/daynight.ts`): a day of
+  10 minutes and a night of 10, at the owner's request (the real lunar day is 29.5 Earth days). It moves on its real
+  path for this latitude: round the moon's pole, rising due east, 48.7° up in the north at noon, setting due west
+  (the epoch's Sun, 13° up in the morning, is where every visit starts, ~1 minute after sunrise). Earth stays where it
+  is, as it does from the Moon, and turns lit side to dark through the cycle with the Sun's place. The terrain's
+  shadows are horizons baked toward the Sun at seven hours (sunrise, every 30° of the Sun's path, sunset) and
+  compared with the Sun's height in the ground's shader. Night: earthlight, the headlights, the camera opened up.
 - **Planets and stars are held too.** They move against the lunar horizon by about 0.5° an hour.
 
 ## What is drawn

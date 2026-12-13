@@ -224,7 +224,7 @@ function Play() {
         {allPatches() && <Tile icon="party" label="Alien party" run={() => (useGameMenu.getState().set(false), useParty.getState().start())} />}
         <Tile icon="reset" label="Reset rover" keyName="O" off={onFoot} run={go('reset')} />
         <Tile icon={muted ? 'muted' : 'sound'} label={muted ? 'Sound off' : 'Sound on'} keyName="M" on={!muted} run={() => toggleMute()} />
-        <Tile icon={night ? 'moon' : 'sun'} label={night ? 'Night' : 'Day'} keyName="L" on={night} run={() => useDayNight.getState().toggle()} />
+        <Tile icon={night ? 'moon' : 'sun'} label={night ? 'Skip to dawn' : 'Skip to night'} keyName="L" on={night} run={() => useDayNight.getState().toggle()} />
         {canFullscreen() && <Tile icon="full" label={full ? 'Leave full screen' : 'Full screen'} run={() => toggleFullscreen()} />}
       </div>
       <button
@@ -259,7 +259,7 @@ const ROVER: [string, string][] = [
   ['R', 'Cinematic camera'],
   ['P', 'Photo mode'],
   ['G', 'Garage'],
-  ['L', 'Day / night'],
+  ['L', 'Skip to night / to dawn'],
   ['N', 'Radio'],
   ['O', 'Put the rover back on its wheels'],
   ['2', 'Switch to the Perseverance rover and back'],

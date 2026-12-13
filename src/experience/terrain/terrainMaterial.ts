@@ -6,6 +6,7 @@ import { REVEAL_GLSL, revealUniforms } from '../reveal/reveal'
 import { stationUniforms } from '../stations/stationGlow'
 import { GPU } from '../../app/gpu'
 import { PLANET_R } from './heightfield'
+import { sunUniforms } from '../world/sunClock'
 import { asset } from '../../utils/asset'
 
 /** Real regolith from orbit (public/textures/moon/regolith-detail.jpg: an LROC NAC close-up, NASA/GSFC/ASU,
@@ -24,7 +25,8 @@ const regolithUniforms = { uRegolith: { value: regolithTex } }
  *  - The Moon's own light scattering instead of Lambert: Lommel–Seeliger, I ∝ 2μ₀ / (μ₀ + μ), so the
  *    ground doesn't darken toward grazing views (the reason the full Moon looks like a flat disc), plus
  *    the opposition surge (it brightens sharply with the Sun right behind you).
- *  - Baked sun visibility per vertex (crater rims and the massifs casting shadows; chunk.ts).
+ *  - Baked horizons per vertex toward the Sun at seven hours of the day (crater rims and the massifs casting
+ *    shadows as the Sun moves: chunk.ts, world/sunClock.ts), blended to the hour now and tested against the Sun.
  *  - Albedo of real regolith: mature mare soil ~0.07–0.11, fresh ejecta up to ~0.2, faint warm grey.
  *  - Procedural detail at decimetre to centimetre scales — albedo mottling, grit, small craters at three
  *    scales (crisp young ones with bright ejecta, softened old ones), pebbles and bump relief — faded out
@@ -36,12 +38,14 @@ export function createTerrainMaterial(): THREE.MeshStandardMaterial {
   // game camera hardly resolves, and a large share of the terrain's cost there.
   if (!GPU.dedicated) mat.defines = { LITE: '' }
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, trackUniforms, revealUniforms, stationUniforms, noiseUniforms, regolithUniforms) // shared objects
+    Object.assign(shader.uniforms, sunUniforms, trackUniforms, revealUniforms, stationUniforms, noiseUniforms, regolithUniforms) // shared objects
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-attribute vec2 aShade;
+attribute vec4 aHorA;
+attribute vec4 aHorB;
+uniform float uSunKey;
 varying vec2 vShade;
 varying float vSkirt;
 varying vec3 vWorld;`,
@@ -50,8 +54,14 @@ varying vec3 vWorld;`,
         '#include <begin_vertex>',
         `#include <begin_vertex>
 // (a chunk's skirt carries freshness + 2: terrain/chunk.ts)
-vSkirt = step(1.5, aShade.y);
-vShade = vec2(aShade.x, aShade.y - 2.0 * vSkirt);
+// (packed in a byte each: the horizons as angles over a right angle, the freshness over 4: TerrainSystem.ts)
+vec4 hA = aHorA * 1.5707963, hB = vec4(aHorB.xyz * 1.5707963, aHorB.w * 4.0);
+vSkirt = step(1.5, hB.w);
+// The horizon toward the Sun now: between the two key hours either side of it (world/sunClock.ts).
+// (as weights, a tent round the Sun's place among the keys: no indexing, which some GPUs do slowly)
+vec4 wA = max(vec4(0.0), 1.0 - abs(vec4(uSunKey) - vec4(0.0, 1.0, 2.0, 3.0)));
+vec3 wB = max(vec3(0.0), 1.0 - abs(vec3(uSunKey) - vec3(4.0, 5.0, 6.0)));
+vShade = vec2(dot(hA, wA) + dot(hB.xyz, wB), hB.w - 2.0 * vSkirt);
 #ifdef USE_BATCHING
 vWorld = (modelMatrix * batchingMatrix * vec4(transformed, 1.0)).xyz;
 #else
@@ -62,11 +72,15 @@ vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // horizon; specular (tiny on regolith) shadowed too.
     const lunar = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
       'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
-      `float muV = saturate( dot( geometryNormal, geometryViewDir ) );
+      `// The Sun only (the horizons are for it, not for the earthlight), shadowed by the ground's horizon toward
+	// it: lit while it stands above it, with a soft edge for its disc (vShade.x: the horizon's tangent).
+	float isSun = step( 0.995, dot( directLight.direction, normalize( ( viewMatrix * vec4( uSunWorld, 0.0 ) ).xyz ) ) );
+	float sunVis = mix( 1.0, 1.0 - clamp( ( vShade.x - uSunAng + 0.012 ) / 0.024, 0.0, 1.0 ), isSun );
+	float muV = saturate( dot( geometryNormal, geometryViewDir ) );
 	float ls = 2.0 * dotNL / ( dotNL + muV + 1e-3 );
 	float phase = acos( clamp( dot( directLight.direction, geometryViewDir ), -1.0, 1.0 ) );
 	float surge = 1.0 + 0.55 * exp( -phase / 0.07 );
-	reflectedLight.directDiffuse += directLight.color * vShade.x * ls * surge * BRDF_Lambert( material.diffuseColor );
+	reflectedLight.directDiffuse += directLight.color * sunVis * ls * surge * BRDF_Lambert( material.diffuseColor );
 	// Ground in a baked shadow (a crater floor, under a rim) still sees sunlit regolith around it: one
 	// bounce off ~0.1-albedo ground, ~10% of the direct light, so shadows are near-black but not holes.
 	// (Lifted a little for the screen: 14%, faintly cool, so crater floors read as deep shadow, not holes.)
@@ -74,7 +88,7 @@ vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
 	// (without this, the night side showed bright patches wherever its baked shadow said "shadowed").
 	vec3 upV = normalize( ( viewMatrix * vec4( vWorld - vec3( 0.0, ${(-PLANET_R).toFixed(3)}, 0.0 ), 0.0 ) ).xyz );
 	float daySide = smoothstep( -0.05, 0.12, dot( upV, directLight.direction ) );
-	reflectedLight.indirectDiffuse += directLight.color * vec3( 0.9, 0.95, 1.05 ) * ( 1.0 - vShade.x ) * 0.14 * daySide * material.diffuseColor;`,
+	reflectedLight.indirectDiffuse += directLight.color * vec3( 0.9, 0.95, 1.05 ) * ( 1.0 - sunVis ) * isSun * 0.14 * daySide * material.diffuseColor;`,
     )
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -83,6 +97,8 @@ vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
 varying float vSkirt;
 varying vec2 vShade;
 varying vec3 vWorld;
+uniform float uSunAng;
+uniform vec3 uSunWorld;
 ${NOISE_GLSL}
 ${TNOISE_GLSL}
 ${PERTURB_GLSL}
@@ -304,6 +320,6 @@ for (int i = 0; i < 8; i++) {
 gl_FragColor = revealGround(gl_FragColor, vWorld, fw);`,
       )
   }
-  mat.customProgramCacheKey = () => 'lunar-regolith-v26' + (GPU.dedicated ? '' : '-lite')
+  mat.customProgramCacheKey = () => 'lunar-regolith-v27' + (GPU.dedicated ? '' : '-lite')
   return mat
 }

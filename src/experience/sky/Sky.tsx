@@ -14,6 +14,7 @@ import { flag } from '../../stores/profileFlags'
 import { revealUniforms } from '../reveal/reveal'
 import { LOOK } from '../world/look'
 import { skyFrame } from '../world/skyFrame'
+import { SUN_NOW } from '../world/sunClock'
 import { FIGURES, P_FIGURE } from './constellations'
 import { MORE_FIGURES } from './constellationsMore'
 import { Mothership } from './Mothership'
@@ -191,8 +192,11 @@ function Sun() {
     const k = revealUniforms.uRevealSky.value
     // (Scaled to nothing rather than hidden: hidden objects aren't precompiled, and compiling the Sun's
     // shaders the first time it came into view froze the game for a moment.)
-    // (night: gone below the horizon — scaled away the same way)
-    if (g.current) g.current.scale.setScalar(k > 0.001 && dayNight.k < 0.98 ? (0.3 + 0.7 * k) * (1 - dayNight.k) + 1e-6 : 1e-6)
+    // Where the clock has it (world/sunClock.ts); the ground hides it as it sets, and once it's well below the
+    // horizon it's scaled away the same way.
+    if (!g.current) return
+    g.current.position.copy(SUN_NOW).multiplyScalar(SKY_DISTANCE)
+    g.current.scale.setScalar(k > 0.001 && dayNight.elevation > -0.03 ? 0.3 + 0.7 * k : 1e-6)
   })
   return (
     <group ref={g} position={p}>
@@ -273,6 +277,7 @@ function SkyDome() {
   // One face of the deep sky a frame until it's all baked (deepSky.ts).
   useFrame(() => {
     if (deep && !deep.done) deep.done = deep.step()
+    mat.uniforms.uSun.value.copy(SUN_NOW) // (the glow round the Sun follows it: world/sunClock.ts)
   })
   const mat = useMemo(
     () =>

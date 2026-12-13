@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { timed } from '../../utils/perfMarks'
-import { chunkIndex, type ChunkData, type ChunkRequest } from './chunk'
+import { chunkIndex, SHADE_STRIDE, type ChunkData, type ChunkRequest } from './chunk'
+import { KEY_DIRS } from '../world/sunClock'
 import { contains, parseKey, RES, selectLeaves, type Node } from './quadtree'
 import { dirFromFace, faceFlipped, PLANET_R } from './heightfield'
 import { createTerrainMaterial } from './terrainMaterial'
@@ -39,12 +40,12 @@ export class TerrainSystem {
   private dir: number[] = [0, 0, 0]
   private wantedKeys = new Set<string>()
   private lastPick = -1e9
-  private sun: [number, number, number]
+  private keys: [number, number, number][]
   /** Fraction of the current set of chunks that's built (the loading screen shows it). */
   progress = 0
 
-  constructor(sun: THREE.Vector3, workers = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1))) {
-    this.sun = [sun.x, sun.y, sun.z]
+  constructor(keys: [number, number, number][] = KEY_DIRS, workers = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1))) {
+    this.keys = keys
     this.index = new THREE.BufferAttribute(chunkIndex(RES), 1)
     const flipped = chunkIndex(RES)
     for (let t = 0; t < flipped.length; t += 3) [flipped[t + 1], flipped[t + 2]] = [flipped[t + 2], flipped[t + 1]]
@@ -100,7 +101,7 @@ export class TerrainSystem {
         if (this.meshes.has(n.key) || this.pending.has(n.key) || waiting.has(n.key)) continue
         dirFromFace(n.face, n.u0 + n.size / 2, n.v0 + n.size / 2, this.dir)
         const d = Math.hypot(p.x - this.dir[0] * PLANET_R, p.y - (this.dir[1] - 1) * PLANET_R, p.z - this.dir[2] * PLANET_R)
-        this.queue.push({ key: n.key, face: n.face, u0: n.u0, v0: n.v0, size: n.size, res: RES, sun: this.sun, d })
+        this.queue.push({ key: n.key, face: n.face, u0: n.u0, v0: n.v0, size: n.size, res: RES, keys: this.keys, d })
       }
       this.queue.sort((a, b) => b.d - a.d) // nearest last (popped first)
       timed('retire', () => this.retire())
@@ -141,7 +142,21 @@ export class TerrainSystem {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(c.positions, 3))
     g.setAttribute('normal', new THREE.BufferAttribute(c.normals, 3))
-    g.setAttribute('aShade', new THREE.BufferAttribute(c.shade, 2))
+    // (the 8 numbers a vertex as two vec4s: horizons toward key hours 0–3, then 4–6 and freshness: chunk.ts —
+    // a byte each, as the one vec2 of floats was before the Sun moved: the vertex fetch is what they cost the GPU.
+    // The horizons as angles (over a right angle: ~0.7° a step, against the shader's 1.4° soft edge), the
+    // freshness over 4)
+    const nv = c.shade.length / SHADE_STRIDE
+    const ha = new Int8Array(nv * 4),
+      hb = new Int8Array(nv * 4)
+    const ang = (t: number) => Math.round((Math.atan(t) / (Math.PI / 2)) * 127)
+    for (let i = 0, j = i * SHADE_STRIDE; i < nv; i++, j = i * SHADE_STRIDE) {
+      for (let k = 0; k < 4; k++) ha[i * 4 + k] = ang(c.shade[j + k])
+      for (let k = 0; k < 3; k++) hb[i * 4 + k] = ang(c.shade[j + 4 + k])
+      hb[i * 4 + 3] = Math.round(Math.max(-1, Math.min(1, c.shade[j + 7] / 4)) * 127)
+    }
+    g.setAttribute('aHorA', new THREE.BufferAttribute(ha, 4, true))
+    g.setAttribute('aHorB', new THREE.BufferAttribute(hb, 4, true))
     g.setIndex(faceFlipped(parseKey(c.key).face) ? this.indexFlipped : this.index)
     // Exact bounds (the batch culls each chunk against the view with them; computing them would scan it).
     g.boundingBox = new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max))

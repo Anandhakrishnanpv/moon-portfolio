@@ -7,10 +7,11 @@ import { dirFromFace, heightAtDir, PLANET_R, surfaceAtDir } from './heightfield'
  *    height. Plus a skirt hanging toward the centre from its edges, so neighbouring chunks of different
  *    detail never show a crack.
  *  - Normals from the grid (with a one-cell apron, so they match across chunk borders).
- *  - Per vertex: sun visibility (shadows cast by crater rims, baked by marching over the ground toward
- *    the Sun) and freshness (bright young ejecta). The Sun always stands at the same height over
- *    wherever the rover is (the sky turns with it: world/skyFrame.ts), so each point is baked for the
- *    Sun as it stands over that point.
+ *  - Per vertex: the horizon (how high the ground around rises, as a tangent) toward the Sun at seven hours
+ *    of the day (world/sunClock.ts KEY_HOURS), found by marching over the ground; the ground's shader
+ *    compares the Sun's height now with the horizon toward it, so crater rims' shadows swing and stretch
+ *    through the day. And freshness (bright young ejecta). The sky turns with the rover
+ *    (world/skyFrame.ts): every point has the same hour, its keys measured in its own local frame.
  * Positions are relative to the chunk's origin (its centre on the datum sphere), for precision.
  */
 
@@ -21,7 +22,8 @@ export interface ChunkRequest {
   v0: number
   size: number
   res: number
-  sun: [number, number, number] // toward the Sun in the local frame (x east, y up, z south)
+  /** Toward the Sun at each key hour, in the local frame (x east, y up, z south): world/sunClock.ts KEY_DIRS. */
+  keys: [number, number, number][]
 }
 export interface ChunkData {
   key: string
@@ -30,11 +32,13 @@ export interface ChunkData {
   origin: [number, number, number] // world position the vertices are relative to
   positions: Float32Array
   normals: Float32Array
-  shade: Float32Array // (sunVisibility, freshness) per vertex
+  shade: Float32Array // per vertex: SHADE_STRIDE floats, the 7 key horizons (tan) then freshness
   min: [number, number, number] // bounds (relative to the origin)
   max: [number, number, number]
 }
 
+/** Floats per vertex in `shade`: horizons toward the 7 key hours, then freshness (+2 on the skirts). */
+export const SHADE_STRIDE = 8
 const R = PLANET_R
 const CY = -R // the centre is (0, −R, 0)
 
@@ -72,7 +76,7 @@ export function buildChunk(q: ChunkRequest): ChunkData {
   const vCount = n * n + 4 * n // grid + skirt
   const positions = new Float32Array(vCount * 3)
   const normals = new Float32Array(vCount * 3)
-  const shade = new Float32Array(vCount * 2)
+  const shade = new Float32Array(vCount * SHADE_STRIDE)
   const min: [number, number, number] = [Infinity, Infinity, Infinity],
     max: [number, number, number] = [-Infinity, -Infinity, -Infinity]
   const p0: number[] = [0, 0, 0],
@@ -116,16 +120,14 @@ export function buildChunk(q: ChunkRequest): ChunkData {
       normals[v * 3 + 2] = nz / l
     }
   }
-  // Sun visibility and freshness vary slowly: compute them on a coarser lattice (every `st` vertices) and
-  // interpolate. Near the rover the real-time shadow map adds the fine shadows anyway.
-  const st = 2 // (every 4th vertex left stair-stepped shadow edges on crater rims)
+  // The horizons and freshness vary slowly: computed on a coarser lattice (every `st` vertices) and
+  // interpolated. (The horizon interpolates smoothly and the shader thresholds it per pixel, so shadow edges
+  // stay smooth even on a coarse lattice; near the rover the real-time shadow map adds the fine shadows.)
+  const st = 4
   const m = res / st + 1
-  const visC = new Float32Array(m * m),
+  const NK = q.keys.length
+  const horC = new Float32Array(m * m * NK),
     freshC = new Float32Array(m * m)
-  const [sx, sy, sz] = q.sun
-  const sh = Math.hypot(sx, sz) || 1
-  const tanEl = sy / sh
-  const disc = 0.0093 // the Sun's angular radius (rad): a soft edge to every shadow
   for (let J = 0; J < m; J++) {
     for (let I = 0; I < m; I++) {
       const k = (J * st + 1) * a + (I * st + 1)
@@ -133,8 +135,7 @@ export function buildChunk(q: ChunkRequest): ChunkData {
         dy = D[k * 3 + 1],
         dz = D[k * 3 + 2]
       const h = H[k]
-      // Local frame here (east round the pole axis −z, as world/planet.ts), and the Sun's way along the
-      // ground.
+      // Local frame here (east round the pole axis −z, as world/planet.ts).
       let ex = -dy,
         ey = dx
       const ez = 0 // (0,0,−1) × d
@@ -145,28 +146,28 @@ export function buildChunk(q: ChunkRequest): ChunkData {
       const tx = ey * dz - ez * dy,
         ty = ez * dx - ex * dz,
         tz = ex * dy - ey * dx
-      const ax = (ex * sx + tx * sz) / sh,
-        ay = (ey * sx + ty * sz) / sh,
-        az = (ez * sx + tz * sz) / sh
-      // March toward the Sun over the ground, finer near, coarser far; past ~250 m the moon's curvature
-      // hides everything below a Sun 13° up.
-      let vis = 1
-      for (let t = Math.max(step * 0.8, 0.3); t < 260; t *= 1.3) {
-        const ang = t / R,
-          c = Math.cos(ang),
-          s = Math.sin(ang)
-        const qx = dx * c + ax * s,
-          qy = dy * c + ay * s,
-          qz = dz * c + az * s
-        const hs = heightAtDir(qx, qy, qz, Math.max(minFeature, t * 0.08), 'render')
-        const rise = (R + hs) * c - (R + h) - 0.05,
-          run = (R + hs) * s
-        const margin = rise / run - tanEl // how far the horizon rises over the Sun's centre (tan)
-        const kk = 1 - Math.min(1, Math.max(0, (margin + disc) / (2 * disc)))
-        if (kk < vis) vis = kk
-        if (vis <= 0) break
+      for (let K = 0; K < NK; K++) {
+        const [sx, , sz] = q.keys[K]
+        const sh = Math.hypot(sx, sz) || 1
+        const ax = (ex * sx + tx * sz) / sh,
+          ay = (ey * sx + ty * sz) / sh,
+          az = (ez * sx + tz * sz) / sh
+        // March over the ground toward the Sun's side, finer near, coarser far, to 260 m (past that the
+        // moon's curvature hides all but the highest ground), keeping the steepest rise seen.
+        let hor = -1
+        for (let t = Math.max(step * 0.8, 0.3); t < 260; t *= 1.3) {
+          const ang = t / R,
+            c = Math.cos(ang),
+            s = Math.sin(ang)
+          const qx = dx * c + ax * s,
+            qy = dy * c + ay * s,
+            qz = dz * c + az * s
+          const hs = heightAtDir(qx, qy, qz, Math.max(minFeature, t * 0.08), 'render')
+          const tan = ((R + hs) * c - (R + h) - 0.05) / ((R + hs) * s)
+          if (tan > hor) hor = tan
+        }
+        horC[(J * m + I) * NK + K] = hor
       }
-      visC[J * m + I] = vis
       freshC[J * m + I] = surfaceAtDir(dx, dy, dz, step).fresh
     }
   }
@@ -178,11 +179,18 @@ export function buildChunk(q: ChunkRequest): ChunkData {
         J = Math.min(m - 2, Math.floor(fj))
       const tx = fi - I,
         tz = fj - J
-      const lerp = (A: Float32Array) =>
-        (A[J * m + I] * (1 - tx) + A[J * m + I + 1] * tx) * (1 - tz) + (A[(J + 1) * m + I] * (1 - tx) + A[(J + 1) * m + I + 1] * tx) * tz
+      const w00 = (1 - tx) * (1 - tz),
+        w10 = tx * (1 - tz),
+        w01 = (1 - tx) * tz,
+        w11 = tx * tz
+      const c00 = J * m + I,
+        c10 = c00 + 1,
+        c01 = c00 + m,
+        c11 = c01 + 1
       const v = j * n + i
-      shade[v * 2] = lerp(visC)
-      shade[v * 2 + 1] = lerp(freshC)
+      for (let K = 0; K < NK; K++)
+        shade[v * SHADE_STRIDE + K] = horC[c00 * NK + K] * w00 + horC[c10 * NK + K] * w10 + horC[c01 * NK + K] * w01 + horC[c11 * NK + K] * w11
+      shade[v * SHADE_STRIDE + 7] = freshC[c00] * w00 + freshC[c10] * w10 + freshC[c01] * w01 + freshC[c11] * w11
     }
   }
   // Skirts: the four edges again, dropped toward the centre by a few cells' worth (hidden under the
@@ -199,8 +207,8 @@ export function buildChunk(q: ChunkRequest): ChunkData {
       if (x > max[c]) max[c] = x
     }
     normals.set(normals.subarray(v * 3, v * 3 + 3), k * 3)
-    shade[k * 2] = shade[v * 2]
-    shade[k * 2 + 1] = shade[v * 2 + 1] + 2 // (marks the skirt for the material: terrainMaterial.ts)
+    shade.copyWithin(k * SHADE_STRIDE, v * SHADE_STRIDE, v * SHADE_STRIDE + SHADE_STRIDE)
+    shade[k * SHADE_STRIDE + 7] += 2 // (marks the skirt for the material: terrainMaterial.ts)
     k++
   }
   for (let i = 0; i < n; i++) edge(i, 0)

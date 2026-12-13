@@ -5,6 +5,9 @@ idea into a plan: what exists, what we will make, the lists the owner asked for 
 missions, the conspiracy lore), the order to build it in, the risks, and the agents that will do the work.
 Answer the questions in "Decisions for the owner" (at the end) and we start with Phase 1.*
 
+*Status: Phase 1, the clock, built 2026-12-13 (docs/HISTORY.md); the owner chose to start it with the recommended
+answers.*
+
 ---
 
 ## 1. The idea in one paragraph
