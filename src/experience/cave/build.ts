@@ -180,21 +180,12 @@ export function buildChunk(key: ChunkKey): ChunkMesh | null {
   if (rock.n === 0) return null
   // ── 3. Quads across the crossed edges this chunk owns ──
   const ci = (i: number, j: number, k: number) => cell[i + C * (j + C * k)]
-  const quad = (a: number, b: number, c: number, d: number, ax: number, ay: number, az: number) => {
+  // (wound by the axis and which side the air is on — never by the quad's own shape: a folded quad's first
+  // triangle can point the wrong way, and the wall then had holes where it went unseen from the air side)
+  const quad = (a: number, b: number, c: number, d: number, keep: boolean) => {
     if (a < 0 || b < 0 || c < 0 || d < 0) return
-    // wound to face the air side (ax, ay, az)
-    const P = rock.pos
-    const ux = P[b * 3] - P[a * 3],
-      uy = P[b * 3 + 1] - P[a * 3 + 1],
-      uz = P[b * 3 + 2] - P[a * 3 + 2]
-    const vx = P[c * 3] - P[a * 3],
-      vy = P[c * 3 + 1] - P[a * 3 + 1],
-      vz = P[c * 3 + 2] - P[a * 3 + 2]
-    const nx = uy * vz - uz * vy,
-      ny = uz * vx - ux * vz,
-      nz = ux * vy - uy * vx
-    if (nx * ax + ny * ay + nz * az >= 0) rock.idx.push(a, b, c, a, c, d)
-    else rock.idx.push(a, c, b, a, d, c)
+    if (keep) rock.idx.push(a, b, c, a, c, d)
+    else rock.idx.push(a, d, c, a, c, b)
   }
   for (let k = 0; k <= CHUNK; k++)
     for (let j = 0; j <= CHUNK; j++)
@@ -202,16 +193,16 @@ export function buildChunk(key: ChunkKey): ChunkMesh | null {
         const v0 = at(i, j, k) < 0
         // along x
         if (i < CHUNK && j >= 1 && k >= 1 && v0 !== at(i + 1, j, k) < 0) {
-          const s = v0 ? -1 : 1
-          quad(ci(i, j - 1, k - 1), ci(i, j, k - 1), ci(i, j, k), ci(i, j - 1, k), s, 0, 0)
+          // (the cells in order round +x; the air on −x when v0)
+          quad(ci(i, j - 1, k - 1), ci(i, j, k - 1), ci(i, j, k), ci(i, j - 1, k), !v0)
         }
         if (j < CHUNK && i >= 1 && k >= 1 && v0 !== at(i, j + 1, k) < 0) {
-          const s = v0 ? -1 : 1
-          quad(ci(i - 1, j, k - 1), ci(i, j, k - 1), ci(i, j, k), ci(i - 1, j, k), 0, s, 0)
+          // (round −y)
+          quad(ci(i - 1, j, k - 1), ci(i, j, k - 1), ci(i, j, k), ci(i - 1, j, k), v0)
         }
         if (k < CHUNK && i >= 1 && j >= 1 && v0 !== at(i, j, k + 1) < 0) {
-          const s = v0 ? -1 : 1
-          quad(ci(i - 1, j - 1, k), ci(i, j - 1, k), ci(i, j, k), ci(i - 1, j, k), 0, 0, s)
+          // (round +z)
+          quad(ci(i - 1, j - 1, k), ci(i, j - 1, k), ci(i, j, k), ci(i - 1, j, k), !v0)
         }
       }
   if (rock.idx.length === 0) return null

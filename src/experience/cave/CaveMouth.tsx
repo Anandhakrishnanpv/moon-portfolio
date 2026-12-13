@@ -7,6 +7,7 @@ import { CAVE_EAST, CAVE_SOUTH, CAVE_UP, dirOfLocal } from '../world/cavePlace'
 import { heightAtDir, PLANET_R } from '../terrain/heightfield'
 import { CENTRE } from '../world/planet'
 import { caveRockMaterial } from './caveMaterial'
+import { BAKE_SCALE } from './consts'
 
 /**
  * The cave's mouth, on the hidden crater's floor (the only part of the caves on the surface: the rest is
@@ -70,12 +71,12 @@ const smin = (a: number, b: number, k: number) => {
   const h = Math.max(k - Math.abs(a - b), 0) / k
   return Math.min(a, b) - h * h * k * 0.25
 }
-/** Positive in the air, negative in the rock (here the rock is the solid). */
+/** Negative in the air, positive in the rock (`rock` inside is a distance, positive in the air: its negation). */
 function mouthField(x: number, y: number, z: number) {
-  let rock = ell(x, y, z, [0, 2.2, -7], [9.5, 7, 8.5])
-  rock = smin(rock, ell(x, y, z, [-7, 1.2, -2.5], [5, 4.2, 5.5]), 3)
-  rock = smin(rock, ell(x, y, z, [7, 1.5, -3], [5.5, 4.8, 6]), 3)
-  rock = smin(rock, ell(x, y, z, [0, 3.5, -14], [10, 7, 6]), 3)
+  let rock = ell(x, y, z, [0, 2.6, -7], [13, 9.5, 11])
+  rock = smin(rock, ell(x, y, z, [-10, 1.4, -1.5], [6, 5, 6.5]), 3)
+  rock = smin(rock, ell(x, y, z, [10, 1.8, -2], [6.5, 5.6, 7]), 3)
+  rock = smin(rock, ell(x, y, z, [0, 4, -17], [13, 9, 7.5]), 3)
   rock +=
     (vn(x * 0.35, y * 0.35, z * 0.35) - 0.5) * 1.6 +
     (vn(x * 0.9 + 9, y * 0.9, z * 0.9) - 0.5) * 0.5 +
@@ -86,14 +87,26 @@ function mouthField(x: number, y: number, z: number) {
     by = (y - 2.1) * 0.78
   const bore = Math.hypot(bx, by, z - t) - 3.9
   rock = Math.max(rock, -bore)
+  // the lift hall, carved in behind the arch (LiftHall.tsx furnishes it)
+  rock = Math.max(rock, -ell(x, y, z, HALL.c, HALL.r))
   rock = Math.max(rock, -3.2 - y) // (nothing below the ground's level)
   return -rock
 }
 
+/** The lift hall's air: an ellipsoid (mouth frame), its floor the crater's ground. */
+export const HALL = { c: [0, 2.0, -6.8], r: [8.2, 5.3, 7.8] }
+/** The hall's lamps (mouth frame) and their light on the rock (baked into it, as in the caves). */
+export const HALL_LAMPS: [number, number, number][] = [
+  [-4.6, 3.8, -1.2],
+  [4.6, 3.8, -1.2],
+  [-4.6, 3.8, -9.8],
+  [4.6, 3.8, -9.8],
+]
+
 function buildMouth() {
   const V = 0.5
-  const min = [-17, -3.5, -22],
-    n = [70, 32, 66]
+  const min = [-24, -3.5, -27],
+    n = [96, 34, 78]
   const S = n[0] * n[1] * n[2]
   const f = new Float32Array(S)
   const id = (i: number, j: number, k: number) => i + n[0] * (j + n[1] * k)
@@ -145,36 +158,51 @@ function buildMouth() {
         const gl = Math.hypot(gx, gy, gz) || 1
         cell[id(i, j, k)] = pos.length / 3
         pos.push(min[0] + (i + sx / c) * V, min[1] + (j + sy / c) * V, min[2] + (k + sz / c) * V)
-        nrm.push(gx / gl, gy / gl, gz / gl) // (the field is + in the air: its gradient points out of the rock)
+        nrm.push(-gx / gl, -gy / gl, -gz / gl) // (the field is + in the rock: its gradient points into it, the normal the other way)
       }
-  const quad = (a: number, b: number, c: number, d: number, air: number[]) => {
+  // (wound by the axis and the air's side, as in cave/build.ts: a folded quad's own shape can point it wrong)
+  const quad = (a: number, b: number, c: number, d: number, keep: boolean) => {
     if (a < 0 || b < 0 || c < 0 || d < 0) return
-    const P = pos
-    const ux = P[b * 3] - P[a * 3],
-      uy = P[b * 3 + 1] - P[a * 3 + 1],
-      uz = P[b * 3 + 2] - P[a * 3 + 2]
-    const vx = P[c * 3] - P[a * 3],
-      vy = P[c * 3 + 1] - P[a * 3 + 1],
-      vz = P[c * 3 + 2] - P[a * 3 + 2]
-    const dn = (uy * vz - uz * vy) * air[0] + (uz * vx - ux * vz) * air[1] + (ux * vy - uy * vx) * air[2]
-    if (dn >= 0) idx.push(a, b, c, a, c, d)
-    else idx.push(a, c, b, a, d, c)
+    if (keep) idx.push(a, b, c, a, c, d)
+    else idx.push(a, d, c, a, c, b)
   }
   const ci = (i: number, j: number, k: number) => cell[id(i, j, k)]
   for (let k = 1; k < n[2] - 1; k++)
     for (let j = 1; j < n[1] - 1; j++)
       for (let i = 1; i < n[0] - 1; i++) {
-        const v0 = f[id(i, j, k)] > 0 // (air)
-        const s = v0 ? -1 : 1
-        if (v0 !== f[id(i + 1, j, k)] > 0) quad(ci(i, j - 1, k - 1), ci(i, j, k - 1), ci(i, j, k), ci(i, j - 1, k), [-s, 0, 0])
-        if (v0 !== f[id(i, j + 1, k)] > 0) quad(ci(i - 1, j, k - 1), ci(i, j, k - 1), ci(i, j, k), ci(i - 1, j, k), [0, -s, 0])
-        if (v0 !== f[id(i, j, k + 1)] > 0) quad(ci(i - 1, j - 1, k), ci(i, j - 1, k), ci(i, j, k), ci(i - 1, j, k), [0, 0, -s])
+        const v0 = f[id(i, j, k)] < 0 // (air)
+        if (v0 !== f[id(i + 1, j, k)] < 0) quad(ci(i, j - 1, k - 1), ci(i, j, k - 1), ci(i, j, k), ci(i, j - 1, k), !v0)
+        if (v0 !== f[id(i, j + 1, k)] < 0) quad(ci(i - 1, j, k - 1), ci(i, j, k - 1), ci(i, j, k), ci(i - 1, j, k), v0)
+        if (v0 !== f[id(i, j, k + 1)] < 0) quad(ci(i - 1, j - 1, k), ci(i, j - 1, k), ci(i, j, k), ci(i - 1, j, k), !v0)
       }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
   // (no glow out here: a little light of its own on the rock, as the caves' baked light)
-  g.setAttribute('bake', new THREE.BufferAttribute(new Uint16Array((pos.length / 3) * 3).fill(60), 3, true))
+  // light: a trace everywhere, and the hall's amber lamps on the rock round them
+  const bake = new Uint16Array(pos.length)
+  for (let v = 0; v < pos.length / 3; v++) {
+    // (a cold trace from the arch, deeper in less)
+    const sky = 0.02 * Math.max(0, Math.min(1, (pos[v * 3 + 2] + 16) / 20))
+    let r = 0.012 + sky,
+      gg = 0.012 + sky,
+      b = 0.016 + sky * 1.3
+    for (const L of HALL_LAMPS) {
+      const dx = L[0] - pos[v * 3],
+        dy = L[1] - pos[v * 3 + 1],
+        dz = L[2] - pos[v * 3 + 2]
+      const d = Math.hypot(dx, dy, dz) || 1
+      const lam = Math.max(0, (dx * nrm[v * 3] + dy * nrm[v * 3 + 1] + dz * nrm[v * 3 + 2]) / d)
+      const k = (lam * 1.3) / (1 + d * d * 0.08)
+      r += k
+      gg += k * 0.62
+      b += k * 0.3
+    }
+    bake[v * 3] = Math.min(65535, (r / BAKE_SCALE) * 65535)
+    bake[v * 3 + 1] = Math.min(65535, (gg / BAKE_SCALE) * 65535)
+    bake[v * 3 + 2] = Math.min(65535, (b / BAKE_SCALE) * 65535)
+  }
+  g.setAttribute('bake', new THREE.BufferAttribute(bake, 3, true))
   g.setIndex(idx)
   g.computeBoundingSphere()
   return g
@@ -254,8 +282,6 @@ export function CaveMouth() {
   return (
     <group position={origin} quaternion={q}>
       <primitive object={parts.rock} />
-      <primitive object={parts.dark} />
-      <primitive object={parts.fade} />
       <primitive object={parts.beacons} />
     </group>
   )

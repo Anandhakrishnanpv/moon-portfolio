@@ -3,19 +3,18 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { CuboidCollider, CylinderCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { allAwake, useMaze } from '../../stores/maze'
-import { KEY_CHAMBERS, keyStonePos, trail, VEILS } from './maze'
+import { KEY_CHAMBERS, keyStonePos, VEILS } from './maze'
 import { U0 } from './layout'
 import { caveVoice } from '../../systems/audio/caveVoices'
 
 /**
  * The maze's puzzle in the caves (maze.ts): the three keystones, their trails and the veils over the Heart's ways
  * in. A keystone: a dark standing stone in a dead end, its script glowing a dull violet, a ring of rock hanging
- * over it. Drive within WAKE_R and it wakes: the script and ring go bright cyan, the ring turns, and its trail
- * lights along the floor (a pulse running down it toward the Heart). With all three awake the veils fade and
- * their walls go. The trails are one instanced mesh (dark studs until woken); the veils, a shader each.
+ * over it. Drive within WAKE_R and it wakes: the script and ring go bright cyan, the ring turns. No trail and no
+ * waypoint (the owner's wish: the way is yours to find). With all three awake the veils fade and their walls go;
+ * at a veil still sealed, a caption says what opens it. The veils: a shader each.
  */
 const WAKE_R = 9
-const STUD = new THREE.CylinderGeometry(0.22, 0.28, 0.08, 10)
 const DIM = new THREE.Color(0.06, 0.05, 0.08)
 const LIT = new THREE.Color(0.35, 1.3, 2.0)
 
@@ -55,30 +54,8 @@ export function Keystones() {
       ring: new THREE.TorusGeometry(2.4, 0.22, 8, 40),
       veil: new THREE.PlaneGeometry(1, 1, 1, 1),
     }
-    // the trails: every stud of all three, one instanced mesh; which keystone each belongs to
-    const trails = KEY_CHAMBERS.map((c) => trail(c, 4.5))
-    const count = trails.reduce((n, t) => n + t.length, 0)
-    const studMat = new THREE.MeshBasicMaterial({ color: 0xffffff })
-    const studs = new THREE.InstancedMesh(STUD, studMat, count)
-    const owner = new Uint8Array(count)
-    const along = new Float32Array(count)
-    const m = new THREE.Matrix4()
-    let k = 0
-    trails.forEach((t, i) =>
-      t.forEach((p, j) => {
-        m.makeTranslation(p[0], p[1] + 0.05, p[2])
-        studs.setMatrixAt(k, m)
-        studs.setColorAt(k, DIM)
-        owner[k] = i
-        along[k] = j
-        k++
-      }),
-    )
-    studs.instanceMatrix.needsUpdate = true
-    studs.frustumCulled = false
-    studs.userData.noCollide = true
     const veils = VEILS.map(() => veilMat())
-    return { stone, ring, glyph, geo, studs, studMat, owner, along, veils }
+    return { stone, ring, glyph, geo, veils }
   }, [])
   useEffect(
     () => () => {
@@ -86,15 +63,12 @@ export function Keystones() {
       kit.ring.dispose()
       kit.glyph.forEach((g) => g.dispose())
       Object.values(kit.geo).forEach((g) => g.dispose())
-      kit.studs.dispose()
-      kit.studMat.dispose()
       kit.veils.forEach((v) => v.dispose())
     },
     [kit],
   )
   const rings = useRef<(THREE.Mesh | null)[]>([])
   const cam = useMemo(() => new THREE.Vector3(), [])
-  const col = useMemo(() => new THREE.Color(), [])
   const open01 = useRef(open ? 1 : 0)
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
@@ -106,7 +80,7 @@ export function Keystones() {
         st.wake(i)
         const n = useMaze.getState().awake.filter(Boolean).length
         caveVoice('wake')
-        useMaze.setState({ caption: n < 3 ? `Keystone ${n} of 3 awake. Its light runs to the Heart.` : 'All three keystones awake. The Heart is open.' })
+        useMaze.setState({ caption: n < 3 ? `Keystone ${n} of 3 awake.` : 'All three keystones awake. The Heart is open.' })
         setTimeout(() => useMaze.setState({ caption: null }), 5000)
       }
       const on = useMaze.getState().awake[i]
@@ -117,14 +91,14 @@ export function Keystones() {
         r.position.y = 7.4 + Math.sin(t * 0.7 + i) * (on ? 0.25 : 0.08)
       }
     })
-    // the trails: lit studs, a pulse running down each toward the Heart
-    for (let k = 0; k < kit.owner.length; k++) {
-      if (!st.awake[kit.owner[k]]) continue
-      const pulse = Math.max(0, Math.sin((kit.along[k] * 0.35 - t * 3.2) % (Math.PI * 2)))
-      col.copy(LIT).multiplyScalar(0.55 + 0.9 * pulse ** 6)
-      kit.studs.setColorAt(k, col)
+    // at a veil, still sealed: what opens it
+    if (!allAwake(st.awake)) {
+      const near = VEILS.some((v) => Math.hypot(cam.x - v.p[0], cam.z - v.p[2]) < 22 && Math.abs(cam.y - v.p[1]) < 14)
+      const n = st.awake.filter(Boolean).length
+      const msg = 'Sealed. Three keystones stand in the maze\'s dead ends: drive up to each to wake it. ' + n + ' of 3 awake.'
+      if (near && st.caption === null) useMaze.setState({ caption: msg })
+      else if (!near && st.caption === msg) useMaze.setState({ caption: null })
     }
-    if (kit.studs.instanceColor) kit.studs.instanceColor.needsUpdate = true
     open01.current = Math.min(1, Math.max(0, open01.current + (allAwake(st.awake) ? dt * 0.4 : -1)))
     kit.veils.forEach((v) => {
       v.uniforms.uTime.value = t
@@ -133,7 +107,6 @@ export function Keystones() {
   })
   return (
     <>
-      <primitive object={kit.studs} />
       {KEY_CHAMBERS.map((c, i) => {
         const p = keyStonePos(c)
         return (

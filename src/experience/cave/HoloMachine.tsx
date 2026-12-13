@@ -109,8 +109,8 @@ export function HoloMachine() {
     const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.8, 2.6) })
     const amber = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.3, 0.45) })
     const screen = screenMaterial()
-    const cone = beamMaterial(new THREE.Color(0.25, 0.75, 1.2), 0.9)
-    const beam = beamMaterial(new THREE.Color(0.8, 1.2, 0.5), 1.3)
+    const cone = beamMaterial(new THREE.Color(0.25, 0.75, 1.2), 0.22) // (faint: the figure in it must read)
+    const beam = beamMaterial(new THREE.Color(0.8, 1.2, 0.5), 0.6)
     // the dais: three tiers, chamfered (a lathe), with a glowing inlay ring on each riser
     const tier = (r: number, h: number) =>
       new THREE.LatheGeometry(

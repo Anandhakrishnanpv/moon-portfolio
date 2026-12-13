@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { RoverPose } from '../rover/pose'
 import { useCave } from '../../stores/cave'
+import { useMaze } from '../../stores/maze'
 import { controls } from '../../systems/input/controls'
 import { roverControl } from '../rover/roverControl'
 import { useOnFoot } from '../../systems/player/onFoot'
@@ -52,6 +53,7 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
     crossed: false,
     deep: false,
     turn: 0, // rad still to turn (coming up: to face out)
+    told: false,
     armed: true, // the platform in the mouth takes the rover (not until it has driven off, after coming up)
     jump: false, // crossed this frame: the rover is moved across at once
   })
@@ -299,7 +301,16 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
     cinema.camYaw = p.heading
     controls.setLock('cave', false)
     lift.moving = false
-    if (down) useCave.setState({ phase: 'below', depth: 1 })
+    if (down) {
+      useCave.setState({ phase: 'below', depth: 1 })
+      // (the first time down: what the Deep asks of you)
+      if (!useMaze.getState().awake.some(Boolean) && !S.current.told) {
+        S.current.told = true
+        const msg = 'The Heart lies at the centre of the maze, sealed. Find the three keystones to open it.'
+        useMaze.setState({ caption: msg })
+        setTimeout(() => useMaze.getState().caption === msg && useMaze.setState({ caption: null }), 8000)
+      }
+    }
     else {
       lift.yaw = mod(lift.yaw, Math.PI * 2)
       lift.railMouth = mod(lift.railMouth, Math.PI * 2)

@@ -25,7 +25,7 @@
 
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
 import { L, PLANET_CIRCUMFERENCE } from '../../content/scale'
-import { CAVE_OPEN, CAVE_UP, caveShape, insideOnTube, localOf, MOUTH, TUBE } from '../world/cavePlace'
+import { CAVE_OPEN, CAVE_UP, caveShape, dirOfLocal, insideOnTube, localOf, MOUTH, TUBE } from '../world/cavePlace'
 
 // ── The real ground: NASA's elevation model of Tranquility Base ──
 // LRO's narrow-angle camera stereo model of the Apollo 11 site (NAC_DTM_APOLLO11, NASA/GSFC/Arizona State
@@ -423,9 +423,31 @@ export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.2
   // (cut at every level of detail alike: cut only on the fine chunks, a fine chunk's edge met a coarse
   // neighbour's uncut one — cracks along the chunk seams showed the cave's dark through the ground and
   // drew pale ribbons and dotted lines over the hill; the lid over the passage covers the cut everywhere)
-  return caveShape(dx, dy, dz, h, caveBase(), carve)
+  return hallFloor(dx, dy, dz, caveShape(dx, dy, dz, h, caveBase(), carve))
 }
 let caveH0: number | null = null
+
+// The lift hall behind the cave's arch (cave/LiftHall.tsx, cave/CaveMouth.tsx: x east, z south from the crater-local
+// point (0, −10)): its floor levelled, never raised, to the ground just inside the arch — else the crater's north
+// wall, rising 7 m across it, filled the hall's back.
+let hallH: number | null = null
+let hallBusy = false
+function hallFloor(dx: number, dy: number, dz: number, h: number) {
+  const l = localOf(dx, dy, dz)
+  if (!l) return h
+  const x = l[0],
+    z = l[1] + 10
+  if (Math.abs(x) > 12 || z < -20 || z > 2) return h
+  if (hallH === null) {
+    if (hallBusy) return h
+    hallBusy = true
+    const d = dirOfLocal(0, -10 - 3.5)
+    hallH = heightAtDir(d[0], d[1], d[2], 0.45)
+    hallBusy = false
+  }
+  const w = (1 - smooth(8.6, 11.5, Math.abs(x))) * smooth(-19.5, -16.5, z) * (1 - smooth(-3.5, -1.5, z))
+  return h > hallH ? h + (hallH - h) * w : h
+}
 /**
  * Whether the physics ground under world point (x, y, z) should have the cave's slot cut: near the mouth,
  * or down in the passage. Anywhere else it is the solid ground over it (the hill the lid draws), so a
