@@ -7,10 +7,11 @@ import { useCave } from '../../stores/cave'
 import { asset } from '../../utils/asset'
 
 /**
- * Two great relay satellites going round the moon (~570 m across their solar wings), each on its own circular
- * orbit over the landing point, so they come over the horizon, cross the sky and set. One flies flat (its wings
- * level with the ground below it, its dish down to the moon); the other flies on edge (its wings standing up from
- * the moon, like a wall turning through the sky). Their orbits are at different heights, so they never meet.
+ * Two great relay satellites going round the moon (~285 m across their solar wings: half the ~570 m they had
+ * until 2026-12-13, at the owner's request), each on its own circular orbit over the landing point, so they come
+ * over the horizon, cross the sky and set. One flies flat (its wings level with the ground below it, its dish down
+ * to the moon); the other flies on edge (its wings standing up from the moon, like a wall turning through the
+ * sky). Their orbits are at different heights, so they never meet.
  *
  * Lit as metal in sunlight should be over a black sky: the model's metal toned down (the scene's reflections are
  * black above the horizon, so full metal read as dark), a little cold fill on the shadow side (light off the moon
@@ -23,7 +24,7 @@ import { asset } from '../../utils/asset'
  */
 const URL = asset('models/satellite/satellite.glb')
 /** Metres a model unit (the model: 4.06 across its wings, along z; 1.75 tall; its dish down, −y). */
-const SCALE = 140
+const SCALE = 70
 
 interface Orbit {
   /** Its radius (m from the moon's centre), seconds a turn, phase, and the plane's normal. */

@@ -2438,3 +2438,18 @@ tangents dropped (three derives them), all ~93k triangles and both textures kept
 buried, its shadow adds little). `?x=noskull` leaves it out. QA: scripts/qa/starship.js (three skull views added).
 The GPU timings this run were not clean: other sessions' headless runs shared the GTX 1650 (one view read 70 ms
 with the skull left out), so no before/after figure is given.
+
+## 2026-12-13: the relay satellites at half size
+
+At the owner's request ("add this as the satellite … and decrease the size to 50%"): the file they gave,
+`space_satellite (1).glb`, is byte for byte the model already in use ("Space Satellite" by assetfactory,
+Sketchfab Standard; credit already in docs/ASSETS.md), so public/models/satellite/satellite.glb stays as it is.
+Both satellites are now half the size: ~285 m across the wings (scale 70, from 140). Their orbits (720 m and
+1 100 m up), attitudes and lights are unchanged.
+- **Checked** headless on the GTX 1650: scripts/qa/satellites.js (each close up and from the ground; shots
+  benchmarks/shots/sat-half-*.jpg). By the Skills station, rover view, 1920×1080, `fixres` (new
+  scripts/qa/skillsgpu.js), medians of 2 s windows: without the satellites (`?x=nosat`) 12.8–22.4 then
+  10.9–14.8 then 9.3–10.0 ms; with them 51–59 then 10.7–20.4 then 10.2–11.2 ms. The bursts (up to ~59 ms)
+  come and go in runs with and without the satellites alike, so they are other load on the GPU, not the
+  satellites; on the quiet pair the difference is ~0.7 ms. Type check, lint, all tests and the build pass.
+
