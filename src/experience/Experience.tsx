@@ -38,6 +38,7 @@ import { Stations } from './stations/Stations'
 import { NpcRovers } from './npc/NpcRover'
 import { Starship } from './world/Starship'
 import { Satellite } from './world/Satellite'
+import { Workers } from './workers/Workers'
 import { StationHologram } from './stations/StationHologram'
 import { Astronaut } from './astronaut/Astronaut'
 import { useOnFoot } from '../systems/player/onFoot'
@@ -136,6 +137,14 @@ export function Experience() {
           <Later>
             <SurfaceOnly>
               <Satellite />
+            </SurfaceOnly>
+          </Later>
+        )}
+        {/* The worker rovers: ten at each station, at work and out on the lanes between them (workers/Workers.tsx). */}
+        {!flag('nolife') && !flag('noworkers') && (
+          <Later delay={1500}>
+            <SurfaceOnly>
+              <Workers />
             </SurfaceOnly>
           </Later>
         )}

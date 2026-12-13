@@ -18,6 +18,7 @@ import { guide, routeRemaining } from '../systems/route/guide'
 import { useMap } from '../systems/map/pauseMap'
 import { Key } from './Key'
 import { useOnFoot } from '../systems/player/onFoot'
+import { drawWorkersOnRadar } from './workerMap'
 import '../styles/hud.css'
 import '../styles/mission.css'
 
@@ -27,7 +28,8 @@ import '../styles/mission.css'
  * heavy bezel with north marked on its rim. On it, blips: you (a white arrow, the way you face), every
  * station as its own pictogram — white once found, dim until then, the next one gold and pulsing, pinned
  * to the rim when it's beyond the radar's reach — the route to it as a thick gold line, the rover as a
- * vehicle blip while you're on foot, and the twins as vehicles in their colours. Drawn on its own animation
+ * vehicle blip while you're on foot, and the twins as vehicles in their colours; under them the worker rovers'
+ * lanes and the workers themselves, small dots in their crews' colours (workerMap.ts). Drawn on its own animation
  * frame into a canvas; React only mounts it.
  */
 const VIEW_M = 80 // m from the centre to the rim
@@ -244,6 +246,8 @@ export function Minimap() {
         }
         const tgt = currentTarget()
         const accent = !tgt ? GOLD : tgt.kind === 'waypoint' ? PIN : tgt.kind === 'gate' ? '#9cc2ff' : GOLD
+        // The worker rovers' lanes and the workers (under the rest).
+        drawWorkersOnRadar(g, view.pos, VIEW_M * 1.15, localP, dpr)
         // The route: a thick line, cased dark, from you onward to the radar's rim.
         if (tgt) {
           const route = guide.goal === tgt.key ? guide.route : null

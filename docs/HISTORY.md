@@ -2453,3 +2453,53 @@ Both satellites are now half the size: ~285 m across the wings (scale 70, from 1
   come and go in runs with and without the satellites alike, so they are other load on the GPU, not the
   satellites; on the quiet pair the difference is ~0.7 ms. Type check, lint, all tests and the build pass.
 
+## 2026-12-13: worker rovers at every station, and the lanes between them
+
+At the owner's request ("for every station 10 rovers … workers … inspecting … a proper routine … a dynamic great
+route map … from each station 5 rovers at random visit different stations"):
+
+- **80 worker rovers, ten to a station** (systems/workers/fleet.ts, experience/workers/Workers.tsx). The owner's
+  model "ByteBuddy - The Rover Bot" (Grimatrix on Sketchfab, Sketchfab Standard licence: see docs/ASSETS.md), a
+  one-wheeled bot with a screen for a face, built for the web with scripts/model-build.mjs (meshopt; 15 300 →
+  8 300 triangles, 0.12 MB, and a 2 700-triangle far copy, 0.07 MB; its textures and spec-gloss materials left
+  out; model-build.mjs gained `minPart` and texture size 0 for this). ~1.63 m tall.
+- **Its finish is our own** (experience/workers/workerLook.ts), made in the shader, no texture download: off-white
+  paint, the legs and a stripe round the head in the crew's colour (one per station), gunmetal hubs and spokes, a
+  rubber tyre, chipped paint, grime, moon dust thick low down and on what faces up; its face a dark screen with
+  two eyes in its light's colour — working, on the road (amber), scanning (cyan, the eyes narrowed and a line
+  sweeping), charging (green, breathing) — blinking now and then.
+- **The routine.** In its station's yard (16 work spots 13–30 m out, clear of the pad, the site, the landmark,
+  the starship and the rocket: systems/workers/layout.ts) a worker drives to one of the nearest free spots, turns
+  to the station, site or landmark there (or the open ground, a survey), inspects it — head sweeping, a fan of
+  light from its eyes, a bright line where it meets the ground — and moves on; now and then it parks and charges.
+  At random, five of each crew are away: out along the lanes to another station (nearer ones likelier), two or
+  three jobs in that yard, and home again. The model has no animation of its own: the wheel rolls, the body
+  leans into speeding up and rocks back as it stops (it balances on its one wheel), banks into turns, the head
+  turns to what it's looking at and droops while charging.
+- **Driving and keeping out**: they steer for a point ahead (on a lane, a lane each way, keeping right), turn on
+  the spot for sharp turns, slow behind one going their way, steer round each other, the twins and the player,
+  and round where the player's rover will be in a second (out of its way); they are never let inside a keep-out
+  circle, nor closer than 2.6 m to the player or 1.1 m to each other (tests/workers.test.ts, 4 simulated minutes).
+- **The lanes** (systems/workers/network.ts): ten links making two loops from the landing point — west (About,
+  Projects, Contact, Education) and east (Skills, Experience, Certifications) — 4.6 km, planned once off the main
+  thread (network.worker.ts, ~0.2 s) by the route planner, which can now be told circles to keep out of
+  (systems/route/route.ts `keepOut`: the pads, sites, landmarks, starship, rocket and stunt ramps). Trips take the
+  shortest way over them. On the ground (experience/workers/WorkerLanes.tsx): a worn band of compacted regolith
+  and a rut each way where their one wheel runs, a multiply so it reads by day and night, faded out by ~180 m.
+- **The route map**: the pause map draws every lane, each way's side lit in amber with dashes flowing the way the
+  traffic drives (brighter the busier), every worker as a dot in its crew's colour, "Workers on the road n / 80"
+  and a legend entry; the radar draws the lanes and workers in reach (components/workerMap.ts).
+- **Cost**: instanced, one material — the nearest 32 within 75 m as body, head and wheel (3 draws), the rest to
+  450 m as the far copy (1 draw), off-screen ones not at all; their shadows their own (1 instanced draw: a soft
+  shape on the ground away from the Sun, as long as the low Sun makes it, gone at night), because the shadow map
+  is redrawn only when the player moves and ten bots always moving would have kept it redrawing; the scan fans 1
+  draw; the lanes 1. The simulation steps those within 35 m of the camera every frame, within 100 m every other
+  frame, the rest about three times a second, drawn moved on by their speed between. Loaded after landing (Later).
+  `?x=noworkers` leaves them out.
+- **Checked** headless on the GTX 1650 (dev server, `?x=skipstart,noperf,fixres`,
+  `--enable-privileged-webgl-extensions`), GPU ms a frame, without → with the workers: from the rover at the start
+  (scripts/qa/surfacegpu.js) 6.2–6.7 → 5.9–6.5; fixed views (scripts/qa/workersgpu.js) over the landing yard
+  8.66/8.75 → 8.48/8.60, the Skills yard and the lane out of it within run-to-run noise (5–15 ms either way). The
+  Iris Xe was not measured (the headless browser wouldn't take the integrated GPU). CPU: the fleet ~0.4 ms a
+  frame from the start view. Shots: benchmarks/shots/wk-*.jpg (scripts/qa/workers.js). Type check, lint, all
+  tests and the build pass.

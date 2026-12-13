@@ -18,6 +18,12 @@ const CENTRE = new THREE.Vector3(0, -PLANET_R, 0)
 export const CELL = 4 // m
 export const STEP = 1.5 // m between the finished route's points
 
+/** A circle on the ground a route keeps out of: its centre's unit direction from the moon's centre, radius (m). */
+export interface KeepOut {
+  dir: THREE.Vector3
+  r: number
+}
+
 export interface Route {
   /** World points on the datum sphere's directions (unit vectors from the centre), every ~STEP m. */
   dirs: THREE.Vector3[]
@@ -108,9 +114,11 @@ const NB = [
 
 /**
  * Plans a route from direction `from` to direction `to` (unit vectors from the moon's centre). Yields
- * (undefined) every `chunk` grid expansions; returns the route.
+ * (undefined) every `chunk` grid expansions; returns the route. `keepOut`: circles on the ground (a unit
+ * direction from the centre, a radius in metres) it never goes through: the ground alone can't tell it of a
+ * station's pad or the starship (the worker rovers' lanes: systems/workers/network.ts).
  */
-export function* plan(from: THREE.Vector3, to: THREE.Vector3, chunk = 400): Generator<void, Route> {
+export function* plan(from: THREE.Vector3, to: THREE.Vector3, chunk = 400, keepOut: readonly KeepOut[] = []): Generator<void, Route> {
   const L = PLANET_R * Math.acos(THREE.MathUtils.clamp(from.dot(to), -1, 1))
   // The chart: centred on the midpoint, e1 toward the goal.
   const m = from.clone().add(to)
@@ -135,6 +143,21 @@ export function* plan(from: THREE.Vector3, to: THREE.Vector3, chunk = 400): Gene
   const came = new Int32Array(N).fill(-1)
   const closed = new Uint8Array(N)
   const d = new THREE.Vector3()
+  // (only the circles that reach the strip)
+  const near = keepOut.filter((k) => Math.acos(THREE.MathUtils.clamp(k.dir.dot(m), -1, 1)) * PLANET_R < half + margin + W + k.r)
+  const inside = (u: THREE.Vector3) => {
+    for (const k of near) if (Math.acos(THREE.MathUtils.clamp(k.dir.dot(u), -1, 1)) * PLANET_R < k.r) return true
+    return false
+  }
+  const blk = new Uint8Array(N) // 0 not yet known, 1 open, 2 inside a keep-out circle
+  const blocked = (i: number) => {
+    if (!near.length) return false
+    if (!blk[i]) {
+      chartToDir(m, e1, e2, x0 + (i % nx) * CELL, y0 + Math.floor(i / nx) * CELL, d)
+      blk[i] = inside(d) ? 2 : 1
+    }
+    return blk[i] === 2
+  }
   const height = (i: number) => {
     let v = h[i]
     if (v !== v) {
@@ -168,6 +191,7 @@ export function* plan(from: THREE.Vector3, to: THREE.Vector3, chunk = 400): Gene
       if (jx < 0 || jy < 0 || jx >= nx || jy >= ny) continue
       const j = jy * nx + jx
       if (closed[j]) continue
+      if (j !== goal && blocked(j)) continue
       const len = ox && oy ? CELL * Math.SQRT2 : CELL
       const c = g[i] + len * gradeCost((height(j) - hi) / len)
       if (c < g[j]) {
@@ -204,6 +228,7 @@ export function* plan(from: THREE.Vector3, to: THREE.Vector3, chunk = 400): Gene
     for (let s = 1; s <= k; s++) {
       const t = s / k
       const hh = hAt(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+      if (near.length && s < k && inside(d)) return Infinity // (d: the point hAt has just read)
       const grade = (hh - prev) / (len / k)
       if (Math.abs(grade) > 0.42) return Infinity
       c += (len / k) * gradeCost(grade)
@@ -286,8 +311,8 @@ export function* plan(from: THREE.Vector3, to: THREE.Vector3, chunk = 400): Gene
 }
 
 /** Runs a plan to the end at once (tests, tools). */
-export function planNow(from: THREE.Vector3, to: THREE.Vector3): Route {
-  const it = plan(from, to, 1e9)
+export function planNow(from: THREE.Vector3, to: THREE.Vector3, keepOut: readonly KeepOut[] = []): Route {
+  const it = plan(from, to, 1e9, keepOut)
   for (;;) {
     const r = it.next()
     if (r.done) return r.value

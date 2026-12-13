@@ -37,6 +37,8 @@ import type { RoverPose } from '../rover/RoverVehicle'
  */
 const STATION = STATIONS.find((s) => s.id === 'certifications')!
 const SPOT = { x: STATION.x - 24, z: STATION.z + 19 } // (chart m: beside the station, clear of its pad and ring)
+/** Where the rocket stands (chart m): the worker rovers keep out of it (systems/workers/layout.ts). */
+export const ROCKET_SPOT = SPOT
 const MAIN = 16 // m/s² from the main engine at full throttle (~10× the surface gravity: it leaps)
 const BOOST = 4.5 // × with Shift, for the long run out to the mothership
 const RCS = 2.4 // rad/s² of turn

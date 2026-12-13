@@ -22,6 +22,7 @@ export const flag = (
     | 'nofleet' // (profiling: the mothership's fleet of craft left out)
     | 'nosat' // (profiling: the relay satellite left out)
     | 'noskull' // (profiling: the giant's skull by the hover bike left out)
+    | 'noworkers' // (profiling: the worker rovers and their lanes left out)
     | 'nocave'
     | 'noinner'
     | 'nosun'

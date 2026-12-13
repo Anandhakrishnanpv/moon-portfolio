@@ -21,12 +21,15 @@ import { usePatches } from '../systems/collect/patches'
 import { resetFrameClock } from '../app/frameClockState'
 import { useTouchDevice, waitingToTurn } from '../systems/input/touchDevice'
 import { Key } from './Key'
+import { drawWorkersOnMap, workersOnTheRoad } from './workerMap'
+import { fleet } from '../systems/workers/fleet'
 import '../styles/pausemap.css'
 
 /**
  * The pause map (Tab, or Menu on a controller), as in an open-world game: the game pauses (no frames drawn
  * behind it) and the whole little moon is laid out — every station with its name (visited ones cyan, the
- * next one gold), the rover, the planned route — and a waypoint can be set anywhere: click (or move the
+ * next one gold), the rover, the planned route, the worker rovers' lanes with their traffic flowing and the
+ * workers themselves (workerMap.ts) — and a waypoint can be set anywhere: click (or move the
  * cursor with the left stick and press A); the route guide, marker, minimap and autodrive then lead there
  * (systems/route/target.ts). Click it again, right-click or X to clear it. Drag or the right stick to pan,
  * the wheel or the triggers to zoom. Esc, Tab, B or Menu to go back.
@@ -271,6 +274,8 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
       }
       g.stroke()
 
+      // The worker rovers: their lanes, the traffic on them, the rovers.
+      drawWorkersOnMap(g, toScreen, st.scale, t)
       const tgt = currentTarget()
       const accent = !tgt ? '#ffd27a' : tgt.kind === 'waypoint' ? '#ff5fd2' : tgt.kind === 'gate' ? '#52e0ff' : '#ffd27a'
       // The planned route.
@@ -514,6 +519,14 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
               {useStunts.getState().done.length} / {STUNT_JUMPS.length}
             </b>
           </span>
+          {fleet.length > 0 && (
+            <span>
+              Workers on the road{' '}
+              <b>
+                {workersOnTheRoad()} / {fleet.length}
+              </b>
+            </span>
+          )}
           <span>
             Mission patches{' '}
             <b>
@@ -541,6 +554,11 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
         <li>
           <i className="pmap__dot pmap__dot--patch" /> Mission patch
         </li>
+        {fleet.length > 0 && (
+          <li>
+            <i className="pmap__lane" /> Worker lanes · traffic
+          </li>
+        )}
       </ul>
       <p className="pmap__touch">Tap to set a waypoint, tap it again to clear. Pinch to zoom.</p>
       <button type="button" className="pmap__close" aria-label="Close map" onClick={() => useMap.getState().set(false)}>
