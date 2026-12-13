@@ -11,7 +11,9 @@ import { pipeline } from '../app/pipelineState'
  *
  * Once loaded, they're kept hidden while their shaders compile in the background (compileAsync, with the render
  * pipeline's buffer bound: that's the variant drawn), and shown only when ready. Drawn straight away, the first
- * frame compiled them on the spot and froze the game for 7–10 s (Direct3D compiles slowly).
+ * frame compiled them on the spot and froze the game for 7–10 s (Direct3D compiles slowly). Their textures too
+ * go to the graphics card before they're shown, two a frame (initTexture): all at once, on their first frame,
+ * they froze it for 1–3 s.
  */
 export function Later({ children, delay = 2500 }: { children: ReactNode; delay?: number }) {
   const ready = useReveal((s) => s.started && s.stage === 'done')
@@ -44,7 +46,22 @@ function CompiledFirst({ children }: { children: ReactNode }) {
     gl.setRenderTarget(prev)
     g.visible = false
     void done.then(() => {
-      if (live && group.current) group.current.visible = true
+      if (!live || !group.current) return
+      // their textures, a couple a frame, then shown
+      const tex = new Set<THREE.Texture>()
+      group.current.traverse((o) => {
+        const m = (o as THREE.Mesh).material
+        for (const mat of Array.isArray(m) ? m : m ? [m] : [])
+          for (const v of Object.values(mat)) if (v && (v as THREE.Texture).isTexture) tex.add(v as THREE.Texture)
+      })
+      const list = [...tex]
+      const step = () => {
+        if (!live || !group.current) return
+        for (let i = 0; i < 2 && list.length; i++) gl.initTexture(list.shift()!)
+        if (list.length) requestAnimationFrame(step)
+        else group.current.visible = true
+      }
+      requestAnimationFrame(step)
     })
     return () => {
       live = false
