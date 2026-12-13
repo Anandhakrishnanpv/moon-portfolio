@@ -2423,3 +2423,18 @@ At the owner's request (world/Satellite.tsx):
   under it). Rover view at 1920×1080, `fixres`, three runs each (scripts/qa/surfacegpu.js): 8.3–12.2 ms
   without the satellites (`?x=nosat`), 9.4–16.1 with them; medians ~9.9 and ~10.1, within run-to-run noise.
   Three draws a satellite (7 500 triangles each).
+
+## 2026-12-13: the giant rider's skull by the hover bike
+
+At the owner's request: a 140 m hover bike needs a giant to ride it, and he is dead. His skull lies a third buried
+just past the craft's tail, on the side toward the Skills station: ~16 m long and ~11 m high, turned to look back
+along the approach, tipped onto a cheek and nosed down as it settled (world/Skull.tsx; its place in
+world/shipPlace.ts). From the station its crown shows over the rise; driving toward it, its face comes round.
+The model is "Crime Scene Skull" by Mirko Westermeier (Sketchfab, CC BY 4.0: credit required, docs/ASSETS.md),
+supplied by the owner: converted from specular-glossiness (which three r171 no longer reads) to metal-roughness,
+tangents dropped (three derives them), all ~93k triangles and both textures kept (2048² WebP): 37.9 MB → 4.6 MB
+(public/models/skull/skull.glb). A dry bone finish on its own colour and normal maps. It loads after the reveal
+(Later); a box collider, and a keep-out circle for the NPC rovers and the autopilot. It casts no shadow (a third
+buried, its shadow adds little). `?x=noskull` leaves it out. QA: scripts/qa/starship.js (three skull views added).
+The GPU timings this run were not clean: other sessions' headless runs shared the GTX 1650 (one view read 70 ms
+with the skull left out), so no before/after figure is given.

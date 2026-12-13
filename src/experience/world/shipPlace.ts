@@ -24,7 +24,16 @@ export const SHIP_RIGHT = new THREE.Vector3().crossVectors(SHIP_UP, SHIP_FWD).no
 export const SHIP_QUAT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(SHIP_RIGHT, SHIP_UP, SHIP_FWD))
 
 /**
- * Circles (on the ground) under the ship, nose to tail and out past its wings: for the NPC rovers and the
- * autopilot to keep out of (it hovers 8 m up, but nothing is meant to drive under it).
+ * Where its giant rider's skull lies (world/Skull.tsx): just past the craft's tail on the station's side (+right is
+ * toward the station), a third buried, in view as you come from the station. On the ground.
  */
-export const SHIP_KEEP_OUT = [-56, -28, 0, 28, 56].map((z) => ({ c: SHIP_AT.clone().addScaledVector(SHIP_FWD, z), r: 24 }))
+export const SKULL_AT = groundPoint(SHIP_AT.clone().addScaledVector(SHIP_RIGHT, 45).addScaledVector(SHIP_FWD, -88))
+
+/**
+ * Circles (on the ground) under the ship, nose to tail and out past its wings, and round the skull: for the NPC
+ * rovers and the autopilot to keep out of (it hovers 8 m up, but nothing is meant to drive under it).
+ */
+export const SHIP_KEEP_OUT = [
+  ...[-56, -28, 0, 28, 56].map((z) => ({ c: SHIP_AT.clone().addScaledVector(SHIP_FWD, z), r: 24 })),
+  { c: SKULL_AT.clone(), r: 13 }, // (and the skull)
+]

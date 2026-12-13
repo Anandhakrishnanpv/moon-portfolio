@@ -1,4 +1,4 @@
-// The starship by the Skills station (world/Starship.tsx, the hover bike): views from the ground, GPU time each,
+// The starship by the Skills station (world/Starship.tsx, the hover bike) and its rider's skull (world/Skull.tsx): views from the ground, GPU time each,
 // and proof its animation plays (a part the idle clip turns, read twice).
 // Usage: QA_HIGHGPU=1 QA_SIZE=1920,1080 QA_ARGS=--enable-privileged-webgl-extensions node scripts/qa.mjs "http://localhost:5231/?x=skipstart,fixres,noperf" scripts/qa/starship.js shots/ss
 for (let i = 0; i < 1800; i++) {
@@ -11,7 +11,7 @@ key('keydown', 'Space')
 await sleep(60)
 key('keyup', 'Space')
 await sleep(9000)
-const { SHIP_AT, SHIP_UP, SHIP_FWD, SHIP_RIGHT } = await import('/src/experience/world/shipPlace.ts')
+const { SHIP_AT, SHIP_UP, SHIP_FWD, SHIP_RIGHT, SKULL_AT } = await import('/src/experience/world/shipPlace.ts')
 const { STATION_POS } = await import('/src/experience/stations/stationPlace.ts')
 const gpuFrameMs = () => (window.__gpu?.scene ?? 0) + (window.__gpu?.blit ?? 0)
 const C = window.__cam
@@ -23,10 +23,14 @@ const views = [
   ['side', SHIP_AT.clone().addScaledVector(SHIP_RIGHT, -160).addScaledVector(SHIP_UP, 6), 62],
   ['quarter', SHIP_AT.clone().addScaledVector(SHIP_RIGHT, -110).addScaledVector(SHIP_FWD, 120).addScaledVector(SHIP_UP, 4), 62],
   ['under', SHIP_AT.clone().addScaledVector(SHIP_RIGHT, -40).addScaledVector(SHIP_FWD, -10).addScaledVector(SHIP_UP, 2), 75],
+  // the giant rider's skull (world/Skull.tsx): from the station, from the approach, close
+  ['skullStation', STATION_POS[2].clone().addScaledVector(SHIP_UP, 2.2), 50, SKULL_AT.clone().addScaledVector(SHIP_UP, 5)],
+  ['skullNear', SKULL_AT.clone().addScaledVector(SHIP_RIGHT, 38).addScaledVector(SHIP_FWD, -14).addScaledVector(SHIP_UP, 2.2), 60, SKULL_AT.clone().addScaledVector(SHIP_UP, 4)],
+  ['skullFront', SKULL_AT.clone().addScaledVector(SHIP_RIGHT, 20).addScaledVector(SHIP_FWD, 22).addScaledVector(SHIP_UP, 2.2), 62, SKULL_AT.clone().addScaledVector(SHIP_UP, 4)],
 ]
-for (const [name, eye, fov] of views) {
+for (const [name, eye, fov, at] of views) {
   C.fov(fov)
-  C.set(eye.toArray(), target.toArray(), true)
+  C.set(eye.toArray(), (at ?? target).toArray(), true)
   await sleep(3000)
   const g = []
   for (let k = 0; k < 20; k++) {

@@ -8,6 +8,8 @@ import { SHIP_AT, SHIP_FWD, SHIP_LENGTH, SHIP_QUAT, SHIP_RIGHT } from './shipPla
 import { GPU } from '../../app/gpu'
 import { asset } from '../../utils/asset'
 import { Later } from '../Later'
+import { SkullCollider, SkullModel } from './Skull'
+import { flag } from '../../stores/profileFlags'
 
 /**
  * The one starship on the moon: "The Rocket", a colossal hover bike, ~140 m nose to tail and ~40 m high, hovering
@@ -93,6 +95,13 @@ export function Starship() {
           <HoverBike />
         </Later>
       </group>
+      {/* Its giant rider's skull, a third buried past its tail (Skull.tsx). */}
+      {!flag('noskull') && (
+        <Later delay={900}>
+          <SkullModel />
+        </Later>
+      )}
+      <SkullCollider />
       {/* Solid: the body, nose to tail (it hovers: the ground under it stays open). Given its world place itself. */}
       <RigidBody type="fixed" colliders={false} position={SHIP_AT.toArray()} quaternion={SHIP_QUAT.toArray() as [number, number, number, number]}>
         <CuboidCollider args={[HALF_W * 0.8, HEIGHT * 0.32, SHIP_LENGTH * 0.42]} position={[0, BELLY + HEIGHT * 0.35, 0.05 * SHIP_LENGTH]} />
