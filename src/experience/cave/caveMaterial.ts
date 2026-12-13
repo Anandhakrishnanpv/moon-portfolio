@@ -35,20 +35,28 @@ function noiseTexture() {
     }
   }
   const o = [lattice(8, 11), lattice(16, 23), lattice(32, 37), lattice(64, 53), lattice(128, 71)]
+  // (fractal, and ridged for the fractures: thin, branching, of every size — no single cell size showing)
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       const u = x / N,
         v = y / N
       const f = (k: number) => o[k](u * [8, 16, 32, 64, 128][k], v * [8, 16, 32, 64, 128][k])
-      const low = f(0) * 0.55 + f(1) * 0.3 + f(2) * 0.15
-      const mid = f(1) * 0.4 + f(2) * 0.35 + f(3) * 0.25
-      const grain = f(3) * 0.4 + f(4) * 0.6
-      const crack = 1 - Math.abs(f(2) * 2 - 1) // (ridges: thin dark seams where it's near 1)
+      const f0 = f(0),
+        f1 = f(1),
+        f2 = f(2),
+        f3 = f(3),
+        f4 = f(4)
+      const low = f0 * 0.5 + f1 * 0.25 + f2 * 0.15 + f3 * 0.1
+      const mid = f1 * 0.35 + f2 * 0.35 + f3 * 0.2 + f4 * 0.1
+      const grain = f3 * 0.35 + f4 * 0.65
+      // fractures: ridges of two octaves, warped by a third, kept thin
+      const r = (n: number) => 1 - Math.abs(n * 2 - 1)
+      const crack = Math.max(Math.pow(r(o[1](u * 16 + f3 * 0.6, v * 16 + f2 * 0.6)), 14), Math.pow(r(o[2](u * 32 + f4 * 0.5, v * 32 - f3 * 0.5)), 18) * 0.7)
       const i = (y * N + x) * 4
       data[i] = low * 255
       data[i + 1] = mid * 255
       data[i + 2] = grain * 255
-      data[i + 3] = Math.pow(crack, 6) * 255
+      data[i + 3] = crack * 255
     }
   // a normal map from the relief (low + mid), wrapping, for the bump (no screen-space derivatives: they
   // shimmered in 2×2 blocks)
@@ -142,18 +150,22 @@ vec3 triNormal(vec3 p, vec3 n, vec3 w, float k, float s) {
         '#include <map_fragment>',
         `vec3 cw = pow(abs(normalize(vCaveNrm)), vec3(4.0));
 cw /= dot(cw, vec3(1.0));
+vec4 tM = tri(vCavePos, cw, 0.011); // (macro: big patches of tone, so no wall repeats)
 vec4 tA = tri(vCavePos, cw, 0.045);
 vec4 tB = tri(vCavePos, cw, 0.21);
 float hgt = tA.r * 0.55 + tB.g * 0.45;
-// basalt, with paler iron-stained strata and darker seams
-float band = sin(vCavePos.y * 1.25 + tA.r * 5.0) * 0.5 + 0.5;
-vec3 rockCol = mix(vec3(0.085, 0.082, 0.08), vec3(0.2, 0.19, 0.18), smoothstep(0.25, 0.8, hgt));
-rockCol = mix(rockCol, rockCol * vec3(1.25, 1.0, 0.78), smoothstep(0.55, 1.0, band) * 0.6);
-rockCol *= 1.0 - 0.55 * tB.a;
-rockCol *= 0.85 + 0.3 * tB.b;
-// pale dust where it faces up (floors, ledges)
-float dusty = smoothstep(0.55, 0.9, normalize(vCaveNrm).y);
-rockCol = mix(rockCol, vec3(0.24, 0.235, 0.225) * (0.8 + 0.35 * tB.b), dusty * 0.75);
+// basalt and breccia: dark grey-brown, varied in big patches, thin strata a little paler and iron-stained
+float band = sin(vCavePos.y * 0.9 + tA.r * 3.0 + tM.g * 4.0) * 0.5 + 0.5;
+vec3 dark = mix(vec3(0.07, 0.066, 0.062), vec3(0.085, 0.074, 0.062), tM.r);
+vec3 pale = mix(vec3(0.19, 0.18, 0.17), vec3(0.22, 0.19, 0.16), tM.b);
+vec3 rockCol = mix(dark, pale, smoothstep(0.3, 0.85, hgt * 0.75 + tM.g * 0.35));
+rockCol = mix(rockCol, rockCol * vec3(1.18, 1.0, 0.82), smoothstep(0.7, 1.0, band) * 0.45);
+// fractures: thin and dark, at both scales; a fine grain over all
+rockCol *= 1.0 - 0.45 * tA.a - 0.3 * tB.a;
+rockCol *= 0.82 + 0.36 * tB.b;
+// fine dust where it faces up (floors, ledges), patchy
+float dusty = smoothstep(0.55, 0.92, normalize(vCaveNrm).y) * smoothstep(0.25, 0.6, tM.r * 0.6 + tB.b * 0.4);
+rockCol = mix(rockCol, vec3(0.2, 0.195, 0.185) * (0.8 + 0.3 * tB.b), dusty * 0.7);
 diffuseColor.rgb *= rockCol;`,
       )
       .replace(
@@ -177,7 +189,7 @@ roughnessFactor = mix(0.97, 0.62, smoothstep(0.62, 0.85, tA.g) * (1.0 - dusty));
 totalEmissiveRadiance += diffuseColor.rgb * vBake * uBakeK * 4.0;`,
       )
   }
-  m.customProgramCacheKey = () => 'cave-rock-2'
+  m.customProgramCacheKey = () => 'cave-rock-3'
   return m
 }
 

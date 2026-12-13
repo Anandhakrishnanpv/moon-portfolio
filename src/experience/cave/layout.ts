@@ -1,3 +1,4 @@
+import { LAMP_GAP } from './consts'
 import { PLANET_CIRCUMFERENCE } from '../../content/scale'
 
 /**
@@ -322,6 +323,9 @@ export const ARRIVAL: Chamber = CHAMBERS.find((c) => c.kind === 'arrival')!
 export const LIFT_PAD = { x: ARRIVAL.x, y: ARRIVAL.floor, z: ARRIVAL.z, r: 5 }
 
 /** The glow lights of the caves (crystals, lamp moss, the old marks, the Heart): baked into the rock's colour. */
+/** The lift's lamps' light (baked: the caves' shaft, and the shaft under the mouth alike). */
+export const LAMP_COL: [number, number, number] = [0.9, 0.55, 0.2]
+export const LAMP_RANGE = 8
 export const GLOWS: readonly GlowLight[] = (() => {
   const rand = rng(SEED ^ 0x51ab)
   const out: GlowLight[] = []
@@ -340,6 +344,8 @@ export const GLOWS: readonly GlowLight[] = (() => {
         break
       case 'arrival':
         out.push({ p: [c.x, c.floor + 3, c.z], c: [2.2, 1.4, 0.6], range: 26 }) // (our lamps: amber)
+        // the lift's lamp rings up its shaft (cave/LiftShaft.tsx draws them; LAMP_GAP apart)
+        for (let k = 1; k <= 8; k++) out.push({ p: [c.x, c.floor + k * LAMP_GAP, c.z], c: LAMP_COL, range: LAMP_RANGE })
         break
       case 'crystal':
         for (let i = 0; i < 3; i++) out.push({ p: at(c, 0.7, 2 + rand() * 6), c: [0.35, 1.1, 2.2], range: 18 })
@@ -357,7 +363,8 @@ export const GLOWS: readonly GlowLight[] = (() => {
         out.push({ p: [c.x, c.floor + c.h * 0.6, c.z], c: [1.2, 0.5, 1.6], range: 20 })
         break
       case 'shaft':
-        out.push({ p: [c.x, c.floor + c.h * 0.85, c.z], c: [0.5, 0.7, 1.0], range: 30 }) // (a pale light high up)
+        // (a smoulder low in the shaft's throat — no light from above: nothing down here sees the Sun)
+        out.push({ p: [c.x, c.floor + 1.5, c.z], c: [1.6, 0.45, 0.12], range: 24 })
         break
       default:
         if (rand() < 0.4) out.push({ p: at(c, 0.8, 1.5), c: [0.3, 0.8, 1.4], range: 10 }) // (a lone crystal)

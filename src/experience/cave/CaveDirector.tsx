@@ -1,5 +1,5 @@
-import { useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useEffect, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { RoverPose } from '../rover/pose'
 import { useCave } from '../../stores/cave'
@@ -7,110 +7,306 @@ import { controls } from '../../systems/input/controls'
 import { roverControl } from '../rover/roverControl'
 import { useOnFoot } from '../../systems/player/onFoot'
 import { cinema } from '../world/cinema'
-import { echoSay } from '../../systems/story/repairs'
-import { mouthFrame, MOUTH_TRIGGER_Z } from './CaveMouth'
+import { LAMP_GAP } from './consts'
+import { DEPTH_A, lift, liftMouth, MOUTH_PAD_Z, onPlatform, PLATFORM_R, ROVER_H, roverOnPlatform, SWAP_H, updateLift } from './lift'
+import { worldToMouth } from '../../systems/autodrive/caveRun'
 
 /**
- * Going down and coming back (stores/cave.ts). Drive into the cave's mouth and the lift takes you: the
- * picture goes to black, the caves are loaded and built (Experience.tsx mounts them lazily; CaveWorld.tsx),
- * the rover is set on the lift's pad at the Shaft Foot, and the picture comes back underground. Stop on the
- * pad again (having driven off it first) and hold still: the lift takes you back up to the mouth, and the
- * caves are dropped.
- *
- * Nothing of the caves is loaded before you go in: their layout comes with them (a dynamic import here).
+ * Going down and coming back (stores/cave.ts), on the lift (lift.ts, LiftShaft.tsx), as one shot:
+ *  - Down: drive onto the platform in the cave's mouth and it takes the rover (held to it: roverControl.carry), the
+ *    camera easing from the chase to a shot over the rover's shoulder down the shaft. The platform sinks; past
+ *    DEPTH_A the shaft's walls loop past while the caves are fetched and built (that is the loading: at least
+ *    MIN_RIDE s). Then the ride crosses into the caves' own shaft (same radius, lamps in step) and slows onto
+ *    the pad at the Shaft Foot; the camera eases back behind the rover and it's yours.
+ *  - Up: stop on the pad and press E. The same ride reversed: up the caves' shaft, across, up the shaft under the
+ *    mouth, the platform turning so the rover faces out at the top. The caves are dropped once you're up.
  */
-type Layout = typeof import('./layout')
-const MIN_DOWN = 3.6 // s of black on the way down, however fast it builds (the ride is 650 m)
-const HOLD = 2 // s still on the pad to ride up
+const MIN_RIDE = 7 // s from leaving the mouth to crossing over (the ride is 650 m; it is never a blink)
+const TOP_SPEED = 9 // m/s down the shaft
+const BOARD = 1.2 // s: the rover drawn onto the platform's middle
+const HAND = 1.4 // s: the camera easing back to the chase
+
+type Stage = 'board' | 'run' | 'land' | 'hand'
+const ss = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+const mod = (a: number, m: number) => ((a % m) + m) % m
 
 export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
-  const s = useRef({ t: 0, moved: false, t1: 0, armed: false, lay: null as Layout | null, mouth: null as ReturnType<typeof mouthFrame> | null })
-  const v = useRef({ a: new THREE.Vector3(), q: new THREE.Quaternion(), iq: new THREE.Quaternion() })
-  useFrame((_, dt) => {
-    dt = Math.min(dt, 0.1)
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
+  const S = useRef({
+    stage: 'board' as Stage,
+    t: 0, // s in this stage
+    ride: 0, // s since the platform started moving
+    v: 0, // m/s along the shaft
+    psi: Math.PI / 2, // the rover's facing on the platform
+    yaw0: 0,
+    p0: new THREE.Vector3(),
+    v0: new THREE.Vector3(),
+    q0: new THREE.Quaternion(),
+    c0: new THREE.Vector3(),
+    a0: new THREE.Vector3(),
+    fov: 50,
+    crossed: false,
+    deep: false,
+    turn: 0, // rad still to turn (coming up: to face out)
+    armed: true, // the platform in the mouth takes the rover (not until it has driven off, after coming up)
+    jump: false, // crossed this frame: the rover is moved across at once
+  })
+  const v = useRef({
+    a: new THREE.Vector3(),
+    b: new THREE.Vector3(),
+    c: new THREE.Vector3(),
+    q: new THREE.Quaternion(),
+    up: new THREE.Vector3(),
+    cut: { pos: new THREE.Vector3(), at: new THREE.Vector3(), up: new THREE.Vector3(), fov: 50 },
+    carry: { p: new THREE.Vector3(), q: new THREE.Quaternion(), jump: false },
+  })
+
+  // E on the pad below: up.
+  useEffect(
+    () =>
+      controls.onPress((a) => {
+        if (a !== 'interact') return
+        const st = useCave.getState()
+        if (st.phase === 'below' && st.liftHere) begin('up')
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+
+  /** Takes the rover and the camera: the ride starts (dir 'down' from the mouth, 'up' from the pad). */
+  function begin(dir: 'down' | 'up') {
+    const p = pose.current
+    if (!p) return
+    const s = S.current
+    useCave.setState({ phase: dir, liftHere: false, depth: dir === 'down' ? 0 : 1 })
+    controls.setLock('cave', true)
+    s.stage = 'board'
+    s.t = s.ride = s.v = 0
+    s.crossed = false
+    s.deep = dir === 'up'
+    s.p0.copy(p.position)
+    s.v0.copy(p.forward).multiplyScalar(p.speed)
+    const b = window as unknown as { __rover?: { body: { current: { rotation(): THREE.QuaternionLike } | null } } }
+    const r = b.__rover?.body.current?.rotation()
+    if (r) s.q0.set(r.x, r.y, r.z, r.w)
+    else s.q0.identity()
+    updateLift()
+    // facing on the platform: down, into the mouth (−z); up, the way it stands, squared to the deck
+    if (dir === 'down') s.psi = Math.PI / 2 - lift.yaw
+    else {
+      v.current.a.copy(p.forward).applyQuaternion(v.current.q.copy(lift.q).invert())
+      s.psi = Math.atan2(-v.current.a.z, v.current.a.x)
+    }
+    s.yaw0 = lift.yaw
+    camera.getWorldDirection(s.a0).multiplyScalar(10).add(camera.position)
+    s.c0.copy(camera.position)
+    s.fov = camera.fov
+    if (dir === 'down') import('./layout').then((m) => {
+      lift.lay = m
+      useCave.setState({ layout: true })
+    })
+  }
+
+  useFrame((_, dtRaw) => {
+    const dt = Math.min(dtRaw, 0.1)
     const st = useCave.getState()
     const p = pose.current
-    const S = s.current
+    const s = S.current
+    const V = v.current
     if (!p?.ready) return
-    switch (st.phase) {
-      case 'surface': {
-        if (useOnFoot.getState().onFoot) return
-        if (!S.mouth) S.mouth = mouthFrame()
-        // the rover in the mouth's frame
-        const l = v.current.a.copy(p.position).sub(S.mouth.origin).applyQuaternion(v.current.iq.copy(S.mouth.q).invert())
-        if (Math.abs(l.x) < 3.6 && l.z < MOUTH_TRIGGER_Z && l.z > -12 && l.y > -3 && l.y < 6) {
-          useCave.setState({ phase: 'down', black: true })
-          controls.setLock('cave', true)
-          S.t = 0
-          S.moved = false
-          import('./layout').then((m) => (s.current.lay = m))
+    if (st.phase === 'surface') {
+      lift.where = 'mouth'
+      lift.depth = lift.scroll = 0
+      lift.moving = false
+      if (useOnFoot.getState().onFoot) return
+      const l = worldToMouth(p.position, V.a)
+      const m = liftMouth()
+      const on = Math.abs(l.x) < PLATFORM_R - 0.7 && Math.abs(l.z - MOUTH_PAD_Z) < PLATFORM_R - 0.7 && Math.abs(l.y - m.floorY) < 2.5
+      // (armed only once the rover has been off it: come up, it doesn't take you straight back down)
+      if (!on) s.armed = true
+      else if (s.armed) begin('down')
+      return
+    }
+    if (st.phase === 'below') {
+      setDeep(true)
+      lift.where = 'cave'
+      lift.h = 0
+      lift.moving = false
+      updateLift()
+      const d = Math.hypot(p.position.x - lift.pos.x, p.position.z - lift.pos.z)
+      const here = d < PLATFORM_R - 0.6 && Math.abs(p.speed) < 1 && !useOnFoot.getState().onFoot
+      if (here !== st.liftHere) useCave.setState({ liftHere: here })
+      return
+    }
+    const down = st.phase === 'down'
+    s.t += dt
+    const lay = lift.lay
+
+    // ── the platform ──
+    if (s.stage === 'run' || s.stage === 'land') {
+      s.ride += dt
+      lift.moving = true
+      if (down) {
+        if (!s.crossed) {
+          s.v = Math.min(TOP_SPEED, s.v + 2.4 * dt)
+          const go = s.v * dt
+          const sink = Math.min(go, DEPTH_A - lift.depth)
+          lift.depth += sink
+          lift.scroll += go - sink
+          if (lift.depth > 8 && !s.deep) setDeep((s.deep = true))
+          // loaded and long enough: across into the caves' shaft, the lamps in step
+          if (lay && st.ready && s.ride > MIN_RIDE && lift.depth >= DEPTH_A) {
+            const phi = mod(-DEPTH_A - mod(lift.scroll, LAMP_GAP), LAMP_GAP)
+            lift.where = 'cave'
+            lift.h = SWAP_H + mod(phi - (SWAP_H + 0.38), LAMP_GAP)
+            // turned so that at the foot the rover faces the first way out
+            const t = lay.TUNNELS[lay.ARRIVAL.links[0]]
+            const far = t.a === lay.ARRIVAL.id ? t.path[t.path.length - 1] : t.path[0]
+            const heading = Math.atan2(-(far[2] - lay.LIFT_PAD.z), far[0] - lay.LIFT_PAD.x)
+            const rel = lift.yaw - lift.railMouth // (the deck's angle to the rails, kept across)
+            lift.yaw = heading - s.psi
+            lift.railCave = lift.yaw - rel
+            s.crossed = true
+            s.jump = true
+            s.stage = 'land'
+          }
+        } else {
+          // slowing onto the pad: v² = 2·a·h
+          const a = (s.v * s.v) / Math.max(0.5, 2 * lift.h)
+          s.v = Math.max(0.6, s.v - a * dt)
+          lift.h = Math.max(0, lift.h - s.v * dt)
+          if (lift.h <= 0) {
+            lift.moving = false
+            s.stage = 'hand'
+            s.t = 0
+            captureCam(s)
+          }
         }
-        return
-      }
-      case 'down': {
-        S.t += dt
-        if (!S.moved && S.t > 1 && st.ready && S.lay) {
-          const { LIFT_PAD, U0, ARRIVAL, TUNNELS } = S.lay
-          // set down on the pad, facing the first way out
-          const t = TUNNELS[ARRIVAL.links[0]]
-          const far = t.a === ARRIVAL.id ? t.path[t.path.length - 1] : t.path[0]
-          const heading = Math.atan2(-(far[2] - LIFT_PAD.z), far[0] - LIFT_PAD.x)
-          const at = new THREE.Vector3(U0[0] + LIFT_PAD.x, U0[1] + LIFT_PAD.y + 0.6, U0[2] + LIFT_PAD.z)
-          roverControl.teleport?.(at, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading))
-          setDeep(true)
-          S.moved = true
-          S.t1 = S.t
-          S.armed = false
+        useCave.setState({ depth: s.crossed ? 1 - (lift.h / (SWAP_H + 8)) * 0.08 : Math.min(0.92, (s.ride / MIN_RIDE) * 0.92) })
+      } else {
+        if (!s.crossed) {
+          s.v = Math.min(TOP_SPEED, s.v + 2.4 * dt)
+          lift.h += s.v * dt
+          if (lift.h >= SWAP_H) {
+            // across into the shaft under the mouth, the lamps in step
+            const phiC = mod(lift.h + 0.38, LAMP_GAP)
+            lift.where = 'mouth'
+            lift.railMouth = lift.railCave // (the deck keeps its angle to the rails)
+            s.jump = true
+            lift.depth = DEPTH_A
+            lift.scroll = -mod(-DEPTH_A - phiC, LAMP_GAP)
+            s.crossed = true
+            s.ride = 0
+            s.turn = wrap(-Math.PI / 2 - s.psi - lift.yaw) // (to face out of the mouth, +z, at the top)
+          }
+        } else if (s.ride < 3) {
+          lift.scroll -= s.v * dt // (a few seconds of shaft: it is a long way up)
+        } else {
+          const a = (s.v * s.v) / Math.max(0.5, 2 * lift.depth)
+          s.v = Math.max(0.5, s.v - a * dt)
+          lift.depth = Math.max(0, lift.depth - s.v * dt)
+          if (lift.depth <= 0) {
+            lift.moving = false
+            s.stage = 'hand'
+            s.t = 0
+            captureCam(s)
+          }
         }
-        if (S.moved && S.t - S.t1 > 0.9 && S.t > MIN_DOWN) {
-          useCave.setState({ phase: 'below', black: false })
-          controls.setLock('cave', false)
-          echoSay([
-            'Commander, your signal is breaking up… I have you six hundred metres down.',
-            'The relay can’t reach you there. Find a way to send — and come back up the way you went.',
-          ])
+        // (the deep look until it's near the top, as going down: no Sun on the shaft's walls)
+        if (s.crossed && s.deep && lift.depth < 8) setDeep((s.deep = false))
+        if (s.crossed && s.turn !== 0) {
+          const step = Math.sign(s.turn) * Math.min(Math.abs(s.turn), 0.35 * dt)
+          lift.yaw += step
+          s.turn -= step
         }
-        return
-      }
-      case 'below': {
-        setDeep(true)
-        const lay = S.lay
-        if (!lay) return
-        const { LIFT_PAD, U0 } = lay
-        const d = Math.hypot(p.position.x - U0[0] - LIFT_PAD.x, p.position.z - U0[2] - LIFT_PAD.z)
-        if (d > LIFT_PAD.r + 4) S.armed = true
-        const on = S.armed && d < LIFT_PAD.r - 0.8 && Math.abs(p.speed) < 0.6 && !useOnFoot.getState().onFoot
-        const k = on ? st.onLift + dt : 0
-        if (k !== st.onLift) useCave.setState({ onLift: k })
-        if (k > HOLD) {
-          useCave.setState({ phase: 'up', black: true, onLift: 0 })
-          controls.setLock('cave', true)
-          S.t = 0
-          S.moved = false
-        }
-        return
-      }
-      case 'up': {
-        S.t += dt
-        if (!S.moved && S.t > 1) {
-          const m = S.mouth ?? (S.mouth = mouthFrame())
-          // out in front of the arch, facing out (south)
-          const at = new THREE.Vector3(0, 1.2, 9).applyQuaternion(m.q).add(m.origin)
-          const q = m.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2))
-          roverControl.teleport?.(at, q)
-          setDeep(false)
-          S.moved = true
-          S.t1 = S.t
-        }
-        if (S.moved && S.t - S.t1 > 1.2) {
-          useCave.setState({ phase: 'surface', black: false })
-          controls.setLock('cave', false)
-          echoSay(['There you are. Signal’s back, Commander.'])
-        }
-        return
+        useCave.setState({ depth: s.crossed ? (lift.depth / DEPTH_A) * 0.4 : 1 - (lift.h / SWAP_H) * 0.6 })
       }
     }
+    updateLift()
+
+    // ── the rover, held to the platform ──
+    const target = onPlatform(0, ROVER_H, 0, V.b)
+    const tq = roverOnPlatform(s.psi, V.q)
+    if (s.stage === 'board') {
+      const k = Math.min(1, s.t / BOARD)
+      // (a curve from where it was, moving as it was, to the deck's middle, stopped)
+      const h00 = 2 * k ** 3 - 3 * k ** 2 + 1,
+        h10 = k ** 3 - 2 * k ** 2 + k,
+        h01 = -2 * k ** 3 + 3 * k ** 2
+      V.carry.p
+        .copy(s.p0)
+        .multiplyScalar(h00)
+        .addScaledVector(s.v0, h10 * BOARD * 0.5)
+        .addScaledVector(target, h01)
+      V.carry.q.copy(s.q0).slerp(tq, ss(0, 1, k))
+      if (k >= 1) {
+        s.stage = 'run'
+        s.t = 0
+      }
+    } else {
+      V.carry.p.copy(target)
+      V.carry.q.copy(tq)
+    }
+    if (s.jump) {
+      V.carry.jump = true
+      s.jump = false
+    }
+    roverControl.carry = V.carry
+
+    // ── the camera: over the rover's shoulder down the shaft ──
+    // (in the platform's frame, behind the rover: it faces psi)
+    const bx = -Math.cos(s.psi),
+      bz = Math.sin(s.psi) // behind
+    const sx = -bz,
+      sz = bx // its right-ish side
+    const liftPos = onPlatform(bx * 2.3 + sx * 1.3, ROVER_H + 3.1, bz * 2.3 + sz * 1.3, V.cut.pos)
+    const liftAt = onPlatform(-bx * 1.2, ROVER_H + 0.3, -bz * 1.2, V.cut.at)
+    V.up.set(0, 1, 0).applyQuaternion(lift.q)
+    if (s.stage === 'hand') {
+      // back to the chase: behind the rover, a little above, as the rig will pick it up
+      const k = ss(0, HAND, s.t)
+      const f = V.c.set(Math.cos(s.psi), 0, -Math.sin(s.psi)).applyQuaternion(lift.q)
+      const focus = V.a.copy(target).addScaledVector(V.up, 1.15)
+      const chase = V.b.copy(focus).addScaledVector(f, -Math.cos(0.28) * 6.5).addScaledVector(V.up, Math.sin(0.28) * 6.5 + 0.4)
+      liftPos.copy(s.c0).lerp(chase, k)
+      liftAt.copy(s.a0).lerp(focus.addScaledVector(f, 1.3).addScaledVector(V.up, 0.4), k)
+      if (s.t >= HAND) {
+        finish(down, p)
+        return
+      }
+    } else if (s.stage === 'board' || s.ride < 0.6) {
+      const k = ss(0, BOARD + 0.6, s.t + (s.stage === 'board' ? 0 : BOARD))
+      liftPos.lerpVectors(s.c0, liftPos, k)
+      liftAt.lerpVectors(s.a0, liftAt, k)
+    }
+    V.cut.up.copy(V.up)
+    V.cut.fov = s.fov
+    cinema.cut = V.cut
   })
+
+  function captureCam(s: (typeof S)['current']) {
+    s.c0.copy(camera.position)
+    camera.getWorldDirection(s.a0).multiplyScalar(6).add(camera.position)
+  }
+
+  function finish(down: boolean, p: RoverPose) {
+    roverControl.carry = null
+    cinema.cut = null
+    cinema.camYaw = p.heading
+    controls.setLock('cave', false)
+    lift.moving = false
+    if (down) useCave.setState({ phase: 'below', depth: 1 })
+    else {
+      lift.yaw = mod(lift.yaw, Math.PI * 2)
+      lift.railMouth = mod(lift.railMouth, Math.PI * 2)
+      S.current.armed = false
+      useCave.setState({ phase: 'surface', depth: 0, ready: false, built: 0, layout: false })
+    }
+  }
   return null
 }
 

@@ -1,4 +1,5 @@
 import { CHAMBERS, LIFT_PAD, TUNNELS, type Chamber } from './layout'
+import { SHAFT_R } from './consts'
 
 /**
  * The caves as a signed distance field: negative in the air of the chambers and tunnels, positive in the
@@ -108,7 +109,7 @@ export const PRIMS: Prim[] = (() => {
     t: 2,
     min: [LIFT_PAD.x - 10, LIFT_PAD.y, LIFT_PAD.z - 10],
     max: [LIFT_PAD.x + 10, top, LIFT_PAD.z + 10],
-    a: [LIFT_PAD.x, LIFT_PAD.z, 5.5, LIFT_PAD.y + 4, top],
+    a: [LIFT_PAD.x, LIFT_PAD.z, SHAFT_R + 0.3, LIFT_PAD.y + 4, top], // (the lift's own shaft under the mouth matches it: cave/LiftShaft.tsx)
     of: -1,
   })
   return out

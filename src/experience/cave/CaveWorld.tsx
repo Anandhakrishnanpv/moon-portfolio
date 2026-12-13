@@ -1,15 +1,17 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import type RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
-import { chunkList, CHUNK, type ChunkKey, type ChunkMesh } from './build'
+import type { ChunkMesh } from './build'
+import { CHUNK } from './consts'
 import { caveGlowMaterial, caveRockMaterial } from './caveMaterial'
-import { CHAMBERS, LIFT_PAD, U0 } from './layout'
+import { CHAMBERS, U0 } from './layout'
 import { useCave } from '../../stores/cave'
 import { Heart } from './Heart'
 import { OwnerFigure } from './OwnerFigure'
-import { Creatures } from './Creatures'
+import { HoloMachine } from './HoloMachine'
+import { Keystones } from './Keystones'
 
 /**
  * The caves (docs/CAVES.md): loaded only when the player goes down (Experience.tsx mounts this lazily from
@@ -28,22 +30,23 @@ export default function CaveWorld() {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const compiled = useRef(false)
+  const pending = useRef<(ChunkMesh | null)[]>([])
+  const drain = useRef<null | (() => void)>(null)
   const mats = useMemo(() => ({ rock: caveRockMaterial(), glow: caveGlowMaterial() }), [])
-  const chunks = useRef<{ mesh: THREE.Group; c: THREE.Vector3 }[]>([])
+  const chunks = useRef<{ mesh: THREE.Group; c: THREE.Vector3; fresh: number; col: ChunkMesh['rock'] | null }[]>([])
+  const addCollider = useRef<null | ((r: ChunkMesh['rock']) => void)>(null)
 
   useEffect(() => {
     const g = group.current!
     const w = world as unknown as RAPIER.World
     const R = rapier as typeof RAPIER
     const body = w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(U0[0], U0[1], U0[2]))
-    const list = chunkList()
-    let left = list.length
+    // (how many chunks in all: the workers make the list and say — until then, unknown)
+    let left = Infinity
+    let total = 0
     useCave.setState({ built: 0, ready: false })
     const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1))
     const workers: Worker[] = []
-    // (the nearest the arrival first, so the first view is there soonest)
-    const d2 = (k: ChunkKey) => ((k[0] + 0.5) * CHUNK - LIFT_PAD.x) ** 2 + ((k[1] + 0.5) * CHUNK - LIFT_PAD.y) ** 2 + ((k[2] + 0.5) * CHUNK - LIFT_PAD.z) ** 2
-    list.sort((a, b) => d2(a) - d2(b))
     const geos: THREE.BufferGeometry[] = []
     let alive = true
     const add = (c: ChunkMesh) => {
@@ -74,24 +77,43 @@ export default function CaveWorld() {
       g.add(cg)
       cg.updateMatrixWorld(true)
       const ctr = new THREE.Vector3((c.key[0] + 0.5) * CHUNK, (c.key[1] + 0.5) * CHUNK, (c.key[2] + 0.5) * CHUNK)
-      chunks.current.push({ mesh: cg, c: ctr })
-      w.createCollider(R.ColliderDesc.trimesh(c.rock.pos, c.rock.idx).setFriction(0.9), body)
+      chunks.current.push({ mesh: cg, c: ctr, fresh: 2, col: c.rock })
     }
     for (let i = 0; i < n; i++) {
       const wk = new Worker(new URL('./cave.worker.ts', import.meta.url), { type: 'module' })
       workers.push(wk)
-      wk.onmessage = (e: MessageEvent<{ done?: boolean; key?: ChunkKey; chunk?: ChunkMesh; empty?: boolean }>) => {
+      wk.onmessage = (e: MessageEvent<{ done?: boolean; total?: number; chunk?: ChunkMesh; empty?: boolean }>) => {
         if (!alive) return
         if (e.data.done) return wk.terminate()
-        if (e.data.chunk) add(e.data.chunk)
-        left--
-        useCave.setState({ built: 1 - left / list.length, ready: left === 0 })
+        if (e.data.total !== undefined) {
+          if (!total) left = total = e.data.total
+          return
+        }
+        // (queued: set up a few at a time each frame, never all in one stall — useFrame below)
+        pending.current.push(e.data.chunk ?? null)
       }
-      wk.postMessage({ keys: list.filter((_, j) => j % n === i) })
+      wk.postMessage({ i, n })
+    }
+    // (a chunk's collider is made when the camera comes near it, one a frame: a trimesh's tree is tens of ms)
+    addCollider.current = (r) => {
+      w.createCollider(R.ColliderDesc.trimesh(r.pos, r.idx).setFriction(0.9), body)
+    }
+    // Each frame: chunks set up (meshes, colliders) within a small time budget, so the ride down never stalls.
+    drain.current = () => {
+      const t0 = performance.now()
+      while (pending.current.length && performance.now() - t0 < 4) {
+        const c = pending.current.shift()
+        if (c) add(c)
+        left--
+      }
+      if (total) useCave.setState({ built: 1 - left / total, ready: left === 0 })
     }
     if (import.meta.env.DEV) Object.assign(window, { __cave: { group: g, chunks } })
     return () => {
       alive = false
+      drain.current = null
+      addCollider.current = null
+      pending.current = []
       for (const wk of workers) wk.terminate()
       for (const geo of geos) geo.dispose()
       for (const { mesh } of chunks.current) g.remove(mesh)
@@ -111,20 +133,30 @@ export default function CaveWorld() {
   // Only what the fog leaves visible is drawn.
   const cam = useMemo(() => new THREE.Vector3(), [])
   useFrame(() => {
+    if (pending.current.length) drain.current?.()
     cam.copy(camera.position).sub(U0v)
     const r2 = (DRAW_R + CHUNK) ** 2
-    // (while the lift is still coming down, under the black, every chunk is drawn, whether in view or not:
-    // its buffers go to the graphics card then, not in a stall the first time it comes into view)
+    // (a chunk just set up is drawn for its first frames, in view or not: its buffers go to the graphics card then,
+    // a few at a time while the lift comes down, not in a stall the first time it comes into view)
     const st = useCave.getState()
-    const warm = st.phase === 'down'
-    // (and every material compiled then — the Heart's, the pools' — not on first sight)
-    if (warm && st.ready && !compiled.current && group.current) {
+    // (and every material compiled while the lift comes down — the Heart's, the pools' — not on first sight)
+    if (st.phase === 'down' && st.ready && !compiled.current && group.current) {
       compiled.current = true
-      gl.compile(group.current, camera, scene)
+      // (in the background: KHR_parallel_shader_compile where there is one — a synchronous compile froze the ride)
+      void gl.compileAsync(group.current, camera, scene)
     }
+    let made = false
+    const near2 = (CHUNK * 2.6) ** 2
     for (const ch of chunks.current) {
-      ch.mesh.visible = warm || ch.c.distanceToSquared(cam) < r2
-      for (const m of ch.mesh.children) m.frustumCulled = !warm
+      if (ch.col && !made && addCollider.current && ch.c.distanceToSquared(cam) < near2) {
+        addCollider.current(ch.col)
+        ch.col = null
+        made = true
+      }
+      const fresh = ch.fresh > 0
+      if (fresh) ch.fresh--
+      ch.mesh.visible = fresh || ch.c.distanceToSquared(cam) < r2
+      for (const m of ch.mesh.children) m.frustumCulled = !fresh
     }
   })
 
@@ -132,11 +164,8 @@ export default function CaveWorld() {
     <group ref={group} position={U0} userData={{ cave: true }}>
       <Heart />
       <OwnerFigure />
-      {/* (its model loads while the lift comes down; the rest of the caves never wait for it) */}
-      <Suspense fallback={null}>
-        <Creatures />
-      </Suspense>
-      <Lift />
+      <HoloMachine />
+      <Keystones />
       {CHAMBERS.filter((c) => c.kind === 'lake').map((c) => (
         <Pool key={c.id} x={c.x} y={c.floor} z={c.z} r={Math.min(c.rx, c.rz) * 0.55} />
       ))}
@@ -144,39 +173,6 @@ export default function CaveWorld() {
   )
 }
 const U0v = new THREE.Vector3(...U0)
-
-/** The lift's pad at the Shaft Foot: a steel ring set into the floor, its amber running lights. */
-function Lift() {
-  const { ring, disc } = useMemo(() => {
-    const disc = new THREE.Mesh(
-      new THREE.CylinderGeometry(LIFT_PAD.r, LIFT_PAD.r, 0.3, 40),
-      new THREE.MeshStandardMaterial({ color: 0x4a4d52, roughness: 0.45, metalness: 0.85 }),
-    )
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(LIFT_PAD.r - 0.25, 0.07, 6, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.8, 0.2) }))
-    ring.rotation.x = Math.PI / 2
-    return { ring, disc }
-  }, [])
-  useEffect(
-    () => () => {
-      for (const m of [ring, disc]) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
-    },
-    [ring, disc],
-  )
-  useFrame(({ clock }) => {
-    const on = useCave.getState().onLift
-    const k = 0.6 + 0.4 * Math.sin(clock.elapsedTime * (on > 0 ? 9 : 2))
-    ;(ring.material as THREE.MeshBasicMaterial).color.setRGB(1.6 * k, 0.8 * k, 0.2 * k)
-  })
-  return (
-    <group position={[LIFT_PAD.x, LIFT_PAD.y - 0.06, LIFT_PAD.z]}>
-      <primitive object={disc} />
-      <primitive object={ring} position={[0, 0.16, 0]} />
-    </group>
-  )
-}
 
 /** Still water on a lake chamber's floor: a dark, glassy sheet a hand deep (the rover wades it). */
 function Pool({ x, y, z, r }: { x: number; y: number; z: number; r: number }) {

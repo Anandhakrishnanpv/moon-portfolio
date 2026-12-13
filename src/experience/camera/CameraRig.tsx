@@ -257,6 +257,14 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       s.idle = 0
       return
     }
+    if (cinema.camYaw !== null) {
+      // (a cut handing the camera back, framed where the chase picks up: cave/CaveDirector.tsx, the lift)
+      s.yaw = cinema.camYaw
+      s.pitch = PITCH
+      s.dist = DIST
+      s.idle = 99
+      cinema.camYaw = null
+    }
     // "View the Work": the tour camera flies the page's path (tourCamera.ts); back in the game, the orbit
     // picks up behind the rover (the switch is covered by the page's curtain).
     if (useTour.getState().mode === 'work') {

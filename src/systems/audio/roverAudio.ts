@@ -1,3 +1,4 @@
+import { roverControl } from '../../experience/rover/roverControl'
 /**
  * The rover's sounds, synthesised live (Web Audio) from what the physics is doing, so every sound follows
  * the drive exactly. The game's licence: there's no air on the Moon, but this is what you'd hear through
@@ -232,8 +233,9 @@ export function updateRoverAudio(dt: number) {
   g.brake.sq.gain.setTargetAtTime(braking ? Math.min(0.05, v * 0.008) : 0, t, braking ? 0.05 : 0.12)
   g.brake.scrape.gain.setTargetAtTime(braking ? Math.min(0.12, v * 0.02) : 0, t, 0.06)
 
-  // Landing a jump, or a big hit to a spring.
-  if (on === 0) air += dt
+  // Landing a jump, or a big hit to a spring. (Never on the lift: held there, it is not in the air.)
+  if (roverControl.carry) air = 0
+  else if (on === 0) air += dt
   if (on > 0 && lastOn === 0 && air > 0.25) {
     thump(Math.min(1, 0.4 + air * 0.5))
     // a real jump landed: the word for it (components/Callouts.tsx)

@@ -39,6 +39,8 @@ export const cinema = {
   shake: 0,
   /** A shot that takes the camera whole (inner/hunt.ts): null when it's yours. */
   cut: null as null | { pos: THREE.Vector3; at: THREE.Vector3; up: THREE.Vector3; fov: number; light?: { pos: THREE.Vector3; at: THREE.Vector3; k: number } },
+  /** Set when a cut hands the camera back: the chase starts from this yaw (rad, the rover's local frame), behind it. */
+  camYaw: null as null | number,
   /** The lamp taken for a moment, to show something (inner/Scares.tsx). */
   spot: null as null | { pos: THREE.Vector3; at: THREE.Vector3; k: number },
   /** The dread (0…1): the picture closes in and drains (app/RenderPipeline.tsx). */

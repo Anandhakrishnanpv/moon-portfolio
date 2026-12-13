@@ -49,6 +49,7 @@ import { Later } from './Later'
 import { fly } from '../systems/flight/flight'
 import { CaveMouth } from './cave/CaveMouth'
 import { CaveDirector } from './cave/CaveDirector'
+import { LiftShaft } from './cave/LiftShaft'
 import { useCave } from '../stores/cave'
 
 // The caves under the hidden crater: loaded only when the player goes down (cave/CaveDirector.tsx).
@@ -129,6 +130,7 @@ export function Experience() {
               </SurfaceOnly>
             )}
             {!flag('nocave') && <Caves />}
+            {!flag('nocave') && <LiftShaft />}
           </Physics>
         )}
         {!flag('nostations') && <StationHologram />}

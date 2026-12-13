@@ -1,10 +1,10 @@
 /**
- * Where the owner's dotted figure stands in the Heart Hall (cave frame: the hall's floor y = 0, the Heart over its
- * middle): at its edge, 38 m out, in the widest gap between the three tunnels in (they come in at about −32°,
- * −114° and 141° round the hall), facing the Heart. Its height in metres.
+ * Where the owner's figure stands in the Heart Hall (cave frame: the hall's floor y = 0, the Heart 18 m over its
+ * middle): as a hologram on the machine at the hall's middle (HoloMachine.tsx), on the emitter's lens, under the
+ * Heart. HOLO is the lens (its top); the figure's feet are on it. Its height in metres.
  */
-const A = (55 * Math.PI) / 180
-export const FIGURE_AT: [number, number, number] = [Math.cos(A) * 38, 0.4, Math.sin(A) * 38]
-export const FIGURE_HEIGHT = 26
-/** Its turn about y so that its front (+z in the cloud's own frame) faces the hall's middle. */
-export const FIGURE_YAW = Math.atan2(-FIGURE_AT[0], -FIGURE_AT[2])
+export const HOLO: [number, number, number] = [0, 1.62, 0]
+export const FIGURE_AT: [number, number, number] = [HOLO[0], HOLO[1] + 0.1, HOLO[2]]
+export const FIGURE_HEIGHT = 9.5
+/** Its turn about y at rest (it turns slowly round, a hologram for every side). */
+export const FIGURE_YAW = 0

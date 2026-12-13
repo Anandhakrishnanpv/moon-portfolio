@@ -148,6 +148,30 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
       const rb = createRockerBogie(world as unknown as RAPIER.World, wheels, MOON_GRAVITY)
       s = sim.current = { vc, wheels, state: { steer: 0, flipped: 0, rb }, body: b, rig }
     }
+    // Carried by the caves' lift (roverControl.carry): a kinematic body held to the lift's pose; set free again
+    // where the ride ends, still.
+    const carry = roverControl.carry
+    const KIN = rapier.RigidBodyType.KinematicPositionBased
+    if (carry) {
+      if (b.bodyType() !== KIN) b.setBodyType(KIN, true)
+      if (carry.jump) {
+        // (moved across at once: no sweep, and no speed from the jump)
+        b.setTranslation(carry.p, true)
+        b.setRotation(carry.q, true)
+        b.setLinvel({ x: 0, y: 0, z: 0 }, true)
+        carry.jump = false
+      } else {
+        b.setNextKinematicTranslation(carry.p)
+        b.setNextKinematicRotation(carry.q)
+      }
+      // (held, never "flipped" or reset: recovering would set it down somewhere else)
+      s.state.flipped = 0
+      s.state.reset = false
+    } else if (b.bodyType() === KIN) {
+      b.setBodyType(rapier.RigidBodyType.Dynamic, true)
+      b.setLinvel({ x: 0, y: 0, z: 0 }, true)
+      b.setAngvel({ x: 0, y: 0, z: 0 }, true)
+    }
     const p = b.translation()
     const lv = b.linvel()
     // (deep in the moon the caves' own rock is the ground: experience/cave/)
@@ -208,7 +232,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     // Out on foot (systems/player/onFoot.ts): the rover stands parked, brake on; the controls walk.
     const away = useOnFoot.getState().onFoot
     const input =
-      away || (run.on && cavePhase === 'down')
+      away || carry || (run.on && cavePhase === 'down')
         ? { throttle: 0, steer: 0, turbo: false, brake: true }
         : auto.on && !controls.locked()
           ? pilot.drive(pv, headingAt(frameAt(pv, pfr), pf), s.vc.currentVehicleSpeed(), w.timestep, goal.current !== -1 ? goalPos : undefined, aim)
@@ -376,7 +400,8 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     const fr = frameAt(pose.current.position, pose.current.frame)
     pose.current.heading = headingAt(fr, fwd)
     pose.current.forward.copy(fwd).addScaledVector(fr.up, -fwd.dot(fr.up)).normalize()
-    pose.current.speed = s.vc.currentVehicleSpeed()
+    // (held on the lift: not driving — the dial reads 0, whatever the platform's speed)
+    pose.current.speed = roverControl.carry ? 0 : s.vc.currentVehicleSpeed()
     pose.current.ready = true
     view.roverPos.copy(pose.current.position)
     view.roverFwd.copy(pose.current.forward)

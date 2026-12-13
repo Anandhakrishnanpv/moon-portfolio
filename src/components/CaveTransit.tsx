@@ -1,60 +1,45 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect } from 'react'
 import { useCave } from '../stores/cave'
+import { Key } from './Key'
 import '../styles/cave.css'
 
 /**
- * The lift's ride (experience/cave/CaveDirector.tsx): the picture goes to black, a depth reading counts
- * down to 652 m (or back up), and how much of the caves is built. On the pad below, a small hint as the
- * lift readies to go up. Nothing else: the dark is the effect.
+ * The lift (experience/cave/lift.ts): no black, no card — the ride is the shot. While it runs, a small depth reading
+ * low in the frame (and, going down, how much of the caves is built); on the pad below, the call to ride up.
  */
 const DEPTH = 652
 
 export function CaveTransit() {
   const phase = useCave((s) => s.phase)
-  const black = useCave((s) => s.black)
+  const depth = useCave((s) => s.depth)
   const built = useCave((s) => s.built)
-  const onLift = useCave((s) => s.onLift)
-  const [depth, setDepth] = useState(0)
-  const raf = useRef(0)
-  useEffect(() => {
-    if (phase !== 'down' && phase !== 'up') return
-    const t0 = performance.now()
-    const down = phase === 'down'
-    const tick = () => {
-      const k = Math.min(1, (performance.now() - t0) / (down ? 3600 : 2000))
-      const e = k * k * (3 - 2 * k)
-      setDepth(Math.round(DEPTH * (down ? e : 1 - e)))
-      if (k < 1) raf.current = requestAnimationFrame(tick)
-    }
-    raf.current = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf.current)
-  }, [phase])
+  const here = useCave((s) => s.liftHere)
   const riding = phase === 'down' || phase === 'up'
+  // (on the ride the surface's guides — map, objective, tips — step aside: styles/cave.css)
+  useEffect(() => {
+    document.body.classList.toggle('is-riding', riding)
+    return () => document.body.classList.remove('is-riding')
+  }, [riding])
   return (
     <>
-      <div className={'cave-transit' + (black ? ' is-black' : '')} aria-hidden={!black}>
-        {riding && (
-          <div className="cave-transit__card">
-            <span className="cave-transit__label">{phase === 'down' ? 'Descending' : 'Ascending'}</span>
-            <span className="cave-transit__depth">
-              {depth}
-              <small> m</small>
-            </span>
-            {phase === 'down' && (
-              <span className="cave-transit__bar">
-                <i style={{ transform: `scaleX(${built})` }} />
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-      {phase === 'below' && onLift > 0 && (
-        <div className="cave-lift" role="status">
-          <span>Lift · hold still to go up</span>
-          <span className="cave-transit__bar">
-            <i style={{ transform: `scaleX(${Math.min(1, onLift / 2)})` }} />
+      {riding && (
+        <div className="cave-ride" role="status" aria-live="off">
+          <span className="cave-ride__label">{phase === 'down' ? 'Descending' : 'Ascending'}</span>
+          <span className="cave-ride__depth">
+            {Math.round(DEPTH * depth)}
+            <small> m</small>
           </span>
+          {phase === 'down' && built < 1 && (
+            <span className="cave-ride__bar">
+              <i style={{ transform: `scaleX(${built})` }} />
+            </span>
+          )}
         </div>
+      )}
+      {phase === 'below' && here && (
+        <p className="prompt cave-lift" role="status">
+          <Key action="interact" /> Ride the lift up
+        </p>
       )}
     </>
   )

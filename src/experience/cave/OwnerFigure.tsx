@@ -5,10 +5,12 @@ import { asset } from '../../utils/asset'
 import { FIGURE_AT, FIGURE_HEIGHT, FIGURE_YAW } from './figurePlace'
 
 /**
- * The owner, in stardust, in the Heart Hall: the dotted figure of the owner's earlier project's About page
+ * The owner, as a hologram, in the Heart Hall: the dotted figure of the owner's earlier project's About page
  * (space_xp, "ORBIT"), 70 000 points (public/models/figure/owner-dots.bin, scripts/figure-build.mjs), standing
- * ~26 m tall at the hall's edge facing the Heart (figurePlace.ts). It breathes and turns a little; its dots shimmer, and a few at
- * a time drift up off it and come home. One draw call (additive points, no depth write), its motion all on the GPU.
+ * ~9.5 m tall on the machine's emitter under the Heart (figurePlace.ts, HoloMachine.tsx), turning slowly round.
+ * Projected light: cyan-white, scan lines running up it, a flicker now and then, its feet fading into the beam;
+ * its dots shimmer, and a few at a time drift up off it and come home. One draw call (additive points, no depth
+ * write), its motion all on the GPU.
  */
 const URL = asset('models/figure/owner-dots.bin')
 
@@ -29,18 +31,23 @@ void main() {
   p.y *= 1.0 + 0.006 * sin(uTime * 0.9);
   p.x += sin(uTime * 0.35 + p.y * 0.08) * 0.12;
   // shimmer: each dot hangs on its own slow wobble
-  p += vec3(sin(uTime * (0.6 + r) + r * 40.0), sin(uTime * (0.5 + r2) + r2 * 40.0), cos(uTime * (0.7 + r) + r2 * 30.0)) * 0.07;
+  p += vec3(sin(uTime * (0.6 + r) + r * 40.0), sin(uTime * (0.5 + r2) + r2 * 40.0), cos(uTime * (0.7 + r) + r2 * 30.0)) * 0.035;
   // a few drift up off it and come home (one in twelve, each on its own cycle)
   float cyc = fract(uTime * 0.045 + r * 9.0);
   float drift = step(0.917, r2) * smoothstep(0.0, 0.55, cyc) * (1.0 - smoothstep(0.55, 1.0, cyc));
-  p += vec3(sin(r * 50.0) * 1.6, 3.5 + r * 5.0, cos(r * 50.0) * 1.6) * drift;
+  p += vec3(sin(r * 50.0) * 0.7, 1.4 + r * 2.2, cos(r * 50.0) * 0.7) * drift;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = clamp(uScale * (0.075 + 0.05 * aBright) / -mv.z, 1.0, 5.0);
-  vec3 cool = vec3(0.35, 0.65, 1.45), warm = vec3(1.55, 0.95, 0.55), white = vec3(1.25, 1.3, 1.4);
+  gl_PointSize = clamp(uScale * (0.045 + 0.03 * aBright) / -mv.z, 1.0, 4.0);
+  // projected light: the cloud's own tones pulled to a cyan-white, scan lines running up, a flicker now and then
+  vec3 cool = vec3(0.25, 0.75, 1.5), white = vec3(0.9, 1.25, 1.5), warm = vec3(1.1, 1.15, 1.2);
   vec3 c = aTone < 0.5 ? mix(cool, white, aTone * 2.0) : mix(white, warm, aTone * 2.0 - 1.0);
   float tw = 0.75 + 0.25 * sin(uTime * (1.5 + r * 2.0) + r * 60.0);
-  vCol = c * (0.35 + 0.9 * aBright) * tw;
+  float y = position.y; // (0 at the feet, 1 at the head)
+  float scan = 0.7 + 0.3 * sin(y * 120.0 - uTime * 6.0) + 0.9 * smoothstep(0.96, 1.0, sin(y * 9.0 - uTime * 1.7));
+  float flicker = 1.0 - 0.5 * step(0.985, fract(sin(floor(uTime * 12.0) * 7.13) * 43758.5));
+  float feet = smoothstep(0.0, 0.08, y);
+  vCol = c * (0.3 + 0.8 * aBright) * tw * scan * flicker * (0.35 + 0.65 * feet);
   vA = 1.0 - drift * 0.5;
 }`
 const frag = /* glsl */ `
@@ -108,7 +115,7 @@ export function OwnerFigure() {
     // (dots sized in metres: the drawing buffer's height over the view's tangent)
     const fov = (camera as THREE.PerspectiveCamera).fov ?? 50
     mat.uniforms.uScale.value = (size.height * gl.getPixelRatio()) / (2 * Math.tan((fov * Math.PI) / 360))
-    if (pts) pts.rotation.y = FIGURE_YAW + Math.sin(clock.elapsedTime * 0.07) * 0.3
+    if (pts) pts.rotation.y = FIGURE_YAW + clock.elapsedTime * 0.12
   })
   if (!pts) return null
   return <primitive object={pts} position={FIGURE_AT} />

@@ -1,5 +1,5 @@
 import { CHAMBERS, GLOWS, LIFT_PAD, chamberAt, nearestTunnel, type Chamber, type GlowLight } from './layout'
-import { BAKE_SCALE } from './consts'
+import { BAKE_SCALE, CHUNK } from './consts'
 import { field, hash3, PRIMS, vnoise3, type Prim } from './sdf'
 
 /**
@@ -16,7 +16,7 @@ import { field, hash3, PRIMS, vnoise3, type Prim } from './sdf'
  * without a seam or an overlap (the same samples, the same vertices on both sides).
  */
 export const VOXEL = 1
-export const CHUNK = 32
+export { CHUNK }
 const S = CHUNK + 2 // samples a side
 
 export type ChunkKey = [number, number, number]

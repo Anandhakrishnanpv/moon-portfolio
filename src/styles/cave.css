@@ -1,49 +1,41 @@
-/* The lift's ride to the caves and back (components/CaveTransit.tsx). */
-.cave-transit {
+/* The lift's ride to the caves and back (components/CaveTransit.tsx): a small reading low in the frame. */
+.cave-ride {
   position: fixed;
-  inset: 0;
-  z-index: 40;
-  background: #000;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.9s ease;
+  left: 50%;
+  bottom: 9%;
+  transform: translateX(-50%);
+  z-index: 30;
   display: grid;
-  place-items: center;
-}
-.cave-transit.is-black {
-  opacity: 1;
-}
-.cave-transit__card,
-.cave-lift {
-  display: grid;
-  gap: 10px;
+  gap: 6px;
   justify-items: center;
   color: var(--ink, #efe9df);
   font-family: var(--f-mono, ui-monospace, monospace);
+  pointer-events: none;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.8);
 }
-.cave-transit__label {
-  font-size: 11px;
+.cave-ride__label {
+  font-size: 10px;
   letter-spacing: 0.32em;
   text-transform: uppercase;
   opacity: 0.6;
 }
-.cave-transit__depth {
-  font-size: 40px;
+.cave-ride__depth {
+  font-size: 26px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
 }
-.cave-transit__depth small {
-  font-size: 15px;
+.cave-ride__depth small {
+  font-size: 12px;
   opacity: 0.55;
 }
-.cave-transit__bar {
+.cave-ride__bar {
   display: block;
-  width: 140px;
+  width: 110px;
   height: 2px;
   background: rgb(255 255 255 / 0.12);
   overflow: hidden;
 }
-.cave-transit__bar i {
+.cave-ride__bar i {
   display: block;
   height: 100%;
   background: #ffb35c;
@@ -51,29 +43,67 @@
   transition: transform 0.2s linear;
 }
 .cave-lift {
-  position: fixed;
-  left: 50%;
   bottom: 18%;
-  transform: translateX(-50%);
-  z-index: 30;
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  padding: 10px 16px;
-  background: rgb(5 7 13 / 0.6);
-  border: 1px solid rgb(255 179 92 / 0.35);
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cave-transit {
-    transition: none;
-  }
 }
 
 /* Below, the surface's guides mean nothing: its map, objective, marker and tips step aside (ECHO stays). */
+body.is-riding .minimap,
+body.is-riding .objective,
+body.is-riding .wpmark,
+body.is-riding .coach,
+body.is-riding .prompt:not(.cave-lift),
 body.is-deep .minimap,
 body.is-deep .objective,
 body.is-deep .wpmark,
 body.is-deep .coach {
   display: none !important;
+}
+
+/* Below: the keystones' count, and captions (components/CaveCaption.tsx). */
+.cave-keys {
+  position: fixed;
+  top: 22px;
+  right: 26px;
+  z-index: 30;
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+  font-family: var(--f-mono, ui-monospace, monospace);
+  color: var(--ink, #efe9df);
+  pointer-events: none;
+}
+.cave-keys__label {
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.cave-keys__pips {
+  display: flex;
+  gap: 6px;
+}
+.cave-keys__pips i {
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  border: 1px solid rgb(120 200 255 / 0.5);
+}
+.cave-keys__pips i.is-on {
+  background: #7fd4ff;
+  box-shadow: 0 0 8px #4fb8ff;
+}
+.cave-caption {
+  position: fixed;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  z-index: 31;
+  max-width: min(720px, 86vw);
+  margin: 0;
+  text-align: center;
+  font-size: 17px;
+  line-height: 1.45;
+  color: #eef6ff;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.9);
+  pointer-events: none;
 }

@@ -6,4 +6,8 @@ import type * as THREE from 'three'
  */
 export const roverControl = {
   teleport: null as null | ((p: THREE.Vector3, q: THREE.Quaternion) => void),
+  /** Set: the rover is carried (the caves' lift: cave/CaveDirector.tsx) — held to this pose each physics step as a
+   * kinematic body, its wheels on the platform under it (`jump`: moved there at once, not swept); null: it drives
+   * itself again. */
+  carry: null as null | { p: THREE.Vector3; q: THREE.Quaternion; jump?: boolean },
 }
