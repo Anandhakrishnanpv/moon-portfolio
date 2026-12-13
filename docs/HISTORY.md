@@ -2503,3 +2503,12 @@ route map … from each station 5 rovers at random visit different stations"):
   Iris Xe was not measured (the headless browser wouldn't take the integrated GPU). CPU: the fleet ~0.4 ms a
   frame from the start view. Shots: benchmarks/shots/wk-*.jpg (scripts/qa/workers.js). Type check, lint, all
   tests and the build pass.
+
+## 2026-12-13: the Deep, reworked
+
+- `4e0c019` At the owner's request: the lift both ways in one shot (the caves load during the ride; no black
+  screen; E on the pad below to ride up); the maze's puzzle (three keystones in dead ends, lit trails to the
+  Heart, veils over its ways in); a hologram machine at the Heart with the owner's figure on it and their moon
+  story spoken and captioned; alien voices and a deep rumble below; the void creatures and their model removed;
+  no sunlight below; a more realistic rock texture. Chunks' list made in the workers, their colliders made near
+  the camera one a frame: the descent holds 60 fps on the dev machine. Pages green.

@@ -11,9 +11,11 @@ built yet.*
 - **The mouth.** In the hidden crater (`world/cavePlace.ts`, `CAVE_CHART`) a low outcrop of dark rock with an
   arch in its face, two amber expedition beacons either side, and darkness inside. It is the only part of the
   caves on the surface (`experience/cave/CaveMouth.tsx`).
-- **The lift.** Drive into the arch: the picture goes to black, a depth reading counts down to 652 m, and you
-  arrive on the lift's pad at the **Shaft Foot**. Stop on the pad again (after leaving it) and hold still
-  for two seconds to ride back up; you come out in front of the arch. No ramp, no long drive down.
+- **The lift** (`lift.ts`, `LiftShaft.tsx`, `CaveDirector.tsx`). Drive onto the platform just inside the arch: it
+  takes the rover, the camera eases to a shot over its shoulder, and the platform sinks down a lamp-lit shaft. The
+  caves load and build during the ride (at least 7 s of it); then the ride crosses, seamlessly, into the caves' own
+  shaft and sets the rover down on the pad at the **Shaft Foot**, facing the first tunnel. One shot, no black. On
+  the pad below, E rides it back up; at the top the platform turns so the rover faces out.
 - **Loaded only when you go in.** The caves' code, layout and meshes are a separate bundle, loaded when the lift
   starts down; their meshes are built in workers while the screen is black, and everything (geometry,
   colliders, materials) is dropped when you come back up. On the surface nothing of them is drawn or kept.
@@ -29,9 +31,18 @@ built yet.*
   (no holes, tested), and the same triangles are the physics' ground and walls. Grown on them: stalactites,
   stalagmites, boulders, glowing crystals, lamp-moss caps, standing stones with an original script. The rock's
   material is triplanar (no stretching), with a normal map, iron-stained strata and pale dust where it faces up.
-- **Who lives there.** Ten void creatures (`Creatures.tsx`, `roam.ts`): three in the Heart Hall, seven in the
-  biggest open chambers, roaming slowly, never attacking, shy of the rover. And at the Heart Hall's edge, facing
-  the Heart, the owner in stardust: the dotted figure from their earlier project's About page (`OwnerFigure.tsx`).
+- **The puzzle** (`maze.ts`, `Keystones.tsx`). The Heart Hall's three ways in are sealed by veils of light. Three
+  keystones stand in three of the maze's dead ends, farthest from the lift and far apart; reach one and it wakes
+  (a bell, a caption) and a trail of floor lights runs from it, the shortest way, to the Heart. With all three
+  awake the veils fall.
+- **The Heart** (`HoloMachine.tsx`). Under the Heart a machine: a stepped dais, four curved pylons, an emitter
+  lens, eight consoles with scrolling script, conduits across the floor. On it the owner as a hologram (the dotted
+  figure from their earlier project's About page, `OwnerFigure.tsx`, ~9.5 m, turning). Arriving, the owner's story
+  of the moon (`content/moonStory.ts`, a first draft to be changed) is spoken by the browser's voice and captioned;
+  E replays it.
+- **Sound below** (`systems/audio/caveVoices.ts`). A deep sub-bass pressure and a far rush of air, and every
+  7–20 s something like a voice in the dark: a throat through moving vowels, a whispered chatter, a sliding moan.
+  No creatures (removed 2026-12-13 at the owner's request); no sunlight anywhere below.
 - **Level gravity below.** Deep in the moon gravity points straight down (`world/deep.ts`), so the caves are
   built as level chambers round the core; on the surface it pulls toward the centre as before.
 - **Measured** (headless, `scripts/qa/caves.js`, GPU time per frame from timer queries, full resolution):
