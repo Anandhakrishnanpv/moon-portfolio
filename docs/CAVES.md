@@ -8,9 +8,12 @@ built yet.*
 
 ## What exists now
 
-- **The mouth.** In the hidden crater (`world/cavePlace.ts`, `CAVE_CHART`) a low outcrop of dark rock with an
-  arch in its face, two amber expedition beacons either side, and darkness inside. It is the only part of the
-  caves on the surface (`experience/cave/CaveMouth.tsx`).
+- **The mouth and the lift hall.** In the hidden crater (`world/cavePlace.ts`, `CAVE_CHART`) an outcrop of dark
+  rock with an arch in its face and two amber beacons either side (`experience/cave/CaveMouth.tsx`). Behind the
+  arch a hall is carved out of the rock round the lift (`LiftHall.tsx`): a steel headframe over the shaft with two
+  cable wheels that turn as the lift runs, a concrete apron with a hazard ring, a guard rail open toward the
+  arch, four caged amber lamps (their light baked into the rock), a console, cable trays. The ground under the
+  hall is levelled (`terrain/heightfield.ts`, `hallFloor`).
 - **The lift** (`lift.ts`, `LiftShaft.tsx`, `CaveDirector.tsx`). Drive onto the platform just inside the arch: it
   takes the rover, the camera eases to a shot over its shoulder, and the platform sinks down a lamp-lit shaft. The
   caves load and build during the ride (at least 7 s of it); then the ride crosses, seamlessly, into the caves' own
@@ -33,8 +36,15 @@ built yet.*
   material is triplanar (no stretching), with a normal map, iron-stained strata and pale dust where it faces up.
 - **The puzzle** (`maze.ts`, `Keystones.tsx`). The Heart Hall's three ways in are sealed by veils of light. Three
   keystones stand in three of the maze's dead ends, farthest from the lift and far apart; reach one and it wakes
-  (a bell, a caption) and a trail of floor lights runs from it, the shortest way, to the Heart. With all three
-  awake the veils fall.
+  (a bell, a caption). There is no trail or waypoint (the owner's wish: the way is the player's to find). On
+  arrival a caption says what to do; at a sealed veil another says what opens it. With all three awake the veils
+  fall.
+- **Moon myths** (`MythSets.tsx`, `content/moonMyths.ts`, layout `MYTH_SITES`). Every chamber but the Heart and the
+  Shaft Foot holds a set for one of eleven Moon conspiracy theories (the faked landings, the hollow Moon, far-side
+  bases, the "dark side", the Moon as a ship, glass towers, the Tranquility spires, the "Apollo 20" wreck, lights
+  on the Moon, secret army bases, the Moon as a hologram), placed between the chamber's ways in, under its own
+  work lamp. Near one, a plaque on screen gives the claim and what the record shows. Built from plain shapes,
+  one set a frame, nearest first.
 - **The Heart** (`HoloMachine.tsx`). Under the Heart a machine: a stepped dais, four curved pylons, an emitter
   lens, eight consoles with scrolling script, conduits across the floor. On it the owner as a hologram (the dotted
   figure from their earlier project's About page, `OwnerFigure.tsx`, ~9.5 m, turning). Arriving, the owner's story

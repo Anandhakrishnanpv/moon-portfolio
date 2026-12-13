@@ -54,7 +54,7 @@ function wallNoise(x: number, y: number, z: number) {
   const strata = Math.sin(y * 1.25 + n1 * 5)
   return (n1 - 0.5) * 3.4 + (n2 - 0.5) * 1.3 + strata * 0.38
 }
-function floorNoise(x: number, z: number) {
+export function floorNoise(x: number, z: number) {
   return (vnoise3(x * 0.11, 0.5, z * 0.11) - 0.5) * 0.3
 }
 

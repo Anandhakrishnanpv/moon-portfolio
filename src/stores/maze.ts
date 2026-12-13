@@ -11,11 +11,14 @@ export const useMaze = create<{
   caption: string | null
   /** At the hologram, the message not playing: E plays it (again). */
   holoHere: boolean
+  /** At a Moon-myth set (cave/MythSets.tsx): which myth (content/moonMyths.ts), its plaque on screen; or null. */
+  lore: number | null
   wake: (i: number) => void
 }>((set, get) => ({
   awake: [false, false, false],
   caption: null,
   holoHere: false,
+  lore: null,
   wake: (i) => {
     const a = [...get().awake] as [boolean, boolean, boolean]
     a[i] = true

@@ -12,6 +12,7 @@ import { Heart } from './Heart'
 import { OwnerFigure } from './OwnerFigure'
 import { HoloMachine } from './HoloMachine'
 import { Keystones } from './Keystones'
+import { MythSets } from './MythSets'
 
 /**
  * The caves (docs/CAVES.md): loaded only when the player goes down (Experience.tsx mounts this lazily from
@@ -166,6 +167,7 @@ export default function CaveWorld() {
       <OwnerFigure />
       <HoloMachine />
       <Keystones />
+      <MythSets />
       {CHAMBERS.filter((c) => c.kind === 'lake').map((c) => (
         <Pool key={c.id} x={c.x} y={c.floor} z={c.z} r={Math.min(c.rx, c.rz) * 0.55} />
       ))}

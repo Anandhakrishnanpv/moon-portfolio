@@ -322,6 +322,78 @@ export const ARRIVAL: Chamber = CHAMBERS.find((c) => c.kind === 'arrival')!
 /** Where the lift comes down in the Shaft Foot (cave frame): its pad, on the floor at the chamber's centre. */
 export const LIFT_PAD = { x: ARRIVAL.x, y: ARRIVAL.floor, z: ARRIVAL.z, r: 5 }
 
+/** A Moon-myth set (cave/MythSets.tsx, content/moonMyths.ts): which chamber, which myth, where (cave frame, on the
+ * floor) and its yaw (its own +z faces the chamber's middle). */
+export interface MythSite {
+  chamber: number
+  myth: number
+  x: number
+  z: number
+  yaw: number
+}
+export const MYTH_COUNT = 11
+/** How far round a set's centre its pieces reach (m): the rock's own clutter keeps out (build.ts). */
+export const MYTH_R = 5.5
+/**
+ * One set to a chamber (not the Heart, not the lift's): on the floor between its ways in, as far as can be from
+ * them all, facing the middle, so the way through stays clear. The myths go round in order of the chambers' nearness
+ * to the lift (through the tunnels), so the first ones met are all different.
+ */
+export const MYTH_SITES: readonly MythSite[] = (() => {
+  const dist = new Map<number, number>([[ARRIVAL.id, 0]])
+  const q = [ARRIVAL.id]
+  while (q.length) {
+    const a = q.shift()!
+    for (const t of CHAMBERS[a].links) {
+      const b = TUNNELS[t].a === a ? TUNNELS[t].b : TUNNELS[t].a
+      if (!dist.has(b)) {
+        dist.set(b, dist.get(a)! + 1)
+        q.push(b)
+      }
+    }
+  }
+  const list = CHAMBERS.filter((c) => c.kind !== 'heart' && c.kind !== 'arrival').sort(
+    (a, b) => (dist.get(a.id) ?? 99) - (dist.get(b.id) ?? 99) || a.id - b.id,
+  )
+  return list.map((c, k) => {
+    const ends = c.links.map((t) => {
+      const T = TUNNELS[t]
+      const e = T.a === c.id ? T.path[0] : T.path[T.path.length - 1]
+      return Math.atan2(e[2] - c.z, e[0] - c.x)
+    })
+    let best = 0,
+      score = -1
+    for (let i = 0; i < 48; i++) {
+      const th = (i / 48) * Math.PI * 2
+      let m = Math.PI
+      for (const e of ends) m = Math.min(m, Math.abs(((th - e + 3 * Math.PI) % (2 * Math.PI)) - Math.PI))
+      if (m > score + 1e-9) {
+        score = m
+        best = th
+      }
+    }
+    const u = Math.cos(best - c.rot),
+      v = Math.sin(best - c.rot)
+    const r = 1 / Math.hypot(u / c.rx, v / c.rz)
+    const off = Math.max(0.35 * r, Math.min(0.55 * r, r - 6.5))
+    return {
+      chamber: c.id,
+      myth: k % MYTH_COUNT,
+      x: c.x + Math.cos(best) * off,
+      z: c.z + Math.sin(best) * off,
+      yaw: Math.atan2(-Math.cos(best), -Math.sin(best)),
+    }
+  })
+})()
+/** A set's own frame (x across, z toward the middle) to the cave's. */
+export function mythLocal(s: MythSite, x: number, z: number): [number, number] {
+  const c = Math.cos(s.yaw),
+    n = Math.sin(s.yaw)
+  return [s.x + x * c + z * n, s.z - x * n + z * c]
+}
+/** Each set's work lamp, high at its front left (MythSets.tsx draws it). */
+export const MYTH_LAMP: [number, number, number] = [-3.4, 3.6, 3.2]
+
 /** The glow lights of the caves (crystals, lamp moss, the old marks, the Heart): baked into the rock's colour. */
 /** The lift's lamps' light (baked: the caves' shaft, and the shaft under the mouth alike). */
 export const LAMP_COL: [number, number, number] = [0.9, 0.55, 0.2]
@@ -369,6 +441,11 @@ export const GLOWS: readonly GlowLight[] = (() => {
       default:
         if (rand() < 0.4) out.push({ p: at(c, 0.8, 1.5), c: [0.3, 0.8, 1.4], range: 10 }) // (a lone crystal)
     }
+  }
+  // the myth sets' work lamps: a plain warm white
+  for (const m of MYTH_SITES) {
+    const [x, z] = mythLocal(m, MYTH_LAMP[0], MYTH_LAMP[2])
+    out.push({ p: [x, CHAMBERS[m.chamber].floor + MYTH_LAMP[1], z], c: [1.5, 1.2, 0.9], range: 16 })
   }
   return out
 })()

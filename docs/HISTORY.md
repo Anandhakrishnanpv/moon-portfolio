@@ -2527,3 +2527,14 @@ the Deep by a driveable tunnel, with 30 side missions. Written up as a plan in `
 build on, 100 routines, the clock and its lighting, the cave, the 30 missions, 23 lore pages to check against
 Wikipedia, eight phases, risks and seven questions for the owner. Four new agents in `.claude/agents`:
 `moon-crowd-ai`, `moon-mission-designer`, `moon-cinematic-director`, `moon-lore-researcher`. Nothing built yet.
+
+## 2026-12-13: the Deep, the lift hall and the Moon myths
+
+- `c66b07c` At the owner's request: the holes in the cave rock fixed (surface-net quads were wound by their own
+  folded shape and some faced away; now by axis and the air's side, as the mesh's own grid says), the cave mouth
+  no longer drawn inside out; a lift hall carved behind the arch, fitted out; the keystone trails removed (no
+  waypoint to the Heart), captions say how to open it; the hologram's cone dimmed so the figure reads. Holes
+  checked headless with a magenta background: 61 of 62 views clean (the other a pink glowing mark, not a hole).
+- (this commit) Moon myths: a set for one of eleven Moon conspiracy theories in each of the 48 chambers, a plaque
+  on screen with the claim and the record; each set's work lamp lit into the rock. Built one a frame (all at once
+  was 0.2 s). Lift round trip, puzzle and Heart rechecked headless.

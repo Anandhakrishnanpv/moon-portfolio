@@ -1,4 +1,4 @@
-import { CHAMBERS, GLOWS, LIFT_PAD, chamberAt, nearestTunnel, type Chamber, type GlowLight } from './layout'
+import { CHAMBERS, GLOWS, LIFT_PAD, MYTH_R, MYTH_SITES, chamberAt, nearestTunnel, type Chamber, type GlowLight } from './layout'
 import { BAKE_SCALE, CHUNK } from './consts'
 import { field, hash3, PRIMS, vnoise3, type Prim } from './sdf'
 
@@ -68,7 +68,7 @@ class Geo {
 }
 
 /** The light baked at a point (linear RGB), facing n, shut in by `ao` (0…1). */
-function bakeAt(lights: readonly GlowLight[], x: number, y: number, z: number, nx: number, ny: number, nz: number, ao: number, out: number[]) {
+export function bakeAt(lights: readonly GlowLight[], x: number, y: number, z: number, nx: number, ny: number, nz: number, ao: number, out: number[]) {
   // (a faint grey-blue the rock gives back everywhere: never pitch black, the headlamps do the rest)
   let r = 0.034,
     g = 0.038,
@@ -567,6 +567,7 @@ function grow(
       const near = nearestTunnel(x, z)
       if (near.d < near.w + 2.5) continue
       if (Math.hypot(x - LIFT_PAD.x, z - LIFT_PAD.z) < 10) continue
+      if (ch && MYTH_SITES.some((m) => m.chamber === ch.id && Math.hypot(x - m.x, z - m.z) < MYTH_R + 1.5)) continue
       if (kind === 'fungal' && roll < 0.05) {
         // lamp moss: a cluster of glowing caps on short stems
         for (let i = 0; i < 4; i++) {
