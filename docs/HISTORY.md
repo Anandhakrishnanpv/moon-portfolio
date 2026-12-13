@@ -2512,3 +2512,8 @@ route map … from each station 5 rovers at random visit different stations"):
   story spoken and captioned; alien voices and a deep rumble below; the void creatures and their model removed;
   no sunlight below; a more realistic rock texture. Chunks' list made in the workers, their colliders made near
   the camera one a frame: the descent holds 60 fps on the dev machine. Pages green.
+- `a0e46cc` QA audit brought up to date (its minimap, mute, LT and dashboard checks were stale): 19/19 pass on
+  the production build. The Heart Hall's light toned down from a green wash.
+- `cc8b375` Parts loaded after landing upload their textures two a frame before they show: the worst frame after
+  the reveal 2.9 s → 1.1 s (headless). Still open: ~0.5–1 s frames in the first seconds after landing remain even
+  with most features off; to be profiled on a real browser.
