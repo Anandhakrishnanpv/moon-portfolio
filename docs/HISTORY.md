@@ -2517,3 +2517,13 @@ route map … from each station 5 rovers at random visit different stations"):
 - `cc8b375` Parts loaded after landing upload their textures two a frame before they show: the worst frame after
   the reveal 2.9 s → 1.1 s (headless). Still open: ~0.5–1 s frames in the first seconds after landing remain even
   with most features off; to be profiled on a real browser.
+
+## 2026-12-13: the mini-worker civilisation, a direction for review
+
+The owner asked for a people of mini workers living on the empty ground (work, play, races, followers, a
+storyteller of moon conspiracies, children, five racers circling the moon), a 20-minute day and night, and at
+night a procession into a new cave (a crack, a maze, a hall) to worship a giant hologram of the owner, linked to
+the Deep by a driveable tunnel, with 30 side missions. Written up as a plan in `docs/MINI-WORKERS.md`: what we
+build on, 100 routines, the clock and its lighting, the cave, the 30 missions, 23 lore pages to check against
+Wikipedia, eight phases, risks and seven questions for the owner. Four new agents in `.claude/agents`:
+`moon-crowd-ai`, `moon-mission-designer`, `moon-cinematic-director`, `moon-lore-researcher`. Nothing built yet.
