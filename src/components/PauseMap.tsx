@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { flag } from '../stores/profileFlags'
+import { CRACK, VILLAGES } from '../content/villages'
+import { Journal } from './Journal'
 import { untilTurn, useDayNight } from '../experience/world/daynight'
 import { useThree } from '@react-three/fiber'
 import { STATIONS } from '../content/stations'
@@ -404,6 +407,42 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
           g.fillText('Patch', sx + 11, sy)
         }
       })
+      // The mini workers' villages (a ring in the village's colour, its name) and the Crack (a red mark).
+      if (!flag('nominis')) {
+        g.font = "600 11px ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
+        for (const v of VILLAGES) {
+          const [sx, sy] = toScreen(v.x, v.z)
+          g.lineWidth = 2
+          g.strokeStyle = v.colour
+          g.globalAlpha = 0.8
+          g.beginPath()
+          g.arc(sx, sy, 5, 0, Math.PI * 2)
+          g.stroke()
+          g.globalAlpha = 1
+          if (st.scale > 1.2) {
+            g.lineWidth = 3
+            g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
+            g.strokeText(v.name, sx + 9, sy + 4)
+            g.fillStyle = '#d8dde6'
+            g.fillText(v.name, sx + 9, sy + 4)
+          }
+        }
+        const [cx, cy] = toScreen(CRACK.x, CRACK.z)
+        g.fillStyle = '#d23a2c'
+        g.beginPath()
+        g.moveTo(cx, cy - 6)
+        g.lineTo(cx + 5, cy)
+        g.lineTo(cx, cy + 6)
+        g.lineTo(cx - 5, cy)
+        g.fill()
+        if (st.scale > 1.2) {
+          g.lineWidth = 3
+          g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
+          g.strokeText('The Crack', cx + 9, cy + 4)
+          g.fillStyle = '#ff8a7a'
+          g.fillText('The Crack', cx + 9, cy + 4)
+        }
+      }
       // Time-trial starts: a cyan ring with the course's name (a medal's colour once one is won).
       const tb = useTrials.getState().best
       // (the time trials are off for now: 2026-11-22)
@@ -567,6 +606,7 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
           </li>
         )}
       </ul>
+      <Journal />
       <p className="pmap__touch">Tap to set a waypoint, tap it again to clear. Pinch to zoom.</p>
       <button type="button" className="pmap__close" aria-label="Close map" onClick={() => useMap.getState().set(false)}>
         <svg viewBox="0 0 24 24" aria-hidden="true">

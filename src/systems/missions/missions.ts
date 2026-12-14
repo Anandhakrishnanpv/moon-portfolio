@@ -16,6 +16,8 @@ export interface Banner {
   i?: number
   title: string
   sub: string
+  /** Not a station's mission: a mini workers' side mission, or a storyteller's tale (no count, no station marks). */
+  side?: 'mission' | 'tale'
 }
 
 export const MISSION_COUNT = STATIONS.length

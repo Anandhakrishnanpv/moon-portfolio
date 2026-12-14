@@ -33,6 +33,7 @@ import { attachMouse } from '../systems/input/mouse'
 import { useReveal } from '../stores/reveal'
 import { useMap } from '../systems/map/pauseMap'
 import { PauseMap } from '../components/PauseMap'
+import { SideHud } from '../components/SideHud'
 import { CollectToast } from '../components/CollectToast'
 import { PartyBanner } from '../components/PartyBanner'
 import { PhotoMode, RadioToast } from '../components/PhotoMode'
@@ -164,6 +165,7 @@ export default function Game() {
         <RadioToast />
         <MissionDirector />
         <MissionBanner />
+        <SideHud />
         <RadioCaptions />
         <CaveTransit />
         <CaveCaption />

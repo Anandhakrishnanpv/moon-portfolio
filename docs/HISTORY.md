@@ -2601,3 +2601,22 @@ Wikipedia, eight phases, risks and seven questions for the owner. Four new agent
   Tests: all 200 below by midnight, all home and back at their day after dawn.
 - Fixed on the way: the causeway's foot now meets the curving ground; the Crack's red bake toned down (9 m, softer).
 - Known: the worshippers are drawn only (no colliders) — the rover drives through them.
+
+## 2026-12-14: Phase 7 of the mini workers — side missions and the storytellers' tales in play
+
+- **Side missions** (`content/missions.ts`: 30, run by `systems/missions/side.ts`, on screen by
+  `components/SideHud.tsx`): stop in a village whose giver has a mission at this hour and a card says who, what and
+  why — E takes it. While one is on, one line at the top right says the step (with a count, or the seconds left),
+  the guide (route marker, minimap, autodrive: `route/target.ts` targetOverride, after a time trial's gates) leads
+  to where the step is, and the start and the end are the mission banner (without the stations' count and marks:
+  `Banner.side`). Steps: talk, drive to, collect in turn, escort a mini home (it follows you), against the clock,
+  stay, keep still, wait for the hour, race the racers' line; places below (the Hall, the cells) count by the
+  chamber you're in.
+- **The storytellers' tales** (`content/lore.ts`: 23 pages): stop within 12 m of a storyteller who's telling for
+  ~10 s and you hear a tale — its claim in a banner, the page in the journal.
+- **The journal** (`components/Journal.tsx`, on the pause map, folded to one line): each tale's claim, what's true,
+  its verdict (myth, fact, open question) and the source; the mission on now (and Drop); the missions done. Kept
+  in localStorage (`moon:side`).
+- **The map** shows the six villages (a ring in each one's colour, its name) and the Crack.
+- Checked headless (`scripts/qa/side.js`): the offer at the Nursery, E, the running line and the guide's marker, a
+  tale heard by a storyteller, the journal. Tests: every surface mission plays through (`tests/missions.test.ts`).

@@ -75,18 +75,18 @@ export function MissionBanner() {
       <p className="mission__number">
         <i aria-hidden />
         <span>{banner.number}</span>
-        {banner.kind === 'start' && <em>/ {String(STATIONS.length).padStart(2, '0')}</em>}
+        {banner.kind === 'start' && !banner.side && <em>/ {String(STATIONS.length).padStart(2, '0')}</em>}
         <i aria-hidden />
       </p>
       <h2 className="mission__title">{banner.title}</h2>
       {banner.kind !== 'start' && (
         <span className="mission__stamp" aria-hidden>
-          {banner.kind === 'passed' ? 'Read' : 'Complete'}
+          {banner.side ? 'Done' : banner.kind === 'passed' ? 'Read' : 'Complete'}
         </span>
       )}
       <i className="mission__rule" />
       <p className="mission__sub">
-        {banner.kind === 'start' && (
+        {banner.kind === 'start' && banner.side !== 'tale' && (
           <>
             <svg viewBox="-6 -6 12 12" aria-hidden>
               <path d="M0 -5L5 0L0 5L-5 0Z" />
@@ -97,11 +97,13 @@ export function MissionBanner() {
         {banner.sub}
       </p>
       {/* the chain: a mark per station, read ones lit, this mission's pulsing */}
-      <ol className="mission__pips" aria-hidden>
-        {STATIONS.map((s, i) => (
-          <li key={s.id} className={`${done.includes(s.id) ? 'is-done' : ''}${i === banner.i ? ' is-now' : ''}`} />
-        ))}
-      </ol>
+      {!banner.side && (
+        <ol className="mission__pips" aria-hidden>
+          {STATIONS.map((s, i) => (
+            <li key={s.id} className={`${done.includes(s.id) ? 'is-done' : ''}${i === banner.i ? ' is-now' : ''}`} />
+          ))}
+        </ol>
+      )}
     </div>
   )
 }
