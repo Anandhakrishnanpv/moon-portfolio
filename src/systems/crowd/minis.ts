@@ -380,7 +380,7 @@ function keepOut(m: Mini, w: CrowdWorld, near: Mini[]) {
     m.pos.addScaledVector(v2, (r - d) / d)
   }
   for (const k of KEEP) if (Math.abs(k.p.x - m.pos.x) < k.r && Math.abs(k.p.z - m.pos.z) < k.r && Math.abs(k.p.y - m.pos.y) < k.r) out(k.p, k.r)
-  if (w.player) out(w.player, 2.4)
+  if (w.player) out(w.player, 3.1) // (the rover is ~3 m long: at 2.4 m they stood inside its ends — owner, "glitches", 2026-12-14)
   for (const o of near) if (o !== m && Math.abs(o.pos.x - m.pos.x) < 1.2 && Math.abs(o.pos.z - m.pos.z) < 1.2) out(o.pos, (o.size + m.size) * 0.55)
 }
 

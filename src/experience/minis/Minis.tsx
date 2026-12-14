@@ -13,6 +13,8 @@ import { skyFrame } from '../world/skyFrame'
 import { buildWorker, time, workerMaterial } from '../workers/workerLook'
 import { instanced, shadowMaterial } from '../workers/Workers'
 import { asset } from '../../utils/asset'
+import { physicsQuery } from '../physics/physicsQuery'
+import type RAPIER from '@dimforge/rapier3d-compat'
 import '../../systems/audio/miniVoices'
 
 /**
@@ -152,6 +154,35 @@ function Crowd() {
     },
     [rig],
   )
+
+  // The villages' things are solid (owner, 2026-12-14: the rover drove through them): a box for each crate left
+  // standing and each marker stone, a post's thin upright, a ball for the rock. (Minis is outside <Physics>: the
+  // world comes from physics/physicsQuery.ts, there by the time the villages are mounted, after landing.)
+  useEffect(() => {
+    const { world, rapier } = physicsQuery
+    if (!world || !rapier) return
+    const body = world.createRigidBody(rapier.RigidBodyDesc.fixed())
+    const M = new THREE.Matrix4(),
+      p = new THREE.Vector3(),
+      q = new THREE.Quaternion(),
+      sc = new THREE.Vector3(),
+      c = new THREE.Vector3()
+    const each = (m: THREE.InstancedMesh, n: number, make: (sx: number) => RAPIER.ColliderDesc, lift: number) => {
+      for (let i = 0; i < n; i++) {
+        m.getMatrixAt(i, M)
+        M.decompose(p, q, sc)
+        c.set(0, lift, 0).applyMatrix4(M)
+        world.createCollider(make(sc.x).setTranslation(c.x, c.y, c.z).setRotation(q).setFriction(0.7), body)
+      }
+    }
+    each(rig.crates, rig.staticCrates, (k) => rapier.ColliderDesc.cuboid(0.4 * k, 0.3 * k, 0.4 * k), 0.3)
+    each(rig.stones, rig.stones.count, () => rapier.ColliderDesc.cuboid(0.7, 0.55, 0.25), 0.45)
+    each(rig.posts, rig.posts.count, () => rapier.ColliderDesc.cylinder(1.2, 0.12), 1.2)
+    each(rig.rocks, rig.rocks.count, () => rapier.ColliderDesc.ball(1.0), 0.45)
+    return () => {
+      if (world.getRigidBody(body.handle)) world.removeRigidBody(body)
+    }
+  }, [rig])
 
   const t = useMemo(
     () => ({

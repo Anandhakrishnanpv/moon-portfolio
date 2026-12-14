@@ -119,6 +119,9 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     allow: 1e9, // m: how far the lens may be from the subject (something solid nearer pulls it in)
     holoT: 0, // s the framing has been held (its slow drift)
     inTour: false, // "View the Work" has the camera (systems/tour/tour.ts)
+    caveDist: 6, // m: the cave chase's lens from its pivot, after the rock in the way (eased: in fast, out slow)
+    caveFocus: new THREE.Vector3(), // the cave chase's pivot, trailing the rover (its bumps filtered out)
+    caveOn: false,
   })
   const v = useMemo(
     () => ({
@@ -415,15 +418,23 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     }
     // In the cave: low and close behind, swung in line with the rover (under the roof, inside the walls).
     // (free to look round, as on the surface; left alone in the passage it settles in line behind)
+    // (2026-12-14, owner: "the camera underground is terrible, it needs to be smooth, like GTA's": before, the yaw was set
+    // straight to the rover's heading each frame — every twitch of the steering swung the lens — and the lens snapped
+    // in whenever the rough rock crossed its ray. Now the yaw and pitch only ease, on a spring whose rate grows with
+    // speed, and the distance is the cave chase's below.)
+    const caveChase = cinema.cave > 0.5 && !aiming && !foot && s.holo < 0.001
     if (cinema.cave > 0.01 && !aiming) {
       const under = cinema.inner > 0.5
       const k = under ? 0 : cinema.cave * THREE.MathUtils.smoothstep(s.idle, CHASE_AFTER, CHASE_AFTER + 1.5)
-      const behind = p.speed < -0.2 ? p.heading + Math.PI : p.heading
-      yaw += Math.atan2(Math.sin(behind - yaw), Math.cos(behind - yaw)) * k
-      s.yaw += Math.atan2(Math.sin(behind - s.yaw), Math.cos(behind - s.yaw)) * (1 - Math.exp(-dt * 3)) * k
-      pitch += (0.28 - pitch) * k // (over the dish: at 0.24 it filled the middle of the view)
-      dist += (Math.min(dist, under ? 9 : 6.5) - dist) * cinema.cave
-      if (under && s.idle > CHASE_AFTER) pitch += (0.24 - pitch) * 0.6 * THREE.MathUtils.smoothstep(s.idle, CHASE_AFTER, CHASE_AFTER + 1)
+      if (k > 0 && Math.abs(p.speed) > 0.3) {
+        const behind = p.speed < -0.2 ? p.heading + Math.PI : p.heading
+        const rate = Math.min(3.2, 0.9 + 0.22 * Math.abs(p.speed))
+        s.yaw += Math.atan2(Math.sin(behind - s.yaw), Math.cos(behind - s.yaw)) * (1 - Math.exp(-dt * rate)) * k
+        s.pitch += (0.26 - s.pitch) * (1 - Math.exp(-dt * 1.5)) * k // (over the dish)
+        yaw = s.yaw
+        pitch = s.pitch
+      }
+      dist += (Math.min(dist, under ? 9 : 7) - dist) * cinema.cave
     }
     headingDir(f, yaw, v.dir) // the way the camera looks, along the ground
     v.want
@@ -481,7 +492,37 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     // real landing (a fast fall stopped short) reaches the camera: one soft dip and back, no wobble. The
     // aim's height is eased the same way. (Shaking the lens with noise, as before, read as cheap.)
     const ride = s.ride
-    if (aiming || foot) {
+    if (caveChase) {
+      // The cave chase: an orbit round a pivot that trails the rover — along the ground on a quick spring, its
+      // height on a slow one (the rover's bumps stay off the lens) — and no other lag: the yaw and pitch are already
+      // eased above. Rock between the pivot and the lens (five rays: a rough sphere 0.5 m round) pulls it in at once,
+      // and it eases back out over a second or so — never pumping in and out along the rough walls.
+      if (!s.caveOn || s.caveFocus.distanceToSquared(v.focus) > 100) {
+        s.caveFocus.copy(v.focus)
+        s.caveDist = Math.min(dist, camera.position.distanceTo(v.focus))
+      }
+      s.caveOn = true
+      v.c.copy(v.focus).sub(s.caveFocus)
+      const cUp = v.c.dot(f.up)
+      s.caveFocus.addScaledVector(v.c.addScaledVector(f.up, -cUp), 1 - Math.exp(-dt * 16)).addScaledVector(f.up, cUp * (1 - Math.exp(-dt * 5)))
+      v.a.copy(s.caveFocus).addScaledVector(f.up, 0.75) // the pivot
+      headingDir(f, yaw, v.dir)
+      v.d.copy(v.dir).multiplyScalar(-Math.cos(pitch)).addScaledVector(f.up, Math.sin(pitch)).normalize() // pivot → lens
+      let clear = dist
+      v.c.crossVectors(v.d, f.up).normalize() // (sideways)
+      for (let i = 0; i < 5; i++) {
+        const sx = i === 1 ? 0.5 : i === 2 ? -0.5 : 0,
+          sy = i === 3 ? 0.45 : i === 4 ? -0.35 : 0
+        v.b.copy(v.a).addScaledVector(v.d, dist + 0.6).addScaledVector(v.c, sx).addScaledVector(f.up, sy)
+        const h = firstHit(v.a, v.b)
+        if (h) clear = Math.min(clear, h.toi * ((dist + 0.6) / Math.max(1e-3, v.b.distanceTo(v.a))) - 0.25)
+      }
+      clear = Math.max(1.6, clear)
+      s.caveDist += (clear - s.caveDist) * (1 - Math.exp(-dt * (clear < s.caveDist ? 20 : 1.6)))
+      camera.position.copy(v.a).addScaledVector(v.d, s.caveDist)
+      v.aim.copy(s.caveFocus).addScaledVector(f.up, 0.5).addScaledVector(headingDir(f, p.heading, v.b), 1.2 * (p.speed < -0.2 ? -1 : 1))
+      ride.primed = false
+    } else if (aiming || foot) {
       camera.position.lerp(v.want, aiming ? 1 : 1 - Math.exp(-dt * 12))
       ride.primed = false
     } else {
@@ -499,13 +540,15 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       ride.off += ride.vel * dt
       camera.position.addScaledVector(f.up, ride.off)
     }
+    if (!caveChase) s.caveOn = false
     keepOut(camera.position)
     keepAbove(camera.position, 0.4)
     // Never inside or behind a model: a ray from the subject to the lens; anything solid across it (the
     // starship, the UFO, a station's buildings, the cave's rock, a rover) pulls the lens in in front of it
     // at once, letting it back out smoothly. Under an overhang (a ceiling in the way: driving under the
     // UFO or the starship's belly) the lens drops to a low chase angle beneath it instead of climbing into it.
-    {
+    if (caveChase) s.allow = 1e9
+    else {
       v.a.copy(v.focus).addScaledVector(f.up, foot ? 0.5 : 0.7)
       let hit = firstHit(v.a, camera.position)
       const ceiling = !!hit && hit.normal.dot(f.up) < -0.35

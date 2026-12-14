@@ -2,7 +2,9 @@ import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { HALL, U0 } from '../cave/layout'
+import { HALL, TUNNELS, U0 } from '../cave/layout'
+import { useRapier } from '@react-three/rapier'
+import type RAPIER from '@dimforge/rapier3d-compat'
 import { OwnerFigure } from '../cave/OwnerFigure'
 import { buildWorker, workerMaterial } from '../workers/workerLook'
 import { instanced } from '../workers/Workers'
@@ -28,13 +30,26 @@ import { asset } from '../../utils/asset'
 const URL = asset('models/worker/worker.glb')
 const FAR_URL = asset('models/worker/worker-far.glb')
 /** Nearer than this to the camera, body, head and wheel, each posed; further, one coarse copy (as on the surface). */
-const NEAR_DRAW = 14
+// (14 m at first: the coarse copies, faceless grey wedges, showed plainly round the rover — owner: "a glitch in the
+// models", 2026-12-14. Past 30 m they are small enough not to read.)
+const NEAR_DRAW = 30
 const FIGURE_H = 38
 const N = 200
 const BASE = 1.15
 const RED = new THREE.Color(1.0, 0.08, 0.06).multiplyScalar(3.2)
 
-/** The places in the rings: inner first, ~2.3 m apart, from 12 m out towards the walls. */
+/** Where the tunnels come into the Hall (unit directions from its middle, on the floor). */
+const MOUTHS = TUNNELS.filter((t) => t.a === HALL.id || t.b === HALL.id).map((t) => {
+  const e = t.a === HALL.id ? t.path[0] : t.path[t.path.length - 1]
+  const x = e[0] - HALL.x,
+    z = e[2] - HALL.z
+  const l = Math.hypot(x, z)
+  return [x / l, z / l] as const
+})
+/** Half-width (m) of the aisle kept clear from each tunnel's mouth to the middle (the way in: owner, 2026-12-14). */
+const AISLE = 4.5
+
+/** The places in the rings: inner first, ~2.3 m apart, from 12 m out towards the walls, the aisles left clear. */
 function rings() {
   const out: { x: number; z: number; yaw: number; ring: number; size: number; home: number }[] = []
   let r = 12,
@@ -46,6 +61,7 @@ function rings() {
       const a = (i / n) * Math.PI * 2 + ring * 0.37
       const x = Math.cos(a) * r,
         z = Math.sin(a) * r
+      if (MOUTHS.some(([mx, mz]) => x * mx + z * mz > 0 && Math.abs(x * mz - z * mx) < AISLE)) continue
       out.push({ x, z, yaw: Math.atan2(-x, -z), ring, size: 0.5 + ((out.length * 0.618) % 1) * 0.12, home: out.length % VILLAGES.length })
     }
     r += 2.6
@@ -131,8 +147,34 @@ export function MakerHall() {
     [],
   )
 
+  // Solid at night: an upright cylinder per worshipper, on while they're there (the rover stopped by them, not driving
+  // through: owner, 2026-12-14). Fixed: they bow in place.
+  const { world, rapier } = useRapier()
+  const cols = useMemo(() => ({ list: [] as RAPIER.Collider[], on: -1 }), [])
+  useEffect(() => {
+    const body = world.createRigidBody(rapier.RigidBodyDesc.fixed())
+    cols.list = rig.places.map((p) => {
+      const sz = BASE * p.size
+      const d = rapier.ColliderDesc.cylinder(0.55 * sz, 0.42 * sz).setTranslation(U0[0] + HALL.x + p.x, U0[1] + HALL.floor + 0.55 * sz, U0[2] + HALL.z + p.z)
+      const c = world.createCollider(d, body)
+      c.setEnabled(false)
+      return c
+    })
+    // and the figure's feet: you drive up to them, not into the hologram's legs
+    world.createCollider(rapier.ColliderDesc.cylinder(2, 6.5).setTranslation(U0[0] + HALL.x, U0[1] + HALL.floor + 2, U0[2] + HALL.z), body)
+    cols.on = -1
+    return () => {
+      if (world.getRigidBody(body.handle)) world.removeRigidBody(body)
+      cols.list = []
+    }
+  }, [world, rapier, rig, cols])
+
   useFrame(({ clock: c, camera }) => {
     const n = Math.min(hallCount(clock.t), rig.places.length)
+    if (n !== cols.on && cols.list.length) {
+      cols.list.forEach((col, i) => col.setEnabled(i < n))
+      cols.on = n
+    }
     const time = c.elapsedTime
     const { axle, neck } = rig.near
     // (the camera in the caves' frame)

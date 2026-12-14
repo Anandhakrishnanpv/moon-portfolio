@@ -2643,3 +2643,25 @@ Wikipedia, eight phases, risks and seven questions for the owner. Four new agent
 - Not done from the direction's Phase 8 (docs/MINI-WORKERS.md section 9): subtitles for the minis' chatter, a
   horror-intensity setting, a cinematic camera for the procession, and colliders for the Hall's worshippers (the
   rover drives through them).
+
+## 2026-12-14: Fixes — the way into the Hall, solid villages, a smooth camera underground
+
+The owner: "I can't enter the worship centre, there is a glitch in the models … a ton of glitches", and "underground the
+camera works terribly: it needs a smooth camera, like GTA's".
+
+- **The Hall of the Maker** (temple/MakerHall.tsx): its rings of worshippers filled the floor right up to the tunnels'
+  mouths, and had no colliders — at night you drove into and through a crowd. Now an aisle 9 m wide is left clear from
+  each mouth to the middle; each worshipper is an upright cylinder, on while they are there (the rover stops at them);
+  the figure's feet are solid (you drive up to them, not into its legs). The crowd's coarse copies (faceless grey
+  wedges) were drawn from 14 m: from 30 m now. Checked by driving (headless, holding W and steering by the tunnels'
+  centre lines) from the Crack Foot through the ten cells into the Hall at night: no stops, into the aisle, halted at
+  the crowd.
+- **The villages' things are solid** (minis/Minis.tsx): crates, lamp posts, marker stones and rocks had no colliders —
+  the rover passed through them. Now a box, an upright or a ball each (all 60 crates, 36 posts, 6 stones hit by a ray).
+  And the minis keep 3.1 m from the player (2.4: they stood inside the rover's ends).
+- **The camera underground** (camera/CameraRig.tsx): it set its angle to the rover's heading every frame (every twitch of
+  the steering swung the view), the rough walls crossing its ray snapped it in and let it creep out, and the "under an
+  overhang" low angle kept switching on and off under the roof. Now a chase like an open-world game's: the angle only
+  eases round behind the rover (faster the faster it goes), the pivot trails the rover with its bumps filtered out, a
+  probe of five rays (a rough sphere) pulls the lens in at once when rock comes between and lets it out over a second or
+  so. Through the maze: the lens 7.5–8.5 m from the rover all the way, no jumps.
