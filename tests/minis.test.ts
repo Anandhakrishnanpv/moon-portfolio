@@ -63,11 +63,14 @@ describe('the mini workers', () => {
     }
     console.log('by midnight', JSON.stringify(ritualSummary()))
     expect(ritualState.below).toBe(200)
-    // dawn: out of the bore one by one, and home
-    for (let f = 0; f < 20 * 200; f++) {
+    // dawn: up the stair one by one, and walk home (nobody put there: owner, 2026-12-14)
+    let homeBy = -1
+    for (let f = 0; f < 20 * 400; f++) {
       w.clock = (DAWN_OUT - 5 + f / 20) % CYCLE
       stepMinis(1 / 20, w, ritualHooks)
+      if (homeBy < 0 && ritualState.below === 0 && !minis.some((m) => m.act === 'ritual')) homeBy = f / 20
     }
+    console.log('all home', homeBy, 's after the call up')
     console.log('morning', JSON.stringify(ritualSummary()))
     expect(ritualState.below).toBe(0)
     expect(minis.filter((m) => m.act === 'ritual').length).toBe(0)

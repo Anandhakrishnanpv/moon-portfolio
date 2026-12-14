@@ -2681,3 +2681,36 @@ is back, and goes to the astronaut's eyes.
 - While out, the hints along the bottom are the walking keys (components/Hud.tsx); the start's tips mention it again.
 - Checked headless: out and in, first person at the station (the panel's prompt on foot), from behind, and below in the
   Hall at night — the eyes 1.62 m over its floor, walking the aisle, looking up at the figure.
+
+## 2026-12-14: a smooth way into the Crack; the minis walk all the way, with a mind of their own
+
+The owner's recording of driving into the Crack showed the rover stopped dead on the dais, the camera passing through
+the red glow, the headlight's white blot on the shaft wall, the depth reading stalled at ~600 m, and freezes of up to
+2.5 s on the way down. And: the minis appeared and vanished at the Crack rather than walking in and out.
+
+- **The lift takes the rover as it comes** (cave/CaveDirector.tsx): caught up to ~7 m out when heading for the
+  middle, boarding time by distance and speed, never overshooting the middle; landing and the stop at the top keep
+  speed, then brake; the depth reading never stalls or goes backwards.
+- **The near caves first** (cave.worker.ts, CaveWorld.tsx, consts.ts `NEAR_R`): the chunks are built nearest the
+  landing pad first, and the ride lands once those within 120 m are in; every shader is compiled before the
+  crossing, hidden ones too. Measured on the GTX 1650 (headless, production build): ready 1–1.7 s after boarding
+  (was 6.8 s), ride 17 s (was 27.5 s), no 2.5 s freezes; one frame of ~0.3–0.4 s remains about 1.5 s into the
+  descent, in the dark of the shaft.
+- The glow column fades within 9 m of the camera, and sinks out as the lift goes down (temple/CrackGate.tsx); the
+  headlight dims to 6% in a shaft (world/Headlights.tsx).
+- **The minis' stair** (temple/crackPlace.ts `STAIR`, CrackGate.tsx): a stone stair-house on the dais's far side, its
+  door toward the bore, steps going down into the dark. At dusk the procession goes up the causeway, round the bore,
+  in single file through the door and down the steps; at dawn (now 4 min before sunrise, so they're home by
+  morning) they climb up out of it, four a second, and walk home. Nobody appears or vanishes in sight; only a jump of
+  the clock (L) puts anyone where they'd be by now (systems/crowd/ritual.ts).
+- **In the Hall** (temple/MakerHall.tsx, ritual.ts `hallTimes`): each worshipper walks in from the nearest tunnel's
+  mouth, down its aisle, round between the rings to its place, and out the same way before dawn; solid only seated.
+- **The minis think** (systems/crowd/minis.ts): each has wants (energy, company, fun, work) that rise and fall with
+  what it does, and a nature (social, diligent, curious, bold); what it does next is the best-scored choice for its
+  wants, its nature and the hour (work in the morning, talk toward evening). They remember the player: one nearly run
+  down keeps further off and frowns; one visited quietly comes closer, follows, or circles the stopped rover to look
+  it over (a new routine, `curious`). They steer round obstacles instead of stalling behind them.
+- Checked: tsc, eslint, 115 tests (the night: all 200 below by midnight, all home 284 s after the call up);
+  headless shots of the stair-house, the file going in at dusk and coming out at dawn, the Hall filling down the
+  aisle; `scripts/qa/crackride.js` for the ride.
+

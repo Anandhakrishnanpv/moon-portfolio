@@ -237,6 +237,14 @@ Xe). The plan:
 
 ---
 
+**As built (2026-12-14):** the call up is at `DAWN_OUT` = 4 min before sunrise; they come up their stair-house on the
+Crack's dais (four a second) and walk home, all home ~45 s after sunrise. Nobody appears or vanishes: they walk in
+through the stair's door at dusk and out at dawn, and walk the Hall's aisles to their places (`ritual.ts hallTimes`).
+What each does by day is chosen by its wants (energy, company, fun, work), its nature (social, diligent, curious,
+bold) and the hour; each remembers how the player treated it (`trust`).
+
+---
+
 ## 6. The new cave: the Crack, the Maze and the Hall of the Maker
 
 **The entrance.** By day, a long dark crack in a plain with two leaning slabs either side, carved with the same

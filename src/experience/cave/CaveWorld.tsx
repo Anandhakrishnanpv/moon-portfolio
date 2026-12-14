@@ -4,9 +4,9 @@ import { useRapier } from '@react-three/rapier'
 import type RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import type { ChunkMesh } from './build'
-import { CHUNK } from './consts'
+import { CHUNK, NEAR_R } from './consts'
 import { caveGlowMaterial, caveRockMaterial } from './caveMaterial'
-import { CHAMBERS, U0 } from './layout'
+import { CHAMBERS, CRACK_PAD, LIFT_PAD, U0 } from './layout'
 import { useCave } from '../../stores/cave'
 import { Heart } from './Heart'
 import { OwnerFigure } from './OwnerFigure'
@@ -33,7 +33,7 @@ export default function CaveWorld() {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const compiled = useRef(false)
-  const pending = useRef<(ChunkMesh | null)[]>([])
+  const pending = useRef<{ key: [number, number, number]; chunk: ChunkMesh | null }[]>([])
   const drain = useRef<null | (() => void)>(null)
   const mats = useMemo(() => ({ rock: caveRockMaterial(), glow: caveGlowMaterial() }), [])
   const chunks = useRef<{ mesh: THREE.Group; c: THREE.Vector3; fresh: number; col: ChunkMesh['rock'] | null }[]>([])
@@ -47,6 +47,12 @@ export default function CaveWorld() {
     // (how many chunks in all: the workers make the list and say — until then, unknown)
     let left = Infinity
     let total = 0
+    // (the lift lands once the chunks near its pad are in — `near` of them, nearest first — the rest stream in after)
+    let near = Infinity
+    let nearIn = 0
+    const pad = useCave.getState().gate === 'crack' ? CRACK_PAD : LIFT_PAD
+    const isNear = (k: [number, number, number]) =>
+      ((k[0] + 0.5) * CHUNK - pad.x) ** 2 + ((k[1] + 0.5) * CHUNK - pad.y) ** 2 + ((k[2] + 0.5) * CHUNK - pad.z) ** 2 < NEAR_R * NEAR_R
     useCave.setState({ built: 0, ready: false })
     const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1))
     const workers: Worker[] = []
@@ -85,17 +91,20 @@ export default function CaveWorld() {
     for (let i = 0; i < n; i++) {
       const wk = new Worker(new URL('./cave.worker.ts', import.meta.url), { type: 'module' })
       workers.push(wk)
-      wk.onmessage = (e: MessageEvent<{ done?: boolean; total?: number; chunk?: ChunkMesh; empty?: boolean }>) => {
+      wk.onmessage = (e: MessageEvent<{ done?: boolean; total?: number; near?: number; key?: [number, number, number]; chunk?: ChunkMesh; empty?: boolean }>) => {
         if (!alive) return
         if (e.data.done) return wk.terminate()
         if (e.data.total !== undefined) {
-          if (!total) left = total = e.data.total
+          if (!total) {
+            left = total = e.data.total
+            near = e.data.near ?? total
+          }
           return
         }
         // (queued: set up a few at a time each frame, never all in one stall — useFrame below)
-        pending.current.push(e.data.chunk ?? null)
+        pending.current.push({ key: e.data.key!, chunk: e.data.chunk ?? null })
       }
-      wk.postMessage({ i, n })
+      wk.postMessage({ i, n, gate: useCave.getState().gate })
     }
     // (a chunk's collider is made when the camera comes near it, one a frame: a trimesh's tree is tens of ms)
     addCollider.current = (r) => {
@@ -105,11 +114,17 @@ export default function CaveWorld() {
     drain.current = () => {
       const t0 = performance.now()
       while (pending.current.length && performance.now() - t0 < 4) {
-        const c = pending.current.shift()
-        if (c) add(c)
+        const c = pending.current.shift()!
+        if (c.chunk) add(c.chunk)
+        if (isNear(c.key)) nearIn++
         left--
       }
-      if (total) useCave.setState({ built: 1 - left / total, ready: left === 0 })
+      if (total) {
+        const ready = nearIn >= near || left === 0
+        const st = useCave.getState()
+        const built = Math.min(1, nearIn / Math.max(1, near))
+        if (st.ready !== ready || Math.abs(st.built - built) > 0.01) useCave.setState({ built, ready })
+      }
     }
     if (import.meta.env.DEV) Object.assign(window, { __cave: { group: g, chunks } })
     return () => {
@@ -146,7 +161,17 @@ export default function CaveWorld() {
     if (st.phase === 'down' && st.ready && !compiled.current && group.current) {
       compiled.current = true
       // (in the background: KHR_parallel_shader_compile where there is one — a synchronous compile froze the ride)
+      // (everything, hidden or not: the compile walks only what's visible, and what came into view after crossing —
+      // a far set, a pool — compiled there and then, a 0.4 s hitch)
+      const hid: THREE.Object3D[] = []
+      group.current.traverse((o) => {
+        if (!o.visible) {
+          hid.push(o)
+          o.visible = true
+        }
+      })
       void gl.compileAsync(group.current, camera, scene)
+      for (const o of hid) o.visible = false
     }
     let made = false
     const near2 = (CHUNK * 2.6) ** 2

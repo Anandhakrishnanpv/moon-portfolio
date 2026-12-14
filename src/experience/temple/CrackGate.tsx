@@ -7,7 +7,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { caveRockMaterial } from '../cave/caveMaterial'
 import { BAKE_SCALE, SHAFT_R } from '../cave/consts'
 import { dayNight } from '../world/daynight'
-import { CRACK_H, crackFrame, DAIS_R, groundY, RAMP_FOOT_Z, RAMP_TOP_Z, RAMP_W } from './crackPlace'
+import { lift } from '../cave/lift'
+import { CRACK_H, crackFrame, DAIS_R, groundY, RAMP_FOOT_Z, RAMP_TOP_Z, RAMP_W, STAIR } from './crackPlace'
 
 /**
  * The Crack, drawn and solid (crackPlace.ts): the dais of black rock with the bore in its middle, the crown of
@@ -66,6 +67,18 @@ function buildGate() {
     slab.rotateY(-a + Math.PI / 2)
     slab.translate(Math.cos(a) * (DAIS_R - 1.1), CRACK_H - 0.4, Math.sin(a) * (DAIS_R - 1.1))
     parts.push(slab)
+  }
+  // the minis' stair-house (crackPlace STAIR): two side walls, a back wall and a roof of rough stone over the steps
+  // down; its door toward the bore (the dark inside it: a mesh of its own, below)
+  {
+    const zc = (STAIR.door + STAIR.back) / 2,
+      len = STAIR.door - STAIR.back
+    const H = 2.5
+    for (const side of [-1, 1]) parts.push(rough(new THREE.BoxGeometry(0.55, H, len + 0.3, 1, 3, 3), 0.18).translate(side * (STAIR.x + 0.1), CRACK_H + H / 2 - 0.05, zc))
+    parts.push(rough(new THREE.BoxGeometry(STAIR.x * 2 + 0.7, H, 0.5, 3, 3, 1), 0.18).translate(0, CRACK_H + H / 2 - 0.05, STAIR.back - 0.2))
+    parts.push(rough(new THREE.BoxGeometry(STAIR.x * 2 + 1.3, 0.45, len + 1.1, 3, 1, 3), 0.22).rotateX(0.06).translate(0, CRACK_H + H + 0.15, zc + 0.15))
+    // a lintel stone over the door, a step of a sill
+    parts.push(rough(new THREE.BoxGeometry(STAIR.x * 2 + 0.9, 0.5, 0.6, 3, 1, 1), 0.15).translate(0, CRACK_H + H - 0.2, STAIR.door + 0.1))
   }
   // the causeway: a ramp from the ground to the dais's top, its sides down into the ground
   {
@@ -159,9 +172,9 @@ export function CrackGate() {
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       uniforms: { uK: { value: 0.3 }, uT: { value: 0 } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      vertexShader: 'varying vec2 vUv; varying float vD; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }',
       fragmentShader:
-        'uniform float uK; uniform float uT; varying vec2 vUv; void main(){ float f = (1.0 - vUv.y) * (1.0 - vUv.y); float fl = 0.85 + 0.15 * sin(uT * 2.3 + vUv.x * 18.0); gl_FragColor = vec4(vec3(1.0, 0.12, 0.05) * f * uK * fl, 1.0); }',
+        'uniform float uK; uniform float uT; varying vec2 vUv; varying float vD; void main(){ float f = (1.0 - vUv.y) * (1.0 - vUv.y); float fl = 0.85 + 0.15 * sin(uT * 2.3 + vUv.x * 18.0); float near = smoothstep(2.0, 9.0, vD); gl_FragColor = vec4(vec3(1.0, 0.12, 0.05) * f * uK * fl * near, 1.0); }',
     })
     const glow = new THREE.Mesh(new THREE.CylinderGeometry(SHAFT_R - 0.2, SHAFT_R + 0.4, 9, 32, 1, true), glowMat)
     glow.position.set(0, CRACK_H + 4.5, 0)
@@ -174,7 +187,13 @@ export function CrackGate() {
     let k = 0
     for (let i = 0; i < 6; i++) for (const side of [-1, 1]) lamps.setMatrixAt(k++, M.makeTranslation(side * (RAMP_W + 2.2), 3.2 + groundY(side * (RAMP_W + 2.2), RAMP_TOP_Z + 14 + i * 7.5), RAMP_TOP_Z + 14 + i * 7.5))
     lamps.computeBoundingSphere()
-    return { geo, mat, rock, glow, glowMat, lamps, lampMat, lampGeo }
+    // the stair's dark: the steps go down into it (the minis sink out of sight there: ritual.ts)
+    const pitMat = new THREE.MeshBasicMaterial({ color: 0x000000, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+    const pitGeo = new THREE.PlaneGeometry(STAIR.w * 2 + 0.2, STAIR.door - 0.6 - STAIR.back).rotateX(-Math.PI / 2)
+    const pit = new THREE.Mesh(pitGeo, pitMat)
+    pit.position.set(0, CRACK_H + 0.02, (STAIR.door - 0.6 + STAIR.back) / 2)
+    pit.renderOrder = -1
+    return { geo, mat, rock, glow, glowMat, lamps, lampMat, lampGeo, pit, pitMat, pitGeo }
   }, [])
   useEffect(() => {
     const w = world as unknown as RAPIER.World
@@ -189,14 +208,16 @@ export function CrackGate() {
   }, [world, rapier, origin, q, parts])
   useEffect(
     () => () => {
-      for (const d of [parts.geo, parts.mat, parts.glow.geometry, parts.glowMat, parts.lampMat, parts.lampGeo]) d.dispose()
+      for (const d of [parts.geo, parts.mat, parts.glow.geometry, parts.glowMat, parts.lampMat, parts.lampGeo, parts.pitMat, parts.pitGeo]) d.dispose()
       parts.lamps.dispose()
     },
     [parts],
   )
   useFrame(({ clock }) => {
     const night = dayNight.k
-    parts.glowMat.uniforms.uK.value = 0.25 + 1.1 * night
+    // (gone as the platform sinks in it: the camera rides down inside the column)
+    const sinking = lift.gate === 'crack' && lift.where === 'mouth' ? Math.max(0, 1 - lift.depth / 2.5) : 1
+    parts.glowMat.uniforms.uK.value = (0.25 + 1.1 * night) * sinking
     parts.glowMat.uniforms.uT.value = clock.elapsedTime
     const pulse = 0.6 + 0.4 * Math.sin(clock.elapsedTime * 1.1)
     parts.lampMat.color.setRGB(2.5, 0.3, 0.12).multiplyScalar((0.15 + 0.85 * night) * pulse)
@@ -206,6 +227,7 @@ export function CrackGate() {
       <primitive object={parts.rock} />
       <primitive object={parts.glow} />
       <primitive object={parts.lamps} />
+      <primitive object={parts.pit} />
     </group>
   )
 }

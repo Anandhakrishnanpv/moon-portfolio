@@ -114,6 +114,9 @@ export function createRacers() {
       owed: 0,
       ext: 0,
       line: -1,
+      need: { energy: 1, company: 0, fun: 0, work: 0 },
+      trait: { social: 0.5, diligent: 1, curious: 0.3, bold: 1 },
+      trust: 0,
       r: rr,
     })
     state.push({ s, lane: (i - 2) * 1.6, laneTo: (i - 2) * 1.6, pace: 23 + i * 0.6 + rr() * 1.5, swerve: 0 })

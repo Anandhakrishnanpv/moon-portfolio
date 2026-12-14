@@ -122,9 +122,9 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     }
     return () => void (roverControl.teleport = null)
   }, [])
-  // Dev-only handle for the headless QA scripts (scripts/qa/drive.js).
+  // Dev-only handle for the headless QA scripts (scripts/qa/drive.js); also in a build made with VITE_QA=1.
   useEffect(() => {
-    if (!import.meta.env.DEV) return
+    if (!import.meta.env.DEV && !import.meta.env.VITE_QA) return
     const w = window as unknown as { __rover?: unknown }
     w.__rover = { sim, body, pose, rig, animator, wheelState }
     return () => void delete w.__rover

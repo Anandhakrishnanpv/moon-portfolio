@@ -1,18 +1,21 @@
 import { buildChunk, chunkList, type ChunkKey } from './build'
 import { CHUNK } from './consts'
-import { LIFT_PAD } from './layout'
+import { CRACK_PAD, LIFT_PAD } from './layout'
+import { NEAR_R } from './consts'
 
 /**
  * Builds its share of the caves' chunks (build.ts) and posts each back as it's done; then `{ done: true }`. The
  * list of chunks is made here too (not on the main thread: a quarter of a second, while the lift comes down):
- * all of them, nearest the arrival first, every n-th from i; first of all it posts how many there are in all.
+ * all of them, nearest the pad the lift is coming down to first, every n-th from i; first of all it posts how many
+ * there are in all, and how many lie within NEAR_R of that pad (the lift lands once those are in: the rest follow).
  */
-self.onmessage = (e: MessageEvent<{ i: number; n: number }>) => {
-  const { i, n } = e.data
+self.onmessage = (e: MessageEvent<{ i: number; n: number; gate: 'mouth' | 'crack' }>) => {
+  const { i, n, gate } = e.data
+  const pad = gate === 'crack' ? CRACK_PAD : LIFT_PAD
   const list = chunkList()
-  const d2 = (k: ChunkKey) => ((k[0] + 0.5) * CHUNK - LIFT_PAD.x) ** 2 + ((k[1] + 0.5) * CHUNK - LIFT_PAD.y) ** 2 + ((k[2] + 0.5) * CHUNK - LIFT_PAD.z) ** 2
+  const d2 = (k: ChunkKey) => ((k[0] + 0.5) * CHUNK - pad.x) ** 2 + ((k[1] + 0.5) * CHUNK - pad.y) ** 2 + ((k[2] + 0.5) * CHUNK - pad.z) ** 2
   list.sort((a, b) => d2(a) - d2(b))
-  self.postMessage({ total: list.length })
+  self.postMessage({ total: list.length, near: list.filter((k) => d2(k) < NEAR_R * NEAR_R).length })
   for (const key of list.filter((_, j) => j % n === i)) {
     const c = buildChunk(key)
     if (!c) {

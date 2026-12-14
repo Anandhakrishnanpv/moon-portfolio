@@ -5,3 +5,6 @@ export const SHAFT_R = 4.2
 export const LAMP_GAP = 8
 /** The caves' mesh chunks: their edge (m). */
 export const CHUNK = 32
+
+/** m: the chunks (centres) within this of the lift's pad below are built before it lands; the rest stream in after. */
+export const NEAR_R = 120

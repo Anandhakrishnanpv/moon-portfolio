@@ -23,7 +23,10 @@ import { cavePad, DEPTH_A, lift, liftMouth, onPlatform, PLATFORM_R, ROVER_H, rov
  */
 const MIN_RIDE = 7 // s from leaving the mouth to crossing over (the ride is 650 m; it is never a blink)
 const TOP_SPEED = 9 // m/s down the shaft
-const BOARD = 1.2 // s: the rover drawn onto the platform's middle
+const BOARD = 1.2 // s at least: the rover drawn onto the platform's middle (longer the faster it came: s.board)
+const BOARD_MAX = 3.2
+const BRAKE = 3.2 // m/s²: the platform keeps its speed until it must brake at this to stop on the pad (an even v² = 2·a·h over the whole way took 9 s and seemed stuck)
+const CATCH_R = PLATFORM_R + 3.5 // m from the platform's middle: the lift takes a rover heading in from this far out
 const HAND = 1.4 // s: the camera easing back to the chase
 
 type Stage = 'board' | 'run' | 'land' | 'hand'
@@ -39,6 +42,7 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
   const S = useRef({
     stage: 'board' as Stage,
     t: 0, // s in this stage
+    board: BOARD, // s this boarding takes (its curve slows the rover to a stop at the middle, never past it)
     ride: 0, // s since the platform started moving
     v: 0, // m/s along the shaft
     psi: Math.PI / 2, // the rover's facing on the platform
@@ -51,6 +55,8 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
     fov: 50,
     crossed: false,
     deep: false,
+    shown: 0, // the depth reading so far (it never goes back)
+    hx: 1, // m left to the stop when it crossed over (the reading's last part runs over it)
     turn: 0, // rad still to turn (coming up: to face out)
     told: false,
     armed: true, // the platform in the mouth takes the rover (not until it has driven off, after coming up)
@@ -65,6 +71,12 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
     cut: { pos: new THREE.Vector3(), at: new THREE.Vector3(), up: new THREE.Vector3(), fov: 50 },
     carry: { p: new THREE.Vector3(), q: new THREE.Quaternion(), jump: false },
   })
+
+  // (QA handle, dev or a VITE_QA=1 build: the lift, the store and the Crack's frame — scripts/qa/crackride.js)
+  useEffect(() => {
+    if (!import.meta.env.DEV && !import.meta.env.VITE_QA) return
+    void import('../temple/crackPlace').then((cp) => Object.assign(window, { __lift: { lift, useCave, cp, THREE } }))
+  }, [])
 
   // E on the pad below: up.
   useEffect(
@@ -86,11 +98,16 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
     useCave.setState({ phase: dir, liftHere: false, depth: dir === 'down' ? 0 : 1 })
     controls.setLock('cave', true)
     s.stage = 'board'
-    s.t = s.ride = s.v = 0
+    s.t = s.ride = s.v = s.shown = 0
     s.crossed = false
     s.deep = dir === 'up'
     s.p0.copy(p.position)
     s.v0.copy(p.forward).multiplyScalar(p.speed)
+    // (as long as it takes to slow from its speed to a stop at the middle with an even, gentle braking; the curve's
+    // start speed is kept, so there's no jolt as the lift takes over)
+    const dist = Math.hypot(p.position.x - lift.pos.x, p.position.y - lift.pos.y, p.position.z - lift.pos.z)
+    s.board = dir === 'down' ? Math.max(BOARD, Math.min(BOARD_MAX, (2.2 * dist) / Math.max(0.5, Math.abs(p.speed)))) : BOARD
+    if (dir === 'down' && s.v0.length() * s.board > 2.6 * dist) s.v0.setLength((2.6 * dist) / s.board) // (never past the middle)
     const b = window as unknown as { __rover?: { body: { current: { rotation(): THREE.QuaternionLike } | null } } }
     const r = b.__rover?.body.current?.rotation()
     if (r) s.q0.set(r.x, r.y, r.z, r.w)
@@ -135,7 +152,12 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
       for (const gate of ['mouth', 'crack'] as const) {
         const l = worldToGate(p.position, gate, V.a)
         const m = liftMouth(gate)
-        if (Math.abs(l.x) < PLATFORM_R - 0.7 && Math.abs(l.z - m.padZ) < PLATFORM_R - 0.7 && Math.abs(l.y - m.floorY) < 2.5) onGate = gate
+        const r = Math.hypot(l.x, l.z - m.padZ)
+        if (Math.abs(l.y - m.floorY) > 2.5 || r > CATCH_R) continue
+        // (on the deck; or nearing it and heading in, so the lift takes it smoothly from a little way out)
+        const fl = V.c.copy(p.forward).applyQuaternion(V.q.copy(m.q).invert())
+        const inward = r > 0.01 ? (-l.x * fl.x - (l.z - m.padZ) * fl.z) / r : 1
+        if (r < PLATFORM_R - 0.7 || (p.speed > 1 && inward > 0.55)) onGate = gate
       }
       // (armed only once the rover has been off it: come up, it doesn't take you straight back down)
       if (!onGate) s.armed = true
@@ -197,11 +219,11 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
             s.crossed = true
             s.jump = true
             s.stage = 'land'
+            s.hx = Math.max(1, lift.h)
           }
         } else {
-          // slowing onto the pad: v² = 2·a·h
-          const a = (s.v * s.v) / Math.max(0.5, 2 * lift.h)
-          s.v = Math.max(0.6, s.v - a * dt)
+          // on at speed, then braking evenly to stop on the pad
+          s.v = Math.max(0.5, Math.min(TOP_SPEED, s.v + 2.4 * dt, Math.sqrt(2 * BRAKE * Math.max(0, lift.h))))
           lift.h = Math.max(0, lift.h - s.v * dt)
           if (lift.h <= 0) {
             lift.moving = false
@@ -210,7 +232,11 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
             captureCam(s)
           }
         }
-        useCave.setState({ depth: s.crossed ? 1 - (lift.h / (SWAP_H + 8)) * 0.08 : Math.min(0.92, (s.ride / MIN_RIDE) * 0.92) })
+        // (the reading never stands still: past MIN_RIDE, still loading, it creeps on toward the bottom)
+        const run = s.ride <= MIN_RIDE ? (s.ride / MIN_RIDE) * 0.9 : 0.9 + 0.06 * (1 - Math.exp(-(s.ride - MIN_RIDE) / 6))
+        const shown = s.crossed ? s.shown + (1 - s.shown) * Math.min(1, dt / Math.max(dt, lift.h / Math.max(0.5, s.v))) : run
+        s.shown = Math.max(s.shown, shown)
+        useCave.setState({ depth: s.shown })
       } else {
         if (!s.crossed) {
           s.v = Math.min(TOP_SPEED, s.v + 2.4 * dt)
@@ -230,8 +256,7 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
         } else if (s.ride < 3) {
           lift.scroll -= s.v * dt // (a few seconds of shaft: it is a long way up)
         } else {
-          const a = (s.v * s.v) / Math.max(0.5, 2 * lift.depth)
-          s.v = Math.max(0.5, s.v - a * dt)
+          s.v = Math.max(0.5, Math.min(TOP_SPEED, Math.sqrt(2 * BRAKE * Math.max(0, lift.depth))))
           lift.depth = Math.max(0, lift.depth - s.v * dt)
           if (lift.depth <= 0) {
             lift.moving = false
@@ -256,7 +281,7 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
     const target = onPlatform(0, ROVER_H, 0, V.b)
     const tq = roverOnPlatform(s.psi, V.q)
     if (s.stage === 'board') {
-      const k = Math.min(1, s.t / BOARD)
+      const k = Math.min(1, s.t / s.board)
       // (a curve from where it was, moving as it was, to the deck's middle, stopped)
       const h00 = 2 * k ** 3 - 3 * k ** 2 + 1,
         h10 = k ** 3 - 2 * k ** 2 + k,
@@ -264,7 +289,7 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
       V.carry.p
         .copy(s.p0)
         .multiplyScalar(h00)
-        .addScaledVector(s.v0, h10 * BOARD * 0.5)
+        .addScaledVector(s.v0, h10 * s.board)
         .addScaledVector(target, h01)
       V.carry.q.copy(s.q0).slerp(tq, ss(0, 1, k))
       if (k >= 1) {
@@ -303,7 +328,7 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
         return
       }
     } else if (s.stage === 'board' || s.ride < 0.6) {
-      const k = ss(0, BOARD + 0.6, s.t + (s.stage === 'board' ? 0 : BOARD))
+      const k = ss(0, s.board + 0.6, s.t + (s.stage === 'board' ? 0 : s.board))
       liftPos.lerpVectors(s.c0, liftPos, k)
       liftAt.lerpVectors(s.a0, liftAt, k)
     }

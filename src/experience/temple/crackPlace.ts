@@ -63,3 +63,18 @@ export function causewayY(x: number, z: number): number | null {
   const k = Math.max(0, (z - RAMP_TOP_Z) / (RAMP_FOOT_Z - RAMP_TOP_Z))
   return CRACK_H + (footY - CRACK_H) * k
 }
+
+/**
+ * The minis' stair (CrackGate.tsx draws it, systems/crowd/ritual.ts walks them through it): a stone stair-house on
+ * the dais's far side from the causeway, its door toward the bore, steps going down from the door into the dark —
+ * their own way down to the Hall (the lift is the rover's). Local frame: door at z = DOOR_Z, back wall at BACK_Z.
+ */
+export const STAIR = { door: -5.0, back: -8.35, w: 1.1, x: 1.45 }
+/** How far down the stair (local y) at local z: level to a stride inside the door, then down ~0.9 m a metre. */
+export function stairY(z: number) {
+  return CRACK_H - Math.max(0, -z + STAIR.door - 0.6) * 0.9
+}
+/** Whether local (x, z) is on the stair, inside its house. */
+export function onStair(x: number, z: number) {
+  return Math.abs(x) < STAIR.w + 0.2 && z < STAIR.door && z > STAIR.back
+}

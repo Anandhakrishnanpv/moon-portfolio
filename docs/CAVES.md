@@ -16,7 +16,9 @@ built yet.*
   hall is levelled (`terrain/heightfield.ts`, `hallFloor`).
 - **The lift** (`lift.ts`, `LiftShaft.tsx`, `CaveDirector.tsx`). Drive onto the platform just inside the arch: it
   takes the rover, the camera eases to a shot over its shoulder, and the platform sinks down a lamp-lit shaft. The
-  caves load and build during the ride (at least 7 s of it); then the ride crosses, seamlessly, into the caves' own
+  caves load and build during the ride (at least 7 s of it; the chunks nearest the landing first, and the ride lands
+  once those within `NEAR_R` = 120 m are in); it catches a rover heading for the middle up to ~7 m out, at speed,
+  and brakes at the end rather than slowing all the way; then the ride crosses, seamlessly, into the caves' own
   shaft and sets the rover down on the pad at the **Shaft Foot**, facing the first tunnel. One shot, no black. On
   the pad below, E rides it back up; at the top the platform turns so the rover faces out.
 - **Loaded only when you go in.** The caves' code, layout and meshes are a separate bundle, loaded when the lift
@@ -67,7 +69,7 @@ built yet.*
 - **The mini workers' temple** (2026-12-14, docs/MINI-WORKERS.md): a second way down — the Crack, on the surface
   at chart (−90, 450): drive onto its dais and the same lift takes you to the **Crack Foot** (`lift.gate`: the
   platform waits in whichever gate is nearer). From there a maze of ten **cells** leads to the **Hall of the
-  Maker** (42 m across): the owner's hologram ~38 m tall, eight tall stones between red rim lights, and at night
+  Maker** (42 m across; the minis' own way down is a stair-house on the dais's far side, `crackPlace.ts STAIR`): the owner's hologram ~38 m tall, eight tall stones between red rim lights, and at night
   up to 200 minis in rings, bowing in waves, chanting (`temple/MakerHall.tsx`, `systems/audio/hallChant.ts`).
   A wide tunnel runs from the Hall on to the nearest chamber of the Deep: drive it, no lift. The temple's
   chambers are kind `temple` / `crackfoot` / `cell` (`layout.ts` addTemple, `isTemple`), with no myth sets

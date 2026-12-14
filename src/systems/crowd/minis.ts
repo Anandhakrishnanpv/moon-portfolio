@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { CRACK, VILLAGES, VILLAGE_R } from '../../content/villages'
 import { CENTRE, chartPoint, groundPoint } from '../../experience/world/planet'
 import { KEEP, rng } from '../workers/layout'
+import { DAY as DAY_LEN } from '../../experience/world/sunClock'
 
 /**
  * The mini workers (docs/MINI-WORKERS.md): a people of small one-wheeled bots, half the worker rovers' size, with
@@ -34,6 +35,7 @@ export type Act =
   | 'sleep'
   | 'ritual'
   | 'trail'
+  | 'curious'
 
 export interface Game {
   kind: 'race' | 'tag' | 'follow' | 'dance'
@@ -94,6 +96,18 @@ export interface Mini {
   ext: number
   /** the ritual's bookkeeping (systems/crowd/ritual.ts) */
   line: number
+  /**
+   * What it wants, 0…1, rising and falling with what it does (decide() weighs them): energy (spent moving and
+   * working, back recharging or asleep), company (lonely alone, met by talk, stories and games), fun (games, a
+   * wave, the fan club) and work (an itch to do its trade, eased by doing it).
+   */
+  need: { energy: number; company: number; fun: number; work: number }
+  /** Who it is, 0…1, fixed: how much it seeks company, how hard it works, how curious, how bold. */
+  trait: { social: number; diligent: number; curious: number; bold: number }
+  /** What it thinks of the player, −1…1: down when they scatter it, up when they stop by, wave, are followed. */
+  trust: number
+  /** filing through the stair's door (ritual.ts): in single file, they don't shoulder each other off it */
+  file?: boolean
   r: () => number
 }
 
@@ -221,6 +235,9 @@ export function createMinis() {
       owed: 0,
       ext: 0,
       line: -1,
+      need: { energy: 0.5 + rr() * 0.5, company: rr() * 0.6, fun: rr() * 0.6, work: rr() * 0.7 },
+      trait: { social: rr(), diligent: role === 'child' ? rr() * 0.3 : 0.3 + rr() * 0.7, curious: role === 'child' ? 0.5 + rr() * 0.5 : rr(), bold: rr() },
+      trust: 0,
       r: rr,
     })
   }
@@ -291,9 +308,42 @@ function decide(m: Mini, w: CrowdWorld) {
     randomSpot(m, m.home)
     return
   }
-  // a carrier now and then, to the Market or from it
+  // Grown-ups: each choice scored by what it wants now, who it is and the hour, plus a little chance; the best
+  // one that can be done here and now wins.
+  const N = m.need,
+    T = m.trait
+  const hour = w.clock / DAY_LEN // (0 sunrise … 1 sunset)
+  const workK = hour < 0.35 ? 1.2 : hour > 0.75 ? 0.7 : 1 // (work in the morning, talk toward evening)
+  const talkK = hour > 0.75 ? 1.35 : 1
   const market = VILLAGES.findIndex((v) => v.kind === 'market')
-  if (m.role === 'worker' && r < 0.06 && minis.filter((o) => o.act === 'carry').length < 10) {
+  const teller = minis.find((o) => o.home === m.home && o.act === 'tell')
+  const mate = minis.find((o) => o !== m && o.home === m.home && o.role !== 'child' && free(o) && o.act !== 'game' && o.pos.distanceToSquared(m.pos) < 22 * 22)
+  const near = m.role === 'worker' ? minis.filter((o) => o.home === m.home && o !== m && o.role === 'worker' && free(o) && o.act !== 'game' && o.pos.distanceToSquared(m.pos) < 25 * 25) : []
+  const carriers = minis.reduce((n, o) => n + (o.act === 'carry' ? 1 : 0), 0)
+  const opts: [string, number][] = [
+    ['rest', (1 - N.energy) ** 2 * 1.8 + (N.energy < 0.2 ? 1 : 0)],
+    ['talk', mate ? N.company * (0.5 + T.social) * talkK : -1],
+    ['listen', teller ? N.company * 0.6 + T.curious * 0.5 : -1],
+    ['play', near.length >= 3 ? N.fun * (0.4 + T.bold * 0.6) * talkK : -1],
+    ['carry', m.role === 'worker' && carriers < 10 ? N.work * T.diligent * 0.8 * workK * Math.min(1, N.energy * 2) : -1],
+    ['trade', N.work * (0.5 + T.diligent) * workK * Math.min(1, N.energy * 2.5)],
+    ['wander', 0.12 + T.curious * 0.22],
+  ]
+  let pick = 'wander',
+    best = -1
+  for (const [k, s] of opts) {
+    const sc = s < 0 ? -1 : s + m.r() * 0.25
+    if (sc > best) {
+      best = sc
+      pick = k
+    }
+  }
+  if (pick === 'rest') {
+    setAct(m, 'recharge', 14 + (1 - N.energy) * 30)
+    randomSpot(m, m.home)
+    return
+  }
+  if (pick === 'carry') {
     setAct(m, 'carry', 600)
     m.dest = m.home === market ? (m.id * 7) % VILLAGES.length : market
     if (m.dest === m.home) m.dest = (m.home + 1) % VILLAGES.length
@@ -301,40 +351,36 @@ function decide(m: Mini, w: CrowdWorld) {
     villagePoint(m.dest, 0, 0, m.target)
     return
   }
-  // the grown-ups' games: a race on the Yard, a dance at the Market
-  if (m.role === 'worker' && r < 0.025) {
-    const near = minis.filter((o) => o.home === m.home && o !== m && o.role === 'worker' && free(o) && o.act !== 'game' && o.pos.distanceToSquared(m.pos) < 25 * 25)
-    if (near.length >= 3) {
-      startGame(m.home, kind === 'yard' || kind === 'quarry' ? 'race' : 'dance', [m, ...near.slice(0, 3 + Math.floor(m.r() * 3))])
-      return
-    }
+  if (pick === 'play') {
+    startGame(m.home, kind === 'yard' || kind === 'quarry' ? 'race' : 'dance', [m, ...near.slice(0, 3 + Math.floor(m.r() * 3))])
+    return
   }
-  // listening to the storyteller, if there's one telling
-  const teller = minis.find((o) => o.home === m.home && o.act === 'tell')
-  if (teller && r < 0.3) {
+  if (pick === 'listen' && teller) {
     setAct(m, 'listen', 25 + m.r() * 30)
     m.partner = teller
     return
   }
-  // a chat with someone free nearby
-  if (r < 0.45) {
-    const o = minis.find((o) => o !== m && o.home === m.home && o.role !== 'child' && free(o) && o.act !== 'game' && o.pos.distanceToSquared(m.pos) < 18 * 18)
-    if (o) {
-      setAct(m, 'gossip', 8 + m.r() * 10)
-      setAct(o, 'gossip', m.actLen)
-      m.partner = o
-      o.partner = m
-      v1.copy(m.pos).lerp(o.pos, 0.5)
-      m.target.copy(v1).addScaledVector(v2.copy(m.pos).sub(o.pos).normalize(), 0.9)
-      o.target.copy(v1).addScaledVector(v2.negate(), 0.9)
-      return
-    }
+  if (pick === 'talk' && mate) {
+    const o = mate
+    setAct(m, 'gossip', 8 + m.r() * 10 + T.social * 8)
+    setAct(o, 'gossip', m.actLen)
+    m.partner = o
+    o.partner = m
+    v1.copy(m.pos).lerp(o.pos, 0.5)
+    m.target.copy(v1).addScaledVector(v2.copy(m.pos).sub(o.pos).normalize(), 0.9)
+    o.target.copy(v1).addScaledVector(v2.negate(), 0.9)
+    return
+  }
+  if (pick === 'wander') {
+    setAct(m, 'wander', 3 + m.r() * 5)
+    randomSpot(m, m.home)
+    return
   }
   // the trades
   const work: Act[] =
-    kind === 'quarry' ? ['dig', 'dig', 'inspect', 'wander'] : kind === 'lookout' ? ['recharge', 'inspect', 'wander', 'idle'] : kind === 'tinker' ? ['inspect', 'inspect', 'dig', 'wander'] : ['inspect', 'wander', 'recharge', 'idle', 'dig']
+    kind === 'quarry' ? ['dig', 'dig', 'inspect'] : kind === 'lookout' ? ['recharge', 'inspect', 'inspect'] : kind === 'tinker' ? ['inspect', 'inspect', 'dig'] : ['inspect', 'dig', 'inspect']
   const a = work[Math.floor(m.r() * work.length)]
-  setAct(m, a, a === 'recharge' ? 14 + m.r() * 16 : a === 'dig' ? 10 + m.r() * 8 : a === 'inspect' ? 7 + m.r() * 5 : 3 + m.r() * 5)
+  setAct(m, a, a === 'recharge' ? 14 + m.r() * 16 : a === 'dig' ? 10 + m.r() * 8 + T.diligent * 6 : 7 + m.r() * 5)
   if (a === 'inspect') {
     // a crate or a lamp, to look over
     const ps = m.r() < 0.6 ? V.crates : V.lamps
@@ -342,7 +388,56 @@ function decide(m: Mini, w: CrowdWorld) {
     villagePoint(m.home, p.x + (m.r() - 0.5) * 3, p.z + 2 + m.r(), m.target)
     m.look = villagePoint(m.home, p.x, p.z)
   } else randomSpot(m, m.home)
-  void w
+  void r
+}
+
+/**
+ * What each thing it does takes from or gives to its wants (per second), and the slow drift of them all: tired as
+ * it goes, lonely alone, bored, an itch to work.
+ */
+function stepNeeds(m: Mini, dt: number) {
+  const N = m.need
+  const moving = Math.abs(m.speed) > 0.3
+  let e = -(moving ? 0.004 : 0.0012),
+    c = 0.003 * (0.5 + m.trait.social),
+    f = m.role === 'child' ? 0.006 : 0.002,
+    k = m.role === 'child' ? 0 : 0.003 * (0.4 + m.trait.diligent)
+  switch (m.act) {
+    case 'recharge':
+      e = 0.03
+      break
+    case 'sleep':
+      e = 0.012
+      break
+    case 'dig':
+    case 'carry':
+      e -= 0.004
+      k = -0.015
+      break
+    case 'inspect':
+      k = -0.012
+      break
+    case 'gossip':
+    case 'listen':
+    case 'tell':
+      c = -0.025
+      break
+    case 'game':
+      c = -0.012
+      f = -0.03
+      e -= 0.003
+      break
+    case 'wave':
+    case 'trail':
+    case 'curious':
+      f = -0.02
+      c = -0.006
+      break
+  }
+  N.energy = Math.min(1, Math.max(0, N.energy + e * dt))
+  N.company = Math.min(1, Math.max(0, N.company + c * dt))
+  N.fun = Math.min(1, Math.max(0, N.fun + f * dt))
+  N.work = Math.min(1, Math.max(0, N.work + k * dt))
 }
 
 // ── Moving ──
@@ -366,8 +461,24 @@ function avoid(m: Mini, dir: THREE.Vector3, w: CrowdWorld, near: Mini[]) {
     if (d > r + reach || d < 1e-3) return
     dir.addScaledVector(v2, (((r + reach - d) / reach) * 1.5) / d)
   }
-  for (const k of KEEP) if (Math.abs(k.p.x - m.pos.x) < k.r + 10 && Math.abs(k.p.z - m.pos.z) < k.r + 10) push(k.p, k.r, 6)
-  for (const o of near) if (o !== m && Math.abs(o.pos.x - m.pos.x) < 3 && Math.abs(o.pos.z - m.pos.z) < 3) push(o.pos, (o.size + m.size) * 0.7, 1.2)
+  // (a keep-out: pushed off it, and round it — along its edge on the side the way lies, so nobody stalls head-on
+  // against one, or circles behind it for ever)
+  for (const k of KEEP)
+    if (Math.abs(k.p.x - m.pos.x) < k.r + 10 && Math.abs(k.p.z - m.pos.z) < k.r + 10) {
+      v2.copy(m.pos).sub(k.p)
+      v2.addScaledVector(m.up, -v2.dot(m.up))
+      const d = v2.length()
+      if (d > k.r + 6 || d < 1e-3) continue
+      v2.divideScalar(d)
+      const into = -dir.dot(v2)
+      push(k.p, k.r, 6)
+      if (into > 0) {
+        v3.crossVectors(m.up, v2)
+        if (v3.dot(dir) < 0) v3.negate()
+        dir.addScaledVector(v3, into * 2 * ((k.r + 6 - d) / 6))
+      }
+    }
+  for (const o of near) if (o !== m && !(m.file && o.file) && Math.abs(o.pos.x - m.pos.x) < 3 && Math.abs(o.pos.z - m.pos.z) < 3) push(o.pos, (o.size + m.size) * 0.7, 1.2)
   if (w.player) push(w.player, 3, 4)
   dir.addScaledVector(m.up, -dir.dot(m.up)).normalize()
 }
@@ -381,7 +492,7 @@ function keepOut(m: Mini, w: CrowdWorld, near: Mini[]) {
   }
   for (const k of KEEP) if (Math.abs(k.p.x - m.pos.x) < k.r && Math.abs(k.p.z - m.pos.z) < k.r && Math.abs(k.p.y - m.pos.y) < k.r) out(k.p, k.r)
   if (w.player) out(w.player, 3.1) // (the rover is ~3 m long: at 2.4 m they stood inside its ends — owner, "glitches", 2026-12-14)
-  for (const o of near) if (o !== m && Math.abs(o.pos.x - m.pos.x) < 1.2 && Math.abs(o.pos.z - m.pos.z) < 1.2) out(o.pos, (o.size + m.size) * 0.55)
+  for (const o of near) if (o !== m && !(m.file && o.file) && Math.abs(o.pos.x - m.pos.x) < 1.2 && Math.abs(o.pos.z - m.pos.z) < 1.2) out(o.pos, (o.size + m.size) * 0.55)
 }
 
 /** Drive toward `to` at up to `top` m/s, stopping within `within`; true once there. */
@@ -539,6 +650,25 @@ function stepAct(m: Mini, dt: number, w: CrowdWorld, c: Ctl) {
           hop(m, 2)
           say(m, m.role === 'child' ? 'giggle' : 'chirp')
         }
+      }
+      break
+    case 'curious':
+      // a slow orbit round the stopped rover at arm's length, scanning it; off if it moves
+      if (!w.player || w.playerSpeed > 2) {
+        m.actT = m.actLen
+        break
+      }
+      {
+        const ang = m.actT * 0.35 + m.id
+        v1.copy(m.pos).sub(w.player)
+        v1.addScaledVector(m.up, -v1.dot(m.up)).normalize().applyAxisAngle(m.up, 0.5)
+        want.copy(w.player).addScaledVector(v1, 3.6)
+        driveTo(m, want, top * 0.5, 0.5, c)
+        m.look = w.player
+        m.lookPlayer = true
+        m.scanning = 1
+        m.mood = Math.sin(ang * 3) > 0.7 ? MOOD.surprised : MOOD.happy
+        if (m.r() < dt * 0.3) say(m, 'chirp')
       }
       break
     case 'scatter':
@@ -702,22 +832,44 @@ function stepMini(m: Mini, dt: number, w: CrowdWorld, near: Mini[]) {
   m.talk *= Math.max(0, 1 - dt * 2)
   if (m.act !== 'inspect') m.scanning = Math.max(0, m.scanning - dt * 3)
 
-  // the player close by: a wave if they've stopped; out of the way if they come fast
+  stepNeeds(m, dt)
+  // the player close by: a wave if they've stopped; out of the way if they come fast. What they did before counts:
+  // one scattered keeps further off and frowns, one waved at and visited comes closer, looks the rover over, follows.
   if (w.player && m.act !== 'ritual' && m.act !== 'sleep') {
     const d = m.pos.distanceTo(w.player)
-    if (w.playerSpeed > 6 && d < 11 && m.act !== 'scatter' && m.act !== 'carry') {
+    const wary = Math.max(0, -m.trust)
+    if (w.playerSpeed > 6 - wary * 2 && d < 11 + wary * 8 && m.act !== 'scatter' && m.act !== 'carry') {
       if (m.game) end(m.game)
-      setAct(m, 'scatter', 2 + m.r() * 1.5)
+      setAct(m, 'scatter', 2 + m.r() * 1.5 + wary * 2)
       say(m, 'squeak')
-    } else if (w.playerSpeed < 1.5 && d < 13 && d > 4 && free(m) && m.act !== 'wave' && m.act !== 'trail' && m.r() < dt * 0.25) {
-      // a wave; and now and then one (a child, mostly) joins the fan club
-      if (trailers.length < 6 && m.role !== 'elder' && m.role !== 'teller' && m.r() < (m.role === 'child' ? 0.5 : 0.15)) {
-        setAct(m, 'trail', 40 + m.r() * 50)
-        trailers.push(m)
-        say(m, 'cheer')
-      } else setAct(m, 'wave', 2.5)
+      if (d < 8) m.trust = Math.max(-1, m.trust - 0.3) // (nearly run down: it remembers)
+    } else if (w.playerSpeed < 1.5 && d < 13 + Math.max(0, m.trust) * 8) {
+      m.trust = Math.min(1, m.trust + dt * 0.01) // (they stopped by, quietly)
+      const keen = (0.5 + m.trait.bold * 0.5) * (1 + m.trust)
+      if (d > 4 && free(m) && m.act !== 'wave' && m.act !== 'trail' && m.act !== 'curious' && m.r() < dt * 0.25 * keen) {
+        if (m.trust < -0.35) {
+          // still cross about last time: a look, a frown, and on with its day
+          setAct(m, 'wave', 1.5)
+          m.mood = MOOD.cross
+        } else if (trailers.length < 6 && m.role !== 'elder' && m.role !== 'teller' && m.r() < (m.role === 'child' ? 0.5 : 0.15) * (1 + m.trust)) {
+          // the fan club
+          setAct(m, 'trail', 40 + m.r() * 50)
+          trailers.push(m)
+          say(m, 'cheer')
+          m.trust = Math.min(1, m.trust + 0.1)
+        } else if (m.r() < m.trait.curious * 0.7) {
+          // up close to look the rover over, round it, then back to what it was at
+          setAct(m, 'curious', 6 + m.r() * 6)
+          m.target.copy(m.pos)
+        } else {
+          setAct(m, 'wave', 2.5)
+          m.trust = Math.min(1, m.trust + 0.05)
+        }
+      }
     }
   }
+  // the hour and its wants, on its face when it's at a loose end
+  if ((m.act === 'idle' || m.act === 'wander') && m.need.energy < 0.2) m.mood = MOOD.sleepy
   if (m.actT > m.actLen && m.act !== 'game' && m.act !== 'ritual' && m.act !== 'sleep') decide(m, w)
 
   stepAct(m, dt, w, c)
