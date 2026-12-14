@@ -64,6 +64,15 @@ built yet.*
 
   The caves cost about a third (GTX) to a half (Iris Xe) of what the surface does. Building them takes ~2 s of
   CPU in four workers; the ride down is 4–6 s on the dev machine, up to ~11 s when the CPU is busy.
+- **The mini workers' temple** (2026-12-14, docs/MINI-WORKERS.md): a second way down — the Crack, on the surface
+  at chart (−90, 450): drive onto its dais and the same lift takes you to the **Crack Foot** (`lift.gate`: the
+  platform waits in whichever gate is nearer). From there a maze of ten **cells** leads to the **Hall of the
+  Maker** (42 m across): the owner's hologram ~38 m tall, eight tall stones between red rim lights, and at night
+  up to 200 minis in rings, bowing in waves, chanting (`temple/MakerHall.tsx`, `systems/audio/hallChant.ts`).
+  A wide tunnel runs from the Hall on to the nearest chamber of the Deep: drive it, no lift. The temple's
+  chambers are kind `temple` / `crackfoot` / `cell` (`layout.ts` addTemple, `isTemple`), with no myth sets
+  and no keystones. Measured (`scripts/qa/temple.js`, full resolution): the Hall at night 3.3 ms (GTX 1650),
+  ~13.4 ms (Iris Xe, Edge); empty by day 2.1 / ~9–10 ms.
 
 ---
 
@@ -232,4 +241,6 @@ These are written as things characters believe, never as claims about the real M
 - `CaveMouth.tsx` and `CaveDirector.tsx` — the surface entrance and the lift (in the main bundle; small).
 - `stores/cave.ts`, `components/CaveTransit.tsx`, `styles/cave.css` — state and the ride's overlay.
 - `world/deep.ts` — level gravity deep in the moon (`rover/vehicle.ts`, `world/planet.ts` use it).
-- QA: `scripts/qa/caves.js` (the full round trip, frame times, screenshots), `scripts/qa/cavesprobe.js`.
+- `temple/` — the Crack on the surface (`CrackGate.tsx`, `crackPlace.ts`) and the Hall's crowd and figure (`MakerHall.tsx`).
+- QA: `scripts/qa/caves.js` (the full round trip, frame times, screenshots), `scripts/qa/cavesprobe.js`,
+  `scripts/qa/temple.js` (down through the Crack, the Hall, a cell, the tunnel on).

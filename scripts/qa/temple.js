@@ -9,6 +9,23 @@ const THREE = await import('/node_modules/.vite/deps/three.js')
 const { crackFrame, CRACK_H } = await import('/src/experience/temple/crackPlace.ts')
 const { useCave } = await import('/src/stores/cave.ts')
 const out = {}
+const gpuFrameMs = () => (window.__gpu?.scene === undefined ? 0 : window.__gpu.scene + (window.__gpu.blit ?? 0))
+const gpu = async () => { const g = []; for (let k = 0; k < 20; k++) { g.push(gpuFrameMs()); await sleep(100) } const v = g.filter((x) => x > 0); return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 100) / 100 : null }
+// the procession: from the horn, the camera by the causeway (the clock running)
+const { HORN } = await import('/src/systems/crowd/ritual.ts')
+const { crackToWorld } = await import('/src/experience/temple/crackPlace.ts')
+window.__clock.held = false
+window.__clock.t = HORN - 2
+if (!location.search.includes('noproc')) {
+  await sleep(100000)
+  const a = crackToWorld(16, 6, 70), b = crackToWorld(0, 4, 30)
+  window.__cam.set(a.toArray(), b.toArray())
+  await sleep(2000)
+  out.gpuProcession = await gpu()
+  out.ritual = JSON.stringify(window.__minis?.ritual)
+  await shot('0-procession')
+  window.__cam.release()
+}
 window.__clock.held = true
 window.__clock.t = 900 // (the middle of the night)
 const R = window.__rover
@@ -38,7 +55,6 @@ async function put(x, y, z, fx, fz, wait = 3000) {
   body().setAngvel({ x: 0, y: 0, z: 0 }, true)
   await sleep(wait)
 }
-const gpu = async () => { try { return window.__gpu ? JSON.parse(JSON.stringify(await window.__gpu(1500))) : null } catch (e) { return String(e) } }
 const H = lay.HALL
 // the Hall: from its edge, looking in at the figure over the crowd
 await put(H.x + H.rx - 6, H.floor, H.z, -1, 0, 4000)
@@ -68,4 +84,5 @@ if (t) {
 window.__clock.t = 200
 await put(H.x + H.rx - 6, H.floor, H.z, -1, 0, 2500)
 await shot('g-hall-day')
+out.gpuHallDay = await gpu()
 return out

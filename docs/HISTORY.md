@@ -2620,3 +2620,26 @@ Wikipedia, eight phases, risks and seven questions for the owner. Four new agent
 - **The map** shows the six villages (a ring in each one's colour, its name) and the Crack.
 - Checked headless (`scripts/qa/side.js`): the offer at the Nursery, E, the running line and the guide's marker, a
   tale heard by a storyteller, the journal. Tests: every surface mission plays through (`tests/missions.test.ts`).
+
+## 2026-12-14: Phase 8 of the mini workers — measured on both GPUs, trimmed, a gallery
+
+- **Measured on both GPUs** (headless, full resolution, `?x=fixres`; Iris Xe through Edge, which Windows runs on
+  it — `QA_BROWSER`, docs/PERFORMANCE.md):
+  - The Hall of the Maker (`scripts/qa/temple.js`): full at night 3.3 ms (GTX 1650) / ~13.4 ms (Iris Xe), empty
+    by day 2.1 / ~9–10 ms. First built, the crowd cost 2.4 ms on the GTX: it now draws the coarse one-mesh copy
+    beyond 14 m (`MakerHall.tsx` NEAR_DRAW), about half.
+  - A village close up (`scripts/qa/minis.js`, interleaved with `?x=nominis`): +0.4–0.6 ms (GTX), +2–3 ms (Iris
+    Xe) with the minis (Nursery 18.1 → 21.4, Market 18.1 → 20.4; runs vary by 3–6 ms on the Iris). Drawing the detailed
+    copies only within 32 m instead of 55 gave no gain that showed through that noise, so it stays at 55; the cause
+    is not isolated yet (props, their ground shadows, or the minis' own shading). From above and elsewhere within
+    noise on both. In play, dynamic resolution takes this up on the Iris.
+- **The map's journal** shows the five racers' standings (laps and wins this session).
+- **A gallery** of the whole thing for the owner, headless: `scripts/qa/gallery.js` (the six villages close and
+  from above, a storyteller, children at play, the racers, the journal, the procession, then down through the Crack
+  to each of the eleven Moon-myth sets with its plaque) and `scripts/qa/worship.js` (the night in 20 shots: the
+  horn, the march, the causeway, the bore; the Hall — the bow wave, the red eyes, the figure over them; dawn).
+  Both park the rover behind the camera: the camera rig takes its up from the rover's, so a shot far from the
+  rover tilts.
+- Not done from the direction's Phase 8 (docs/MINI-WORKERS.md section 9): subtitles for the minis' chatter, a
+  horror-intensity setting, a cinematic camera for the procession, and colliders for the Hall's worshippers (the
+  rover drives through them).

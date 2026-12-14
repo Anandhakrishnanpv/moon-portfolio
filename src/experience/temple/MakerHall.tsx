@@ -21,9 +21,14 @@ import { asset } from '../../utils/asset'
  * facing it, eyes red: they bow together — a wave that starts at the inner ring and rolls outward — and look up
  * between bows. Their chant (systems/audio/hallChant.ts) swells with the bows. By day the Hall is empty.
  *
- * Drawn in the caves' frame (inside CaveWorld's group at U0). Instanced: three draw calls for the crowd.
+ * Drawn in the caves' frame (inside CaveWorld's group at U0). Instanced: near ones as body, head and wheel (the
+ * head looks up), further ones as the coarse copy — four draw calls for the crowd. Measured (GTX 1650): the Hall
+ * full ~1 ms more than empty.
  */
 const URL = asset('models/worker/worker.glb')
+const FAR_URL = asset('models/worker/worker-far.glb')
+/** Nearer than this to the camera, body, head and wheel, each posed; further, one coarse copy (as on the surface). */
+const NEAR_DRAW = 14
 const FIGURE_H = 38
 const N = 200
 const BASE = 1.15
@@ -49,37 +54,63 @@ function rings() {
   return out
 }
 
+/** One worshipper's colours: its village's on its body, red in its eyes. */
+function paint(
+  team: THREE.InstancedBufferAttribute,
+  light: THREE.InstancedBufferAttribute,
+  mood: THREE.InstancedBufferAttribute,
+  k: number,
+  c: THREE.Color,
+  i: number,
+) {
+  ;(team.array as Float32Array).set([c.r, c.g, c.b, (i * 0.618) % 1], k * 4)
+  ;(light.array as Float32Array).set([RED.r, RED.g, RED.b, 1], k * 4)
+  ;(mood.array as Float32Array)[k * 2] = MOOD.red
+}
+
 export function MakerHall() {
   const gltf = useGLTF(URL)
+  const farG = useGLTF(FAR_URL)
   const rig = useMemo(() => {
     const near = buildWorker(gltf.scene)
+    const farGeo = buildWorker(farG.scene, { far: true }).body
     const mat = workerMaterial({ moods: true })
-    const attr = (k: number) => new THREE.InstancedBufferAttribute(new Float32Array(N * k), k)
+    const attr = (k: number) => new THREE.InstancedBufferAttribute(new Float32Array(N * k), k).setUsage(THREE.DynamicDrawUsage)
     const team = attr(4),
       light = attr(4),
       mood = attr(2)
-    const mk = (g: THREE.BufferGeometry) => {
-      const m = instanced(g, mat, N, team, light, false)
-      m.geometry.setAttribute('aMood', mood)
+    const fTeam = attr(4),
+      fLight = attr(4),
+      fMood = attr(2)
+    const mk = (g: THREE.BufferGeometry, far = false) => {
+      const m = instanced(g, mat, N, far ? fTeam : team, far ? fLight : light, false)
+      m.geometry.setAttribute('aMood', far ? fMood : mood)
       m.frustumCulled = false
       m.userData.noCollide = true
       return m
     }
     const places = rings()
-    const tm = team.array as Float32Array,
-      lm = light.array as Float32Array,
-      mm = mood.array as Float32Array
-    places.forEach((p, i) => {
-      const c = new THREE.Color(VILLAGES[p.home].colour)
-      tm.set([c.r, c.g, c.b, (i * 0.618) % 1], i * 4)
-      lm.set([RED.r, RED.g, RED.b, 1], i * 4)
-      mm[i * 2] = MOOD.red
-    })
-    return { near, mat, body: mk(near.body), head: mk(near.head), wheel: mk(near.wheel), places }
-  }, [gltf])
+    const cols = places.map((p) => new THREE.Color(VILLAGES[p.home].colour))
+    return {
+      near,
+      mat,
+      body: mk(near.body),
+      head: mk(near.head),
+      wheel: mk(near.wheel),
+      far: mk(farGeo, true),
+      places,
+      cols,
+      team,
+      light,
+      mood,
+      fTeam,
+      fLight,
+      fMood,
+    }
+  }, [gltf, farG])
   useEffect(
     () => () => {
-      for (const m of [rig.body, rig.head, rig.wheel]) {
+      for (const m of [rig.body, rig.head, rig.wheel, rig.far]) {
         m.geometry.dispose()
         m.dispose()
       }
@@ -87,12 +118,29 @@ export function MakerHall() {
     },
     [rig],
   )
-  const t = useMemo(() => ({ M: new THREE.Matrix4(), B: new THREE.Matrix4(), X: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), Y: new THREE.Vector3(0, 1, 0) }), [])
+  const t = useMemo(
+    () => ({
+      M: new THREE.Matrix4(),
+      B: new THREE.Matrix4(),
+      X: new THREE.Matrix4(),
+      q: new THREE.Quaternion(),
+      p: new THREE.Vector3(),
+      s: new THREE.Vector3(),
+      Y: new THREE.Vector3(0, 1, 0),
+    }),
+    [],
+  )
 
-  useFrame(({ clock: c }) => {
+  useFrame(({ clock: c, camera }) => {
     const n = Math.min(hallCount(clock.t), rig.places.length)
     const time = c.elapsedTime
     const { axle, neck } = rig.near
+    // (the camera in the caves' frame)
+    const cx = camera.position.x - U0[0],
+      cy = camera.position.y - U0[1],
+      cz = camera.position.z - U0[2]
+    let nn = 0,
+      nf = 0
     // the bow: a slow wave from the middle outward (one every ~7 s)
     for (let i = 0; i < n; i++) {
       const p = rig.places[i]
@@ -104,15 +152,32 @@ export function MakerHall() {
         .multiply(t.X.makeTranslation(axle.x, axle.y, axle.z))
         .multiply(t.X.makeRotationX(0.55 * bow))
         .multiply(t.X.makeTranslation(-axle.x, -axle.y, -axle.z))
-      rig.body.setMatrixAt(i, t.M)
-      rig.wheel.setMatrixAt(i, t.B.copy(t.M).multiply(t.X.makeTranslation(axle.x, axle.y, axle.z)))
-      // between bows they look up at the figure
-      rig.head.setMatrixAt(i, t.B.copy(t.M).multiply(t.X.makeTranslation(neck.x, neck.y, neck.z)).multiply(t.X.makeRotationX(-0.5 * (1 - bow) + 0.4 * bow)))
+      const col = rig.cols[i]
+      if (Math.hypot(HALL.x + p.x - cx, HALL.floor + 1 - cy, HALL.z + p.z - cz) < NEAR_DRAW) {
+        const k = nn++
+        rig.body.setMatrixAt(k, t.M)
+        rig.wheel.setMatrixAt(k, t.B.copy(t.M).multiply(t.X.makeTranslation(axle.x, axle.y, axle.z)))
+        // between bows they look up at the figure
+        rig.head.setMatrixAt(
+          k,
+          t.B.copy(t.M)
+            .multiply(t.X.makeTranslation(neck.x, neck.y, neck.z))
+            .multiply(t.X.makeRotationX(-0.5 * (1 - bow) + 0.4 * bow)),
+        )
+        paint(rig.team, rig.light, rig.mood, k, col, i)
+      } else {
+        const k = nf++
+        rig.far.setMatrixAt(k, t.M)
+        paint(rig.fTeam, rig.fLight, rig.fMood, k, col, i)
+      }
     }
     for (const m of [rig.body, rig.head, rig.wheel]) {
-      m.count = n
+      m.count = nn
       m.instanceMatrix.needsUpdate = true
     }
+    rig.far.count = nf
+    rig.far.instanceMatrix.needsUpdate = true
+    for (const a of [rig.team, rig.light, rig.mood, rig.fTeam, rig.fLight, rig.fMood]) a.needsUpdate = true
     hallChant.on = n > 0
     hallChant.level = n / N
     hallChant.bow = Math.max(0, Math.sin(time * 0.9 - 1)) ** 2
@@ -131,6 +196,7 @@ export function MakerHall() {
       <primitive object={rig.body} />
       <primitive object={rig.head} />
       <primitive object={rig.wheel} />
+      <primitive object={rig.far} />
     </>
   )
 }

@@ -2,12 +2,14 @@ import { LORE } from '../content/lore'
 import { SIDE_MISSIONS } from '../content/missions'
 import { useSide } from '../systems/missions/side'
 import { flag } from '../stores/profileFlags'
+import { standings } from '../systems/crowd/racers'
 import '../styles/side.css'
 
 /**
  * The journal, on the pause map (components/PauseMap.tsx): folded to one line — tales heard, side missions done —
  * and open, the pages (each tale's claim, what's true, the verdict and the source: content/lore.ts), the mission
- * on now (and a way to drop it), and the missions done and not.
+ * on now (and a way to drop it), the missions done and not, and the five racers' standings (laps and wins this
+ * session: systems/crowd/racers.ts).
  */
 export function Journal() {
   const lore = useSide((s) => s.lore)
@@ -46,6 +48,20 @@ export function Journal() {
             <small>{p.source}</small>
           </li>
         ))}
+      </ul>
+      <h3>The racers</h3>
+      <ul>
+        {[...standings]
+          .sort((a, b) => b.wins - a.wins || b.laps - a.laps)
+          .map((r) => (
+            <li key={r.name} className="journal__mission">
+              <span className="journal__racer" style={{ background: r.colour }} />
+              {r.name}
+              <span>
+                {r.laps} laps · {r.wins} wins
+              </span>
+            </li>
+          ))}
       </ul>
       <h3>Side missions</h3>
       <ul>

@@ -182,3 +182,17 @@ body.is-photo .side-hud {
     bottom: 120px;
   }
 }
+.journal__racer {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 5px 8px 0 0;
+  border-radius: 50%;
+  opacity: 1 !important;
+}
+.journal__mission:has(.journal__racer) {
+  justify-content: flex-start;
+}
+.journal__mission:has(.journal__racer) span:last-child {
+  margin-left: auto;
+}

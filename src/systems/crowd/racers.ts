@@ -9,7 +9,7 @@ import { MOOD, type Mini } from './minis'
 /**
  * The five racers (docs/MINI-WORKERS.md section 2, routine 61): mini workers built for speed, always racing round
  * the moon on one great circle — no track, a line on the open ground picked to miss every station, site, village
- * and the Crack by 25 m or more. ~22–27 m/s: a lap (~4.2 km) in under three minutes. They swap places on the
+ * and the Crack by 25 m or more. ~22–27 m/s: a lap (~4.2 km) in about three minutes. They swap places on the
  * way (each has its own pace and its good and bad stretches), swing wide of the player, and keep a tally of laps
  * and wins (the pause map shows the standings).
  */
