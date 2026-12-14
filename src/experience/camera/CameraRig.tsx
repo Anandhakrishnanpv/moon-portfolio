@@ -122,6 +122,8 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     caveDist: 6, // m: the cave chase's lens from its pivot, after the rock in the way (eased: in fast, out slow)
     caveFocus: new THREE.Vector3(), // the cave chase's pivot, trailing the rover (its bumps filtered out)
     caveOn: false,
+    fpv: false, // through the astronaut's eyes (on foot)
+    bob: 0, // the first-person view's bob, its phase
   })
   const v = useMemo(
     () => ({
@@ -353,7 +355,18 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
 
     // Looking around: the captured mouse, a finger on the screen, or the gamepad's right stick.
     const aiming = mouse.locked && mouse.aim
-    const LOW = cinema.cave > 0.3 ? -0.42 : -0.15 // (underground you can look up at the roof)
+    // Through the astronaut's eyes (systems/player/onFoot.ts): the pitch is the eyes' (down positive: the mouse's sense
+    // as in the orbit), from near straight up to near straight down — the Maker's figure in the Hall is 38 m tall.
+    const fpv = foot && useOnFoot.getState().fpv && !aiming
+    if (fpv !== s.fpv) {
+      s.fpv = fpv
+      if (fpv) {
+        s.yaw = p.heading
+        s.pitch = 0
+      } else s.pitch = PITCH
+    }
+    const LOW = fpv ? -1.4 : cinema.cave > 0.3 ? -0.42 : -0.15 // (underground you can look up at the roof)
+    const HIGH = fpv ? 1.4 : MAX_PITCH
     let looked = false
     const prefs = usePrefs.getState()
     const inv = prefs.invertY ? -1 : 1
@@ -362,7 +375,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       if (m.dx || m.dy) {
         const sens = (aiming ? 0.0013 : 0.0022) * prefs.sensitivity
         s.yaw -= m.dx * sens
-        s.pitch = THREE.MathUtils.clamp(s.pitch + m.dy * sens * inv, LOW, MAX_PITCH)
+        s.pitch = THREE.MathUtils.clamp(s.pitch + m.dy * sens * inv, LOW, HIGH)
         looked = true
       }
     }
@@ -372,18 +385,39 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     const tl = input.touch.takeLook()
     if (tl.dx || tl.dy) {
       s.yaw -= tl.dx * 0.005 * prefs.sensitivity
-      s.pitch = THREE.MathUtils.clamp(s.pitch + tl.dy * 0.004 * prefs.sensitivity * inv, LOW, MAX_PITCH)
+      s.pitch = THREE.MathUtils.clamp(s.pitch + tl.dy * 0.004 * prefs.sensitivity * inv, LOW, HIGH)
       looked = true
     }
     const pad = input.look()
     if (pad.x || pad.y) {
       s.yaw -= pad.x * dt * 2.4
-      s.pitch = THREE.MathUtils.clamp(s.pitch + pad.y * dt * 1.6, LOW, MAX_PITCH)
+      s.pitch = THREE.MathUtils.clamp(s.pitch + pad.y * dt * 1.6, LOW, HIGH)
       looked = true
     }
     s.idle = looked ? 0 : s.idle + dt
+    if (fpv && !handing) {
+      // First person: the eyes 1.6 m up the suit, a hand in front of its middle; a slight bob with the lope.
+      speedFx.amount = 0
+      const fovW = 74
+      if (Math.abs(cam.fov - fovW) > 0.05) {
+        cam.fov += (fovW - cam.fov) * (1 - Math.exp(-dt * 8))
+        cam.updateProjectionMatrix()
+      }
+      s.bob += dt * Math.abs(p.speed) * 2.4
+      headingDir(f, s.yaw, v.dir)
+      camera.position
+        .copy(p.position)
+        .addScaledVector(f.up, 1.6 + 0.035 * Math.abs(Math.sin(s.bob)) * Math.min(1, Math.abs(p.speed)))
+        .addScaledVector(v.dir, 0.12)
+      v.aim.copy(camera.position).addScaledVector(v.dir, Math.cos(-s.pitch) * 10).addScaledVector(f.up, Math.sin(-s.pitch) * 10)
+      cam.up.copy(f.up)
+      s.target.copy(v.aim)
+      camera.lookAt(v.aim)
+      s.chasing = false
+      return
+    }
     // Chase: swing back round behind the rover when it's moving and nobody is looking around.
-    if (!aiming && s.idle > CHASE_AFTER && Math.abs(p.speed) > 0.8) {
+    if (!aiming && !fpv && s.idle > CHASE_AFTER && Math.abs(p.speed) > 0.8) {
       const behind = p.speed < 0 ? p.heading + Math.PI : p.heading
       const k = 1 - Math.exp(-dt * 1.6)
       s.yaw += Math.atan2(Math.sin(behind - s.yaw), Math.cos(behind - s.yaw)) * k

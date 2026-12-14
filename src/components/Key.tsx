@@ -13,6 +13,7 @@ export type Action =
   | 'autodrive'
   | 'cinematic'
   | 'vehicle'
+  | 'view'
   | 'turbo'
   | 'brake'
   | 'drive'
@@ -31,6 +32,7 @@ const KEYBOARD: Record<Action, string[]> = {
   autodrive: ['Q'],
   cinematic: ['R'],
   vehicle: ['F'],
+  view: ['C'],
   turbo: ['Shift'],
   brake: ['Space'],
   drive: ['W', 'A', 'S', 'D'],
@@ -58,6 +60,7 @@ const PAD: Record<Action, Glyph[]> = {
   autodrive: [{ kind: 'face', label: 'Y' }],
   cinematic: [{ kind: 'view' }],
   vehicle: [{ kind: 'dpad', dir: 'up' }],
+  view: [{ kind: 'stick', label: 'LS' }],
   turbo: [{ kind: 'tab', label: 'RB' }],
   brake: [{ kind: 'face', label: 'X' }],
   drive: [{ kind: 'stick', label: 'LS' }],

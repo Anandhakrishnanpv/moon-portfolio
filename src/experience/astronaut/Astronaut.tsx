@@ -21,9 +21,14 @@ import { scatter, type Rock } from '../terrain/rockScatter'
 import { hapticEvents } from '../../systems/input/haptics'
 import { SHIP_KEEP_OUT } from '../world/shipPlace'
 import { asset } from '../../utils/asset'
+import { isDeep } from '../world/deep'
 
 /**
- * The astronaut on foot. F (D-pad up, the touch button) gets out of the rover — the astronaut steps down on
+ * The astronaut on foot (back 2026-12-14, owner: "get off the vehicle and walk in first person"). Getting out puts you
+ * behind its eyes; C (left stick click) switches to the view from behind and back. In the caves too: there it stands on
+ * the caves' rock (a ray down to it), not the surface's ground.
+ *
+ * F (D-pad up, the touch button) gets out of the rover — the astronaut steps down on
  * its left, and the seated one in the rover is hidden (Rover.tsx) — and back in within ENTER_REACH of it.
  *
  * Walking is kinematic, on the drawn ground: the stick or W/A/S/D moves relative to the camera (as in a
@@ -47,6 +52,20 @@ const TURN = 9 // rad/s at most
 const LANDERS = STATIONS.flatMap((s, i) =>
   s.landmark ? [{ c: stationLocal(i, s.landmark.offset[0], 0, s.landmark.offset[1]), r: s.landmark.height * 0.55 }] : [],
 )
+
+/**
+ * Where a foot at `at` stands: on the surface, the ground under it; deep in the caves, the rock found by a ray down
+ * from a little above (up a step of 0.6 m at most, down any drop), or where it is if there is none.
+ */
+const sa = new THREE.Vector3(),
+  sb = new THREE.Vector3()
+function stand(at: THREE.Vector3, up: THREE.Vector3, out: THREE.Vector3) {
+  if (!isDeep(at.x, at.y, at.z)) return groundPoint(at, out)
+  sa.copy(at).addScaledVector(up, 0.6)
+  sb.copy(at).addScaledVector(up, -6)
+  const h = firstHit(sa, sb, true, true)
+  return out.copy(at).addScaledVector(up, h ? 0.6 - h.toi : 0)
+}
 
 export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; rover: React.RefObject<RoverPose> }) {
   const root = useRef<THREE.Group>(null)
@@ -77,8 +96,9 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
     () =>
       controls.onPress((a) => {
         if (a !== 'vehicle' || useReveal.getState().stage !== 'done' || useInteraction.getState().open) return
-        // (not in the caves: the walk follows the surface's ground — docs/CAVES.md asks whether it should)
-        if (useCave.getState().phase !== 'surface') return
+        // (not riding the lift: on the surface or below)
+        const ph = useCave.getState().phase
+        if (ph !== 'surface' && ph !== 'below') return
         const r = rover.current,
           p = pose.current
         if (!r.ready) return
@@ -87,12 +107,13 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
           // Out on the rover's left, 2.4 m from its middle, facing the way it faces.
           useAutodrive.getState().set(false)
           v.a.crossVectors(r.frame.up, r.forward).normalize()
-          groundPoint(v.b.copy(r.position).addScaledVector(v.a, 2.4), p.position)
+          stand(v.b.copy(r.position).addScaledVector(v.a, 2.4), r.frame.up, p.position)
           frameAt(p.position, p.frame)
           p.heading = r.heading
           p.speed = 0
           headingDir(p.frame, p.heading, p.forward)
           p.ready = true
+          s.setFpv(true)
           s.set(true)
         } else if (p.position.distanceTo(r.position) < ENTER_REACH) {
           p.ready = false
@@ -100,6 +121,15 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
         }
       }),
     [pose, rover, v],
+  )
+  // C: through its eyes or from behind
+  useEffect(
+    () =>
+      controls.onPress((a) => {
+        const s = useOnFoot.getState()
+        if (a === 'view' && s.onFoot) s.setFpv(!s.fpv)
+      }),
+    [],
   )
 
   useFrame((_, rawDt) => {
@@ -110,7 +140,8 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
     // Away (driving): shrunk to nothing rather than hidden, so its skinned shaders compile with the world
     // and stepping out doesn't freeze the game while they do (a 660 ms frame, play-test 2026-11-22).
     const out = useOnFoot.getState().onFoot
-    g.scale.setScalar(out ? 1 : 1e-6)
+    // (through its eyes: its own body out of the way of the lens)
+    g.scale.setScalar(out && !useOnFoot.getState().fpv ? 1 : 1e-6)
     if (!out) {
       g.position.copy(p.position)
       return
@@ -136,7 +167,9 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
     headingDir(f, p.heading, p.forward)
     // Step, then stand on the ground and keep out of solid things.
     v.a.copy(p.position).addScaledVector(p.forward, p.speed * dt)
-    if (v.a.distanceTo(s.rocksAt) > 6) {
+    const deep = isDeep(p.position.x, p.position.y, p.position.z)
+    if (deep) s.rocks = []
+    else if (v.a.distanceTo(s.rocksAt) > 6) {
       s.rocksAt.copy(v.a)
       s.rocks = scatter(v.a)
         .flat()
@@ -176,7 +209,7 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
       if (gap < 0) v.step.addScaledVector(hit.normal, -gap)
       v.a.copy(p.position).add(v.step)
     }
-    groundPoint(v.a, p.position)
+    stand(v.a, f.up, p.position)
     frameAt(p.position, p.frame)
 
     // The lunar lope: a bound per step, higher and longer when running; arms out; a forward lean.

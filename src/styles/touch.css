@@ -157,6 +157,10 @@
   right: 84px;
   bottom: 74px;
 }
+.touch__pad .touch__btn--vehicle {
+  right: 8px;
+  bottom: 98px;
+}
 .touch__act {
   position: absolute;
   right: calc(var(--edge-r) + 184px);

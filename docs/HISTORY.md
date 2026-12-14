@@ -2665,3 +2665,19 @@ camera works terribly: it needs a smooth camera, like GTA's".
   eases round behind the rover (faster the faster it goes), the pivot trails the rover with its bumps filtered out, a
   probe of five rays (a rough sphere) pulls the lens in at once when rock comes between and lets it out over a second or
   so. Through the maze: the lens 7.5–8.5 m from the rover all the way, no jumps.
+
+## 2026-12-14: On foot again, in first person
+
+The owner: "I need a first person view: get off the vehicle and walk in FPV." Getting out (taken away 2026-11-26)
+is back, and goes to the astronaut's eyes.
+
+- **F** (D-pad up, the touch screen's Get out / Get in) gets out on the rover's left and back in within 3.5 m of it.
+  Out, you see through the visor (camera/CameraRig.tsx: eyes 1.6 m up, a slight bob with the lope, the look free from
+  near straight up to near straight down — the Maker's figure is 38 m tall); **C** (left stick click) switches to the
+  view from behind and back. W/A/S/D walk the way you look, Shift runs; the station prompts work on foot as before.
+- **In the caves too** (astronaut/Astronaut.tsx): the walk stands on the caves' rock (a ray down, a 0.6 m step up at
+  most) instead of the surface's ground, and their walls, the Hall's worshippers and the figure's feet stop it. Not on
+  the lifts' ride.
+- While out, the hints along the bottom are the walking keys (components/Hud.tsx); the start's tips mention it again.
+- Checked headless: out and in, first person at the station (the panel's prompt on foot), from behind, and below in the
+  Hall at night — the eyes 1.62 m over its floor, walking the aisle, looking up at the figure.

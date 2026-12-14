@@ -7,6 +7,7 @@ import { ROCKET_FLIGHT } from '../flight/flight'
  *
  *   W / ↑ forward · S / ↓ reverse · A / ← steer left · D / → steer right
  *   Shift turbo · Space brake · E interact · Esc leave an interaction · Q autodrive · Y autodrive to the cave · R cinematic camera
+ *   F get out of the rover and walk, or back in · C first person / behind, on foot (systems/player/onFoot.ts)
  *   L day / night · Tab pause map · N radio · P photo mode
  *   V controller vibration on/off (systems/input/haptics.ts) · O reset the rover: upright on the ground where it is
  *   2 the Perseverance-class rover in place of the buggy, and back (stores/ride.ts)
@@ -14,6 +15,7 @@ import { ROCKET_FLIGHT } from '../flight/flight'
  * Gamepad (standard mapping: Xbox, PlayStation and most others in the browser):
  *   RT accelerate · LT reverse/brake (both analogue) · left stick steer · right stick look around
  *   RB turbo · X brake · A interact · B back · Y autodrive · View/Share cinematic camera
+ *   D-pad up get out / in · left stick click first person / behind (on foot)
  *   Menu pause map · D-pad right radio · right stick click photo mode · D-pad down reset the rover · D-pad left the Perseverance rover
  *
  * Touch (phones, tablets: components/TouchControls.tsx): an on-screen stick (analogue drive and steer),
@@ -26,7 +28,7 @@ import { ROCKET_FLIGHT } from '../flight/flight'
  */
 
 export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'turbo' | 'brake'
-export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'map' | 'radio' | 'photo' | 'garage' | 'reset' | 'night' | 'caverun' | 'ride'
+export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'view' | 'map' | 'radio' | 'photo' | 'garage' | 'reset' | 'night' | 'caverun' | 'ride'
 
 const HELD: Record<string, HeldAction> = {
   KeyW: 'forward',
@@ -45,6 +47,8 @@ const PRESS: Record<string, PressAction> = {
   KeyE: 'interact',
   Escape: 'exit',
   KeyQ: 'autodrive',
+  KeyF: 'vehicle',
+  KeyC: 'view',
   KeyY: 'caverun',
   KeyR: 'cinematic',
   Tab: 'map',
@@ -69,6 +73,8 @@ const PAD_PRESS: Record<number, PressAction> = {
   1: 'exit',
   3: 'autodrive',
   8: 'cinematic',
+  12: 'vehicle', // (D-pad up)
+  10: 'view', // (left stick click)
   9: 'map',
   15: 'radio',
   11: 'photo',
