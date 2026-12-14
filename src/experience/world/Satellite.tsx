@@ -7,8 +7,7 @@ import { useCave } from '../../stores/cave'
 import { asset } from '../../utils/asset'
 
 /**
- * Two great relay satellites going round the moon (~285 m across their solar wings: half the ~570 m they had
- * until 2026-12-13, at the owner's request), each on its own circular orbit over the landing point, so they come
+ * Two relay satellites going round the moon (~28 m across their solar wings, a real one's size: SCALE), each on its own circular orbit over the landing point, so they come
  * over the horizon, cross the sky and set. One flies flat (its wings level with the ground below it, its dish down
  * to the moon); the other flies on edge (its wings standing up from the moon, like a wall turning through the
  * sky). Their orbits are at different heights, so they never meet.
@@ -23,8 +22,12 @@ import { asset } from '../../utils/asset'
  * Three draw calls a satellite: its two parts and its lights.
  */
 const URL = asset('models/satellite/satellite.glb')
-/** Metres a model unit (the model: 4.06 across its wings, along z; 1.75 tall; its dish down, −y). */
-const SCALE = 70
+/**
+ * Metres a model unit (the model: 4.06 across its wings, along z; 1.75 tall; its dish down, −y). 7: ~28 m across its
+ * wings, a large real relay satellite's size (owner, 2026-12-14: "make it as the actual size"; it was 285 m, before
+ * that 570 m) — a small bright shape crossing the sky, its running lights the easiest to see.
+ */
+const SCALE = 7
 
 interface Orbit {
   /** Its radius (m from the moon's centre), seconds a turn, phase, and the plane's normal. */
@@ -71,7 +74,7 @@ function lightsFor(box: THREE.Box3) {
   )
   g.setAttribute('color', new THREE.Float32BufferAttribute([3, 0.25, 0.2, 0.25, 3, 0.6, 3, 3, 3, 3, 3, 3], 3))
   const m = new THREE.PointsMaterial({
-    size: 7,
+    size: 3.5,
     sizeAttenuation: false,
     vertexColors: true,
     transparent: true,

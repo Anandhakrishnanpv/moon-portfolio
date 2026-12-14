@@ -2726,3 +2726,18 @@ the red glow, the headlight's white blot on the shaft wall, the depth reading st
   the feet of someone standing in front of the rover: dimmed by a ray ahead and by the camera in the beam
   (world/Headlights.tsx).
 
+## 2026-12-14: one keystone opens the Heart, arrows on the walls, everything on the map, real-sized satellites
+
+- **One keystone is enough** (stores/maze.ts `heartOpen`): wake any one of the three and the veils over the Heart's
+  ways in fall (owner: "if I find one it is enough").
+- **Arrows on the tunnels' walls** (cave/WallArrows.tsx): 1.8 m glowing arrows at shoulder height on the right-hand
+  wall, every ~9 m, placed on the rock found in the caves' field. Blue: the shortest way to the nearest keystone from
+  wherever you are; once one is awake, warm ones lead to the Heart instead. 376 marks.
+- **The map marks everything** (components/PauseMap.tsx): every village by name, at any zoom, with a gold badge counting
+  the side missions still to take there; the Deep's lift; the Crack (temple); the racers where they are; at dusk and
+  dawn the procession, a dot each mini on the way; the legend lists them all.
+- **The satellites at a real size** (world/Satellite.tsx): ~28 m across their wings (they were 285 m), running lights
+  smaller to match.
+- **No L for day and night** (input/controls.ts, GameMenu, TouchControls): the key, the menu tile and the touch button
+  are gone; the clock runs on its own.
+

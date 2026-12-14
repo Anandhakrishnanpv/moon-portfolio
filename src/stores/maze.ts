@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 /**
  * The Deep's puzzle (experience/cave/maze.ts): which of the three keystones are awake (the veils over the Heart's
- * ways in fall when all are), and the line the Heart's message is on (its captions: components/CaveCaption.tsx).
+ * ways in fall when one is), and the line the Heart's message is on (its captions: components/CaveCaption.tsx).
  * Kept for the visit to the site: come back up and down again and what you woke stays awake.
  */
 export const useMaze = create<{
@@ -26,4 +26,5 @@ export const useMaze = create<{
   },
 }))
 
-export const allAwake = (a: readonly boolean[]) => a.every(Boolean)
+/** The Heart is open once any one keystone is awake (owner, 2026-12-14: "if I find one it is enough"). */
+export const heartOpen = (a: readonly boolean[]) => a.some(Boolean)

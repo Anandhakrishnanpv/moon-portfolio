@@ -12,6 +12,7 @@ import { Heart } from './Heart'
 import { OwnerFigure } from './OwnerFigure'
 import { HoloMachine } from './HoloMachine'
 import { Keystones } from './Keystones'
+import { WallArrows } from './WallArrows'
 import { MythSets } from './MythSets'
 import { MakerHall } from '../temple/MakerHall'
 import '../../systems/audio/hallChant'
@@ -194,6 +195,7 @@ export default function CaveWorld() {
       <OwnerFigure />
       <HoloMachine />
       <Keystones />
+      <WallArrows />
       <MythSets />
       <Suspense fallback={null}>
         <MakerHall />

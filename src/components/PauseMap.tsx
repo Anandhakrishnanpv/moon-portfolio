@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { flag } from '../stores/profileFlags'
 import { CRACK, VILLAGES } from '../content/villages'
+import { SIDE_MISSIONS } from '../content/missions'
+import { useSide } from '../systems/missions/side'
+import { CAVE_CHART } from '../experience/world/cavePlace'
+import { racers } from '../systems/crowd/racers'
+import { minis } from '../systems/crowd/minis'
 import { Journal } from './Journal'
 import { untilTurn, useDayNight } from '../experience/world/daynight'
 import { useThree } from '@react-three/fiber'
@@ -407,25 +412,88 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
           g.fillText('Patch', sx + 11, sy)
         }
       })
-      // The mini workers' villages (a ring in the village's colour, its name) and the Crack (a red mark).
+      // The way down to the Deep: the cave's mouth in its crater (a cyan triangle, pointing down).
+      {
+        const [mx, my] = toScreen(CAVE_CHART.x, CAVE_CHART.z)
+        g.fillStyle = 'rgba(10, 12, 18, 0.75)'
+        g.beginPath()
+        g.arc(mx, my, 9, 0, Math.PI * 2)
+        g.fill()
+        g.fillStyle = '#52e0ff'
+        g.beginPath()
+        g.moveTo(mx - 5, my - 3)
+        g.lineTo(mx + 5, my - 3)
+        g.lineTo(mx, my + 5)
+        g.fill()
+        g.font = "600 11px ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
+        g.lineWidth = 3
+        g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
+        g.strokeText('The Deep (lift)', mx + 13, my)
+        g.fillStyle = '#9feeff'
+        g.fillText('The Deep (lift)', mx + 13, my)
+      }
+      // The mini workers' villages (a ring in the village's colour, its name; a gold badge with the count of side
+      // missions still to take there) and the Crack (a red mark); and what's on: the racers going round, and at
+      // night the procession on its way (a dot each).
       if (!flag('nominis')) {
+        const side = useSide.getState()
         g.font = "600 11px ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
         for (const v of VILLAGES) {
           const [sx, sy] = toScreen(v.x, v.z)
-          g.lineWidth = 2
-          g.strokeStyle = v.colour
-          g.globalAlpha = 0.8
+          g.fillStyle = 'rgba(10, 12, 18, 0.6)'
           g.beginPath()
-          g.arc(sx, sy, 5, 0, Math.PI * 2)
+          g.arc(sx, sy, 8, 0, Math.PI * 2)
+          g.fill()
+          g.lineWidth = 2.5
+          g.strokeStyle = v.colour
+          g.beginPath()
+          g.arc(sx, sy, 6, 0, Math.PI * 2)
           g.stroke()
-          g.globalAlpha = 1
-          if (st.scale > 1.2) {
-            g.lineWidth = 3
-            g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
-            g.strokeText(v.name, sx + 9, sy + 4)
-            g.fillStyle = '#d8dde6'
-            g.fillText(v.name, sx + 9, sy + 4)
+          g.lineWidth = 3
+          g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
+          g.strokeText(v.name, sx + 12, sy)
+          g.fillStyle = '#d8dde6'
+          g.fillText(v.name, sx + 12, sy)
+          const open = SIDE_MISSIONS.filter((m) => m.v === v.id && !side.done.includes(m.n) && side.active !== m.n).length
+          if (open > 0) {
+            const bx = sx + 7,
+              by = sy - 8
+            g.fillStyle = '#ffd27a'
+            g.beginPath()
+            g.arc(bx, by, 6, 0, Math.PI * 2)
+            g.fill()
+            g.fillStyle = '#14161c'
+            g.font = "700 9px ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
+            g.textAlign = 'center'
+            g.fillText(String(open), bx, by + 0.5)
+            g.textAlign = 'left'
+            g.font = "600 11px ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
           }
+        }
+        // the racers (white) and the procession to the Crack (red), where they are now
+        g.fillStyle = '#ffffff'
+        for (const m of racers) {
+          const [x, z] = toChart(m.pos)
+          const [px, py] = toScreen(x, z)
+          g.beginPath()
+          g.arc(px, py, 2.5, 0, Math.PI * 2)
+          g.fill()
+        }
+        if (racers.length) {
+          const [x, z] = toChart(racers[0].pos)
+          const [px, py] = toScreen(x, z)
+          g.lineWidth = 3
+          g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
+          g.strokeText('Race', px + 7, py)
+          g.fillStyle = '#ffffff'
+          g.fillText('Race', px + 7, py)
+        }
+        g.fillStyle = '#ff6a5a'
+        for (const m of minis) {
+          if (m.act !== 'ritual' || m.line === -2 || m.line < 10) continue
+          const [x, z] = toChart(m.pos)
+          const [px, py] = toScreen(x, z)
+          g.fillRect(px - 1, py - 1, 2, 2)
         }
         const [cx, cy] = toScreen(CRACK.x, CRACK.z)
         g.fillStyle = '#d23a2c'
@@ -435,13 +503,11 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
         g.lineTo(cx, cy + 6)
         g.lineTo(cx - 5, cy)
         g.fill()
-        if (st.scale > 1.2) {
-          g.lineWidth = 3
-          g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
-          g.strokeText('The Crack', cx + 9, cy + 4)
-          g.fillStyle = '#ff8a7a'
-          g.fillText('The Crack', cx + 9, cy + 4)
-        }
+        g.lineWidth = 3
+        g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
+        g.strokeText('The Crack (temple)', cx + 9, cy)
+        g.fillStyle = '#ff8a7a'
+        g.fillText('The Crack (temple)', cx + 9, cy)
       }
       // Time-trial starts: a cyan ring with the course's name (a medal's colour once one is won).
       const tb = useTrials.getState().best
@@ -599,6 +665,18 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
         </li>
         <li>
           <i className="pmap__dot pmap__dot--patch" /> Mission patch
+        </li>
+        <li>
+          <i className="pmap__dot pmap__dot--village" /> Village · <b className="pmap__badge">2</b> side missions
+        </li>
+        <li>
+          <i className="pmap__dot pmap__dot--deep" /> The Deep (cave lift)
+        </li>
+        <li>
+          <i className="pmap__dot pmap__dot--crack" /> The Crack (temple)
+        </li>
+        <li>
+          <i className="pmap__dot pmap__dot--race" /> Racers · <i className="pmap__dot pmap__dot--walk" /> the night's procession
         </li>
         {fleet.length > 0 && (
           <li>

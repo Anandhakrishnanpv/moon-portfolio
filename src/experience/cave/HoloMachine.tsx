@@ -4,7 +4,7 @@ import { CuboidCollider, CylinderCollider, RigidBody } from '@react-three/rapier
 import * as THREE from 'three'
 import { HOLO } from './figurePlace'
 import { U0 } from './layout'
-import { allAwake, useMaze } from '../../stores/maze'
+import { heartOpen, useMaze } from '../../stores/maze'
 import { useCave } from '../../stores/cave'
 import { controls } from '../../systems/input/controls'
 import { messagePlaying, playMessage, stopMessage } from './heartMessage'
@@ -174,7 +174,7 @@ export function HoloMachine() {
     // the message: once, the first time the rover comes to it with the Heart open; E for it again
     const d = Math.hypot(camera.position.x - U0[0] - HOLO[0], camera.position.z - U0[2] - HOLO[2])
     const below = useCave.getState().phase === 'below' && Math.abs(camera.position.y - U0[1]) < 30
-    const near = below && d < NEAR && allAwake(useMaze.getState().awake)
+    const near = below && d < NEAR && heartOpen(useMaze.getState().awake)
     if (near && !heard.v) {
       heard.v = true
       void playMessage()

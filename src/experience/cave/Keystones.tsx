@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { CuboidCollider, CylinderCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
-import { allAwake, useMaze } from '../../stores/maze'
+import { heartOpen, useMaze } from '../../stores/maze'
 import { KEY_CHAMBERS, keyStonePos, VEILS } from './maze'
 import { U0 } from './layout'
 import { caveVoice } from '../../systems/audio/caveVoices'
@@ -11,7 +11,7 @@ import { caveVoice } from '../../systems/audio/caveVoices'
  * The maze's puzzle in the caves (maze.ts): the three keystones, their trails and the veils over the Heart's ways
  * in. A keystone: a dark standing stone in a dead end, its script glowing a dull violet, a ring of rock hanging
  * over it. Drive within WAKE_R and it wakes: the script and ring go bright cyan, the ring turns. No trail and no
- * waypoint (the owner's wish: the way is yours to find). With all three awake the veils fade and their walls go;
+ * waypoint; arrows on the tunnels' walls lead to the nearest (WallArrows.tsx). With one awake the veils fade and their walls go;
  * at a veil still sealed, a caption says what opens it. The veils: a shader each.
  */
 const WAKE_R = 9
@@ -42,7 +42,7 @@ void main(){
 export function Keystones() {
   const camera = useThree((s) => s.camera)
   const awake = useMaze((s) => s.awake)
-  const open = allAwake(awake)
+  const open = heartOpen(awake)
   const kit = useMemo(() => {
     const stone = new THREE.MeshStandardMaterial({ color: 0x15141a, roughness: 0.55, metalness: 0.2 })
     const ring = new THREE.MeshStandardMaterial({ color: 0x1b1a20, roughness: 0.7, metalness: 0.1 })
@@ -80,7 +80,7 @@ export function Keystones() {
         st.wake(i)
         const n = useMaze.getState().awake.filter(Boolean).length
         caveVoice('wake')
-        useMaze.setState({ caption: n < 3 ? `Keystone ${n} of 3 awake.` : 'All three keystones awake. The Heart is open.' })
+        useMaze.setState({ caption: n === 1 ? 'A keystone awake. The Heart is open: follow the warm arrows on the walls.' : `Keystone ${n} of 3 awake.` })
         setTimeout(() => useMaze.setState({ caption: null }), 5000)
       }
       const on = useMaze.getState().awake[i]
@@ -92,14 +92,15 @@ export function Keystones() {
       }
     })
     // at a veil, still sealed: what opens it
-    if (!allAwake(st.awake)) {
+    if (!heartOpen(st.awake)) {
       const near = VEILS.some((v) => Math.hypot(cam.x - v.p[0], cam.z - v.p[2]) < 22 && Math.abs(cam.y - v.p[1]) < 14)
       const n = st.awake.filter(Boolean).length
-      const msg = 'Sealed. Three keystones stand in the maze\'s dead ends: drive up to each to wake it. ' + n + ' of 3 awake.'
+      const msg = 'Sealed. Three keystones stand in the maze\'s dead ends: wake any one to open it. The blue arrows on the walls lead to the nearest.'
+      void n
       if (near && st.caption === null) useMaze.setState({ caption: msg })
       else if (!near && st.caption === msg) useMaze.setState({ caption: null })
     }
-    open01.current = Math.min(1, Math.max(0, open01.current + (allAwake(st.awake) ? dt * 0.4 : -1)))
+    open01.current = Math.min(1, Math.max(0, open01.current + (heartOpen(st.awake) ? dt * 0.4 : -1)))
     kit.veils.forEach((v) => {
       v.uniforms.uTime.value = t
       v.uniforms.uOpen.value = open01.current

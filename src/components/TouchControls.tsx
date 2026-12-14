@@ -17,7 +17,6 @@ import { useOnFoot } from '../systems/player/onFoot'
 import { fly, useFlight, ROCKET_FLIGHT } from '../systems/flight/flight'
 import { switchMode } from './SiteShell'
 import { useGameMenu } from './GameMenu'
-import { useDayNight } from '../experience/world/daynight'
 import '../styles/touch.css'
 
 /**
@@ -302,7 +301,6 @@ function DriveTouch() {
 
 function Menu({ close }: { close: () => void }) {
   const muted = useMusic((s) => s.muted)
-  const night = useDayNight((s) => s.night)
   useEffect(() => {
     document.body.classList.add('is-touchmenu') // (the menu over the HUD)
     return () => document.body.classList.remove('is-touchmenu')
@@ -333,7 +331,6 @@ function Menu({ close }: { close: () => void }) {
         {item('radio', 'Next radio station', press('radio'), onFoot)}
         {item('reset', 'Reset rover', press('reset'), onFoot)}
         {item(muted ? 'muted' : 'sound', muted ? 'Sound on' : 'Sound off', () => toggleMute())}
-        {item(night ? 'sun' : 'moon', night ? 'Day' : 'Night', () => useDayNight.getState().toggle())}
         {canFullscreen() && item('full', full ? 'Leave full screen' : 'Full screen', () => toggleFullscreen())}
         {item('menu', 'Progress and settings', () => {
           close()

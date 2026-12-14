@@ -8,7 +8,7 @@ import { ROCKET_FLIGHT } from '../flight/flight'
  *   W / ↑ forward · S / ↓ reverse · A / ← steer left · D / → steer right
  *   Shift turbo · Space brake · E interact · Esc leave an interaction · Q autodrive · Y autodrive to the cave · R cinematic camera
  *   F get out of the rover and walk, or back in · C first person / behind, on foot (systems/player/onFoot.ts)
- *   L day / night · Tab pause map · N radio · P photo mode
+ *   Tab pause map · N radio · P photo mode
  *   V controller vibration on/off (systems/input/haptics.ts) · O reset the rover: upright on the ground where it is
  *   2 the Perseverance-class rover in place of the buggy, and back (stores/ride.ts)
  *
@@ -56,7 +56,6 @@ const PRESS: Record<string, PressAction> = {
   KeyP: 'photo',
   KeyG: 'garage',
   KeyO: 'reset',
-  KeyL: 'night',
   // (2 is the rocket's while it flies: experience/rocket/Rocket.tsx)
   ...(ROCKET_FLIGHT ? {} : { Digit2: 'ride', Numpad2: 'ride' }),
 }

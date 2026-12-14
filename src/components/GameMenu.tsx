@@ -20,7 +20,6 @@ import { PATCHES } from '../content/patches'
 import { STUNT_JUMPS } from '../content/stunts'
 import { Wordmark } from './Wordmark'
 import { controls, type PressAction } from '../systems/input/controls'
-import { useDayNight } from '../experience/world/daynight'
 import { useCinematic } from '../experience/camera/cinematic'
 import { useAutodrive } from '../systems/autodrive/autopilot'
 import { useOnFoot } from '../systems/player/onFoot'
@@ -78,12 +77,10 @@ export function GameMenu() {
     }
     addEventListener('keydown', onKey)
     document.addEventListener('pointerlockchange', onLock)
-    // L: day or night (the on-screen switch is gone; the key and the menu's tile remain)
-    const offNight = controls.onPress((a) => a === 'night' && useDayNight.getState().toggle())
+    // (no L, no menu tile for day and night any more: the clock runs on its own — owner, 2026-12-14)
     return () => {
       removeEventListener('keydown', onKey)
       document.removeEventListener('pointerlockchange', onLock)
-      offNight()
     }
   }, [])
 
@@ -202,7 +199,6 @@ function Tile({ icon, label, keyName, on, off, run }: { icon: string; label: str
 /** The actions: the ones that open something close the menu first; the switches stay, showing their state. */
 function Play() {
   const muted = useMusic((s) => s.muted)
-  const night = useDayNight((s) => s.night)
   const cine = useCinematic((s) => s.on)
   const auto = useAutodrive((s) => s.on)
   const onFoot = useOnFoot((s) => s.onFoot)
@@ -224,7 +220,6 @@ function Play() {
         {allPatches() && <Tile icon="party" label="Alien party" run={() => (useGameMenu.getState().set(false), useParty.getState().start())} />}
         <Tile icon="reset" label="Reset rover" keyName="O" off={onFoot} run={go('reset')} />
         <Tile icon={muted ? 'muted' : 'sound'} label={muted ? 'Sound off' : 'Sound on'} keyName="M" on={!muted} run={() => toggleMute()} />
-        <Tile icon={night ? 'moon' : 'sun'} label={night ? 'Skip to dawn' : 'Skip to night'} keyName="L" on={night} run={() => useDayNight.getState().toggle()} />
         {canFullscreen() && <Tile icon="full" label={full ? 'Leave full screen' : 'Full screen'} run={() => toggleFullscreen()} />}
       </div>
       <button
@@ -259,7 +254,6 @@ const ROVER: [string, string][] = [
   ['R', 'Cinematic camera'],
   ['P', 'Photo mode'],
   ['G', 'Garage'],
-  ['L', 'Skip to night / to dawn'],
   ['N', 'Radio'],
   ['O', 'Put the rover back on its wheels'],
   ['2', 'Switch to the Perseverance rover and back'],

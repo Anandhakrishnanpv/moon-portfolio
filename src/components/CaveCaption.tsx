@@ -20,7 +20,7 @@ export function CaveCaption() {
   return (
     <>
       <div className="cave-keys" aria-label={`Keystones awake: ${n} of 3`}>
-        <span className="cave-keys__label">{n < 3 ? 'Keystones' : 'The Heart is open'}</span>
+        <span className="cave-keys__label">{n === 0 ? 'Keystones' : 'The Heart is open'}</span>
         <span className="cave-keys__pips">
           {awake.map((a, i) => (
             <i key={i} className={a ? 'is-on' : ''} />
