@@ -2554,3 +2554,27 @@ Wikipedia, eight phases, risks and seven questions for the owner. Four new agent
   unchanged; the shader's new work and the attributes' size each tested on and off and not the cause — still
   open). Chunk builds in the workers ~40% longer. The Iris Xe was not measured. Screenshots of dawn, noon,
   sunset and midnight checked.
+
+## 2026-12-14: Phases 2 and 3 of the mini workers — the people, the racers, the Crack
+
+- **The minis** (`systems/crowd/minis.ts`, drawn by `experience/minis/Minis.tsx`): 200 small one-wheeled bots
+  (the worker rover's model at half size, children a third) in six villages on open ground (`content/villages.ts`:
+  the Yard, the Quarry, the Lookout, the Nursery, the Market, Tinker's Hollow — each with crates, lamps, a
+  storyteller's stone, a rock to race to, a solar tent). By day: inspecting, digging, recharging, gossip in pairs,
+  carriers between villages, listening to the storytellers, children's games (races to the rock and back, tag,
+  follow-the-leader, ring dances), grown-ups' races and dances. They wave at a player who stops, scatter from one
+  who drives through fast, and a few join a fan club that follows you about. Faces show their mood (happy arcs,
+  wide surprise, sleepy, cross, rapt, a talking mouth). At dusk they go home and sleep in rings (the night's
+  procession to the Crack comes in Phase 5).
+- **Their voices** (`systems/audio/miniVoices.ts`): a little language of their own, synthesised (a buzzing
+  source through two formant filters gliding between vowels), heard over the rover's radio, near only.
+- **The five racers** (`systems/crowd/racers.ts`): Zip, Comet, Pell, Rook and Vela, always racing round the
+  moon at ~23–27 m/s on one great circle picked to clear every station, site, village and the Crack by 25 m or
+  more; they swap the lead, swing wide of the player and keep a tally of laps and wins.
+- **The Crack** (`experience/temple/CrackGate.tsx`): at chart (−90, 450), a dais of black rock with a broken
+  crown, a causeway climbing to it between two rows of monoliths, a red glow out of its bore (stronger at
+  night). Solid (one trimesh collider). The way down from it comes with the temple (Phase 4).
+- Measured (headless, GTX 1650, two interleaved runs each, `scripts/qa/minis.js`): in a village close up
+  +0.4–0.6 ms a frame with the minis, from above and elsewhere within noise. `?x=nominis` leaves them out.
+  Tests: villages and the Crack clear of everything, a simulated day (all routines seen, never within 1.8 m of
+  the player, out of the stations' ground), sleep at dusk, the racers lapping and swapping places.

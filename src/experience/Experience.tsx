@@ -52,6 +52,8 @@ import { CaveDirector } from './cave/CaveDirector'
 import { LiftShaft } from './cave/LiftShaft'
 import { LiftHall } from './cave/LiftHall'
 import { useCave } from '../stores/cave'
+import { Minis } from './minis/Minis'
+import { CrackGate } from './temple/CrackGate'
 
 // The caves under the hidden crater: loaded only when the player goes down (cave/CaveDirector.tsx).
 const CaveWorld = lazy(() => import('./cave/CaveWorld'))
@@ -129,6 +131,8 @@ export function Experience() {
               <SurfaceOnly>
                 <CaveMouth />
                 <LiftHall />
+                {/* the Crack: the mini workers' way down to their temple (temple/CrackGate.tsx) */}
+                {!flag('nominis') && <CrackGate />}
               </SurfaceOnly>
             )}
             {!flag('nocave') && <Caves />}
@@ -149,6 +153,14 @@ export function Experience() {
           <Later delay={1500}>
             <SurfaceOnly>
               <Workers />
+            </SurfaceOnly>
+          </Later>
+        )}
+        {/* The mini workers: six villages of them, and five racers round the moon (minis/Minis.tsx). */}
+        {!flag('nolife') && !flag('nominis') && (
+          <Later delay={2500}>
+            <SurfaceOnly>
+              <Minis />
             </SurfaceOnly>
           </Later>
         )}

@@ -57,7 +57,7 @@ function setup() {
   startNetwork()
 }
 
-function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, n: number, team: THREE.InstancedBufferAttribute, light: THREE.InstancedBufferAttribute, shadow: boolean) {
+export function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, n: number, team: THREE.InstancedBufferAttribute, light: THREE.InstancedBufferAttribute, shadow: boolean) {
   const g = geo.clone()
   g.setAttribute('aTeam', team)
   g.setAttribute('aLight', light)
@@ -70,7 +70,7 @@ function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, n: number, te
 }
 
 /** The ground shadow: a quad from the wheel (y 0) to the shadow's tip (y 1), across x ±0.5; darkened by a multiply. */
-function shadowMaterial() {
+export function shadowMaterial() {
   return new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `
 #include <common>

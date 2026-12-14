@@ -5,8 +5,9 @@ idea into a plan: what exists, what we will make, the lists the owner asked for 
 missions, the conspiracy lore), the order to build it in, the risks, and the agents that will do the work.
 Answer the questions in "Decisions for the owner" (at the end) and we start with Phase 1.*
 
-*Status: Phase 1, the clock, built 2026-12-13 (docs/HISTORY.md); the owner chose to start it with the recommended
-answers.*
+*Status: Phase 1 (the clock) built 2026-12-13; Phases 2–3 (the minis in six villages, the racers, the fan club, their
+voices) and the Crack on the surface built 2026-12-14 (docs/HISTORY.md). The owner asked for every phase without
+stopping to ask, with the recommended answers.*
 
 ---
 

@@ -136,9 +136,15 @@ export function buildWorker(scene: THREE.Object3D, opts: { far?: boolean } = {})
   return { body: merge(of('body'), zero), head: merge(of('head'), neck), wheel: merge(of('wheel'), axle), axle, neck, height: box.max.y - ground }
 }
 
-/** The shared finish (one program for every worker, near and far). */
-export function workerMaterial() {
+/**
+ * The shared finish (one program for every worker, near and far). With `moods` (the mini workers:
+ * experience/minis/Minis.tsx), a per-instance aMood (mood, talking 0…1) picks the eyes' shape: calm, happy (^ ^),
+ * surprised (wide and round), sleepy (half shut), cross (slanted), rapt (half shut, glowing), talking (a mouth
+ * moving under the eyes), red (the hall at night: wide and red).
+ */
+export function workerMaterial(opts: { moods?: boolean } = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0 })
+  if (opts.moods) m.defines = { MOODS: '' }
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = time
     s.vertexShader = s.vertexShader
@@ -150,6 +156,10 @@ attribute float aH;
 attribute vec2 aFace;
 attribute vec4 aTeam;
 attribute vec4 aLight;
+#ifdef MOODS
+attribute vec2 aMood;
+varying vec2 vMood;
+#endif
 varying float vPart;
 varying float vH;
 varying vec2 vFace;
@@ -161,7 +171,10 @@ varying vec4 vLight;`,
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-vPart = aPart; vH = aH; vFace = aFace; vObj = position; vObjN = normal; vTeam = aTeam; vLight = aLight;`,
+vPart = aPart; vH = aH; vFace = aFace; vObj = position; vObjN = normal; vTeam = aTeam; vLight = aLight;
+#ifdef MOODS
+vMood = aMood;
+#endif`,
       )
     s.fragmentShader = s.fragmentShader
       .replace(
@@ -175,6 +188,9 @@ varying vec3 vObj;
 varying vec3 vObjN;
 varying vec4 vTeam;
 varying vec4 vLight;
+#ifdef MOODS
+varying vec2 vMood;
+#endif
 float wHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float wNoise(vec3 x) {
   vec3 i = floor(x), f = fract(x);
@@ -214,6 +230,29 @@ vec3 wGlow;`,
       float blink = step(0.985, fract(uTime * 0.23 + vTeam.w * 7.0));
       float eh = mix(0.30, 0.07, max(blink, scanMode * 0.8));
       float eyes = min(wRound(f - vec2(-0.38, 0.08), vec2(0.17, eh), 0.07), wRound(f - vec2(0.38, 0.08), vec2(0.17, eh), 0.07));
+#ifdef MOODS
+      int md = int(vMood.x + 0.5);
+      vec2 l = f - vec2(-0.38, 0.08), r = f - vec2(0.38, 0.08);
+      if (md == 1) {
+        // happy: two arcs, ^ ^
+        float al = abs(length(l - vec2(0.0, -0.12)) - 0.2) - 0.05, ar = abs(length(r - vec2(0.0, -0.12)) - 0.2) - 0.05;
+        eyes = max(min(al, ar), -(f.y - 0.0));
+      } else if (md == 2) {
+        // surprised: wide and round
+        eyes = min(length(l) - 0.24, length(r) - 0.24);
+      } else if (md == 3 || md == 5) {
+        // sleepy, rapt: half shut
+        eyes = min(wRound(l + vec2(0.0, 0.1), vec2(0.17, 0.05), 0.05), wRound(r + vec2(0.0, 0.1), vec2(0.17, 0.05), 0.05));
+      } else if (md == 4) {
+        // cross: the brows slanted in
+        eyes = max(eyes, max(l.y - 0.1 + l.x * 0.7, r.y - 0.1 - r.x * 0.7));
+      } else if (md == 7) {
+        eyes = min(length(l) - 0.2, length(r) - 0.2);
+      }
+      // talking: a mouth that opens and closes
+      float mouthOpen = vMood.y * (0.5 + 0.5 * sin(uTime * 17.0 + vTeam.w * 40.0));
+      eyes = min(eyes, wRound(f - vec2(0.0, -0.48), vec2(0.2, 0.02 + 0.09 * mouthOpen), 0.04) + (vMood.y > 0.05 ? 0.0 : 9.0));
+#endif
       float lit = 1.0 - smoothstep(-0.01, 0.03, eyes);
       // scanning: a line sweeping down the screen as well
       float line = scanMode * (1.0 - smoothstep(0.0, 0.06, abs(f.y - (fract(uTime * 0.9 + vTeam.w) * 1.6 - 0.8)))) * 0.5;
@@ -247,7 +286,7 @@ vec3 wGlow;`,
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = wMetal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wGlow;')
   }
-  m.customProgramCacheKey = () => 'worker-rover-1'
+  m.customProgramCacheKey = () => 'worker-rover-1' + (opts.moods ? '-moods' : '')
   return m
 }
 
