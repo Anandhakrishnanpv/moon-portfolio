@@ -25,6 +25,8 @@ import { ensureHologram } from '../stations/holoAnchor'
 import { useInteraction } from '../../systems/interaction/interaction'
 import { useOnFoot } from '../../systems/player/onFoot'
 import type { RoverPose } from '../rover/RoverVehicle'
+import { CRACK_H, crackToWorld, DAIS_R, worldToCrack } from '../temple/crackPlace'
+import { SHAFT_R } from '../cave/consts'
 
 const FOCUS_HEIGHT = 1.15 // m above the rover's origin: the middle of the rover
 const CHASE_AFTER = 1.5 // s without looking around before the camera swings back behind a moving rover
@@ -58,6 +60,7 @@ function follow(x: THREE.Vector3, w0: THREE.Vector3, w1: THREE.Vector3, k: numbe
     .addScaledVector(up, oUp * eu - (dUp * (1 - eu)) / (kUp * dt))
 }
 
+const kq = new THREE.Vector3()
 function keepOut(p: THREE.Vector3) {
   for (const { c, r } of LANDMARKS) {
     const d = p.distanceTo(c)
@@ -65,6 +68,24 @@ function keepOut(p: THREE.Vector3) {
       p.sub(c)
         .multiplyScalar(r / Math.max(d, 1e-3))
         .add(c)
+  }
+  // The Crack's dais: a drum of rock (temple/CrackGate.tsx), its walls drawn from outside only — the lens inside it
+  // saw through them, the dais's red underside hanging over the plain (owner's screenshot, 2026-12-14). Out of it:
+  // up onto its top or out past its wall, whichever is nearer. (Not in the bore: the lift's ride.)
+  const q = worldToCrack(p, kq)
+  const r = Math.hypot(q.x, q.z)
+  if (q.y < CRACK_H + 0.5 && q.y > -8 && r > SHAFT_R + 0.5) {
+    const wall = DAIS_R + 1.6 * Math.min(1, Math.max(0, (CRACK_H - q.y) / (CRACK_H + 6))) + 0.6
+    if (r < wall) {
+      const dUp = CRACK_H + 0.5 - q.y,
+        dOut = wall - r
+      if (dUp < dOut) q.y = CRACK_H + 0.5
+      else {
+        q.x *= wall / Math.max(r, 1e-3)
+        q.z *= wall / Math.max(r, 1e-3)
+      }
+      crackToWorld(q.x, q.y, q.z, p)
+    }
   }
   return p
 }

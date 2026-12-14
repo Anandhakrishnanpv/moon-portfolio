@@ -174,7 +174,7 @@ export function CrackGate() {
       uniforms: { uK: { value: 0.3 }, uT: { value: 0 } },
       vertexShader: 'varying vec2 vUv; varying float vD; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }',
       fragmentShader:
-        'uniform float uK; uniform float uT; varying vec2 vUv; varying float vD; void main(){ float f = (1.0 - vUv.y) * (1.0 - vUv.y); float fl = 0.85 + 0.15 * sin(uT * 2.3 + vUv.x * 18.0); float near = smoothstep(2.0, 9.0, vD); gl_FragColor = vec4(vec3(1.0, 0.12, 0.05) * f * uK * fl * near, 1.0); }',
+        'uniform float uK; uniform float uT; varying vec2 vUv; varying float vD; void main(){ float f = (1.0 - vUv.y) * (1.0 - vUv.y); float fl = 0.85 + 0.15 * sin(uT * 2.3 + vUv.x * 18.0); float near = smoothstep(4.0, 14.0, vD); gl_FragColor = vec4(vec3(0.55, 0.05, 0.02) * f * uK * fl * near, 1.0); }',
     })
     const glow = new THREE.Mesh(new THREE.CylinderGeometry(SHAFT_R - 0.2, SHAFT_R + 0.4, 9, 32, 1, true), glowMat)
     glow.position.set(0, CRACK_H + 4.5, 0)
@@ -213,11 +213,15 @@ export function CrackGate() {
     },
     [parts],
   )
-  useFrame(({ clock }) => {
+  const bore = useMemo(() => new THREE.Vector3(0, CRACK_H, 0).applyQuaternion(q).add(origin), [origin, q])
+  useFrame(({ clock, camera }) => {
     const night = dayNight.k
     // (gone as the platform sinks in it: the camera rides down inside the column)
     const sinking = lift.gate === 'crack' && lift.where === 'mouth' ? Math.max(0, 1 - lift.depth / 2.5) : 1
-    parts.glowMat.uniforms.uK.value = (0.25 + 1.1 * night) * sinking
+    // a beacon seen from afar; close to, on the dais, only a faint haze over the bore — at night with bloom it was a
+    // wall of peach light over the rover, the minis and the walker (owner, 2026-12-14)
+    const close = THREE.MathUtils.smoothstep(camera.position.distanceTo(bore), 12, 60)
+    parts.glowMat.uniforms.uK.value = (0.2 + 0.6 * night) * sinking * (0.08 + 0.92 * close)
     parts.glowMat.uniforms.uT.value = clock.elapsedTime
     const pulse = 0.6 + 0.4 * Math.sin(clock.elapsedTime * 1.1)
     parts.lampMat.color.setRGB(2.5, 0.3, 0.12).multiplyScalar((0.15 + 0.85 * night) * pulse)

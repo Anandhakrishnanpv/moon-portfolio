@@ -2714,3 +2714,15 @@ the red glow, the headlight's white blot on the shaft wall, the depth reading st
   headless shots of the stair-house, the file going in at dusk and coming out at dawn, the Hall filling down the
   aisle; `scripts/qa/crackride.js` for the ride.
 
+## 2026-12-14: the Crack's glare and the camera in the dais (owner's screenshots)
+
+- The red glow over the Crack's bore was, at night with bloom, a wall of peach light over the rover, the walker and
+  the minis: now a deep red, weaker, and nearly gone within 12–60 m of the camera (a beacon from afar, a haze close
+  to) (temple/CrackGate.tsx).
+- The camera could end up inside the dais's stone drum, whose walls are drawn from outside only: the dais's underside
+  hung over the plain. It is now kept out of the drum, up onto its top or out past its wall, whichever is nearer
+  (camera/CameraRig.tsx `keepOut`).
+- The headlights blew a white blot onto anything solid a metre or two ahead (a stone, a bank) and onto the ground at
+  the feet of someone standing in front of the rover: dimmed by a ray ahead and by the camera in the beam
+  (world/Headlights.tsx).
+
