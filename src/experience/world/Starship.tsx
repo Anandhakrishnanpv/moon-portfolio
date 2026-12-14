@@ -5,7 +5,7 @@ import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { CENTRE, groundHeight, PLANET_R } from './planet'
 import { SHIP_AT, SHIP_FWD, SHIP_LENGTH, SHIP_QUAT, SHIP_RIGHT } from './shipPlace'
-import { GPU } from '../../app/gpu'
+import { ANISO } from '../../app/gpu'
 import { asset } from '../../utils/asset'
 import { Later } from '../Later'
 import { SkullCollider, SkullModel } from './Skull'
@@ -65,7 +65,7 @@ function HoverBike() {
       if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere()
       m.geometry.boundingSphere!.radius *= 1.5
       const s = m.material as THREE.MeshStandardMaterial
-      for (const t of [s.map, s.emissiveMap, s.normalMap, s.roughnessMap, s.metalnessMap, s.aoMap]) if (t) t.anisotropy = GPU.dedicated ? 8 : 4
+      for (const t of [s.map, s.emissiveMap, s.normalMap, s.roughnessMap, s.metalnessMap, s.aoMap]) if (t) t.anisotropy = ANISO
     })
     return root
   }, [gltf])

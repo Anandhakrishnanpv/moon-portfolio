@@ -4,7 +4,7 @@ import { noiseUniforms, TNOISE_GLSL } from '../../shaders/noiseTextures'
 import { trackUniforms } from '../vfx/tracks'
 import { REVEAL_GLSL, revealUniforms } from '../reveal/reveal'
 import { stationUniforms } from '../stations/stationGlow'
-import { GPU } from '../../app/gpu'
+import { ANISO, GPU } from '../../app/gpu'
 import { PLANET_R } from './heightfield'
 import { sunUniforms } from '../world/sunClock'
 import { asset } from '../../utils/asset'
@@ -15,7 +15,7 @@ const regolithTex = (() => {
   const t = new THREE.TextureLoader().load(asset('textures/moon/regolith-detail.jpg'))
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.colorSpace = THREE.NoColorSpace
-  t.anisotropy = 8
+  t.anisotropy = ANISO
   return t
 })()
 const regolithUniforms = { uRegolith: { value: regolithTex } }

@@ -40,6 +40,9 @@ export function Lighting({ focus }: { focus: React.RefObject<THREE.Vector3 | nul
   const sun = useRef<THREE.DirectionalLight>(null)
   const { gl, scene } = useThree()
   const mapSize = PRESETS[useSettings((s) => s.quality)].shadowMap
+  // The square the Sun's shadow map covers (half its side, m): 100 m on the high preset's 4096² map (2.4 cm a texel),
+  // 70 m otherwise (owner, 2026-12-14: "a good draw distance" — the rocks' and props' shadows further out).
+  const half = mapSize >= 4096 ? 50 : 35
 
   // Lunar environment for reflections and diffuse fill: black sky, sunlit ground.
   const env = useMemo(() => {
@@ -194,7 +197,7 @@ void main() {
     s.drawn.copy(f)
     s.sunDrawn.copy(skyFrame.sun)
     // Centre the shadow camera on the focus, snapped to whole shadow texels (no shimmering), and redraw.
-    const texel = 70 / mapSize
+    const texel = (2 * half) / mapSize
     // (the hollow's sun: 55° up over wherever you are, from the east; blended in as you leave the rock)
     innerSun.copy(skyFrame.frame.up).multiplyScalar(0.82).addScaledVector(skyFrame.frame.east, 0.5).addScaledVector(skyFrame.frame.south, 0.28).normalize()
     sunDir.copy(skyFrame.sun).lerp(innerSun, cinema.innerOpen).normalize()
@@ -227,10 +230,10 @@ void main() {
         intensity={SUN_INTENSITY}
         castShadow
         shadow-mapSize={[mapSize, mapSize]}
-        shadow-camera-left={-35}
-        shadow-camera-right={35}
-        shadow-camera-top={35}
-        shadow-camera-bottom={-35}
+        shadow-camera-left={-half}
+        shadow-camera-right={half}
+        shadow-camera-top={half}
+        shadow-camera-bottom={-half}
         shadow-camera-near={300}
         shadow-camera-far={520}
         shadow-bias={-0.00025}

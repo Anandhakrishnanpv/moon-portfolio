@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { GPU } from '../../app/gpu'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -33,9 +34,10 @@ import '../../systems/audio/miniVoices'
 const URL = asset('models/worker/worker.glb')
 const FAR_URL = asset('models/worker/worker-far.glb')
 const BASE = 1.15 // (the worker rovers' scale; a mini's size multiplies it)
-const NEAR_DRAW = 55
+// (further on a dedicated card: owner, 2026-12-14)
+const NEAR_DRAW = GPU.dedicated ? 90 : 55
 const FAR_DRAW = 320
-const MAX_NEAR = 90
+const MAX_NEAR = GPU.dedicated ? 120 : 90
 const SHADOW_DRAW = 90
 export const MINI_COUNT = () => minis.length
 

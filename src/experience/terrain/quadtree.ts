@@ -17,7 +17,9 @@ export const MIN_SIZE = FACE_SIZE / 64 // (≈16 m on the 4.2 km moon: a level m
 // Cells per chunk side.
 export const RES = GPU.dedicated ? 64 : GPU.mobile ? 44 : 48
 // How far each detail level reaches (× the chunk's size).
-export const LOD_K = GPU.dedicated ? 1.5 : GPU.mobile ? 0.85 : 1.0
+// (2026-12-14, owner: "a good draw distance": 1.5 → 2.0 on a dedicated card (+0.3–0.6 ms GPU with the rest of that pass on a
+// GTX 1650); integrated graphics left at 1.0 — the Iris Xe has no room for it: docs/PERFORMANCE.md)
+export const LOD_K = GPU.dedicated ? 2.0 : GPU.mobile ? 0.85 : 1.0
 
 export interface Node {
   key: string

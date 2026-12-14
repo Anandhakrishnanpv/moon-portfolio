@@ -2748,3 +2748,20 @@ the red glow, the headlight's white blot on the shaft wall, the depth reading st
   each set's front, opposite the plaque, with a small lamp over it (experience/cave/MythSets.tsx); the plaque on
   screen names the photo and its credit (components/CaveCaption.tsx). Three myths still have no photo.
 
+## 2026-12-14: Sharper textures, further detail, a lighter crowd
+
+The owner: "high texture quality with more than 60 FPS and a good draw distance."
+
+- **Every texture filtered at a slant** (app/gpu.ts `ANISO`): anisotropic filtering at the card's maximum (16×) on a
+  dedicated GPU, 8× on integrated graphics, 4× on phones — set as three's default, so the models' own textures (they
+  had none) get it too, and in place of the 4× and 8× hard-coded in eleven files. The ground ahead stays crisp
+  instead of blurring into its smaller mips (qa-shots/quality/ground-before-after.png, uncommitted).
+- **Further on a dedicated card**: the terrain's detail levels reach a third further (LOD_K 1.5 → 2.0); the worker
+  rovers in full detail out to 120 m (75), up to 48 at once (32); the minis to 90 m (55), up to 120 (90); the Sun's
+  shadow map over a 100 m square (70) on the high preset's 4096² map. Integrated graphics keep their distances: the
+  Iris Xe had no room (docs/PERFORMANCE.md).
+- **The crowd's CPU**: a mini past 60 m from the camera finds the ground at 2 m detail, past 160 m (over the horizon)
+  at 6 m, instead of 0.45 m everywhere — the finest level costs ~10× the coarse ones. The minis' step: 0.67 → 0.42 ms
+  a frame (200 minis, measured in Node).
+- Measured old against new on the production build (docs/PERFORMANCE.md): GTX 1650 +0.3–0.6 ms GPU, the frame
+  10–13 ms (75–100 FPS) at full resolution; Iris Xe unchanged within its noise.

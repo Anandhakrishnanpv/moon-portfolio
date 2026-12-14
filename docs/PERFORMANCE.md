@@ -216,3 +216,25 @@ textures and shader programs.
 - **Fewer terrain triangles.** Draw fewer terrain triangles on the horizon (the LOD factor, or
   geomorphing).
 - **Smaller bundle.** Split the JavaScript bundle (currently 1.43 MB, 424 kB gzipped).
+
+## 2026-12-14: sharper textures and further detail, old against new
+
+Production builds of the previous commit (old) and this one (new) side by side, `?x=noperf,fixres` (full
+resolution, no dynamic scaling), 1280×760 headless, the median over 5 s standing at the start and 8 s driving at
+turbo; two runs each. GPU = the scene + bloom + blit timer queries.
+
+| GPU | build | GPU still | GPU driving | frame still | frame driving |
+|---|---|---|---|---|---|
+| GTX 1650 (Chrome) | old | 6.7–6.9 ms | 6.8–7.2 ms | 10–12 ms | 9–13 ms |
+| GTX 1650 (Chrome) | new | 6.9–7.2 ms | 7.5–7.8 ms | 12–13 ms | 11–13 ms |
+| Iris Xe (Edge) | old | 18.3–18.8 ms | 17.5–19.0 ms | 30–36 ms | 33–36 ms |
+| Iris Xe (Edge) | new (with LOD_K 1.15) | 18.7–20.1 ms | 18.3–19.3 ms | 33–34 ms | 35–37 ms |
+
+- On the GTX the new filtering and distances cost 0.3–0.6 ms of a 16.7 ms frame: it stays well over 60 FPS.
+- On the Iris Xe the larger terrain reach measured +0.5–1 ms, inside the run-to-run noise (two identical runs of one
+  build: 16.7 and 20.3 ms) but not free on a GPU already past its budget at full resolution, so integrated graphics
+  keep LOD_K 1.0 and the 22 m cobbles; they get only the 8× filtering (sampling cost, no new geometry). Toggling the
+  Iris's big costs one at a time (`nominis` −2.6 ms, `nolife` −4.5 ms, `noshadow` −2 ms, each within that noise) shows
+  no single pass to cut; there it is the dynamic resolution (down to 75%) that keeps the frame.
+- Contamination: a browser tab of the owner's was using ~5 of the 8 CPU threads during the first runs (frames of
+  0.3–0.5 s in both builds); these figures were taken after it was closed.

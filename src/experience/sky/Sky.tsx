@@ -9,7 +9,7 @@ import { EARTH_ANGULAR_DIAMETER, EARTH_DIR, EPOCH_JD, SKY, SKY_DISTANCE, SUN_ANG
 import { NOISE_GLSL } from '../../shaders/common'
 import { gmst, type Vec3 } from './ephemeris'
 import { BRIGHT_STARS, GALACTIC_CENTRE, GALACTIC_POLE, radec, starColour } from './stars'
-import { GPU } from '../../app/gpu'
+import { ANISO, GPU } from '../../app/gpu'
 import { flag } from '../../stores/profileFlags'
 import { revealUniforms } from '../reveal/reveal'
 import { LOOK } from '../world/look'
@@ -478,7 +478,7 @@ function glareTexture(): THREE.Texture {
 function Earth() {
   const day = useLoader(THREE.TextureLoader, asset('textures/sky/earth-day-2k.jpg'))
   day.colorSpace = THREE.SRGBColorSpace
-  day.anisotropy = 8
+  day.anisotropy = ANISO
   // Drawn 3.5× its true size: Earth looms close over the little moon.
   const r = SKY_DISTANCE * Math.tan((EARTH_ANGULAR_DIAMETER * EARTH_SCALE) / 2)
   const mat = useMemo(

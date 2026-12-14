@@ -1,3 +1,4 @@
+import * as THREE from 'three'
 import { flag } from '../stores/profileFlags'
 
 /**
@@ -28,4 +29,12 @@ function detect() {
 }
 
 export const GPU = detect()
+/**
+ * Anisotropic filtering for every texture (owner, 2026-12-14: "high texture quality"): the ground and the models seen
+ * at a slant — nearly everything on a driving game's screen — stay sharp instead of blurring into their smaller mips.
+ * The most a dedicated card offers (three clamps 16 to it); 8 on integrated graphics, 4 on phones. Set as three's
+ * default before any texture is made, so the models' own (glTF) textures get it too — they came with none.
+ */
+export const ANISO = GPU.dedicated ? 16 : GPU.mobile ? 4 : 8
+THREE.Texture.DEFAULT_ANISOTROPY = ANISO
 if (typeof console !== 'undefined' && GPU.renderer) console.info(`[moon_poto] GPU: ${GPU.renderer} (${GPU.dedicated ? 'dedicated' : GPU.mobile ? 'mobile' : 'integrated'})`)

@@ -1,4 +1,5 @@
 import { AutoColliders } from '../physics/AutoColliders'
+import { ANISO } from '../../app/gpu'
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
@@ -37,7 +38,7 @@ function stripes() {
   }
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 4
+  t.anisotropy = ANISO
   return t
 }
 

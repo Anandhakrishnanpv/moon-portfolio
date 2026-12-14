@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { ANISO } from '../../app/gpu'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -71,7 +72,7 @@ function decal(kind: 'number' | 'chevrons') {
   }
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 4
+  t.anisotropy = ANISO
   return t
 }
 

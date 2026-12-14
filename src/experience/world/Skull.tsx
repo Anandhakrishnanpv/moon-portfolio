@@ -4,7 +4,7 @@ import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { CENTRE, groundHeight, PLANET_R } from './planet'
 import { SHIP_FWD, SHIP_RIGHT, SHIP_UP, SKULL_AT } from './shipPlace'
-import { GPU } from '../../app/gpu'
+import { ANISO } from '../../app/gpu'
 import { asset } from '../../utils/asset'
 
 /**
@@ -61,7 +61,7 @@ export function SkullModel() {
       // with no specular map, and a mirror-smooth roughness of 0).
       const src = m.material as THREE.MeshStandardMaterial
       const mat = new THREE.MeshStandardMaterial({ map: src.map, normalMap: src.normalMap, roughness: 0.82, metalness: 0 })
-      for (const t of [mat.map, mat.normalMap]) if (t) t.anisotropy = GPU.dedicated ? 8 : 4
+      for (const t of [mat.map, mat.normalMap]) if (t) t.anisotropy = ANISO
       m.material = mat
       mats.push(mat)
       m.castShadow = false // (a third buried: its shadow adds little, and the shadow pass is not cheap)

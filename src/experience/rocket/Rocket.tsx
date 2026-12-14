@@ -1,4 +1,5 @@
 import { IGNITION_S, LAUNCH_S, launchTime, ship, useEnding } from '../../systems/story/ending'
+import { ANISO } from '../../app/gpu'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -282,7 +283,7 @@ function markings() {
   ;['A', 'P', '–', '0', '1'].forEach((ch, i) => x.fillText(ch, 128, 330 + i * 150))
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 4
+  tex.anisotropy = ANISO
   const geo = new THREE.CylinderGeometry(R0 + 0.02, R0 + 0.02, 7.2, 24, 1, true, -0.32, 0.64)
   const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.5, metalness: 0.05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
   const m = new THREE.Mesh(geo, mat)

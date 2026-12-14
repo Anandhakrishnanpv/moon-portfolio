@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { ANISO } from '../../app/gpu'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ConvexHullCollider, RigidBody } from '@react-three/rapier'
@@ -79,7 +80,7 @@ function canvasTex(n: number, draw: (g: CanvasRenderingContext2D, n: number) => 
   if (srgb) t.colorSpace = THREE.SRGBColorSpace
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.repeat.set(...repeat)
-  t.anisotropy = 4
+  t.anisotropy = ANISO
   return t
 }
 let seed = 7
@@ -243,7 +244,7 @@ const labelTex = (text: string, sub: string) => {
   g.fillText(sub, 30, 160)
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 4
+  t.anisotropy = ANISO
   return t
 }
 

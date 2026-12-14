@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { ANISO } from '../../app/gpu'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 /**
@@ -124,7 +125,7 @@ function textures() {
     t.wrapS = t.wrapT = THREE.RepeatWrapping
     t.repeat.set(rep, rep)
     if (srgb) t.colorSpace = THREE.SRGBColorSpace
-    t.anisotropy = 4
+    t.anisotropy = ANISO
     return t
   }
   tex = { skin: wrap(cs, true, 1), skinBump: wrap(cb, false, 1), sequin: wrap(cq, true, 3) }

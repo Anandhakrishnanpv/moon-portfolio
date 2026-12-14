@@ -912,7 +912,10 @@ function stepMini(m: Mini, dt: number, w: CrowdWorld, near: Mini[]) {
   m.speed += THREE.MathUtils.clamp(c.spd - m.speed, -a * dt, a * dt)
   if (Math.abs(m.speed) > 1e-3) m.pos.addScaledVector(m.fwd, m.speed * dt)
   keepOut(m, w, near)
-  if (!ground.fix?.(m.pos)) groundPoint(m.pos, m.pos)
+  // (the ground's finest relief only where it shows: past 60 m from the camera the 2 m features, past 160 m — over the
+  // horizon on this moon — the 6 m ones; each finer level costs several times more, and this runs for every mini moving)
+  const cd2 = m.pos.distanceToSquared(w.cam)
+  if (!ground.fix?.(m.pos)) groundPoint(m.pos, m.pos, cd2 < 3600 ? 0.45 : cd2 < 25600 ? 2 : 6)
   m.up.copy(m.pos).sub(CENTRE).normalize()
   m.fwd.addScaledVector(m.up, -m.fwd.dot(m.up)).normalize()
 

@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { ANISO } from '../../app/gpu'
 import { useFrame } from '@react-three/fiber'
 import { callout } from '../../systems/callouts'
 import * as THREE from 'three'
@@ -61,7 +62,7 @@ function badge() {
   g.fill()
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 4
+  t.anisotropy = ANISO
   return t
 }
 

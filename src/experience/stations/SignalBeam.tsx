@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { ANISO } from '../../app/gpu'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { STATIONS } from '../../content/stations'
@@ -112,7 +113,7 @@ export function SignalBeam({ id, index }: { id: string; index: number }) {
     canvas.height = 256
     const tex = new THREE.CanvasTexture(canvas)
     tex.colorSpace = THREE.SRGBColorSpace
-    tex.anisotropy = 4
+    tex.anisotropy = ANISO
     const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: true, sizeAttenuation: false, toneMapped: false })
     return { canvas, tex, spriteMat }
   }, [])

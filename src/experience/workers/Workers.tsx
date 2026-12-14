@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { GPU } from '../../app/gpu'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -40,9 +41,10 @@ import { asset } from '../../utils/asset'
 const URL = asset('models/worker/worker.glb')
 const FAR_URL = asset('models/worker/worker-far.glb')
 const SCALE = 1.15 // (the model is ~1.42 m tall: ~1.63 m)
-const NEAR_DRAW = 75 // m
+// (the full model further out on a dedicated card: owner, 2026-12-14, "a good draw distance")
+const NEAR_DRAW = GPU.dedicated ? 120 : 75 // m
 const FAR_DRAW = 450
-const MAX_NEAR = 32
+const MAX_NEAR = GPU.dedicated ? 48 : 32
 const MAX_SCAN = 16
 const SHADOW_DRAW = 140 // m
 const SUN_TAN_MIN = Math.tan(THREE.MathUtils.degToRad(8))
