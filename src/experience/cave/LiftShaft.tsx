@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { useCave } from '../../stores/cave'
 import { caveRockMaterial } from './caveMaterial'
 import { BAKE_SCALE, LAMP_GAP, SHAFT_R } from './consts'
-import { DEPTH_A, lift, liftMouth, MOUTH_PAD_Z, PLATFORM_R, updateLift } from './lift'
+import { cavePad, DEPTH_A, lift, liftMouth, PLATFORM_R, updateLift } from './lift'
 
 /**
  * The lift (lift.ts), drawn: the platform with the rover's deck, its two arms riding the rails; the shaft under
@@ -142,7 +142,8 @@ export function LiftShaft() {
   const posts = useRef<THREE.Group>(null)
   const phase = useCave((s) => s.phase)
   useCave((s) => s.layout) // (re-drawn once the caves' layout is in: their shaft's fittings)
-  const m = useMemo(() => liftMouth(), [])
+  const gate = useCave((s) => s.gate)
+  const m = useMemo(() => liftMouth(gate), [gate])
 
   useFrame(({ clock }) => {
     updateLift()
@@ -175,7 +176,7 @@ export function LiftShaft() {
     }
     if (posts.current) {
       posts.current.rotation.y = lift.railMouth
-      posts.current.visible = lift.where === 'mouth'
+      posts.current.visible = lift.where === 'mouth' && gate === 'mouth'
     }
     if (caveShaft.current) {
       caveShaft.current.visible = phase !== 'surface' && !!lift.lay
@@ -204,7 +205,7 @@ export function LiftShaft() {
       </RigidBody>
       {/* under the mouth: the posts the rails come up to, and the looping shaft */}
       <group position={m.origin} quaternion={m.q}>
-        <group ref={posts} position={[0, 0, MOUTH_PAD_Z]}>
+        <group ref={posts} position={[0, 0, m.padZ]}>
           {[1, -1].map((s) => (
             <group key={s} position={[s * 3.45, m.floorY + 1.6, 0]}>
               <mesh geometry={kit.geo.post} material={kit.mats.steel} />
@@ -212,7 +213,7 @@ export function LiftShaft() {
             </group>
           ))}
         </group>
-        <group ref={mouthShaft} visible={false} position={[0, 0, MOUTH_PAD_Z]}>
+        <group ref={mouthShaft} visible={false} position={[0, 0, m.padZ]}>
           {Array.from({ length: N_SEG }, (_, i) => (
             <group key={i} ref={(el) => void (segs.current[i] = el)}>
               <Fittings kit={kit} rock />
@@ -222,7 +223,7 @@ export function LiftShaft() {
       </group>
       {/* the caves' shaft: its lamps and rails (its rock is the caves' own) */}
       {lay && (
-        <group ref={caveShaft} position={[lay.U0[0] + lay.LIFT_PAD.x, lay.U0[1] + lay.LIFT_PAD.y, lay.U0[2] + lay.LIFT_PAD.z]} visible={false}>
+        <group ref={caveShaft} position={[lay.U0[0] + cavePad(lay, gate).x, lay.U0[1] + cavePad(lay, gate).y, lay.U0[2] + cavePad(lay, gate).z]} visible={false}>
           {Array.from({ length: 8 }, (_, i) => (
             <group key={i} position-y={(i + 1) * SEG - 0.3}>
               <Fittings kit={kit} rock={false} />

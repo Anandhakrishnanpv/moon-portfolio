@@ -5,8 +5,8 @@ import { chartPoint } from '../src/experience/world/planet'
 import { STATION_POS } from '../src/experience/stations/stationPlace'
 import { initLayout, KEEP } from '../src/systems/workers/layout'
 import { createMinis, minis, minisSummary, stepMinis, villages, type CrowdWorld } from '../src/systems/crowd/minis'
-import { ritualHooks } from '../src/systems/crowd/ritual'
-import { DAY, T_EPOCH } from '../src/experience/world/sunClock'
+import { DAWN_OUT, HORN, ritualHooks, ritualState, ritualSummary } from '../src/systems/crowd/ritual'
+import { CYCLE, T_EPOCH } from '../src/experience/world/sunClock'
 import { createRacers, raceOrder, racers, route, standings, stepRacers } from '../src/systems/crowd/racers'
 
 describe('the mini workers', () => {
@@ -51,11 +51,28 @@ describe('the mini workers', () => {
     for (const m of minis) if (m.act !== 'carry') expect(m.pos.distanceTo(villages[m.home].centre)).toBeLessThan(VILLAGE_R + 20)
   }, 60000)
 
-  it('go home to sleep at dusk', () => {
-    const w: CrowdWorld = { cam: villages[0].centre.clone(), player: null, playerSpeed: 0, clock: DAY - 10, night: 0.5 }
-    for (let f = 0; f < 60 * 40; f++) stepMinis(1 / 60, w, ritualHooks)
-    expect(minis.every((m) => m.act === 'sleep')).toBe(true)
-  }, 60000)
+  it('go to the Crack at dusk, all of them below by midnight, and home again at dawn', () => {
+    const w: CrowdWorld = { cam: villages[0].centre.clone(), player: null, playerSpeed: 0, clock: HORN - 5, night: 0 }
+    let maxBelow = 0
+    // (stepped as the game does: the clock and the crowd at 20 Hz; the camera by the Crack, so most are stepped far)
+    w.cam.copy(chartPoint(CRACK.x, CRACK.z))
+    for (let f = 0; f < 20 * 330; f++) {
+      w.clock = HORN - 5 + f / 20
+      stepMinis(1 / 20, w, ritualHooks)
+      maxBelow = Math.max(maxBelow, ritualState.below)
+    }
+    console.log('by midnight', JSON.stringify(ritualSummary()))
+    expect(ritualState.below).toBe(200)
+    // dawn: out of the bore one by one, and home
+    for (let f = 0; f < 20 * 200; f++) {
+      w.clock = (DAWN_OUT - 5 + f / 20) % CYCLE
+      stepMinis(1 / 20, w, ritualHooks)
+    }
+    console.log('morning', JSON.stringify(ritualSummary()))
+    expect(ritualState.below).toBe(0)
+    expect(minis.filter((m) => m.act === 'ritual').length).toBe(0)
+    for (const m of minis) if (m.act !== 'carry') expect(m.pos.distanceTo(villages[m.home].centre)).toBeLessThan(VILLAGE_R + 25)
+  }, 120000)
 
   it('have five racers circling the moon on a line clear of everything, swapping places', () => {
     createRacers()

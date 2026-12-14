@@ -91,12 +91,13 @@ export function LiftHall() {
   )
   const sheaves = useRef<(THREE.Group | null)[]>([])
   const cables = useRef<(THREE.Mesh | null)[]>([])
-  const floorY = liftMouth().floorY
+  const floorY = liftMouth('mouth').floorY
   useFrame(() => {
     // the wheels turn with the cable paid out; the cables reach down to the platform's arms
-    const paid = lift.where === 'mouth' ? lift.depth + lift.scroll : DEPTH_SHOWN
+    const here = lift.where === 'mouth' && lift.gate === 'mouth'
+    const paid = here ? lift.depth + lift.scroll : DEPTH_SHOWN
     for (const s of sheaves.current) if (s) s.rotation.z = -paid / SHEAVE_R
-    const len = TOP - 0.2 - SHEAVE_R + (lift.where === 'mouth' ? lift.depth : 30)
+    const len = TOP - 0.2 - SHEAVE_R + (here ? lift.depth : 30)
     for (const c of cables.current)
       if (c) {
         c.scale.y = len

@@ -7,14 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { caveRockMaterial } from '../cave/caveMaterial'
 import { BAKE_SCALE, SHAFT_R } from '../cave/consts'
 import { dayNight } from '../world/daynight'
-import { CRACK_H, crackFrame, crackToWorld, DAIS_R, RAMP_FOOT_Z, RAMP_TOP_Z, RAMP_W, worldToCrack } from './crackPlace'
-import { groundPoint } from '../world/planet'
-
-/** The ground's height in the Crack's frame at local (x, z): the moon curves away, ~2 m over the causeway. */
-function groundY(x: number, z: number) {
-  const p = groundPoint(crackToWorld(x, 0, z))
-  return worldToCrack(p).y
-}
+import { CRACK_H, crackFrame, DAIS_R, groundY, RAMP_FOOT_Z, RAMP_TOP_Z, RAMP_W } from './crackPlace'
 
 /**
  * The Crack, drawn and solid (crackPlace.ts): the dais of black rock with the bore in its middle, the crown of

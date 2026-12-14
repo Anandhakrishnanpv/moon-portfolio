@@ -21,7 +21,7 @@ const R = PLANET_CIRCUMFERENCE / (2 * Math.PI)
 /** The caves' origin in world space (the Heart Hall's floor, under the moon's centre at (0, −R, 0)). */
 export const U0: [number, number, number] = [0, -R - 18, 0]
 
-export type ChamberKind = 'heart' | 'arrival' | 'grotto' | 'gallery' | 'crystal' | 'fungal' | 'shaft' | 'ruin' | 'lake' | 'choir'
+export type ChamberKind = 'heart' | 'arrival' | 'grotto' | 'gallery' | 'crystal' | 'fungal' | 'shaft' | 'ruin' | 'lake' | 'choir' | 'temple' | 'crackfoot' | 'cell'
 
 export interface Chamber {
   id: number
@@ -108,6 +108,9 @@ const NAMES: Record<ChamberKind, string[]> = {
   ruin: ['Gate of Marks', 'The Archive', 'Pillar Court', 'The Ledger', 'Signal Room'],
   lake: ['Still Water', 'Black Mirror', 'Cold Lake'],
   choir: ['The Choir', 'Bell Hollow', 'Hum Room'],
+  temple: ['Hall of the Maker'],
+  crackfoot: ['Crack Foot'],
+  cell: ['The Turning', 'Cell of Hands', 'The Quiet Step', 'Low Door', 'The Kneel', 'Ash Cell', 'The Listening', 'Red Cell', 'The Bend', 'Last Door'],
 }
 // How many of each (the rest are grottoes): 1 arrival + these + grottoes = 49.
 const QUOTA: Partial<Record<ChamberKind, number>> = { gallery: 5, crystal: 7, fungal: 6, shaft: 4, ruin: 5, lake: 3, choir: 3 }
@@ -313,11 +316,113 @@ function build() {
 }
 
 const BUILT = build()
+
+/**
+ * The mini workers' temple (docs/MINI-WORKERS.md section 6), past the Deep's ring toward the Crack: the Crack Foot
+ * (where the Crack's way down from the surface comes in), a maze of ten small cells in two rows, and the Hall of the
+ * Maker (~90 m across, a 48 m dome: the owner's hologram stands in it). A long tunnel joins the Hall to the Deep's
+ * nearest chamber (section 8): drive from one to the other, no lift. Laid out after the Deep and with its own seed,
+ * so the Deep stays as it was.
+ */
+export const TEMPLE = { r: 420, hallR: 42, hallH: 48 }
+function addTemple(B: ReturnType<typeof build>) {
+  const rand = rng(SEED ^ 0x7e3c)
+  const { chambers, tunnels } = B
+  // under the Crack (chart −90, 450: content/villages.ts), seen from the core
+  const th = Math.atan2(450, -90)
+  const at = (r: number, a: number) => [Math.cos(th + a) * r, Math.sin(th + a) * r] as const
+  // the Deep's chamber nearest the Hall's place: the tunnel's far end; the temple's floors at its level
+  const [hx, hz] = at(TEMPLE.r, 0)
+  const near = chambers.filter((c) => c.kind !== 'heart' && c.kind !== 'arrival').sort((a, b) => Math.hypot(a.x - hx, a.z - hz) - Math.hypot(b.x - hx, b.z - hz))[0]
+  const floor = near.floor
+  const add = (kind: ChamberKind, x: number, z: number, rx: number, rz: number, h: number, name: string) => {
+    const c: Chamber = { id: chambers.length, kind, name, x, z, floor, rx, rz, h, rot: rand() * Math.PI, links: [] }
+    chambers.push(c)
+    return c
+  }
+  const hall = add('temple', hx, hz, TEMPLE.hallR, TEMPLE.hallR, TEMPLE.hallH, 'Hall of the Maker')
+  hall.rot = 0
+  // the cells: two rows (r 392 and 452), five along, starting 0.17 rad round from the Hall
+  const cells: Chamber[][] = [[], []]
+  let n = 0
+  for (let col = 0; col < 5; col++)
+    for (let row = 0; row < 2; row++) {
+      const [x, z] = at(row ? 452 : 392, 0.18 + col * 0.15)
+      cells[row].push(add('cell', x, z, 9 + rand() * 2, 9 + rand() * 2, 9 + rand() * 2, NAMES.cell[n++]))
+    }
+  const [fx, fz] = at(422, 0.18 + 4 * 0.15 + 0.17)
+  const foot = add('crackfoot', fx, fz, 16, 16, 22, 'Crack Foot')
+  foot.rot = 0
+  const link = (A: Chamber, B: Chamber, w: number, h: number, tree: boolean) => {
+    const endR = (c: Chamber) => Math.min(c.rx, c.rz) * 0.9
+    const dx = B.x - A.x,
+      dz = B.z - A.z
+    const d = Math.hypot(dx, dz)
+    const ux = dx / d,
+      uz = dz / d
+    const sx = A.x + ux * endR(A) * 0.75,
+      sz = A.z + uz * endR(A) * 0.75
+    const ex = B.x - ux * endR(B) * 0.75,
+      ez = B.z - uz * endR(B) * 0.75
+    const swing = (rand() - 0.5) * Math.min(10, d * 0.12)
+    const path: [number, number, number][] = []
+    const N = Math.max(6, Math.ceil(d / 22))
+    for (let i = 0; i <= N; i++) {
+      const t = i / N
+      const off = swing * Math.sin(Math.PI * t)
+      const ft = smooth(0.08, 0.92, t)
+      path.push([sx + (ex - sx) * t - uz * off, A.floor + (B.floor - A.floor) * ft, sz + (ez - sz) * t + ux * off])
+    }
+    const id = tunnels.length
+    tunnels.push({ id, a: A.id, b: B.id, path, w, h, tree })
+    A.links.push(id)
+    B.links.push(id)
+  }
+  // the maze over the 2×5 grid: a random spanning tree (depth first), and one loop
+  const key = (r: number, c: number) => r * 5 + c
+  const seen = new Set<number>([key(0, 4)])
+  const stack: [number, number][] = [[0, 4]]
+  const used = new Set<string>()
+  while (stack.length) {
+    const [r, c] = stack[stack.length - 1]
+    const nb = ([[r, c - 1], [r, c + 1], [1 - r, c]] as [number, number][]).filter(([rr, cc]) => cc >= 0 && cc < 5 && !seen.has(key(rr, cc)))
+    if (!nb.length) {
+      stack.pop()
+      continue
+    }
+    const [rr, cc] = nb[Math.floor(rand() * nb.length)]
+    seen.add(key(rr, cc))
+    used.add(key(r, c) + ':' + key(rr, cc))
+    link(cells[r][c], cells[rr][cc], 4.3, 6.4, true)
+    stack.push([rr, cc])
+  }
+  for (let c = 0; c < 4; c++)
+    if (!used.has(key(1, c) + ':' + key(1, c + 1)) && !used.has(key(1, c + 1) + ':' + key(1, c))) {
+      link(cells[1][c], cells[1][c + 1], 4.3, 6.4, false)
+      break
+    }
+  link(foot, cells[0][4], 5.2, 8, true)
+  link(cells[0][0], hall, 5.5, 9, true)
+  // and the long way through to the Deep (driveable: wide, level)
+  link(hall, near, 6, 9, true)
+  return { foot, hall, near, cells: [...cells[0], ...cells[1]] }
+}
+const TEMPLE_BUILT = addTemple(BUILT)
 export const CHAMBERS: readonly Chamber[] = BUILT.chambers
 export const TUNNELS: readonly Tunnel[] = BUILT.tunnels
 /** The chambers with a tunnel into the Heart Hall. */
 export const HEART_GATES: readonly number[] = BUILT.gates
 export const ARRIVAL: Chamber = CHAMBERS.find((c) => c.kind === 'arrival')!
+/** The temple's chambers (addTemple): the Crack Foot, the Hall of the Maker, the cells, and the Deep's chamber the
+ * long tunnel reaches. */
+export const CRACK_FOOT: Chamber = TEMPLE_BUILT.foot
+export const HALL: Chamber = TEMPLE_BUILT.hall
+export const CELLS: readonly Chamber[] = TEMPLE_BUILT.cells
+export const TEMPLE_DOOR: Chamber = TEMPLE_BUILT.near
+/** Whether a chamber is the temple's (not the Deep's maze: the keystones and its tests leave them out). */
+export const isTemple = (c: Chamber) => c.kind === 'temple' || c.kind === 'crackfoot' || c.kind === 'cell'
+/** Where the Crack's way down sets down in the Crack Foot (cave frame). */
+export const CRACK_PAD = { x: CRACK_FOOT.x, y: CRACK_FOOT.floor, z: CRACK_FOOT.z, r: 5 }
 
 /** Where the lift comes down in the Shaft Foot (cave frame): its pad, on the floor at the chamber's centre. */
 export const LIFT_PAD = { x: ARRIVAL.x, y: ARRIVAL.floor, z: ARRIVAL.z, r: 5 }
@@ -352,7 +457,7 @@ export const MYTH_SITES: readonly MythSite[] = (() => {
       }
     }
   }
-  const list = CHAMBERS.filter((c) => c.kind !== 'heart' && c.kind !== 'arrival').sort(
+  const list = CHAMBERS.filter((c) => c.kind !== 'heart' && c.kind !== 'arrival' && !isTemple(c)).sort(
     (a, b) => (dist.get(a.id) ?? 99) - (dist.get(b.id) ?? 99) || a.id - b.id,
   )
   return list.map((c, k) => {
@@ -433,6 +538,22 @@ export const GLOWS: readonly GlowLight[] = (() => {
         break
       case 'choir':
         out.push({ p: [c.x, c.floor + c.h * 0.6, c.z], c: [1.2, 0.5, 1.6], range: 20 })
+        break
+      case 'temple':
+        // the Hall: a low red from the floor's rim, the hologram's cold light from the middle (HoloMachine-like)
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2
+          out.push({ p: [c.x + Math.cos(a) * c.rx * 0.82, c.floor + 1.2, c.z + Math.sin(a) * c.rz * 0.82], c: [2.4, 0.25, 0.12], range: 20 })
+        }
+        out.push({ p: [c.x, c.floor + 30, c.z], c: [0.1, 0.17, 0.27], range: 60 })
+        break
+      case 'crackfoot':
+        out.push({ p: [c.x, c.floor + 3, c.z], c: [1.8, 0.3, 0.15], range: 24 })
+        for (let k = 1; k <= 8; k++) out.push({ p: [c.x, c.floor + k * LAMP_GAP, c.z], c: [0.9, 0.18, 0.1], range: LAMP_RANGE })
+        break
+      case 'cell':
+        // a candle-red glow low in each cell (the minis' lamps, left burning)
+        out.push({ p: at(c, 0.5, 0.8), c: [1.4, 0.22, 0.1], range: 12 })
         break
       case 'shaft':
         // (a smoulder low in the shaft's throat — no light from above: nothing down here sees the Sun)

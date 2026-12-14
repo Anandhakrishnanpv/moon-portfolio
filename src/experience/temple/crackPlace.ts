@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { CRACK } from '../../content/villages'
-import { chartDir, CENTRE } from '../world/planet'
+import { chartDir, CENTRE, groundPoint } from '../world/planet'
 import { heightAtDir, PLANET_R } from '../terrain/heightfield'
 
 /**
@@ -48,4 +48,18 @@ export function crackToWorld(x: number, y: number, z: number, out = new THREE.Ve
 export function worldToCrack(p: THREE.Vector3, out = new THREE.Vector3()) {
   const f = crackFrame()
   return out.copy(p).sub(f.origin).applyQuaternion(qi.copy(f.q).invert())
+}
+
+/** The ground's height in the Crack's frame at local (x, z) (the moon curves away: ~2 m over the causeway). */
+export function groundY(x: number, z: number) {
+  return worldToCrack(groundPoint(crackToWorld(x, 0, z))).y
+}
+let footY: number | null = null
+/** The causeway's surface height (local y) at local z, or null off it; the dais's top within its rim. */
+export function causewayY(x: number, z: number): number | null {
+  if (Math.hypot(x, z) < DAIS_R - 0.3) return CRACK_H
+  if (Math.abs(x) > RAMP_W + 0.3 || z < RAMP_TOP_Z - 0.5 || z > RAMP_FOOT_Z) return null
+  if (footY === null) footY = groundY(0, RAMP_FOOT_Z) - 0.25
+  const k = Math.max(0, (z - RAMP_TOP_Z) / (RAMP_FOOT_Z - RAMP_TOP_Z))
+  return CRACK_H + (footY - CRACK_H) * k
 }

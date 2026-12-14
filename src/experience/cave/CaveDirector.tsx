@@ -9,8 +9,7 @@ import { roverControl } from '../rover/roverControl'
 import { useOnFoot } from '../../systems/player/onFoot'
 import { cinema } from '../world/cinema'
 import { LAMP_GAP } from './consts'
-import { DEPTH_A, lift, liftMouth, MOUTH_PAD_Z, onPlatform, PLATFORM_R, ROVER_H, roverOnPlatform, SWAP_H, updateLift } from './lift'
-import { worldToMouth } from '../../systems/autodrive/caveRun'
+import { cavePad, DEPTH_A, lift, liftMouth, onPlatform, PLATFORM_R, ROVER_H, roverOnPlatform, setGate, SWAP_H, updateLift, worldToGate } from './lift'
 
 /**
  * Going down and coming back (stores/cave.ts), on the lift (lift.ts, LiftShaft.tsx), as one shot:
@@ -124,13 +123,27 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
       lift.where = 'mouth'
       lift.depth = lift.scroll = 0
       lift.moving = false
+      // (the platform waits in the nearer gate: they're far apart, so it never moves in sight; the other is a bare hole)
+      const near = p.position.distanceToSquared(liftMouth('crack').origin) < p.position.distanceToSquared(liftMouth('mouth').origin) ? 'crack' : 'mouth'
+      if (near !== lift.gate) {
+        setGate(near)
+        updateLift()
+      }
       if (useOnFoot.getState().onFoot) return
-      const l = worldToMouth(p.position, V.a)
-      const m = liftMouth()
-      const on = Math.abs(l.x) < PLATFORM_R - 0.7 && Math.abs(l.z - MOUTH_PAD_Z) < PLATFORM_R - 0.7 && Math.abs(l.y - m.floorY) < 2.5
+      // (either way down: the cave's mouth, or the Crack)
+      let onGate: 'mouth' | 'crack' | null = null
+      for (const gate of ['mouth', 'crack'] as const) {
+        const l = worldToGate(p.position, gate, V.a)
+        const m = liftMouth(gate)
+        if (Math.abs(l.x) < PLATFORM_R - 0.7 && Math.abs(l.z - m.padZ) < PLATFORM_R - 0.7 && Math.abs(l.y - m.floorY) < 2.5) onGate = gate
+      }
       // (armed only once the rover has been off it: come up, it doesn't take you straight back down)
-      if (!on) s.armed = true
-      else if (s.armed) begin('down')
+      if (!onGate) s.armed = true
+      else if (s.armed) {
+        setGate(onGate)
+        updateLift()
+        begin('down')
+      }
       return
     }
     if (st.phase === 'below') {
@@ -138,6 +151,13 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
       lift.where = 'cave'
       lift.h = 0
       lift.moving = false
+      // (two pads below: the platform waits at the one nearer the rover — they're far apart, so it never moves in sight)
+      if (lift.lay) {
+        const U = lift.lay.U0
+        const dm = Math.hypot(p.position.x - U[0] - lift.lay.LIFT_PAD.x, p.position.z - U[2] - lift.lay.LIFT_PAD.z)
+        const dc = Math.hypot(p.position.x - U[0] - lift.lay.CRACK_PAD.x, p.position.z - U[2] - lift.lay.CRACK_PAD.z)
+        setGate(dc < dm ? 'crack' : 'mouth')
+      }
       updateLift()
       const d = Math.hypot(p.position.x - lift.pos.x, p.position.z - lift.pos.z)
       const here = d < PLATFORM_R - 0.6 && Math.abs(p.speed) < 1 && !useOnFoot.getState().onFoot
@@ -166,9 +186,11 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
             lift.where = 'cave'
             lift.h = SWAP_H + mod(phi - (SWAP_H + 0.38), LAMP_GAP)
             // turned so that at the foot the rover faces the first way out
-            const t = lay.TUNNELS[lay.ARRIVAL.links[0]]
-            const far = t.a === lay.ARRIVAL.id ? t.path[t.path.length - 1] : t.path[0]
-            const heading = Math.atan2(-(far[2] - lay.LIFT_PAD.z), far[0] - lay.LIFT_PAD.x)
+            const foot = lift.gate === 'crack' ? lay.CRACK_FOOT : lay.ARRIVAL
+            const pad = cavePad(lay)
+            const t = lay.TUNNELS[foot.links[0]]
+            const far = t.a === foot.id ? t.path[t.path.length - 1] : t.path[0]
+            const heading = Math.atan2(-(far[2] - pad.z), far[0] - pad.x)
             const rel = lift.yaw - lift.railMouth // (the deck's angle to the rails, kept across)
             lift.yaw = heading - s.psi
             lift.railCave = lift.yaw - rel
@@ -304,7 +326,11 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
     if (down) {
       useCave.setState({ phase: 'below', depth: 1 })
       // (the first time down: what the Deep asks of you)
-      if (!useMaze.getState().awake.some(Boolean) && !S.current.told) {
+      if (lift.gate === 'crack') {
+        const msg = 'The Crack Foot. The minis’ maze leads on to the Hall of the Maker.'
+        useMaze.setState({ caption: msg })
+        setTimeout(() => useMaze.getState().caption === msg && useMaze.setState({ caption: null }), 7000)
+      } else if (!useMaze.getState().awake.some(Boolean) && !S.current.told) {
         S.current.told = true
         const msg = 'The Heart lies at the centre of the maze, sealed. Find the three keystones to open it.'
         useMaze.setState({ caption: msg })

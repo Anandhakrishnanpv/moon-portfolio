@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { KEY_CHAMBERS, VEILS, trail } from '../src/experience/cave/maze'
-import { ARRIVAL, CHAMBERS, HEART } from '../src/experience/cave/layout'
+import { ARRIVAL, CHAMBERS, HEART, isTemple } from '../src/experience/cave/layout'
 
 describe('the maze puzzle', () => {
   test('three keystones, in dead ends, apart from each other and the lift', () => {
@@ -23,6 +23,6 @@ describe('the maze puzzle', () => {
   test('a veil in each of the three ways in, past the hall wall', () => {
     expect(VEILS).toHaveLength(3)
     for (const v of VEILS) expect(Math.hypot(v.p[0], v.p[2])).toBeGreaterThan(HEART.r)
-    expect(CHAMBERS.length).toBe(50)
+    expect(CHAMBERS.filter((c) => !isTemple(c)).length).toBe(50)
   })
 })

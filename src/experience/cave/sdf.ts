@@ -1,4 +1,4 @@
-import { CHAMBERS, LIFT_PAD, TUNNELS, type Chamber } from './layout'
+import { CHAMBERS, CRACK_PAD, LIFT_PAD, TUNNELS, type Chamber } from './layout'
 import { SHAFT_R } from './consts'
 
 /**
@@ -111,6 +111,15 @@ export const PRIMS: Prim[] = (() => {
     max: [LIFT_PAD.x + 10, top, LIFT_PAD.z + 10],
     a: [LIFT_PAD.x, LIFT_PAD.z, SHAFT_R + 0.3, LIFT_PAD.y + 4, top], // (the lift's own shaft under the mouth matches it: cave/LiftShaft.tsx)
     of: -1,
+  })
+  // and the Crack's, up from the Crack Foot (the mini workers' way down from the surface: cave/lift.ts)
+  const top2 = CRACK_PAD.y + 70
+  out.push({
+    t: 2,
+    min: [CRACK_PAD.x - 10, CRACK_PAD.y, CRACK_PAD.z - 10],
+    max: [CRACK_PAD.x + 10, top2, CRACK_PAD.z + 10],
+    a: [CRACK_PAD.x, CRACK_PAD.z, SHAFT_R + 0.3, CRACK_PAD.y + 4, top2],
+    of: -2,
   })
   return out
 })()

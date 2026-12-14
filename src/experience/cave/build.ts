@@ -560,7 +560,7 @@ function grow(
       )
     } else if (ny > 0.85) {
       // ── the floor, out of the way: stalagmites, boulders, moss, crystals ──
-      if (!ch || kind === 'heart' || kind === 'arrival') {
+      if (!ch || kind === 'heart' || kind === 'arrival' || kind === 'temple' || kind === 'crackfoot' || kind === 'cell') {
         if (!(kind === 'heart' && roll < 0.004 && Math.hypot(x, z) > 42)) continue
       }
       if (ch && kind !== 'heart' && inEllipse(ch, x, z) < 0.6) continue
@@ -665,6 +665,18 @@ function grow(
     }
   }
   // The old marks: standing stones in a ring round each ruin chamber's centre (when it's in this chunk).
+  // The Hall of the Maker: eight tall stones in a ring round its floor, facing in, each between two of its red
+  // lights (layout.ts GLOWS: at the eighths), so the stones stand dark against them.
+  for (const c of CHAMBERS) {
+    if (c.kind !== 'temple') continue
+    for (let i = 0; i < 8; i++) {
+      const a = ((i + 0.5) / 8) * Math.PI * 2
+      const px = c.x + Math.cos(a) * c.rx * 0.74,
+        pz = c.z + Math.sin(a) * c.rz * 0.74
+      if (px < x0 || px >= x0 + CHUNK || pz < z0 || pz >= z0 + CHUNK || c.floor < y0 || c.floor >= y0 + CHUNK) continue
+      markStone(rock, glow, [px, c.floor, pz], a + Math.PI, 8 + hash3(c.id, i, 5) * 3, c.id * 37 + i, lights)
+    }
+  }
   for (const c of CHAMBERS) {
     if (c.kind !== 'ruin') continue
     for (let i = 0; i < 5; i++) {

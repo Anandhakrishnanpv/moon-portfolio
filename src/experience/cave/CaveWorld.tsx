@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
 import type RAPIER from '@dimforge/rapier3d-compat'
@@ -13,6 +13,8 @@ import { OwnerFigure } from './OwnerFigure'
 import { HoloMachine } from './HoloMachine'
 import { Keystones } from './Keystones'
 import { MythSets } from './MythSets'
+import { MakerHall } from '../temple/MakerHall'
+import '../../systems/audio/hallChant'
 
 /**
  * The caves (docs/CAVES.md): loaded only when the player goes down (Experience.tsx mounts this lazily from
@@ -168,6 +170,9 @@ export default function CaveWorld() {
       <HoloMachine />
       <Keystones />
       <MythSets />
+      <Suspense fallback={null}>
+        <MakerHall />
+      </Suspense>
       {CHAMBERS.filter((c) => c.kind === 'lake').map((c) => (
         <Pool key={c.id} x={c.x} y={c.floor} z={c.z} r={Math.min(c.rx, c.rz) * 0.55} />
       ))}

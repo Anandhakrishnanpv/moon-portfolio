@@ -72,7 +72,9 @@ async function load(): Promise<THREE.BufferGeometry> {
   return geo
 }
 
-export function OwnerFigure() {
+/** `at`, `height` and `spin` place it: by default under the Heart (figurePlace.ts); the Hall of the Maker has its own,
+ * ~40 m tall (temple/MakerHall.tsx). */
+export function OwnerFigure({ at = FIGURE_AT, height = FIGURE_HEIGHT, spin = 0.12 }: { at?: [number, number, number]; height?: number; spin?: number } = {}) {
   const [geo, setGeo] = useState<THREE.BufferGeometry | null>(null)
   useEffect(() => {
     let alive = true
@@ -92,31 +94,31 @@ export function OwnerFigure() {
   const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uScale: { value: 800 }, uHeight: { value: FIGURE_HEIGHT } },
+        uniforms: { uTime: { value: 0 }, uScale: { value: 800 }, uHeight: { value: height } },
         vertexShader: vert,
         fragmentShader: frag,
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }),
-    [],
+    [height],
   )
   useEffect(() => () => mat.dispose(), [mat])
   const pts = useMemo(() => {
     if (!geo) return null
     const p = new THREE.Points(geo, mat)
     // (its bounds: the figure's, padded for the dots that drift up off it)
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5 * FIGURE_HEIGHT, 0), 0.75 * FIGURE_HEIGHT)
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5 * height, 0), 0.75 * height)
     p.userData.noCollide = true
     return p
-  }, [geo, mat])
+  }, [geo, mat, height])
   useFrame(({ clock, size, camera, gl }) => {
     mat.uniforms.uTime.value = clock.elapsedTime
     // (dots sized in metres: the drawing buffer's height over the view's tangent)
     const fov = (camera as THREE.PerspectiveCamera).fov ?? 50
     mat.uniforms.uScale.value = (size.height * gl.getPixelRatio()) / (2 * Math.tan((fov * Math.PI) / 360))
-    if (pts) pts.rotation.y = FIGURE_YAW + clock.elapsedTime * 0.12
+    if (pts) pts.rotation.y = FIGURE_YAW + clock.elapsedTime * spin
   })
   if (!pts) return null
-  return <primitive object={pts} position={FIGURE_AT} />
+  return <primitive object={pts} position={at} />
 }

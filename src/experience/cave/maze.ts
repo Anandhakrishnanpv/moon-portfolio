@@ -1,4 +1,4 @@
-import { ARRIVAL, CHAMBERS, HEART, TUNNELS, type Chamber, type Tunnel } from './layout'
+import { ARRIVAL, CHAMBERS, HEART, isTemple, TUNNELS, type Chamber, type Tunnel } from './layout'
 
 /**
  * The maze's puzzle (pure, no three.js; tests/maze.test.ts pins it). The Heart Hall's three ways in are sealed by
@@ -33,7 +33,7 @@ const HEART_ID = CHAMBERS.find((c) => c.kind === 'heart')!.id
  * each at least 100° round the core from the others. */
 export const KEY_CHAMBERS: readonly Chamber[] = (() => {
   const { dist } = bfs(ARRIVAL.id)
-  const leaves = CHAMBERS.filter((c) => c.links.length === 1 && c.kind !== 'arrival' && c.kind !== 'heart').sort(
+  const leaves = CHAMBERS.filter((c) => c.links.length === 1 && c.kind !== 'arrival' && c.kind !== 'heart' && !isTemple(c)).sort(
     (a, b) => (dist.get(b.id) ?? 0) - (dist.get(a.id) ?? 0) || b.id - a.id,
   )
   const out: Chamber[] = []

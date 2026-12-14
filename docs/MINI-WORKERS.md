@@ -6,7 +6,8 @@ missions, the conspiracy lore), the order to build it in, the risks, and the age
 Answer the questions in "Decisions for the owner" (at the end) and we start with Phase 1.*
 
 *Status: Phase 1 (the clock) built 2026-12-13; Phases 2–3 (the minis in six villages, the racers, the fan club, their
-voices) and the Crack on the surface built 2026-12-14 (docs/HISTORY.md). The owner asked for every phase without
+voices) and the Crack on the surface built 2026-12-14; Phases 4–6 (the Crack's lift, the night procession, the Hall of
+the Maker, the tunnel to the Deep) built 2026-12-14 (docs/HISTORY.md). The owner asked for every phase without
 stopping to ask, with the recommended answers.*
 
 ---

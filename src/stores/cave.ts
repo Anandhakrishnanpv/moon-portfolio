@@ -16,6 +16,8 @@ export const useCave = create<{
   /** The ride (cave/lift.ts): how far down it is (0…1 of the way), and whether the lift waits for E below. */
   depth: number
   liftHere: boolean
+  /** Which way down the lift is on: the cave's mouth, or the Crack (the mini workers' temple: cave/lift.ts). */
+  gate: 'mouth' | 'crack'
 }>(() => ({
   phase: 'surface',
   built: 0,
@@ -23,4 +25,5 @@ export const useCave = create<{
   layout: false,
   depth: 0,
   liftHere: false,
+  gate: 'mouth',
 }))

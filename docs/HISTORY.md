@@ -2578,3 +2578,26 @@ Wikipedia, eight phases, risks and seven questions for the owner. Four new agent
   +0.4–0.6 ms a frame with the minis, from above and elsewhere within noise. `?x=nominis` leaves them out.
   Tests: villages and the Crack clear of everything, a simulated day (all routines seen, never within 1.8 m of
   the player, out of the stations' ground), sleep at dusk, the racers lapping and swapping places.
+
+## 2026-12-14: Phases 4–6 of the mini workers — the Crack's way down, the night procession, the Hall of the Maker
+
+- **A second way down** (`cave/lift.ts`, `CaveDirector.tsx`, `LiftShaft.tsx`): the lift now serves two gates, the
+  cave's mouth and the Crack (`lift.gate`, `stores/cave.ts` `gate`). On the surface the platform waits in the
+  nearer gate (they're ~1 km apart, so it never moves in sight; the other is a bare hole); below, at the pad nearer
+  the rover. Drive onto the Crack's dais and it takes you down to the Crack Foot.
+- **The temple below the Crack** (`cave/layout.ts` addTemple, built with the Deep): the Crack Foot; a maze of ten
+  cells (a spanning tree and one loop); the Hall of the Maker (42 m across, 48 high, eight tall stones between red
+  rim lights); and a wide tunnel from the Hall on to the nearest chamber of the Deep — driveable, no lift
+  (`scripts/qa/temple.js` drives it).
+- **The Hall of the Maker** (`temple/MakerHall.tsx`): the owner's dotted hologram ~38 m tall in its middle,
+  turning very slowly; round it, up to 200 minis in rings, eyes red, bowing in a wave that rolls outward from the
+  inner ring and looking up between bows; their chant (`systems/audio/hallChant.ts`: low detuned drones through a
+  swaying vowel filter, nothing recorded) swells with the bows. How many are there goes by the clock alone
+  (`ritual.ts` hallCount), so it's right whenever you come down. By day it's empty.
+- **The night procession** (`systems/crowd/ritual.ts`, replacing the sleep): 15 s before sunset the villages set
+  out, the farthest first so all arrive together; they muster south of the Crack, climb the causeway two abreast
+  (riding its surface: `minis.ts` `ground.fix`), cross the dais and go down the bore. Before sunrise they come up
+  one every quarter second and drive home. A jump of the clock (L) puts stragglers where they'd be by then.
+  Tests: all 200 below by midnight, all home and back at their day after dawn.
+- Fixed on the way: the causeway's foot now meets the curving ground; the Crack's red bake toned down (9 m, softer).
+- Known: the worshippers are drawn only (no colliders) — the rover drives through them.

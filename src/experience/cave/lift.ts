@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { groundPoint } from '../world/planet'
 import { mouthToWorld, worldToMouth } from '../../systems/autodrive/caveRun'
 import { mouthFrame } from './CaveMouth'
+import { CRACK_H, crackFrame } from '../temple/crackPlace'
+import { useCave } from '../../stores/cave'
 
 /**
  * The lift between the surface and the caves, as one ride (CaveDirector.tsx drives it, LiftShaft.tsx draws it):
@@ -10,6 +12,10 @@ import { mouthFrame } from './CaveMouth'
  * rover; once they're ready the ride crosses, unseen, into the caves' own shaft (the same radius, the same lamps)
  * and the platform sets down on the pad at the Shaft Foot. Coming back up is the same ride reversed, the platform
  * turning on the way so the rover faces out of the mouth at the top. No cut, no black: one shot.
+ *
+ * There are two ways down (`lift.gate`): the cave's mouth, to the Shaft Foot; and the Crack (temple/CrackGate.tsx),
+ * the mini workers' way, to the Crack Foot by their temple. The same platform serves both: it is wherever the gate
+ * in use is — below, the pad nearer the rover.
  */
 export const PLATFORM_R = 3.3
 /** Where the platform sits in the mouth (its frame: x east, y up, z south; the bore runs in along −z). */
@@ -24,6 +30,8 @@ export const ROVER_H = 0.62
 type Layout = typeof import('./layout')
 
 export const lift = {
+  /** Which way down it serves (setGate). */
+  gate: 'mouth' as 'mouth' | 'crack',
   /** Which shaft the platform is in. */
   where: 'mouth' as 'mouth' | 'cave',
   /** Under the mouth: how far it has sunk (m, ≤ DEPTH_A), and how far the looping walls have run past (m). */
@@ -47,15 +55,41 @@ export const lift = {
   carriageQ: new THREE.Quaternion(),
 }
 
-let mouth: { origin: THREE.Vector3; q: THREE.Quaternion; floorY: number } | null = null
-/** The mouth's frame, and the floor's height (its y) where the platform sits. */
-export function liftMouth() {
+type Gate = { origin: THREE.Vector3; q: THREE.Quaternion; floorY: number; padZ: number }
+let mouth: Gate | null = null
+let crack: Gate | null = null
+/** A gate's frame (the mouth's, or the Crack's: x east, y up, z south), the floor's height (its y) where the platform
+ * sits there, and the platform's place along its z. */
+export function liftMouth(gate: 'mouth' | 'crack' = lift.gate): Gate {
+  if (gate === 'crack') {
+    if (!crack) {
+      const f = crackFrame()
+      crack = { origin: f.origin, q: f.q, floorY: CRACK_H + 0.04, padZ: 0 }
+    }
+    return crack
+  }
   if (!mouth) {
     const m = mouthFrame()
     const g = groundPoint(mouthToWorld(0, 0, MOUTH_PAD_Z))
-    mouth = { origin: m.origin, q: m.q, floorY: worldToMouth(g).y + 0.04 }
+    mouth = { origin: m.origin, q: m.q, floorY: worldToMouth(g).y + 0.04, padZ: MOUTH_PAD_Z }
   }
   return mouth
+}
+/** Switches the platform to a gate. */
+export function setGate(g: 'mouth' | 'crack') {
+  if (lift.gate === g) return
+  lift.gate = g
+  useCave.setState({ gate: g })
+}
+const qInv = new THREE.Quaternion()
+/** A world point to a gate's frame. */
+export function worldToGate(p: THREE.Vector3, gate: 'mouth' | 'crack', out = new THREE.Vector3()) {
+  const m = liftMouth(gate)
+  return out.copy(p).sub(m.origin).applyQuaternion(qInv.copy(m.q).invert())
+}
+/** The pad below for the gate in use (cave frame). */
+export function cavePad(lay: Layout, gate: 'mouth' | 'crack' = lift.gate) {
+  return gate === 'crack' ? lay.CRACK_PAD : lay.LIFT_PAD
 }
 
 const Y = new THREE.Vector3(0, 1, 0)
@@ -65,12 +99,13 @@ export function updateLift() {
   qy.setFromAxisAngle(Y, lift.yaw)
   if (lift.where === 'mouth' || !lift.lay) {
     const m = liftMouth()
-    mouthToWorld(0, m.floorY - lift.depth, MOUTH_PAD_Z, lift.pos)
+    lift.pos.set(0, m.floorY - lift.depth, m.padZ).applyQuaternion(m.q).add(m.origin)
     lift.q.copy(m.q).multiply(qy)
     lift.carriageQ.copy(m.q).multiply(qy.setFromAxisAngle(Y, lift.railMouth))
   } else {
-    const { U0, LIFT_PAD } = lift.lay
-    lift.pos.set(U0[0] + LIFT_PAD.x, U0[1] + LIFT_PAD.y + 0.08 + lift.h, U0[2] + LIFT_PAD.z)
+    const { U0 } = lift.lay
+    const pad = cavePad(lift.lay)
+    lift.pos.set(U0[0] + pad.x, U0[1] + pad.y + 0.08 + lift.h, U0[2] + pad.z)
     lift.q.copy(qy)
     lift.carriageQ.setFromAxisAngle(Y, lift.railCave)
   }

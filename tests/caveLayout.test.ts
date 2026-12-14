@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { ARRIVAL, CHAMBERS, HEART_GATES, MAX_SLOPE, TUNNELS } from '../src/experience/cave/layout'
+import { ARRIVAL, CHAMBERS, HEART_GATES, isTemple, MAX_SLOPE, TUNNELS } from '../src/experience/cave/layout'
 
 describe('the caves (cave/layout.ts)', () => {
   it('has 50 chambers: 49 and the Heart Hall', () => {
-    expect(CHAMBERS.length).toBe(50)
+    expect(CHAMBERS.filter((c) => !isTemple(c)).length).toBe(50)
     expect(CHAMBERS[0].kind).toBe('heart')
     expect(ARRIVAL.kind).toBe('arrival')
   })
@@ -39,5 +39,41 @@ describe('the caves (cave/layout.ts)', () => {
     }
     for (let i = 1; i < CHAMBERS.length; i++)
       for (let j = i + 1; j < CHAMBERS.length; j++) expect(Math.hypot(CHAMBERS[i].x - CHAMBERS[j].x, CHAMBERS[i].z - CHAMBERS[j].z)).toBeGreaterThan(55)
+  })
+})
+
+describe('the mini workers’ temple (cave/layout.ts addTemple)', () => {
+  it('has the Crack Foot, ten cells and the Hall, reached from the Deep by a tunnel, clear of the Deep', async () => {
+    const { CELLS, CRACK_FOOT, HALL, TEMPLE_DOOR, isTemple } = await import('../src/experience/cave/layout')
+    expect(CELLS.length).toBe(10)
+    expect(CHAMBERS.filter((c) => !isTemple(c)).length).toBe(50)
+    // the way from the Crack Foot to the Hall, and on to the Deep
+    const reach = (from: number) => {
+      const seen = new Set([from]),
+        todo = [from]
+      while (todo.length) {
+        const c = CHAMBERS[todo.pop()!]
+        for (const t of c.links.map((i) => TUNNELS[i])) {
+          const o = t.a === c.id ? t.b : t.a
+          if (!seen.has(o)) seen.add(o), todo.push(o)
+        }
+      }
+      return seen
+    }
+    const r = reach(CRACK_FOOT.id)
+    expect(r.has(HALL.id) && r.has(TEMPLE_DOOR.id) && r.has(ARRIVAL.id)).toBe(true)
+    // within the level-gravity zone (world/deep.ts: 0.75 R)
+    for (const c of CHAMBERS.filter(isTemple)) expect(Math.hypot(c.x, c.floor + c.h, c.z)).toBeLessThan(490)
+    // no temple tunnel runs through a chamber not its own
+    for (const t of TUNNELS) {
+      const A = CHAMBERS[t.a],
+        B = CHAMBERS[t.b]
+      if (!isTemple(A) && !isTemple(B)) continue
+      for (const p of t.path)
+        for (const c of CHAMBERS) {
+          if (c.id === t.a || c.id === t.b || c.kind === 'heart') continue
+          expect(Math.hypot(p[0] - c.x, p[2] - c.z)).toBeGreaterThan(Math.max(c.rx, c.rz) + t.w + 2)
+        }
+    }
   })
 })

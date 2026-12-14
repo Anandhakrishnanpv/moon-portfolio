@@ -108,6 +108,8 @@ export interface VillagePlace {
   chart: { x: number; z: number }
 }
 
+/** Somewhere not the ground (the Crack's causeway: systems/crowd/ritual.ts): puts p on it and says so. */
+export const ground = { fix: null as null | ((p: THREE.Vector3) => boolean) }
 export const minis: Mini[] = []
 export const villages: VillagePlace[] = []
 export const crack = { p: new THREE.Vector3() }
@@ -556,6 +558,9 @@ function stepAct(m: Mini, dt: number, w: CrowdWorld, c: Ctl) {
       stepGame(m, dt, c, top)
       break
     case 'ritual':
+      // (ritual.ts sets where: the way to the Crack, up the causeway, and home at dawn)
+      m.mood = MOOD.rapt
+      if (driveTo(m, m.target, 6, 1.2, c)) m.actT = Math.max(m.actT, 1e6)
       break
   }
   void V
@@ -755,7 +760,7 @@ function stepMini(m: Mini, dt: number, w: CrowdWorld, near: Mini[]) {
   m.speed += THREE.MathUtils.clamp(c.spd - m.speed, -a * dt, a * dt)
   if (Math.abs(m.speed) > 1e-3) m.pos.addScaledVector(m.fwd, m.speed * dt)
   keepOut(m, w, near)
-  groundPoint(m.pos, m.pos)
+  if (!ground.fix?.(m.pos)) groundPoint(m.pos, m.pos)
   m.up.copy(m.pos).sub(CENTRE).normalize()
   m.fwd.addScaledVector(m.up, -m.fwd.dot(m.up)).normalize()
 
