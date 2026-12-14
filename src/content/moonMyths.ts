@@ -58,6 +58,7 @@ export const MOON_MYTHS: readonly MoonMyth[] = [
   },
   {
     set: 'glass',
+    photo: { file: 'glass', aspect: 1024 / 950, credit: 'The far side from Lunar Orbiter III, 1967: the scan lines are the film, not towers. Photo: NASA' },
     title: 'Glass towers on the Moon',
     claim: 'Old Moon photos show vast glass towers and domes, worn ruins of an ancient civilisation.',
     record:
@@ -65,12 +66,14 @@ export const MOON_MYTHS: readonly MoonMyth[] = [
   },
   {
     set: 'spires',
+    photo: { file: 'spires', credit: 'A lone boulder and its long shadow (its track behind it), Lunar Reconnaissance Orbiter. NASA/GSFC/Arizona State University' },
     title: 'The spires of Tranquility',
     claim: 'In 1966 Lunar Orbiter 2 photographed a pattern of tall spires in the Sea of Tranquility, laid out like a monument.',
     record: 'They are ordinary boulders. The Sun was low when the photo was taken, so their shadows were stretched to many times their height.',
   },
   {
     set: 'wreck',
+    photo: { file: 'wreck', aspect: 856 / 1024, credit: 'Apollo 17, the last landing, December 1972: the flag, and Earth over it. Photo: NASA' },
     title: 'The crashed ship of “Apollo 20”',
     claim: 'A secret Apollo 20 mission flew to the far side in 1976 and filmed a huge crashed alien ship.',
     record: 'Apollo ended with Apollo 17 in 1972; Apollos 18 to 20 were cancelled. The man behind the 2007 videos later admitted he made them with models.',

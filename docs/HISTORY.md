@@ -2747,6 +2747,7 @@ the red glow, the headlight's white blot on the shaft wall, the depth reading st
   docs/ASSETS.md) in public/textures/myths/, framed at their sets in the Deep: a dark steel frame on two legs at
   each set's front, opposite the plaque, with a small lamp over it (experience/cave/MythSets.tsx); the plaque on
   screen names the photo and its credit (components/CaveCaption.tsx). Three myths still have no photo.
+- Later the same day: the last three (glass towers, the spires, "Apollo 20"), also approved; all eleven sets framed.
 
 ## 2026-12-14: Sharper textures, further detail, a lighter crowd
 

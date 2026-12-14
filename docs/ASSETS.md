@@ -45,6 +45,9 @@ downloaded at 1280 px with the owner's approval and re-saved as 1024 px JPEGs (1
 | lights.jpg | Lights on the Moon | File:Aristarchus Crater (LROC1022 - content m1259297876 lrmos 1100p shrunk).png | NASA/GSFC/Arizona State University (LRO) |
 | military.jpg | Secret military Moon bases | File:Project Horizon - Layout Basic 12-Man Outpost.png | US Army, 1959 |
 | hologram.jpg | The Moon is a hologram | File:Apollo 11 Lunar Laser Ranging Experiment.jpg | NASA |
+| glass.jpg | Glass towers on the Moon | File:Hidden side of the Moon by Lunar Orbiter III.tif | NASA (Lunar Orbiter III, 1967) |
+| spires.jpg | The spires of Tranquility | File:Almost a Hole-in-One (LROC1110 - content M1311837924LR mos str02 rotate9 091deg largerarea 3300px-copy-2).png | NASA/GSFC/Arizona State University (LRO) |
+| wreck.jpg | The crashed ship of "Apollo 20" | File:Apollo 17 Astronaut Cernan Adjusts U.S. Flag on Lunar Surface (5052744448).jpg (the astronaut shown is Harrison Schmitt; Cernan took it) | NASA |
 
-Still without a photo: glass towers, the spires of Tranquility, "Apollo 20" (to be chosen and approved).
+All eleven myths have a photo (the last three added 2026-12-14, also approved by the owner).
 
