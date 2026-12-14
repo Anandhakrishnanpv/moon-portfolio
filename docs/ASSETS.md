@@ -29,3 +29,22 @@ stars, Sun glare and Earth's clouds. Fonts: Fraunces, Geist and Geist Mono, self
   owner's Sketchfab Standard licence for it. (The owner also supplied "Moon Rover Bot" by mechicolo2005,
   `moon_rover_bot.glb`, 1.09 M triangles; it isn't used: the second message named ByteBuddy as the worker.)
 - Confirm the rover models' licences (the player's rover and the NPC rover) with their original sources.
+
+## The Moon-myth photos (public/textures/myths/, 2026-12-14)
+
+Framed at the myth sets in the Deep (experience/cave/MythSets.tsx). All public domain, from Wikimedia Commons;
+downloaded at 1280 px with the owner's approval and re-saved as 1024 px JPEGs (1.6 MB for the eight).
+
+| File | Myth | Source (Wikimedia Commons) | Credit |
+|---|---|---|---|
+| stage.jpg | The landings were filmed on a stage | File:Aldrin Apollo 11 original.jpg | NASA |
+| hollow.jpg | The Moon is hollow | File:Free-Air Gravity Map of the Moon.jpg | NASA/JPL-Caltech/MIT/GSFC (GRAIL) |
+| farside.jpg | Alien bases on the far side | File:Moon Farside LRO.jpg | NASA/GSFC/Arizona State University (LRO) |
+| dark.jpg | The dark side of the Moon | File:Dark side of the Moon.png | NASA/NOAA (DSCOVR EPIC) |
+| hull.jpg | The Moon is a spaceship | File:PIA16587 - GRAIL's Gravity Field of the Moon.jpg | NASA/JPL-Caltech/MIT/GSFC (GRAIL) |
+| lights.jpg | Lights on the Moon | File:Aristarchus Crater (LROC1022 - content m1259297876 lrmos 1100p shrunk).png | NASA/GSFC/Arizona State University (LRO) |
+| military.jpg | Secret military Moon bases | File:Project Horizon - Layout Basic 12-Man Outpost.png | US Army, 1959 |
+| hologram.jpg | The Moon is a hologram | File:Apollo 11 Lunar Laser Ranging Experiment.jpg | NASA |
+
+Still without a photo: glass towers, the spires of Tranquility, "Apollo 20" (to be chosen and approved).
+

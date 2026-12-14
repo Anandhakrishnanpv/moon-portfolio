@@ -136,6 +136,11 @@ body.is-deep .coach {
   font-weight: 600;
   color: #f2f6fa;
 }
+.cave-lore__credit {
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: #7f8a94;
+}
 .cave-lore__label {
   margin: 8px 0 2px;
   font-size: 11px;

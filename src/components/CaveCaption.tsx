@@ -37,6 +37,7 @@ export function CaveCaption() {
           <p className="cave-lore__text">{MOON_MYTHS[lore].claim}</p>
           <p className="cave-lore__label">The record</p>
           <p className="cave-lore__text">{MOON_MYTHS[lore].record}</p>
+          {MOON_MYTHS[lore].photo && <p className="cave-lore__credit">In the frame: {MOON_MYTHS[lore].photo!.credit}</p>}
         </aside>
       )}
       {caption && (

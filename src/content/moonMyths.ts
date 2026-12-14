@@ -8,11 +8,17 @@ export interface MoonMyth {
   title: string
   claim: string
   record: string
+  /**
+   * A real photo framed at its set (public/textures/myths/, 1024 px; public domain, from Wikimedia Commons: credits in
+   * docs/ASSETS.md): the file's name there, and the credit shown on the plaque.
+   */
+  photo?: { file: string; credit: string; aspect?: number }
 }
 
 export const MOON_MYTHS: readonly MoonMyth[] = [
   {
     set: 'stage',
+    photo: { file: 'stage', credit: 'Buzz Aldrin on the Moon, Apollo 11, 1969. Photo: NASA' },
     title: 'The landings were filmed on a stage',
     claim: 'Apollo never left Earth orbit: the Moon walks were shot in a studio, the flag waving in a draught.',
     record:
@@ -20,6 +26,7 @@ export const MOON_MYTHS: readonly MoonMyth[] = [
   },
   {
     set: 'bell',
+    photo: { file: 'hollow', credit: 'The Moon\'s gravity, mapped by GRAIL, 2012: a rocky interior. NASA/JPL-Caltech/MIT/GSFC' },
     title: 'The Moon is hollow',
     claim: 'When Apollo 12’s spent lander struck it, the Moon “rang like a bell” for nearly an hour, so it must be hollow.',
     record:
@@ -27,6 +34,7 @@ export const MOON_MYTHS: readonly MoonMyth[] = [
   },
   {
     set: 'farbase',
+    photo: { file: 'farside', credit: 'The far side, Lunar Reconnaissance Orbiter. NASA/GSFC/Arizona State University' },
     title: 'Alien bases on the far side',
     claim: 'The far side always faces away from us, so aliens built their bases there, out of sight.',
     record:
@@ -34,6 +42,7 @@ export const MOON_MYTHS: readonly MoonMyth[] = [
   },
   {
     set: 'darkside',
+    photo: { file: 'dark', credit: 'The far side in full sunlight, crossing Earth: DSCOVR, 2015. NASA/NOAA' },
     title: 'The dark side of the Moon',
     claim: 'One side of the Moon never sees the Sun.',
     record:
@@ -41,6 +50,7 @@ export const MOON_MYTHS: readonly MoonMyth[] = [
   },
   {
     set: 'hull',
+    photo: { file: 'hull', aspect: 4 / 3, credit: 'GRAIL\'s gravity map of the Moon, 2012. NASA/JPL-Caltech/MIT/GSFC' },
     title: 'The Moon is a spaceship',
     claim: 'A 1970 article argued the Moon is a hollowed-out craft with an armoured metal hull under its dust.',
     record:
@@ -67,6 +77,7 @@ export const MOON_MYTHS: readonly MoonMyth[] = [
   },
   {
     set: 'lights',
+    photo: { file: 'lights', credit: 'Aristarchus crater, Lunar Reconnaissance Orbiter. NASA/GSFC/Arizona State University' },
     title: 'Lights on the Moon',
     claim: 'Flashes and glows seen on the Moon are alien craft or bases switching on.',
     record:
@@ -74,12 +85,14 @@ export const MOON_MYTHS: readonly MoonMyth[] = [
   },
   {
     set: 'horizon',
+    photo: { file: 'military', aspect: 974 / 672, credit: 'Project Horizon\'s 12-man outpost, US Army, 1959' },
     title: 'Secret military Moon bases',
     claim: 'Armies have secretly built bases on the Moon.',
     record: 'The US Army really drew one up: Project Horizon, in 1959, planned a 12-person outpost by 1966. It was never funded, and nothing was ever built.',
   },
   {
     set: 'hologram',
+    photo: { file: 'hologram', credit: 'The laser reflector left by Apollo 11, still in use. Photo: NASA' },
     title: 'The Moon is a hologram',
     claim: 'The Moon is not there at all: it is a projection in the sky.',
     record: 'It blocks the Sun in eclipses, raises the tides, returns laser and radar pulses sent from Earth, and twelve people have walked on it.',

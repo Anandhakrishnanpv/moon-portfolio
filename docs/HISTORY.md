@@ -2741,3 +2741,10 @@ the red glow, the headlight's white blot on the shaft wall, the depth reading st
 - **No L for day and night** (input/controls.ts, GameMenu, TouchControls): the key, the menu tile and the touch button
   are gone; the clock runs on its own.
 
+## 2026-12-14: real photos framed at the Moon-myth sets
+
+- Eight public-domain photos (NASA, NOAA, US Army; from Wikimedia Commons, approved by the owner; credits in
+  docs/ASSETS.md) in public/textures/myths/, framed at their sets in the Deep: a dark steel frame on two legs at
+  each set's front, opposite the plaque, with a small lamp over it (experience/cave/MythSets.tsx); the plaque on
+  screen names the photo and its credit (components/CaveCaption.tsx). Three myths still have no photo.
+

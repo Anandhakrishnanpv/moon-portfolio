@@ -9,6 +9,7 @@ import { bakeAt } from './build'
 import { BAKE_SCALE } from './consts'
 import { CHAMBERS, GLOWS, MYTH_LAMP, MYTH_R, MYTH_SITES, U0, type MythSite } from './layout'
 import { floorNoise } from './sdf'
+import { asset } from '../../utils/asset'
 
 /**
  * The Moon's conspiracy theories, set up in the Deep's chambers (layout MYTH_SITES puts one in each, content/
@@ -455,6 +456,24 @@ const SETS: Record<MoonMyth['set'], (k: Kit, rand: () => number) => void> = {
   },
 }
 
+/** The framed photo (content/moonMyths.ts `photo`): where it stands in a set's frame, and the picture's height. */
+const FRAME = { x: -4.6, y: 1.95, z: 4.0, h: 2.2 }
+const frameW = (m: MoonMyth) => FRAME.h * (m.photo?.aspect ?? 1)
+/** The frame for a set's photo: a dark steel frame on two legs, a backing board, a small lamp over it. */
+function frame(k: Kit, m: MoonMyth) {
+  const W = frameW(m),
+    H = FRAME.h,
+    { x, y, z } = FRAME,
+    t = 0.12
+  k.S(box(W + 0.24, H + 0.24, 0.05), 0x17181b, { p: [x, y, z - 0.06], metal: 0.3 })
+  for (const sy of [-1, 1]) k.S(box(W + 2 * t, t, t), DARK, { p: [x, y + sy * (H / 2 + t / 2), z], metal: 0.7, rough: 0.35 })
+  for (const sx of [-1, 1]) k.S(box(t, H, t), DARK, { p: [x + sx * (W / 2 + t / 2), y, z], metal: 0.7, rough: 0.35 })
+  for (const sx of [-1, 1]) k.rod([x + sx * (W / 2 - 0.2), 0, z - 0.25], [x + sx * (W / 2 - 0.2), y - H / 2, z - 0.05], 0.05, DARK, { metal: 0.7 })
+  k.S(box(0.9, 0.08, 0.22), DARK, { p: [x, y + H / 2 + 0.32, z + 0.16], r: [0.5, 0, 0], metal: 0.6 })
+  k.G(box(0.8, 0.02, 0.16), [3.2, 2.9, 2.4], { p: [x, y + H / 2 + 0.28, z + 0.18], r: [0.5, 0, 0] })
+  k.C([W / 2 + 0.2, (y + H / 2) / 2, 0.25], [x, (y + H / 2) / 2, z - 0.1])
+}
+
 /** The plaque at a set's front, and the work lamp over it. */
 function common(k: Kit) {
   k.S(box(0.12, 1.1, 0.12), DARK, { p: [4.4, 0.55, 3.8], metal: 0.6 })
@@ -502,6 +521,7 @@ export function buildSet(site: MythSite): Built {
   const k = new Kit()
   SETS[myth.set](k, rng(site.chamber * 7919 + 17))
   common(k)
+  if (myth.photo) frame(k, myth)
   const c = CHAMBERS[site.chamber]
   const floor = c.floor + floorNoise(site.x, site.z)
   const solid = mergeGeometries(k.solid)!
@@ -555,6 +575,37 @@ export function MythSets() {
     },
     [mats],
   )
+  // the photos: a picture each, its texture loaded when its set is built
+  const pics = useMemo(() => {
+    const loader = new THREE.TextureLoader()
+    const cache = new Map<number, THREE.MeshBasicMaterial>()
+    const geo = new THREE.PlaneGeometry(1, 1)
+    return {
+      geo,
+      cache,
+      mat(myth: number) {
+        let m = cache.get(myth)
+        if (!m) {
+          const tex = loader.load(asset(`textures/myths/${MOON_MYTHS[myth].photo!.file}.jpg`))
+          tex.colorSpace = THREE.SRGBColorSpace
+          tex.anisotropy = 4
+          m = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.78, 0.78, 0.78) })
+          cache.set(myth, m)
+        }
+        return m
+      },
+    }
+  }, [])
+  useEffect(
+    () => () => {
+      pics.geo.dispose()
+      pics.cache.forEach((m) => {
+        m.map?.dispose()
+        m.dispose()
+      })
+    },
+    [pics],
+  )
   const groups = useRef<(THREE.Group | null)[]>([])
   const cam = useMemo(() => new THREE.Vector3(), [])
   useFrame(() => {
@@ -583,6 +634,23 @@ export function MythSets() {
         <group key={s.site.chamber} ref={(g) => void (groups.current[i] = g)}>
           <mesh geometry={s.solid} material={mats.solid} />
           <mesh geometry={s.glow} material={mats.glow} />
+          {MOON_MYTHS[s.site.myth].photo &&
+            (() => {
+              const c = Math.cos(s.site.yaw),
+                n = Math.sin(s.site.yaw)
+              const px = FRAME.x,
+                pz = FRAME.z + 0.002
+              const m = MOON_MYTHS[s.site.myth]
+              return (
+                <mesh
+                  geometry={pics.geo}
+                  material={pics.mat(s.site.myth)}
+                  position={[s.site.x + px * c + pz * n, s.floor + FRAME.y, s.site.z - px * n + pz * c]}
+                  rotation={[0, s.site.yaw, 0]}
+                  scale={[frameW(m), FRAME.h, 1]}
+                />
+              )
+            })()}
           <RigidBody type="fixed" colliders={false}>
             {s.boxes.map((b, j) => {
               const c = Math.cos(s.site.yaw),
