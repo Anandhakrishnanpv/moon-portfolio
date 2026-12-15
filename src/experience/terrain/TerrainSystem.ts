@@ -74,7 +74,9 @@ export class TerrainSystem {
 
   /** Per frame: re-pick the chunks a few times a second, keep the workers busy, swap finished chunks. */
   /** `perFrame`: finished chunks to add this frame (all of them while loading; one once playing). */
+  private readonly eye = new THREE.Vector3()
   update(camera: THREE.Camera, now = performance.now(), perFrame = 1) {
+    this.eye.copy(camera.position)
     // Finished chunks, nearest first (the ground under the camera comes first).
     for (let n = 0; n < perFrame && this.built.length; n++) {
       const p = camera.position
@@ -139,6 +141,7 @@ export class TerrainSystem {
   }
   private addChunk(c: ChunkData) {
     if (this.meshes.has(c.key)) return // (already there: never two copies of a chunk)
+    if (this.meshes.size >= MAX_CHUNKS) this.evict()
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(c.positions, 3))
     g.setAttribute('normal', new THREE.BufferAttribute(c.normals, 3))
@@ -167,7 +170,7 @@ export class TerrainSystem {
       slot.page.setGeometryAt(slot.geo, g)
       slot.page.setVisibleAt(slot.inst, true)
     } else {
-      if (this.meshes.size >= MAX_CHUNKS) return // (never in practice: ~180 chunks at most)
+      if (this.meshes.size >= MAX_CHUNKS) return // (never: ~190 chunks are wanted at most, the rest can be evicted)
       let page = this.pages[this.pages.length - 1]
       if (!page || page.instanceCount >= PAGE) page = this.addPage()
       const geo = page.addGeometry(g, g.attributes.position.count, this.index.count)
@@ -193,6 +196,31 @@ export class TerrainSystem {
         this.meshes.delete(key)
       }
     }
+  }
+
+  /**
+   * Full: the farthest chunk no longer wanted goes, covered or not. After a jump across the moon (down the Crack and up
+   * at the cave's mouth) the old place's chunks waited for their cover, the cover waited for room, and neither ever came:
+   * the new place kept its coarse ground over the fine, and the workers built the same chunks for ever (2026-12-15).
+   */
+  private evict() {
+    let far: string | null = null,
+      best = -1
+    for (const key of this.meshes.keys()) {
+      if (this.wantedKeys.has(key)) continue
+      const n = parseKey(key)
+      dirFromFace(n.face, n.u0 + n.size / 2, n.v0 + n.size / 2, this.dir)
+      const d = Math.hypot(this.eye.x - this.dir[0] * PLANET_R, this.eye.y - (this.dir[1] - 1) * PLANET_R, this.eye.z - this.dir[2] * PLANET_R)
+      if (d > best) {
+        best = d
+        far = key
+      }
+    }
+    if (far === null) return
+    const m = this.meshes.get(far)!
+    m.page.setVisibleAt(m.inst, false)
+    this.free.push(m)
+    this.meshes.delete(far)
   }
 
   private addPage() {

@@ -120,7 +120,18 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
       // out from the cave's path stood inside the hill, and the rover woke from the hallucination buried)
       if (sim.current) sim.current.state.reset = true
     }
-    return () => void (roverControl.teleport = null)
+    roverControl.place = () => {
+      const c = roverControl.carry
+      const o = frame.current?.parent // (the rigid body's own object)
+      if (!c || !o) return
+      o.position.copy(c.p)
+      o.quaternion.copy(c.q)
+      o.updateMatrixWorld(true)
+    }
+    return () => {
+      roverControl.teleport = null
+      roverControl.place = null
+    }
   }, [])
   // Dev-only handle for the headless QA scripts (scripts/qa/drive.js); also in a build made with VITE_QA=1.
   useEffect(() => {
@@ -317,10 +328,14 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   const fwd = useMemo(() => new THREE.Vector3(), [])
   const setSpeed = useDrive((s) => s.setSpeed)
   const driven = useRef(0) // m
+  const ws0 = useRef(0) // 0…1: the wheels settled flat on the lift's deck
   useFrame((_, dt) => {
     const s = sim.current,
       f = frame.current
     if (!s || !f || !rig) return
+    const held = !!roverControl.carry
+    if (held) roverControl.place?.()
+    ws0.current += ((held ? 1 : 0) - ws0.current) * (1 - Math.exp(-Math.min(dt, 0.1) * 8))
     // The physics step's own interpolation factor, mirrored: <Physics> runs fixed 1/60 s steps from an
     // accumulator of this same frame delta (clamped to 0.5 s), and draws bodies `accumulator / timeStep`
     // of the way from the previous step to the latest.
@@ -345,7 +360,8 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     for (const [i, w] of rig.wheels.entries()) {
       if (i >= ws.n || !ws.primed) break
       const len = lerp(i * 3)
-      let travel = (VEHICLE.restLength - sag - len) / ROVER_SCALE // + up (model units)
+      // (on the lift: at rest on the flat deck, not the springs' rays chasing a moving floor)
+      let travel = ((VEHICLE.restLength - sag - len) / ROVER_SCALE) * (1 - ws0.current) // + up (model units)
       if (model) {
         wc.set(w.base.x, w.base.y + travel, w.base.z)
         model.localToWorld(wc)
@@ -359,7 +375,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
         // past its suspension's droop, off the end of its arm.
         const raw = over - VEHICLE.wheelRadius // m, + = floating
         const reach = 1 - THREE.MathUtils.smoothstep(raw, 0.2, 0.4)
-        const gap = THREE.MathUtils.clamp(raw, -0.12, 0.2) * reach
+        const gap = held ? 0 : THREE.MathUtils.clamp(raw, -0.12, 0.2) * reach
         ws.settle[i] += (gap - ws.settle[i]) * ease
         travel -= ws.settle[i] / ROVER_SCALE
       }

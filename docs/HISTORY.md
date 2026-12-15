@@ -2766,3 +2766,27 @@ The owner: "high texture quality with more than 60 FPS and a good draw distance.
   a frame (200 minis, measured in Node).
 - Measured old against new on the production build (docs/PERFORMANCE.md): GTX 1650 +0.3–0.6 ms GPU, the frame
   10–13 ms (75–100 FPS) at full resolution; Iris Xe unchanged within its noise.
+
+## 2026-12-15: a lift with no gap, a steady ride, one smooth dusk
+
+The owner's recordings: the rover stuck at the edge of the Crack's lift; the rover jittering on the ride up; "the day
+and night cycle is not proper … randomly changing".
+
+- **The lifts redesigned** (cave/liftDeck.ts, LiftShaft.tsx; the mouth, the Crack and both pads below). The platform
+  was 3.3 m in radius in a 4.5 m hole, and solid only as a square 2.8 m to its side: the front wheels dropped in the
+  ring. Now a 3.6 m deck, solid to its edge, and a steel collar flush with it closing the ground all round; tread
+  plates, a hazard band and the rover's bay marked, with a trace of their own light (it was a black disc at night).
+  The lift also takes a rover that creeps onto the collar. Below, the floor dips up to 0.9 m where a tunnel opens
+  on the pad, which left the deck on a step the rover couldn't climb back onto: the collar ramps down to it.
+  At the cave's mouth the ground is now open over the shaft (terrainMaterial.ts `pitUniforms`): the platform sank
+  through solid ground, then through a ledge of the hall's own rock (now bored through).
+- **The ground stuck coarse after a jump across the moon** (TerrainSystem.ts `evict`): the store of 360 chunks filled
+  with the old place's, and the new one's could never be added; coarse ground lay over the cave mouth's hall for good.
+- **The ride's jitter**: the deck and the camera moved every drawn frame, the rover at the physics' 60 steps a second.
+  The ride is now worked out first in the frame and the rover set on the deck last, before the render
+  (roverControl.place); its wheels rest flat while it's carried. Going up, the depth reading no longer jumps and then
+  stands still for 3 s, and the Crack's shaft is red all the way (its upper walls were the mouth's amber).
+- **Dusk and dawn** (world/daynight.ts): the Sun's light went in ~3 s and the night's came up over the 20 s after it,
+  so the ground went black and then bright again. The two now cross over the Sun's last 10° (about a minute).
+  The clock itself was steady, and the same all round the moon; the old L time-lapse's code is gone. The map's
+  sunset/sunrise countdown reads the clock itself.

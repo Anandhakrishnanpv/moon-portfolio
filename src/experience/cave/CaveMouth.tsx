@@ -7,7 +7,7 @@ import { CAVE_EAST, CAVE_SOUTH, CAVE_UP, dirOfLocal } from '../world/cavePlace'
 import { heightAtDir, PLANET_R } from '../terrain/heightfield'
 import { CENTRE } from '../world/planet'
 import { caveRockMaterial } from './caveMaterial'
-import { BAKE_SCALE } from './consts'
+import { BAKE_SCALE, MOUTH_PAD_Z, SHAFT_R } from './consts'
 
 /**
  * The cave's mouth, on the hidden crater's floor (the only part of the caves on the surface: the rest is
@@ -89,6 +89,9 @@ function mouthField(x: number, y: number, z: number) {
   rock = Math.max(rock, -bore)
   // the lift hall, carved in behind the arch (LiftHall.tsx furnishes it)
   rock = Math.max(rock, -ell(x, y, z, HALL.c, HALL.r))
+  // the lift's shaft, bored on down through the rock under the hall (its hollow's foot curves back in across it: the
+  // platform sank through a ledge)
+  rock = Math.max(rock, -Math.max(Math.hypot(x, z - MOUTH_PAD_Z) - (SHAFT_R + 1), y + 0.3))
   rock = Math.max(rock, -3.2 - y) // (nothing below the ground's level)
   return -rock
 }

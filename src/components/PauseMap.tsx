@@ -7,7 +7,7 @@ import { CAVE_CHART } from '../experience/world/cavePlace'
 import { racers } from '../systems/crowd/racers'
 import { minis } from '../systems/crowd/minis'
 import { Journal } from './Journal'
-import { untilTurn, useDayNight } from '../experience/world/daynight'
+import { nextTurn } from '../experience/world/daynight'
 import { useThree } from '@react-three/fiber'
 import { STATIONS } from '../content/stations'
 import { STATION_POS } from '../experience/stations/stationPlace'
@@ -637,7 +637,7 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
             </span>
           )}
           <span>
-            {useDayNight.getState().night ? 'Sunrise in' : 'Sunset in'} <b>{clockText(untilTurn())}</b>
+            {nextTurn().what} in <b>{clockText(nextTurn().s)}</b>
           </span>
           <span>
             Mission patches{' '}

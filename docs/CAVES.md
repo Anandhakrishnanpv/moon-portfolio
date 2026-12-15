@@ -11,7 +11,7 @@ built yet.*
 - **The mouth and the lift hall.** In the hidden crater (`world/cavePlace.ts`, `CAVE_CHART`) an outcrop of dark
   rock with an arch in its face and two amber beacons either side (`experience/cave/CaveMouth.tsx`). Behind the
   arch a hall is carved out of the rock round the lift (`LiftHall.tsx`): a steel headframe over the shaft with two
-  cable wheels that turn as the lift runs, a concrete apron with a hazard ring, a guard rail open toward the
+  cable wheels that turn as the lift runs, a concrete apron, a guard rail open toward the
   arch, four caged amber lamps (their light baked into the rock), a console, cable trays. The ground under the
   hall is levelled (`terrain/heightfield.ts`, `hallFloor`).
 - **The lift** (`lift.ts`, `LiftShaft.tsx`, `CaveDirector.tsx`). Drive onto the platform just inside the arch: it
@@ -21,6 +21,13 @@ built yet.*
   and brakes at the end rather than slowing all the way; then the ride crosses, seamlessly, into the caves' own
   shaft and sets the rover down on the pad at the **Shaft Foot**, facing the first tunnel. One shot, no black. On
   the pad below, E rides it back up; at the top the platform turns so the rover faces out.
+  The deck (`liftDeck.ts`) is 7.2 m across, solid to its edge, and at every stop — the mouth, the Crack, both pads
+  below — a steel collar closes the ground to it, flush: there is no gap to drop a wheel in; its outer side is a
+  15° ramp, for where the caves' floor dips (up to 0.9 m, at a tunnel's opening). At the mouth the deck sits just
+  over the highest ground under it, the ground is open over the shaft (`pitUniforms`, terrainMaterial.ts: drawn
+  only — the physics ground stays, the deck stands on top of it) and the outcrop's rock is bored through. While it carries the
+  rover, the deck, the camera and the rover are all drawn from the same frame's ride (`CaveDirector.tsx` runs first;
+  `roverControl.place` sets the rover on the deck after the physics has drawn its bodies).
 - **Loaded only when you go in.** The caves' code, layout and meshes are a separate bundle, loaded when the lift
   starts down; their meshes are built in workers while the screen is black, and everything (geometry,
   colliders, materials) is dropped when you come back up. On the surface nothing of them is drawn or kept.
@@ -245,4 +252,5 @@ These are written as things characters believe, never as claims about the real M
 - `world/deep.ts` — level gravity deep in the moon (`rover/vehicle.ts`, `world/planet.ts` use it).
 - `temple/` — the Crack on the surface (`CrackGate.tsx`, `crackPlace.ts`) and the Hall's crowd and figure (`MakerHall.tsx`).
 - QA: `scripts/qa/caves.js` (the full round trip, frame times, screenshots), `scripts/qa/cavesprobe.js`,
+  `scripts/qa/lifts.js` (both lifts, crept onto, down and up: caught, no drop, no jitter),
   `scripts/qa/temple.js` (down through the Crack, the Hall, a cell, the tunnel on).

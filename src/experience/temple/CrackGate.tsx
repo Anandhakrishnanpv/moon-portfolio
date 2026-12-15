@@ -5,7 +5,7 @@ import type RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { caveRockMaterial } from '../cave/caveMaterial'
-import { BAKE_SCALE, SHAFT_R } from '../cave/consts'
+import { BAKE_SCALE, COLLAR_R, SHAFT_R } from '../cave/consts'
 import { dayNight } from '../world/daynight'
 import { lift } from '../cave/lift'
 import { CRACK_H, crackFrame, DAIS_R, groundY, RAMP_FOOT_Z, RAMP_TOP_Z, RAMP_W, STAIR } from './crackPlace'
@@ -40,10 +40,10 @@ function buildGate() {
   const drum = new THREE.CylinderGeometry(DAIS_R, DAIS_R + 1.6, CRACK_H + 6, 40, 6, true).translate(0, (CRACK_H - 6) / 2, 0)
   rough(drum, 0.9, (_x, y) => y > CRACK_H - 0.3)
   parts.push(drum)
-  const top = new THREE.RingGeometry(SHAFT_R + 0.3, DAIS_R, 40, 2).rotateX(-Math.PI / 2).translate(0, CRACK_H, 0)
+  const top = new THREE.RingGeometry(COLLAR_R - 0.05, DAIS_R, 40, 2).rotateX(-Math.PI / 2).translate(0, CRACK_H, 0)
   parts.push(top)
-  // the bore's lip: a short wall down from the top (the lift's shaft carries on below)
-  const lip = new THREE.CylinderGeometry(SHAFT_R + 0.3, SHAFT_R + 0.3, 3, 40, 1, true).translate(0, CRACK_H - 1.5, 0)
+  // the bore's lip, under the lift's steel collar (cave/liftDeck.ts) and behind its shaft's walls
+  const lip = new THREE.CylinderGeometry(COLLAR_R - 0.05, COLLAR_R - 0.05, 3, 40, 1, true).translate(0, CRACK_H - 1.5, 0)
   const li = lip.index!
   for (let i = 0; i < li.count; i += 3) {
     const t = li.getX(i + 1)

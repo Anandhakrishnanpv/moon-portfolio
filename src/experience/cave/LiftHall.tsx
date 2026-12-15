@@ -4,6 +4,7 @@ import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { HALL_LAMPS, mouthFrame } from './CaveMouth'
 import { lift, liftMouth, MOUTH_PAD_Z, PLATFORM_R } from './lift'
+import { COLLAR_R } from './consts'
 
 /**
  * The lift hall behind the cave's arch (CaveMouth.tsx carves it): how an expedition would fit out a mine's
@@ -56,13 +57,11 @@ export function LiftHall() {
       dark: hallLit(0x22252a, 0.6, 0.6, lamps),
       concrete: hallLit(0x7b7770, 0.95, 0, lamps),
       cable: hallLit(0x15161a, 0.5, 0.6, lamps),
-      hazard: new THREE.MeshBasicMaterial({ color: 0x3a2d08 }),
       lamp: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.9, 0.8) }),
       screen: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 0.9, 1.2) }),
     }
     const g = {
-      apron: new THREE.RingGeometry(PLATFORM_R + 0.06, 6.0, 64, 1),
-      stripe: new THREE.RingGeometry(PLATFORM_R + 0.12, PLATFORM_R + 0.42, 64, 1),
+      apron: new THREE.RingGeometry(COLLAR_R + 0.15, 6.0, 64, 1),
       post: new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8),
       // the rail: 260° round, open toward the arch (+z)
       rail: new THREE.TorusGeometry(5.4, 0.045, 6, 64, (260 * Math.PI) / 180),
@@ -115,9 +114,8 @@ export function LiftHall() {
   return (
     <group position={kit.origin} quaternion={kit.q}>
       <group position={[0, floorY, MOUTH_PAD_Z]}>
-        {/* the apron and its hazard ring */}
-        <mesh geometry={g.apron} material={m.concrete} rotation-x={-Math.PI / 2} position-y={0.03} />
-        <mesh geometry={g.stripe} material={m.hazard} rotation-x={-Math.PI / 2} position-y={0.04} />
+        {/* the apron, outside the lift's collar (LiftShaft.tsx) */}
+        <mesh geometry={g.apron} material={m.concrete} rotation-x={-Math.PI / 2} position-y={-0.02} />
         {/* the guard rail, open toward the arch */}
         {[0.55, 1.05].map((y) => (
           <mesh key={y} geometry={g.rail} material={m.paint} rotation={[Math.PI / 2, 0, ((90 + 50) * Math.PI) / 180]} position-y={y} />

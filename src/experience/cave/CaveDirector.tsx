@@ -27,6 +27,7 @@ const BOARD = 1.2 // s at least: the rover drawn onto the platform's middle (lon
 const BOARD_MAX = 3.2
 const BRAKE = 3.2 // m/s²: the platform keeps its speed until it must brake at this to stop on the pad (an even v² = 2·a·h over the whole way took 9 s and seemed stuck)
 const CATCH_R = PLATFORM_R + 3.5 // m from the platform's middle: the lift takes a rover heading in from this far out
+const LOOP = 3 // s of looping shaft on the way up
 const HAND = 1.4 // s: the camera easing back to the chase
 
 type Stage = 'board' | 'run' | 'land' | 'hand'
@@ -157,7 +158,8 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
         // (on the deck; or nearing it and heading in, so the lift takes it smoothly from a little way out)
         const fl = V.c.copy(p.forward).applyQuaternion(V.q.copy(m.q).invert())
         const inward = r > 0.01 ? (-l.x * fl.x - (l.z - m.padZ) * fl.z) / r : 1
-        if (r < PLATFORM_R - 0.7 || (p.speed > 1 && inward > 0.55)) onGate = gate
+        // (creeping on counts too, once its front wheels are on the collar)
+        if (r < PLATFORM_R - 0.7 || (p.speed > (r < PLATFORM_R + 1.5 ? 0.3 : 1) && inward > 0.55)) onGate = gate
       }
       // (armed only once the rover has been off it: come up, it doesn't take you straight back down)
       if (!onGate) s.armed = true
@@ -253,7 +255,7 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
             s.ride = 0
             s.turn = wrap(-Math.PI / 2 - s.psi - lift.yaw) // (to face out of the mouth, +z, at the top)
           }
-        } else if (s.ride < 3) {
+        } else if (s.ride < LOOP) {
           lift.scroll -= s.v * dt // (a few seconds of shaft: it is a long way up)
         } else {
           s.v = Math.max(0.5, Math.min(TOP_SPEED, Math.sqrt(2 * BRAKE * Math.max(0, lift.depth))))
@@ -272,7 +274,8 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
           lift.yaw += step
           s.turn -= step
         }
-        useCave.setState({ depth: s.crossed ? (lift.depth / DEPTH_A) * 0.4 : 1 - (lift.h / SWAP_H) * 0.6 })
+        // (the reading runs on evenly: the caves' shaft, the few seconds of looping walls, the last of it)
+        useCave.setState({ depth: !s.crossed ? 1 - (lift.h / SWAP_H) * 0.45 : s.ride < LOOP ? 0.55 - 0.3 * (s.ride / LOOP) : (lift.depth / DEPTH_A) * 0.25 })
       }
     }
     updateLift()
@@ -335,7 +338,9 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
     V.cut.up.copy(V.up)
     V.cut.fov = s.fov
     cinema.cut = V.cut
-  })
+  }, -1) // (first in the frame: the deck, the camera and the rover are then all drawn from this frame's ride)
+  // (and after the physics has drawn its bodies, before the render: the rover back on the deck)
+  useFrame(() => roverControl.place?.(), 0.5)
 
   function captureCam(s: (typeof S)['current']) {
     s.c0.copy(camera.position)
@@ -364,7 +369,7 @@ export function CaveDirector({ pose }: { pose: React.RefObject<RoverPose> }) {
     }
     else {
       lift.yaw = mod(lift.yaw, Math.PI * 2)
-      lift.railMouth = mod(lift.railMouth, Math.PI * 2)
+      lift.railMouth = 0 // (its arms are under the collar now: back in line with the posts)
       S.current.armed = false
       useCave.setState({ phase: 'surface', depth: 0, ready: false, built: 0, layout: false })
     }

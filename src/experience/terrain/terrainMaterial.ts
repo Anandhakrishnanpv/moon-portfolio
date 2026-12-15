@@ -21,6 +21,13 @@ const regolithTex = (() => {
 const regolithUniforms = { uRegolith: { value: regolithTex } }
 
 /**
+ * The open shaft in the ground at the cave's mouth (cave/LiftShaft.tsx sets it): the ground within `w` m of the
+ * point's own upright axis is dropped out of sight (by the vertex: a discard in the pixel shader would cost the whole
+ * ground its early depth test). The lift's collar covers the edge. w = 0: none.
+ */
+export const pitUniforms = { uPit: { value: new THREE.Vector4() }, uPitUp: { value: new THREE.Vector3(0, 1, 0) } }
+
+/**
  * Lunar regolith. three's physically based material, with:
  *  - The Moon's own light scattering instead of Lambert: Lommel–Seeliger, I ∝ 2μ₀ / (μ₀ + μ), so the
  *    ground doesn't darken toward grazing views (the reason the full Moon looks like a flat disc), plus
@@ -38,7 +45,7 @@ export function createTerrainMaterial(): THREE.MeshStandardMaterial {
   // game camera hardly resolves, and a large share of the terrain's cost there.
   if (!GPU.dedicated) mat.defines = { LITE: '' }
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, sunUniforms, trackUniforms, revealUniforms, stationUniforms, noiseUniforms, regolithUniforms) // shared objects
+    Object.assign(shader.uniforms, sunUniforms, trackUniforms, revealUniforms, stationUniforms, noiseUniforms, regolithUniforms, pitUniforms) // shared objects
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -46,6 +53,8 @@ export function createTerrainMaterial(): THREE.MeshStandardMaterial {
 attribute vec4 aHorA;
 attribute vec4 aHorB;
 uniform float uSunKey;
+uniform vec4 uPit;
+uniform vec3 uPitUp;
 varying vec2 vShade;
 varying float vSkirt;
 varying vec3 vWorld;`,
@@ -66,7 +75,13 @@ vShade = vec2(dot(hA, wA) + dot(hB.xyz, wB), hB.w - 2.0 * vSkirt);
 vWorld = (modelMatrix * batchingMatrix * vec4(transformed, 1.0)).xyz;
 #else
 vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
-#endif`,
+#endif
+// (the lift's open shaft at the cave's mouth: pitUniforms)
+if (uPit.w > 0.0) {
+  vec3 pd = vWorld - uPit.xyz;
+  float pu = dot(pd, uPitUp);
+  if (abs(pu) < 8.0 && length(pd - uPitUp * pu) < uPit.w) transformed -= uPitUp * 60.0;
+}`,
       )
     // The Moon's reflectance in place of Lambert (sun only: the one direct light), shadowed by the baked
     // horizon; specular (tiny on regolith) shadowed too.
@@ -320,6 +335,6 @@ for (int i = 0; i < 8; i++) {
 gl_FragColor = revealGround(gl_FragColor, vWorld, fw);`,
       )
   }
-  mat.customProgramCacheKey = () => 'lunar-regolith-v27' + (GPU.dedicated ? '' : '-lite')
+  mat.customProgramCacheKey = () => 'lunar-regolith-v28' + (GPU.dedicated ? '' : '-lite')
   return mat
 }

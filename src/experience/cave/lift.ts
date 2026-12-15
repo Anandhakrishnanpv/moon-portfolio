@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { groundPoint } from '../world/planet'
 import { mouthToWorld, worldToMouth } from '../../systems/autodrive/caveRun'
 import { mouthFrame } from './CaveMouth'
+import { COLLAR_R, MOUTH_PAD_Z } from './consts'
 import { CRACK_H, crackFrame } from '../temple/crackPlace'
 import { useCave } from '../../stores/cave'
 
@@ -17,9 +18,9 @@ import { useCave } from '../../stores/cave'
  * the mini workers' way, to the Crack Foot by their temple. The same platform serves both: it is wherever the gate
  * in use is — below, the pad nearer the rover.
  */
-export const PLATFORM_R = 3.3
+export { PLATFORM_R } from './consts'
 /** Where the platform sits in the mouth (its frame: x east, y up, z south; the bore runs in along −z). */
-export const MOUTH_PAD_Z = -5.5
+export { MOUTH_PAD_Z }
 /** How far the platform really sinks under the mouth before the shaft starts looping past (m). */
 export const DEPTH_A = 22
 /** How high above the pad, in the caves' shaft, the ride crosses over (m). */
@@ -70,8 +71,11 @@ export function liftMouth(gate: 'mouth' | 'crack' = lift.gate): Gate {
   }
   if (!mouth) {
     const m = mouthFrame()
-    const g = groundPoint(mouthToWorld(0, 0, MOUTH_PAD_Z))
-    mouth = { origin: m.origin, q: m.q, floorY: worldToMouth(g).y + 0.04, padZ: MOUTH_PAD_Z }
+    // (over the highest ground under the deck and its collar: level with the middle, a bump came up through it)
+    let top = -Infinity
+    for (let x = -COLLAR_R; x <= COLLAR_R; x += 0.6)
+      for (let z = -COLLAR_R; z <= COLLAR_R; z += 0.6) if (Math.hypot(x, z) <= COLLAR_R) top = Math.max(top, worldToMouth(groundPoint(mouthToWorld(x, 0, MOUTH_PAD_Z + z))).y)
+    mouth = { origin: m.origin, q: m.q, floorY: top + 0.03, padZ: MOUTH_PAD_Z }
   }
   return mouth
 }
@@ -92,6 +96,12 @@ export function cavePad(lay: Layout, gate: 'mouth' | 'crack' = lift.gate) {
   return gate === 'crack' ? lay.CRACK_PAD : lay.LIFT_PAD
 }
 
+/** Where the deck's top stands on a pad below (world). */
+export function padDeck(lay: Layout, gate: 'mouth' | 'crack', out: THREE.Vector3) {
+  const pad = cavePad(lay, gate)
+  return out.set(lay.U0[0] + pad.x, lay.U0[1] + pad.y + 0.08, lay.U0[2] + pad.z)
+}
+
 const Y = new THREE.Vector3(0, 1, 0)
 const qy = new THREE.Quaternion()
 /** The platform's world pose from the lift's state (idempotent; call before reading lift.pos / lift.q). */
@@ -103,9 +113,7 @@ export function updateLift() {
     lift.q.copy(m.q).multiply(qy)
     lift.carriageQ.copy(m.q).multiply(qy.setFromAxisAngle(Y, lift.railMouth))
   } else {
-    const { U0 } = lift.lay
-    const pad = cavePad(lift.lay)
-    lift.pos.set(U0[0] + pad.x, U0[1] + pad.y + 0.08 + lift.h, U0[2] + pad.z)
+    padDeck(lift.lay, lift.gate, lift.pos).y += lift.h
     lift.q.copy(qy)
     lift.carriageQ.setFromAxisAngle(Y, lift.railCave)
   }
