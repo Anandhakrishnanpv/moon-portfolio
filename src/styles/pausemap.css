@@ -119,6 +119,11 @@
   font-size: 9px;
   font-weight: 700;
 }
+.pmap__dot--find {
+  background: #f2f5fa;
+  border-radius: 0;
+  box-shadow: 0 0 0 2px rgb(10 12 18 / 0.8);
+}
 .pmap__dot--deep {
   background: #52e0ff;
   border-radius: 0;

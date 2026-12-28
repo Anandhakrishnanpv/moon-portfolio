@@ -69,8 +69,7 @@ export function initLayout(site: (i: number) => [number, number] | undefined, ex
     if (o) KEEP.push({ p: groundPoint(stationLocal(i, o[0], 0, o[1])), r: 7.5 })
     const lm = STATIONS[i].landmark
     if (lm) KEEP.push({ p: groundPoint(stationLocal(i, lm.offset[0], 0, lm.offset[1])), r: Math.max(6, lm.height) })
-    const b = STATIONS[i].built
-    if (b) KEEP.push({ p: groundPoint(stationLocal(i, b.offset[0], 0, b.offset[1])), r: 7.5 })
+    for (const b of STATIONS[i].real ?? []) KEEP.push({ p: groundPoint(stationLocal(i, b.offset[0], 0, b.offset[1])), r: b.model === 'lunar-rover' ? 5 : 7.5 })
   }
   for (const k of SHIP_KEEP_OUT) KEEP.push({ p: k.c.clone(), r: k.r, big: true })
   KEEP.push(...extra)

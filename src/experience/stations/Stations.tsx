@@ -1,6 +1,7 @@
-import { LANDMARK_MODELS } from '../landmarks/models'
+import { SpaceModel, spaceUrl } from '../props/SpaceModel'
+import { Later } from '../Later'
 import { AutoColliders } from '../physics/AutoColliders'
-import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Suspense, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, CylinderCollider, RigidBody } from '@react-three/rapier'
@@ -113,129 +114,52 @@ function Station({ def, index, beaconMat }: { def: StationDef; index: number; be
       <Site index={index} />
       {def.landmark && (
         <Suspense fallback={null}>
-          <Landmark def={def} index={index} />
+          <Machines def={def} index={index} />
         </Suspense>
       )}
-      {def.built && <BuiltLandmark def={def} index={index} />}
+      {def.real && (
+        <Later delay={600}>
+          <Machines def={def} index={index} />
+        </Later>
+      )}
     </group>
   )
 }
-
-/** A tall beam of light to find the station by: visible from far, fading out as the rover arrives. */
 
 /**
- * A station's landmark: a supplied model standing beside it at true scale (the lunar lander at Skills),
- * set level on the lowest ground under its footprint, solid, casting and receiving shadows. Its position
- * is relative to the station (this group sits at the station's centre).
+ * A station's real machines (content/stations.ts): the lunar module the rover drove off, at true scale, by the start;
+ * Clementine, Voyager, a habitat and its rover, Hubble and a deep-space dish by the others. Each stands level on the
+ * lowest ground under its feet, its front toward the station.
  */
-function Landmark({ def, index }: { def: StationDef; index: number }) {
-  const lm = def.landmark!
-  const { scene } = useGLTF(lm.url)
-  const { model, scale, half, ground } = useMemo(() => {
-    const model = scene.clone(true)
-    model.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (!m.isMesh) return
-      m.castShadow = m.receiveShadow = true
-      // The model's material is exported fully metallic; under a black sky a metal reflects mostly black.
-      // Its foil and paint are mostly dielectric: keep a little metal sheen, let the colours show.
-      const mat = (m.material as THREE.MeshStandardMaterial).clone()
-      mat.metalness = Math.min(mat.metalness, 0.25)
-      m.material = mat
-    })
-    const box = new THREE.Box3().setFromObject(model)
-    const size = box.getSize(new THREE.Vector3())
-    const scale = lm.height / size.y
-    const half = size.clone().multiplyScalar(scale / 2)
-    // Level on the lowest ground under its footprint (legs may sink a little into the regolith, as they
-    // would): heights measured up the station's own vertical, from the station.
+function Machines({ def, index }: { def: StationDef; index: number }) {
+  const list = useMemo(() => {
+    const all = [
+      ...(def.landmark ? [{ ...def.landmark, turn: undefined, stand: undefined }] : []),
+      ...(def.real ?? []).map((r) => ({ ...r, yaw: Math.atan2(-r.offset[0], -r.offset[1]) + (r.turn ?? 0) })),
+    ]
     const f = STATION_FRAME[index]
     const g = new THREE.Vector3()
-    let ground = Infinity
-    for (const [a, b] of [
-      [0, 0],
-      [1, 1],
-      [1, -1],
-      [-1, 1],
-      [-1, -1],
-    ]) {
-      groundPoint(stationLocal(index, lm.offset[0] + a * half.x, 0, lm.offset[1] + b * half.z), g)
-      ground = Math.min(ground, g.sub(STATION_POS[index]).dot(f.up))
-    }
-    model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)
-    return { model, scale, half, ground }
-  }, [scene, lm, index])
-  // The landmark never moves: its matrices are worked out once and the scene's per-frame matrix pass
-  // skips its ~30 nodes (eight landmarks: most of the scene's objects).
-  useEffect(() => {
-    model.updateWorldMatrix(true, true)
-    model.traverse((o) => {
-      o.matrixAutoUpdate = false
-      o.matrixWorldAutoUpdate = false
+    return all.map((m) => {
+      let y = Infinity
+      const r = m.stand ? 0.8 : Math.min(4.5, m.height * 0.6)
+      for (const [a, c] of [
+        [0, 0],
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1],
+      ]) {
+        groundPoint(stationLocal(index, m.offset[0] + a * r * 0.7, 0, m.offset[1] + c * r * 0.7), g)
+        y = Math.min(y, g.sub(STATION_POS[index]).dot(f.up))
+      }
+      return { ...m, y }
     })
-  }, [model])
-  return (
-    <group position={[lm.offset[0], ground, lm.offset[1]]} rotation={[0, lm.yaw, 0]}>
-      <group scale={scale}>
-        <primitive object={model} />
-      </group>
-      <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[half.x * 0.7, half.y * 0.55, half.z * 0.7]} position={[0, half.y * 0.55, 0]} />
-      </RigidBody>
+  }, [def, index])
+  return list.map((m) => (
+    <group key={m.model} position={[m.offset[0], m.y - 0.05, m.offset[1]]} rotation-y={m.yaw}>
+      <SpaceModel model={m.model} height={m.height} stand={m.stand} />
     </group>
-  )
+  ))
 }
 
-for (const s of STATIONS) if (s.landmark) useGLTF.preload(s.landmark.url)
-
-/**
- * A landmark built in code (experience/landmarks/models.ts) — a satellite, a probe, a habitat, a spaceplane, an
- * observatory, an antenna — standing beside its station, facing it, level on the lowest ground under its footprint,
- * solid (a box round its body), its matrices worked out once.
- */
-function BuiltLandmark({ def, index }: { def: StationDef; index: number }) {
-  const b = def.built!
-  const { model, half, ground, yaw } = useMemo(() => {
-    const model = LANDMARK_MODELS[b.kind]()
-    const box = new THREE.Box3().setFromObject(model)
-    const size = box.getSize(new THREE.Vector3())
-    const half = size.clone().multiplyScalar(0.5)
-    const yaw = Math.atan2(-b.offset[0], -b.offset[1]) // (its front, +z, toward the station)
-    const f = STATION_FRAME[index]
-    const g = new THREE.Vector3()
-    let ground = Infinity
-    const r = Math.max(half.x, half.z) * 0.7
-    for (const [a, c] of [
-      [0, 0],
-      [1, 1],
-      [1, -1],
-      [-1, 1],
-      [-1, -1],
-    ]) {
-      groundPoint(stationLocal(index, b.offset[0] + a * r, 0, b.offset[1] + c * r), g)
-      ground = Math.min(ground, g.sub(STATION_POS[index]).dot(f.up))
-    }
-    model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)
-    return { model, half, ground, yaw }
-  }, [b, index])
-  useEffect(() => {
-    model.updateWorldMatrix(true, true)
-    model.traverse((o) => {
-      o.matrixAutoUpdate = false
-      o.matrixWorldAutoUpdate = false
-    })
-    // (for the QA scripts: where each built landmark stands, its up, and its size)
-    if (import.meta.env.DEV) {
-      const w = window as unknown as { __landmarks?: Record<string, unknown> }
-      ;(w.__landmarks ??= {})[b.kind] = { p: model.getWorldPosition(new THREE.Vector3()), up: STATION_FRAME[index].up.clone(), size: half.length() * 2 }
-    }
-  }, [model, b, index, half])
-  return (
-    <group position={[b.offset[0], ground - 0.15, b.offset[1]]} rotation={[0, yaw, 0]}>
-      <primitive object={model} />
-      <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[half.x * 0.6, half.y * 0.5, half.z * 0.6]} position={[0, half.y * 0.5, 0]} />
-      </RigidBody>
-    </group>
-  )
-}
+useGLTF.preload(spaceUrl('lunar-module'))

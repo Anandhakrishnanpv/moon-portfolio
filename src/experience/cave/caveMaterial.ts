@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { BAKE_SCALE } from './consts'
+import { asset } from '../../utils/asset'
+import { ANISO } from '../../app/gpu'
 
 /**
  * The caves' rock: a standard (PBR) material, so the rover's lamps light it properly, with:
@@ -9,6 +11,16 @@ import { BAKE_SCALE } from './consts'
  *  - the light baked into its vertices (the glows: build.ts) added as emission, times its own colour.
  * One texture (256², made here), three fetches per scale: cheap enough for integrated graphics.
  */
+/** A real rock face, scanned (Poly Haven rock_face_03, CC0; scripts/surfaces-bake.py): its relief, and its tone in blue. */
+let scanTex: THREE.Texture | null = null
+function scanTexture() {
+  if (scanTex) return scanTex
+  scanTex = new THREE.TextureLoader().load(asset('textures/moon/cave-rock.jpg'))
+  scanTex.wrapS = scanTex.wrapT = THREE.RepeatWrapping
+  scanTex.colorSpace = THREE.NoColorSpace
+  scanTex.anisotropy = ANISO
+  return scanTex
+}
 let noiseTex: THREE.DataTexture | null = null
 let normalTex: THREE.DataTexture | null = null
 function noiseTexture() {
@@ -94,7 +106,7 @@ function noiseTexture() {
 export function caveRockMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0 })
   const tNoise = noiseTexture()
-  const uniforms = { tNoise: { value: tNoise }, tNrm: { value: normalTex }, uBakeK: { value: BAKE_SCALE }, uBump: { value: 0.9 } }
+  const uniforms = { tNoise: { value: tNoise }, tNrm: { value: normalTex }, tScan: { value: scanTexture() }, uBakeK: { value: BAKE_SCALE }, uBump: { value: 0.9 } }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms)
     s.vertexShader = s.vertexShader
@@ -123,6 +135,7 @@ vNm0 = normalMatrix[0]; vNm1 = normalMatrix[1]; vNm2 = normalMatrix[2];`,
         `#include <common>
 uniform sampler2D tNoise;
 uniform sampler2D tNrm;
+uniform sampler2D tScan;
 uniform float uBakeK;
 varying vec3 vNm0;
 varying vec3 vNm1;
@@ -133,6 +146,13 @@ varying vec3 vCavePos;
 varying vec3 vCaveNrm;
 vec4 tri(vec3 p, vec3 w, float k) {
   return texture2D(tNoise, p.zy * k) * w.x + texture2D(tNoise, p.xz * k) * w.y + texture2D(tNoise, p.xy * k) * w.z;
+}
+// the scanned rock face, three ways: its slopes (into n, the mesh's frame) and its tone
+float triScan(vec3 p, vec3 n, vec3 w, float k, float s, out vec3 bent) {
+  vec3 x = texture2D(tScan, p.zy * k).xyz, y = texture2D(tScan, p.xz * k + 0.37).xyz, z = texture2D(tScan, p.xy * k + 0.71).xyz;
+  vec2 a = (x.xy * 2.0 - 1.0) * s, b = (y.xy * 2.0 - 1.0) * s, c = (z.xy * 2.0 - 1.0) * s;
+  bent = normalize(n + vec3(0.0, a.y, a.x) * w.x + vec3(b.x, 0.0, b.y) * w.y + vec3(c, 0.0) * w.z);
+  return (x.z * w.x + y.z * w.y + z.z * w.z) * 2.0;
 }
 // triplanar normal mapping (whiteout blend), in the mesh's frame
 vec3 triNormal(vec3 p, vec3 n, vec3 w, float k, float s) {
@@ -163,6 +183,9 @@ rockCol = mix(rockCol, rockCol * vec3(1.18, 1.0, 0.82), smoothstep(0.7, 1.0, ban
 // fractures: thin and dark, at both scales; a fine grain over all
 rockCol *= 1.0 - 0.45 * tA.a - 0.3 * tB.a;
 rockCol *= 0.82 + 0.36 * tB.b;
+vec3 scanN;
+float scanT = triScan(vCavePos, normalize(vCaveNrm), cw, 0.3, 1.15, scanN);
+rockCol *= mix(1.0, scanT, 0.85);
 // fine dust where it faces up (floors, ledges), patchy
 float dusty = smoothstep(0.55, 0.92, normalize(vCaveNrm).y) * smoothstep(0.25, 0.6, tM.r * 0.6 + tB.b * 0.4);
 rockCol = mix(rockCol, vec3(0.2, 0.195, 0.185) * (0.8 + 0.3 * tB.b), dusty * 0.7);
@@ -179,7 +202,7 @@ roughnessFactor = mix(0.97, 0.62, smoothstep(0.62, 0.85, tA.g) * (1.0 - dusty));
 {
   vec3 n0 = normalize(vCaveNrm);
   vec3 nb = triNormal(vCavePos, n0, cw, 0.045, uBump);
-  nb = normalize(nb + (triNormal(vCavePos, n0, cw, 0.21, uBump * 0.7) - n0));
+  nb = normalize(nb + (scanN - n0) * (1.0 - 0.5 * dusty));
   normal = normalize(mat3(vNm0, vNm1, vNm2) * nb) * faceDirection;
 }`,
       )
@@ -189,7 +212,7 @@ roughnessFactor = mix(0.97, 0.62, smoothstep(0.62, 0.85, tA.g) * (1.0 - dusty));
 totalEmissiveRadiance += diffuseColor.rgb * vBake * uBakeK * 4.0;`,
       )
   }
-  m.customProgramCacheKey = () => 'cave-rock-3'
+  m.customProgramCacheKey = () => 'cave-rock-4'
   return m
 }
 

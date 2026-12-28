@@ -37,6 +37,7 @@ import { RevealDirector } from './reveal/RevealDirector'
 import { Stations } from './stations/Stations'
 import { NpcRovers } from './npc/NpcRover'
 import { Starship } from './world/Starship'
+import { Finds } from './world/Finds'
 import { Satellite } from './world/Satellite'
 import { Workers } from './workers/Workers'
 import { StationHologram } from './stations/StationHologram'
@@ -121,6 +122,12 @@ export function Experience() {
                 </SurfaceOnly>
               </Later>
             )}
+            {/* The places to find out on the plain: Saturn V, Viking, the mine, the far camp (world/Finds.tsx). */}
+            <Later delay={1800}>
+              <SurfaceOnly>
+                <Finds pose={player} />
+              </SurfaceOnly>
+            </Later>
             {/* The one starship, landed beside the Skills station (world/Starship.tsx). */}
             {/* (never hidden: its doorway's light counts in every material's shader) */}
             {!flag('nolife') && <Starship />}

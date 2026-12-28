@@ -18,6 +18,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'first-patch', title: 'Finders Keepers', how: 'Find a hidden mission patch' },
   { id: 'half-patches', title: 'Patch Collector', how: 'Find 6 mission patches' },
   { id: 'all-patches', title: 'Every Last Patch', how: 'Find all 12 mission patches' },
+  { id: 'explorer', title: 'Moon Explorer', how: 'Find the Saturn V, the Viking lander, the mine and the far camp' },
   { id: 'first-stunt', title: 'Airtime', how: 'Land a stunt jump' },
   { id: 'all-stunts', title: 'Stunt Master', how: 'Land all 5 stunt jumps' },
   { id: 'orbit', title: 'The Long View', how: 'Scroll up from the rover all the way back to orbit' },

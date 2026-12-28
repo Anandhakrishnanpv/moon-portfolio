@@ -48,6 +48,10 @@ built yet.*
   (a bell, a caption). There is no trail or waypoint (the owner's wish: the way is the player's to find). On
   arrival a caption says what to do; at a sealed veil another says what opens it. With all three awake the veils
   fall.
+- **Real equipment** (`props/PropField.tsx`, 2026-12-16): crates, radios, work lamps, NASA's lander and Z2 suit about the
+  myth sets, the lift hall, and the expedition's camp beside the lift's pad (layout `CAMP`). One instanced mesh a part,
+  only what's within 85 m drawn; each piece carries the two nearest glow lights itself, by the rock's own light law.
+  The rock's relief and tone are a scanned rock face (`textures/moon/cave-rock.jpg`).
 - **Moon myths** (`MythSets.tsx`, `content/moonMyths.ts`, layout `MYTH_SITES`). Every chamber but the Heart and the
   Shaft Foot holds a set for one of eleven Moon conspiracy theories (the faked landings, the hollow Moon, far-side
   bases, the "dark side", the Moon as a ship, glass towers, the Tranquility spires, the "Apollo 20" wreck, lights

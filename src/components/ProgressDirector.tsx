@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { ACHIEVEMENTS, LIVERIES, earn, useAchievements } from '../systems/progress/achievements'
 import { useInteraction } from '../systems/interaction/interaction'
 import { usePatches } from '../systems/collect/patches'
+import { useFinds } from '../systems/collect/finds'
+import { FINDS } from '../content/finds'
 import { useStunts } from '../systems/stunts/stunts'
 import { usePhoto } from '../systems/photo/photo'
 import { useReveal } from '../stores/reveal'
@@ -25,6 +27,7 @@ export function ProgressDirector() {
       if (p >= 1) earn('first-patch')
       if (p >= 6) earn('half-patches')
       if (p >= PATCHES.length) earn('all-patches')
+      if (useFinds.getState().found.length >= FINDS.length) earn('explorer')
       const st = useStunts.getState().done.length
       if (st >= 1) earn('first-stunt')
       if (st >= STUNT_JUMPS.length) earn('all-stunts')
@@ -34,6 +37,7 @@ export function ProgressDirector() {
     const subs = [
       useInteraction.subscribe((s, o) => s.discovered !== o.discovered && check()),
       usePatches.subscribe((s, o) => s.found !== o.found && check()),
+      useFinds.subscribe((s, o) => s.found !== o.found && check()),
       useStunts.subscribe((s, o) => s.done !== o.done && check()),
       usePhoto.subscribe((s, o) => s.saved > o.saved && earn('photo')),
       // scrolled from the rover back up to orbit

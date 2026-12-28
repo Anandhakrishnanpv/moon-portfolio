@@ -12,3 +12,6 @@ Also from Solar System Scope (CC BY 4.0): sun.jpg, mercury.jpg, venus.jpg (atmos
 Ground relief (src/experience/terrain/apollo11-dtm.bin): LRO LROC NAC stereo terrain model of the Apollo 11
 landing site, NAC_DTM_APOLLO11 (NASA/GSFC/Arizona State University, PDS LROLRC_2001, 2 m/post). Six 360 m squares,
 tilt removed, as signed 16-bit millimetres (scripts/terrain/dtm_bake.py).
+
+Scanned surfaces (rocks-atlas.jpg, cave-rock.jpg, and the relief in regolith-scan.jpg): Poly Haven
+(https://polyhaven.com), CC0.

@@ -13,6 +13,8 @@ import { mouse } from '../systems/input/mouse'
 import { setVolume, toggleMute, useMusic } from '../systems/audio/music'
 import { usePrefs, type Picture } from '../systems/settings/prefs'
 import { ACHIEVEMENTS, LIVERIES, completion, liveryUnlocked, useAchievements } from '../systems/progress/achievements'
+import { useFinds } from '../systems/collect/finds'
+import { FINDS } from '../content/finds'
 import { usePatches } from '../systems/collect/patches'
 import { useStunts } from '../systems/stunts/stunts'
 import { STATIONS } from '../content/stations'
@@ -408,6 +410,7 @@ function Progress() {
   const livery = useAchievements((s) => s.livery)
   const signals = useInteraction((s) => STATIONS.filter((st) => s.discovered.includes(st.id)).length)
   const patches = usePatches((s) => s.found.length)
+  const finds = useFinds((s) => s.found.length)
   const stunts = useStunts((s) => s.done.length)
   const pct = completion(earned)
   const R = 38,
@@ -415,6 +418,7 @@ function Progress() {
   const counts: [string, number, number][] = [
     ['Signals', signals, STATIONS.length],
     ['Patches', patches, PATCHES.length],
+    ['Discoveries', finds, FINDS.length],
     ['Stunts', stunts, STUNT_JUMPS.length],
   ]
   return (

@@ -3,6 +3,8 @@ import { dirFromFace, faceCoords, faceOf, hash2, heightAtDir, PLANET_R, surfaceA
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
 import { roadDistance } from '../../content/orbit'
 import { STATION_POS, stationLocal } from '../stations/stationPlace'
+import { FINDS } from '../../content/finds'
+import { chartPoint } from '../world/planet'
 import { CAVE_CLEARINGS, dirOfLocal } from '../world/cavePlace'
 
 /**
@@ -51,6 +53,17 @@ export const CLEARINGS: [number, number, number, number][] = [
     if (!st.landmark) return []
     const p = stationLocal(i, st.landmark.offset[0], 0, st.landmark.offset[1])
     return [[p.x, p.y, p.z, st.landmark.height * 1.2] as [number, number, number, number]]
+  }),
+  ...STATIONS.flatMap((st, i) =>
+    (st.real ?? []).map((m) => {
+      const p = stationLocal(i, m.offset[0], 0, m.offset[1])
+      return [p.x, p.y, p.z, 6] as [number, number, number, number]
+    }),
+  ),
+  // The places to find (content/finds.ts).
+  ...FINDS.map((f) => {
+    const p = chartPoint(f.x, f.z)
+    return [p.x, p.y, p.z, 11] as [number, number, number, number]
   }),
   // The cave's passage and the alien ship's pad (world/cavePlace.ts).
   ...CAVE_CLEARINGS.map(([e, s, r]) => {

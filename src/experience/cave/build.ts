@@ -1,4 +1,4 @@
-import { CHAMBERS, GLOWS, LIFT_PAD, MYTH_R, MYTH_SITES, chamberAt, nearestTunnel, type Chamber, type GlowLight } from './layout'
+import { CAMP, CHAMBERS, GLOWS, LIFT_PAD, MYTH_R, MYTH_SITES, chamberAt, nearestTunnel, type Chamber, type GlowLight } from './layout'
 import { BAKE_SCALE, CHUNK } from './consts'
 import { field, hash3, PRIMS, vnoise3, type Prim } from './sdf'
 
@@ -567,6 +567,7 @@ function grow(
       const near = nearestTunnel(x, z)
       if (near.d < near.w + 2.5) continue
       if (Math.hypot(x - LIFT_PAD.x, z - LIFT_PAD.z) < 10) continue
+      if (Math.hypot(x - CAMP.x, z - CAMP.z) < 5) continue // (the camp by the lift)
       if (ch && MYTH_SITES.some((m) => m.chamber === ch.id && Math.hypot(x - m.x, z - m.z) < MYTH_R + 1.5)) continue
       if (kind === 'fungal' && roll < 0.05) {
         // lamp moss: a cluster of glowing caps on short stems

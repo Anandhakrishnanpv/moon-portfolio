@@ -59,12 +59,16 @@ describe('NPC rover', () => {
 
   it('keeps out of the stations, their mission sites and the lander on a long survey', () => {
     const n = make()
-    let worst = Infinity
+    let worst = Infinity,
+      which = -1
     const d = new THREE.Vector3()
     run(n, 1800, null, () => {
-      for (const o of obstacles) worst = Math.min(worst, d.copy(n.pos).sub(o.p).length() - o.r)
+      for (const [i, o] of obstacles.entries()) {
+        const gap = d.copy(n.pos).sub(o.p).length() - o.r
+        if (gap < worst) [worst, which] = [gap, i]
+      }
     })
-    console.log('npc: closest to an obstacle edge over 15 min', worst.toFixed(2), 'm; sites visited', n.stop)
+    console.log('npc: closest to an obstacle edge over 15 min', worst.toFixed(2), 'm, obstacle', which, 'of', obstacles.length, obstacles[which].p.toArray().map(Math.round).join(' '), 'r', obstacles[which].r, '; sites visited', n.stop)
     expect(worst).toBeGreaterThan(-0.5)
     expect(n.stop).toBeGreaterThanOrEqual(3)
   }, 120000)

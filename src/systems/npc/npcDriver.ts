@@ -1,6 +1,7 @@
 import * as THREE from 'three'
+import { FINDS } from '../../content/finds'
 import { STATIONS } from '../../content/stations'
-import { CENTRE, groundPoint } from '../../experience/world/planet'
+import { CENTRE, chartPoint, groundPoint } from '../../experience/world/planet'
 import { plan, type Route } from '../route/route'
 import { stationLocal } from '../../experience/stations/stationPlace'
 import { SHIP_KEEP_OUT } from '../../experience/world/shipPlace'
@@ -94,7 +95,9 @@ export function setSiteOffsets(offsets: (i: number) => [number, number] | undefi
     if (offsets(i)) obstacles.push({ p: stationLocal(i, o[0], 0, o[1]), r: 7.5 })
     const lm = STATIONS[i].landmark
     if (lm) obstacles.push({ p: stationLocal(i, lm.offset[0], 0, lm.offset[1]), r: 6.5 })
+    for (const m of STATIONS[i].real ?? []) obstacles.push({ p: stationLocal(i, m.offset[0], 0, m.offset[1]), r: 6 })
   }
+  for (const f of FINDS) obstacles.push({ p: chartPoint(f.x, f.z), r: 10 })
   for (const k of SHIP_KEEP_OUT) obstacles.push({ p: k.c, r: k.r }) // (the starship: world/shipPlace.ts)
 }
 function parking(i: number, out: THREE.Vector3) {

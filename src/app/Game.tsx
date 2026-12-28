@@ -1,4 +1,5 @@
 import { CaveTransit } from '../components/CaveTransit'
+import { FindCard } from '../components/FindCard'
 import { CaveCaption } from '../components/CaveCaption'
 import { Canvas } from '@react-three/fiber'
 import { lazy, Suspense, useEffect } from 'react'
@@ -169,6 +170,7 @@ export default function Game() {
         <RadioCaptions />
         <CaveTransit />
         <CaveCaption />
+        <FindCard />
         <InteractionPrompt />
         <StationPanel />
       </div>

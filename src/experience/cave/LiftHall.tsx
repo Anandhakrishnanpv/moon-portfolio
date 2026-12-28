@@ -5,6 +5,8 @@ import * as THREE from 'three'
 import { HALL_LAMPS, mouthFrame } from './CaveMouth'
 import { lift, liftMouth, MOUTH_PAD_Z, PLATFORM_R } from './lift'
 import { COLLAR_R } from './consts'
+import { Later } from '../Later'
+import { PropField, type Placed } from '../props/PropField'
 
 /**
  * The lift hall behind the cave's arch (CaveMouth.tsx carves it): how an expedition would fit out a mine's
@@ -19,6 +21,22 @@ import { COLLAR_R } from './consts'
  */
 const SHEAVE_R = 1.1
 const TOP = 4.8 // the headframe's beams, over the floor
+
+const FLOOR = liftMouth('mouth').floorY
+/** What stands about the hall: the lamps' cages on the columns, the lift's switchgear, stores and tools. */
+const HALL_THINGS: Placed[] = [
+  ...HALL_LAMPS.map((p) => ({ prop: 'sconce', p: [p[0] - Math.sign(p[0]) * 0.07, p[1] - 0.42, p[2]] as [number, number, number], yaw: p[0] < 0 ? Math.PI / 2 : -Math.PI / 2, s: 2 })),
+  { prop: 'utility', p: [5.75, FLOOR, MOUTH_PAD_Z + 2.2], yaw: -Math.PI / 2, s: 1.3 },
+  { prop: 'powerbox', p: [4.72, FLOOR + 1.1, MOUTH_PAD_Z - 4.4], yaw: -Math.PI / 2, s: 1.2 },
+  { prop: 'toolchest', p: [5.7, FLOOR, MOUTH_PAD_Z - 1.2], yaw: -1.5 },
+  { prop: 'crateClosed', p: [-5.8, FLOOR, MOUTH_PAD_Z + 1.4], yaw: 1.5, s: 1.3 },
+  { prop: 'crateClosed', p: [-5.8, FLOOR + 0.39, MOUTH_PAD_Z + 1.35], yaw: 1.7, s: 1.3 },
+  { prop: 'crateOpen', p: [-5.7, FLOOR, MOUTH_PAD_Z - 0.2], yaw: 1.4, s: 1.3 },
+  { prop: 'barrel', p: [-5.8, FLOOR, MOUTH_PAD_Z - 2], yaw: 0.4 },
+  { prop: 'barrel', p: [-5.6, FLOOR, MOUTH_PAD_Z - 2.7], yaw: 2.2 },
+  { prop: 'ladder', p: [-5.1, FLOOR, MOUTH_PAD_Z + 3.4], yaw: Math.PI / 2, s: 1.2, lean: [-0.12, 0] },
+]
+const HALL_GLOW = HALL_LAMPS.map((p) => ({ p: [p[0] * 0.8, p[1], p[2]] as [number, number, number], c: [1.1, 0.72, 0.38] as [number, number, number], range: 11 }))
 
 function hallLit(color: number, rough: number, metal: number, lamps: THREE.Vector3[]) {
   const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal })
@@ -72,7 +90,6 @@ export function LiftHall() {
       hub: new THREE.CylinderGeometry(0.22, 0.22, 0.4, 12),
       spoke: new THREE.BoxGeometry(SHEAVE_R * 2, 0.06, 0.06),
       cable: new THREE.CylinderGeometry(0.035, 0.035, 1, 6),
-      cage: new THREE.CylinderGeometry(0.22, 0.22, 0.42, 8, 1, true),
       bulb: new THREE.SphereGeometry(0.13, 10, 8),
       console: new THREE.BoxGeometry(1.3, 1.15, 0.6),
       consoleTop: new THREE.BoxGeometry(1.4, 0.08, 0.8),
@@ -156,10 +173,12 @@ export function LiftHall() {
       {/* the caged lamps (where the rock's baked light comes from) */}
       {HALL_LAMPS.map((p, i) => (
         <group key={i} position={p}>
-          <mesh geometry={g.cage} material={m.dark} />
-          <mesh geometry={g.bulb} material={m.lamp} />
+          <mesh geometry={g.bulb} material={m.lamp} scale={[0.85, 1.5, 0.85]} />
         </group>
       ))}
+      <Later delay={1200}>
+        <PropField items={HALL_THINGS} lights={HALL_GLOW} show={90} />
+      </Later>
       {/* the console by the way in, angled to the shaft */}
       <group position={[4.3, floorY, MOUTH_PAD_Z + 3.9]} rotation-y={-0.75}>
         <mesh geometry={g.console} material={m.dark} position-y={0.58} />

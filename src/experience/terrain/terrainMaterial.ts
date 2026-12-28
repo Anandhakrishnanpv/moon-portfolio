@@ -10,9 +10,10 @@ import { sunUniforms } from '../world/sunClock'
 import { asset } from '../../utils/asset'
 
 /** Real regolith from orbit (public/textures/moon/regolith-detail.jpg: an LROC NAC close-up, NASA/GSFC/ASU,
- *  high-passed and seamless), mixed into the ground's tone at two scales. Mid-grey until it loads. */
+ *  high-passed and seamless), mixed into the ground's tone at two scales; in its green and blue, the relief of a
+ *  scanned lunar soil (Poly Haven moon_02, CC0; scripts/surfaces-bake.py): the clods under the wheels. Mid-grey until it loads. */
 const regolithTex = (() => {
-  const t = new THREE.TextureLoader().load(asset('textures/moon/regolith-detail.jpg'))
+  const t = new THREE.TextureLoader().load(asset('textures/moon/regolith-scan.jpg'))
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.colorSpace = THREE.NoColorSpace
   t.anisotropy = ANISO
@@ -128,6 +129,18 @@ float regolithPhoto(vec3 p, vec3 up, float s) {
   float y = texture2D(uRegolith, mat2(0.8, -0.6, 0.6, 0.8) * p.xz / s).r;
   float z = texture2D(uRegolith, p.xy / s + vec2(0.53, 0.19)).r;
   return x * w.x + y * w.y + z * w.z - 0.5;
+}
+// The scanned soil's relief at s m a tile: the same three reads give the photo's tone (returned, −0.5…0.5) and the
+// soil's slope (world space, into g).
+float regolithScan(vec3 p, vec3 up, float s, out vec3 g) {
+  vec3 w = pow(abs(up), vec3(6.0));
+  w /= (w.x + w.y + w.z);
+  vec3 x = texture2D(uRegolith, p.yz / s + vec2(0.31, 0.77)).rgb;
+  vec3 y = texture2D(uRegolith, mat2(0.8, -0.6, 0.6, 0.8) * p.xz / s).rgb;
+  vec3 z = texture2D(uRegolith, p.xy / s + vec2(0.53, 0.19)).rgb;
+  vec2 a = 1.0 - x.gb * 2.0, b = 1.0 - y.gb * 2.0, c = 1.0 - z.gb * 2.0;
+  g = vec3(0.0, a) * w.x + vec3(b.x * 0.8 - b.y * 0.6, 0.0, b.x * 0.6 + b.y * 0.8) * w.y + vec3(c, 0.0) * w.z;
+  return x.r * w.x + y.r * w.y + z.r * w.z - 0.5;
 }
 uniform vec4 uStationPos[8]; // x, y, z (world), radius
 uniform float uStationGlow[8];
@@ -295,7 +308,10 @@ float hbTerrain = regolithBump(vWorld, fw) + trackBump(trk, tp, fw);
   {
     vec3 upG = normalize(vWorld - vec3(0.0, ${(-PLANET_R).toFixed(3)}, 0.0));
     float big = regolithPhoto(vWorld, upG, 24.0) * (1.0 - smoothstep(0.08, 0.35, fw));
-    float fine = regolithPhoto(vWorld * 1.0 + 7.3, upG, 3.2) * (1.0 - smoothstep(0.006, 0.03, fw));
+    vec3 soil = vec3(0.0);
+    float nearK = 1.0 - smoothstep(0.006, 0.03, fw);
+    float fine = nearK > 0.0 ? regolithScan(vWorld + 7.3, upG, 2.4, soil) * nearK : 0.0;
+    cratGrad += soil * (0.9 * nearK * (1.0 - 0.6 * clamp(trk.r * trk.a * 3.0, 0.0, 1.0))); // (pressed flat in a wheel's rut)
     a *= 1.0 + 0.55 * big + 0.35 * fine;
   }
   // Colour: near-neutral grey with the faintest warmth; fresh material a touch cooler.
@@ -335,6 +351,6 @@ for (int i = 0; i < 8; i++) {
 gl_FragColor = revealGround(gl_FragColor, vWorld, fw);`,
       )
   }
-  mat.customProgramCacheKey = () => 'lunar-regolith-v28' + (GPU.dedicated ? '' : '-lite')
+  mat.customProgramCacheKey = () => 'lunar-regolith-v29' + (GPU.dedicated ? '' : '-lite')
   return mat
 }

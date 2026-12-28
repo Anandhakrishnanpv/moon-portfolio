@@ -18,6 +18,42 @@
 Bright-star positions and magnitudes (`src/experience/sky/stars.ts`) are factual catalogue data (Yale Bright Star Catalogue / Hipparcos), not a copied file. Everything else is generated in code: the terrain, craters, rocks, regolith detail, rover finishes,
 stars, Sun glare and Earth's clouds. Fonts: Fraunces, Geist and Geist Mono, self-hosted from @fontsource (SIL Open Font Licence).
 
+## Downloaded models and surfaces (2026-12-16, at the owner's request)
+
+Fetched by `scripts/fetch-assets.mjs` into `art_source/` (kept out of git; 71 assets, 238.7 MB, every file checked
+against the checksum its source publishes) and built for the web by `scripts/space-build.mjs` (models) and
+`scripts/surfaces-bake.py` (textures): 9.2 MB shipped, all but the lunar module, the rocks and the ground loaded after
+the landing.
+
+**NASA 3D Resources** (github.com/nasa/NASA-3D-Resources; NASA states they are free and without copyright. Using them
+must not suggest that NASA endorses the site.) → `public/models/space/`
+
+| File | Model | Where |
+|---|---|---|
+| lunar-module.glb | Apollo Lunar Module | The start; the film stage in the Deep |
+| clementine.glb | Clementine | About |
+| voyager.glb | Voyager Probe (B) | Skills |
+| habitat.glb | Habitat Demonstration Unit, parts 1 and 2 | Projects |
+| lunar-rover.glb | Space Exploration Vehicle | Projects; the far camp |
+| hubble.glb | Hubble Space Telescope (A) | Education |
+| dish.glb | Deep Space Network 34-meter | Contact; the dark-side set in the Deep |
+| saturn.glb | Saturn V | Place to explore |
+| viking.glb | Viking Lander | Place to explore |
+| rassor.glb | RASSOR | The regolith mine |
+| suit.glb | Z2 Spacesuit | The far camp; the Deep's camp and film stage |
+
+**Poly Haven** (polyhaven.com, CC0: no credit required)
+
+| File | Assets |
+|---|---|
+| `public/models/rocks/rocks.glb`, `textures/moon/rocks-atlas.jpg` | moon_rock_02, 03, 04, 05, 06, 07, namaqualand_boulder_03 |
+| `public/models/props/props.glb` | flood_lights, old_military_crate, ammo_box, vintage_radio_transceiver, vintage_spacecraft_instrument, metal_toolbox, metal_tool_chest, picke_dirty_01, pastic_torch_6v, classic_laptop, barrel_03, ladder_sectioned_01, power_box_01, utility_box_01, industrial_caged_sconce, security_camera_01 |
+| `public/textures/moon/regolith-scan.jpg` | moon_02 (its relief; the tone is still the LROC photo) |
+| `public/textures/moon/cave-rock.jpg` | rock_face_03 |
+
+The rest of what the script fetches was looked at and left out: brick, rust and moss that don't belong on the Moon,
+models that came out broken or plain, and duplicates.
+
 ## To do before release
 
 - Add the Solar System Scope credit to the site's credits or About panel (Phase 10).

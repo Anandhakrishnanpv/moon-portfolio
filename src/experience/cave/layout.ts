@@ -439,6 +439,33 @@ export interface MythSite {
 export const MYTH_COUNT = 11
 /** How far round a set's centre its pieces reach (m): the rock's own clutter keeps out (build.ts). */
 export const MYTH_R = 5.5
+/** The direction (rad) from a chamber's middle farthest from all its ways in, and how far its wall is that way (m). */
+function clearWay(c: Chamber): [number, number] {
+  const ends = c.links.map((t) => {
+    const T = TUNNELS[t]
+    const e = T.a === c.id ? T.path[0] : T.path[T.path.length - 1]
+    return Math.atan2(e[2] - c.z, e[0] - c.x)
+  })
+  let best = 0,
+    score = -1
+  for (let i = 0; i < 48; i++) {
+    const th = (i / 48) * Math.PI * 2
+    let m = Math.PI
+    for (const e of ends) m = Math.min(m, Math.abs(((th - e + 3 * Math.PI) % (2 * Math.PI)) - Math.PI))
+    if (m > score + 1e-9) {
+      score = m
+      best = th
+    }
+  }
+  return [best, 1 / Math.hypot(Math.cos(best - c.rot) / c.rx, Math.sin(best - c.rot) / c.rz)]
+}
+/** The first expedition's camp, by the lift's pad (MythSets.tsx sets it out): clear of the pad and the ways in. */
+export const CAMP = (() => {
+  const c = ARRIVAL
+  const [a, r] = clearWay(c)
+  const off = Math.max(LIFT_PAD.r + 3.6, r - 4.5)
+  return { chamber: c.id, x: c.x + Math.cos(a) * off, z: c.z + Math.sin(a) * off, yaw: Math.atan2(-Math.cos(a), -Math.sin(a)) }
+})()
 /**
  * One set to a chamber (not the Heart, not the lift's): on the floor between its ways in, as far as can be from
  * them all, facing the middle, so the way through stays clear. The myths go round in order of the chambers' nearness
@@ -461,25 +488,7 @@ export const MYTH_SITES: readonly MythSite[] = (() => {
     (a, b) => (dist.get(a.id) ?? 99) - (dist.get(b.id) ?? 99) || a.id - b.id,
   )
   return list.map((c, k) => {
-    const ends = c.links.map((t) => {
-      const T = TUNNELS[t]
-      const e = T.a === c.id ? T.path[0] : T.path[T.path.length - 1]
-      return Math.atan2(e[2] - c.z, e[0] - c.x)
-    })
-    let best = 0,
-      score = -1
-    for (let i = 0; i < 48; i++) {
-      const th = (i / 48) * Math.PI * 2
-      let m = Math.PI
-      for (const e of ends) m = Math.min(m, Math.abs(((th - e + 3 * Math.PI) % (2 * Math.PI)) - Math.PI))
-      if (m > score + 1e-9) {
-        score = m
-        best = th
-      }
-    }
-    const u = Math.cos(best - c.rot),
-      v = Math.sin(best - c.rot)
-    const r = 1 / Math.hypot(u / c.rx, v / c.rz)
+    const [best, r] = clearWay(c)
     const off = Math.max(0.35 * r, Math.min(0.55 * r, r - 6.5))
     return {
       chamber: c.id,
@@ -491,7 +500,7 @@ export const MYTH_SITES: readonly MythSite[] = (() => {
   })
 })()
 /** A set's own frame (x across, z toward the middle) to the cave's. */
-export function mythLocal(s: MythSite, x: number, z: number): [number, number] {
+export function mythLocal(s: { x: number; z: number; yaw: number }, x: number, z: number): [number, number] {
   const c = Math.cos(s.yaw),
     n = Math.sin(s.yaw)
   return [s.x + x * c + z * n, s.z - x * n + z * c]
@@ -563,7 +572,11 @@ export const GLOWS: readonly GlowLight[] = (() => {
         if (rand() < 0.4) out.push({ p: at(c, 0.8, 1.5), c: [0.3, 0.8, 1.4], range: 10 }) // (a lone crystal)
     }
   }
-  // the myth sets' work lamps: a plain warm white
+  // the camp's lamp and the myth sets' work lamps: a plain warm white
+  {
+    const [x, z] = mythLocal(CAMP, 1.6, -1.4)
+    out.push({ p: [x, ARRIVAL.floor + 2.4, z], c: [0.7, 0.58, 0.45], range: 12 })
+  }
   for (const m of MYTH_SITES) {
     const [x, z] = mythLocal(m, MYTH_LAMP[0], MYTH_LAMP[2])
     out.push({ p: [x, CHAMBERS[m.chamber].floor + MYTH_LAMP[1], z], c: [1.5, 1.2, 0.9], range: 16 })

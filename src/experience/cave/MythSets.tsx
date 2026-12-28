@@ -7,9 +7,11 @@ import { MOON_MYTHS, type MoonMyth } from '../../content/moonMyths'
 import { useMaze } from '../../stores/maze'
 import { bakeAt } from './build'
 import { BAKE_SCALE } from './consts'
-import { CHAMBERS, GLOWS, MYTH_LAMP, MYTH_R, MYTH_SITES, U0, type MythSite } from './layout'
+import { CAMP, CHAMBERS, GLOWS, MYTH_LAMP, MYTH_R, MYTH_SITES, U0, mythLocal, type MythSite } from './layout'
 import { floorNoise } from './sdf'
 import { asset } from '../../utils/asset'
+import { PropField, type Placed } from '../props/PropField'
+import { Later } from '../Later'
 
 /**
  * The Moon's conspiracy theories, set up in the Deep's chambers (layout MYTH_SITES puts one in each, content/
@@ -19,7 +21,8 @@ import { asset } from '../../utils/asset'
  * telescope, an army blast door and crates, a wireframe Moon over a projector. Each has a work lamp (its light on
  * the rock is baked: layout GLOWS) and a plaque; within PLAQUE_R its myth shows on screen (components/CaveCaption).
  *
- * All built from plain shapes, merged per set into one lit mesh and one glowing one (the light baked into the
+ * The equipment is real things (props/PropField.tsx: crates, radios, work lamps, NASA's lander and suit); the rest is
+ * built from plain shapes, merged per set into one lit mesh and one glowing one (the light baked into the
  * vertices like the rock's, the headlamps on top), drawn only within SHOW_R; built one a frame, nearest first.
  */
 const SHOW_R = 85
@@ -44,6 +47,7 @@ class Kit {
   solid: THREE.BufferGeometry[] = []
   glow: THREE.BufferGeometry[] = []
   boxes: Box[] = []
+  props: Placed[] = []
   private m = new THREE.Matrix4()
   private q = new THREE.Quaternion()
   private e = new THREE.Euler()
@@ -79,6 +83,23 @@ class Kit {
     for (let i = 0; i < n; i++) cols.set([hdr[0] / BAKE_SCALE, hdr[1] / BAKE_SCALE, hdr[2] / BAKE_SCALE], i * 3)
     g.setAttribute('color', new THREE.BufferAttribute(cols, 3))
     this.glow.push(g)
+  }
+  /** A real thing (props/PropField.tsx), its foot at p, its front (+z) turned by yaw, s times its size. */
+  P(prop: string, p: V3, yaw = 0, s = 1, lean?: [number, number]) {
+    this.props.push({ prop, p, yaw, s, lean })
+  }
+  /** A work lamp on its stand, h m tall, shining toward yaw: its two bulbs lit. */
+  lamp(x: number, z: number, h: number, yaw: number) {
+    const s = h / 1.79
+    this.P('floodlight', [x, 0, z], yaw, s)
+    const c = Math.cos(yaw),
+      n = Math.sin(yaw)
+    for (const sx of [-0.235, 0.235]) {
+      const u = sx * s,
+        w = 0.1 * s
+      this.G(new THREE.PlaneGeometry(0.17 * s, 0.11 * s), [4, 3.4, 2.6], { p: [x + u * c + w * n, 1.565 * s, z - u * n + w * c], r: [0, yaw, 0] })
+    }
+    this.C([0.3 * s, h / 2, 0.3 * s], [x, h / 2, z])
   }
   /** A solid box for the rover to hit: half-extents, centre, yaw. */
   C(h: V3, p: V3, ry = 0) {
@@ -138,19 +159,12 @@ const SETS: Record<MoonMyth['set'], (k: Kit, rand: () => number) => void> = {
     for (const x of [-4.8, 4.8]) k.S(box(0.2, 5.3, 0.4), STEEL, { p: [x, 2.65, -4.1], metal: 0.8, rough: 0.4 })
     k.C([4.8, 2.6, 0.25], [0, 2.6, -4.1])
     for (let i = 0; i < 40; i++) k.G(ball(0.035, 4), [2, 2, 2.2], { p: [(rand() - 0.5) * 8.8, 0.6 + rand() * 4.6, -3.99] })
-    // the lander mock-up (gold foil over a frame)
-    k.S(box(1.9, 1.2, 1.9), GOLD, { p: [-1.5, 1.9, -1.2], metal: 0.95, rough: 0.35 })
-    k.S(box(1.4, 1.0, 1.5), 0xa8a8a8, { p: [-1.5, 3.0, -1.2], metal: 0.6, rough: 0.5 })
-    k.S(cyl(0.3, 0.45, 0.4), DARK, { p: [-1.5, 1.15, -1.2] })
-    for (const [sx, sz] of [
-      [1, 1],
-      [1, -1],
-      [-1, 1],
-      [-1, -1],
-    ]) {
-      k.rod([-1.5 + sx * 0.8, 1.6, -1.2 + sz * 0.8], [-1.5 + sx * 1.6, 0.3, -1.2 + sz * 1.6], 0.05, 0xc9c9c9, { metal: 0.8, rough: 0.3 })
-      k.S(cyl(0.28, 0.32, 0.06), 0xc9c9c9, { p: [-1.5 + sx * 1.6, 0.28, -1.2 + sz * 1.6], metal: 0.8 })
-    }
+    // the lander, a full-size-looking model on the set, and its actor
+    k.P('lander', [-1.5, 0.25, -1.2], 0.5, 0.62)
+    k.P('suit', [0.5, 0.25, 0.6], 0.2)
+    k.C([0.35, 1, 0.35], [0.5, 1.2, 0.6])
+    k.P('crateClosed', [-5.6, 0, 1.2], 0.4)
+    k.P('crateOpen', [5.6, 0, 1.0], -0.5)
     k.C([1.1, 1.6, 1.1], [-1.5, 1.8, -1.2])
     // the flag on its rod (rippled)
     k.S(cyl(0.025, 0.025, 2.6, 6), WHITE, { p: [1.6, 1.4, 0.2], metal: 0.8, rough: 0.3 })
@@ -162,15 +176,7 @@ const SETS: Record<MoonMyth['set'], (k: Kit, rand: () => number) => void> = {
     k.S(flag.clone(), 0xc8c4bc, { p: [2.25, 2.18, 0.2], rough: 0.9 })
     k.S(flag, 0xc8c4bc, { p: [2.25, 2.18, 0.2], r: [0, Math.PI, 0], rough: 0.9 })
     // two studio lights on stands, aimed at the stage
-    for (const sx of [-1, 1]) {
-      const x = sx * 3.8,
-        z = 3.2
-      k.tripod(x, z, 2.6, 0.7)
-      const yaw = Math.atan2(-x, -1.5 - z)
-      k.S(cyl(0.38, 0.28, 0.6), DARK, { p: [x, 2.85, z], r: [Math.PI / 2 - 0.35, yaw, 0], metal: 0.5, rough: 0.5 })
-      k.G(new THREE.CircleGeometry(0.34, 16), [4, 3.4, 2.6], { p: [x - Math.sin(yaw) * -0.31, 2.95, z - Math.cos(yaw) * -0.31], r: [0.35, yaw + Math.PI, 0] })
-      k.C([0.4, 1.4, 0.4], [x, 1.4, z])
-    }
+    for (const sx of [-1, 1]) k.lamp(sx * 4.2, 3.4, 2.7, Math.atan2(-sx * 4.2, -4.6))
     // the film camera
     k.tripod(0, 4.6, 1.4, 0.55)
     k.S(box(0.5, 0.5, 0.85), DARK, { p: [0, 1.65, 4.6], metal: 0.4 })
@@ -187,6 +193,9 @@ const SETS: Record<MoonMyth['set'], (k: Kit, rand: () => number) => void> = {
     k.S(cyl(0.42, 0.42, 0.5), GOLD, { p: [3.6, 0.25, -1.4], metal: 0.95, rough: 0.35 })
     k.S(cyl(0.95, 0.95, 0.03, 24), 0xbcbcbc, { p: [3.6, 0.02, -1.4], metal: 0.8, rough: 0.3 })
     k.rod([3.6, 0.06, -1.4], [2.2, 0.06, 0.8], 0.025, 0x111111)
+    k.P('instrument', [1.85, 0.85, 0.9], 0.2, 1.6)
+    k.P('toolbox', [1.2, 0, 1.6], -0.5, 1.2)
+    k.P('radio', [3.4, 0, 1.3], -0.4, 1.4)
     // the seismograph: a standing panel, its trace a long slow fading ring
     k.S(box(2.4, 1.3, 0.12), DARK, { p: [-0.2, 1.45, 2.4], r: [-0.15, 0, 0], metal: 0.5 })
     for (const x of [-1.2, 0.8]) k.S(box(0.1, 0.9, 0.1), DARK, { p: [x, 0.45, 2.45] })
@@ -238,11 +247,9 @@ const SETS: Record<MoonMyth['set'], (k: Kit, rand: () => number) => void> = {
   },
   // a relay dish on its mast, solar arrays, and a globe half in sunlight: the far side's day
   darkside(k) {
-    k.S(cyl(0.16, 0.22, 3.2), STEEL, { p: [0, 1.6, -1.5], metal: 0.8, rough: 0.4 })
-    k.S(new THREE.SphereGeometry(2.2, 28, 6, 0, Math.PI * 2, 0, 0.75), WHITE, { p: [0, 4.3, -1.3], r: [Math.PI - 0.5, 0, 0], metal: 0.5, rough: 0.35 })
-    k.rod([0, 3.2, -1.5], [0, 5.3, -0.6], 0.04, STEEL, { metal: 0.8 })
-    k.S(box(0.3, 0.3, 0.3), DARK, { p: [0, 5.35, -0.55] })
-    k.C([0.3, 1.6, 0.3], [0, 1.6, -1.5])
+    k.P('dish', [0, 0, -2.2], 0.3, 0.17)
+    k.C([1.3, 2.4, 1.3], [0, 2.4, -2.2])
+    k.P('utility', [1.9, 0, -1.4], -0.4, 1.2)
     for (const sx of [-1, 1]) {
       const x = sx * 3.2
       k.S(box(3, 0.06, 1.7), 0x14213d, { p: [x, 1.3, 0.6], r: [-0.6, 0, 0], metal: 0.6, rough: 0.25 })
@@ -281,6 +288,10 @@ const SETS: Record<MoonMyth['set'], (k: Kit, rand: () => number) => void> = {
     k.S(cyl(0.7, 0.7, 0.06, 24), 0x26282c, { p: [0.2, 2.1, -1.2], metal: 0.8 })
     k.G(new THREE.TorusGeometry(0.9, 0.025, 6, 32), [2.2, 1.0, 0.3], { p: [0.2, 2.12, -1.2], r: [Math.PI / 2, 0, 0] })
     k.C([3.6, 1.0, 2.6], [0, 1.0, -1])
+    k.P('ladder', [2.2, 0, 2.5], Math.PI, 1.15, [0.42, 0])
+    k.P('pick', [1.2, 0.05, 2.6], 0.5, 1, [-1.45, 0])
+    k.P('toolbox', [3.1, 0, 3.0], -0.3, 1.2)
+    k.P('torch', [0.4, 0, 3.2], Math.PI, 1.5)
     // broken rock heaped at its edges
     for (let i = 0; i < 12; i++) {
       const sx = rand() < 0.5 ? -1 : 1
@@ -328,6 +339,9 @@ const SETS: Record<MoonMyth['set'], (k: Kit, rand: () => number) => void> = {
         k.rod([a.x + 2.6, a.y, a.z + 0.8], [b.x + 2.6, b.y, b.z + 0.8], 0.03, 0, {}, [0.25, 0.7, 0.9])
       }
     ico.dispose()
+    k.P('crateClosed', [-0.6, 0, 2.7], 0.3)
+    k.P('laptop', [-0.6, 0.3, 2.7], 0.3)
+    k.P('camera', [-0.1, 0, 3.1], 2.8)
     k.C([2, 1.2, 2], [2.6, 1.2, 0.8])
     for (let i = 0; i < 9; i++)
       k.G(new THREE.ConeGeometry(0.08 + rand() * 0.08, 0.4 + rand() * 0.7, 5), [0.2, 0.55, 0.7], {
@@ -355,8 +369,9 @@ const SETS: Record<MoonMyth['set'], (k: Kit, rand: () => number) => void> = {
       k.C([r * 0.8, h / 2, r * 0.8], [x, h / 2, z])
     }
     // the low lamp
-    k.S(box(0.5, 0.5, 0.3), DARK, { p: [-5, 0.5, -0.8], r: [0, Math.PI / 2, 0], metal: 0.5 })
-    k.G(new THREE.CircleGeometry(0.2, 14), [4, 3.4, 2.5], { p: [-4.84, 0.5, -0.8], r: [0, Math.PI / 2, 0] })
+    k.P('torch', [-5, 0, -0.8], Math.PI / 2, 3)
+    k.G(new THREE.CircleGeometry(0.15, 14), [4, 3.4, 2.5], { p: [-4.66, 0.2, -0.8], r: [0, Math.PI / 2, 0] })
+    k.P('crateOpen', [-5.3, 0, 0.9], 0.9)
   },
   // a long ship, nose down in the floor, its ribs open at the tail, a few windows still lit
   wreck(k, rand) {
@@ -385,6 +400,11 @@ const SETS: Record<MoonMyth['set'], (k: Kit, rand: () => number) => void> = {
       })
     }
     k.C([4.6, 1.1, 1.2], [0, 0.9, -1.4], 0.5)
+    k.P('toolchest', [2.6, 0, 2.4], -0.4)
+    k.P('barrel', [3.8, 0, 1.6], 0.8)
+    k.P('barrel', [4.2, 0, 2.3], 2)
+    k.P('pick', [1.6, 0.05, 2.9], 1.1, 1, [-1.45, 0])
+    k.P('torch', [1.9, 0, 2.2], 3.6, 1.5)
     k.S(new THREE.TorusGeometry(2, 0.6, 6, 20), STONE, { p: [-ax.x * 4.6, 0.05, -1.4 - ax.z * 4.6], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.35], rough: 0.95 })
     for (let i = 0; i < 10; i++)
       k.S(box(0.2 + rand() * 0.6, 0.05, 0.2 + rand() * 0.8), 0x3a3d42, {
@@ -401,8 +421,10 @@ const SETS: Record<MoonMyth['set'], (k: Kit, rand: () => number) => void> = {
     const yaw = Math.atan2(-1.6 - 2.6, -1.8 - 2.6)
     k.S(cyl(0.16, 0.16, 1.5), WHITE, { p: [2.6, 1.9, 2.6], r: [Math.PI / 2 - 0.45, yaw, 0], metal: 0.4, rough: 0.4 })
     k.C([0.4, 1, 0.4], [2.6, 1, 2.6])
-    k.S(box(0.8, 0.6, 0.5), DARK, { p: [3.9, 0.3, 1.2], metal: 0.5 })
-    k.G(box(0.55, 0.3, 0.01), [0.4, 1.6, 0.8], { p: [3.9, 0.36, 1.46] })
+    k.P('crateClosed', [3.9, 0, 1.2], -0.5, 1.2)
+    k.P('radio', [3.85, 0.36, 1.2], -0.5, 1.3)
+    k.P('laptop', [1.6, 0, 3.2], 0.6)
+    k.P('instrument', [3.3, 0, 2.0], -0.6, 1.4)
     k.S(new THREE.TorusGeometry(0.9, 0.3, 6, 20), STONE, { p: [-3.2, 0.02, 2.4], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.35], rough: 0.95 })
     k.G(ball(0.12, 8), [4, 3, 2], { p: [-3.2, 0.05, 2.4] })
   },
@@ -415,16 +437,22 @@ const SETS: Record<MoonMyth['set'], (k: Kit, rand: () => number) => void> = {
     for (let i = 0; i < 3; i++) k.S(box(0.9, 0.04, 0.04), 0x9a9a90, { p: [0, 1.8, -2.66], r: [0, 0, (i / 3) * Math.PI], metal: 0.9 })
     k.G(ball(0.12, 8), [3, 0.25, 0.1], { p: [0, 4.0, -2.5] })
     k.C([2.75, 2.2, 0.5], [0, 2.2, -3])
-    let n = 0
-    for (const [x, z] of [
-      [-3.6, -0.6],
-      [-3.6, 0.5],
-      [-2.5, -0.2],
+    for (const [x, y, z, a] of [
+      [-3.6, 0, -0.6, 0.05],
+      [-3.6, 1, -0.6, -0.08],
+      [-3.6, 2, -0.6, 0.12],
+      [-3.55, 0, 0.35, -0.06],
+      [-3.6, 1, 0.35, 0.1],
+      [-2.4, 0, -0.2, 0.2],
     ])
-      for (let y = 0; y < (n++ === 0 ? 3 : 2); y++) {
-        k.S(box(1, 0.8, 0.9), OLIVE, { p: [x, 0.4 + y * 0.82, z], r: [0, (rand() - 0.5) * 0.15, 0], metal: 0.3, rough: 0.7 })
-        k.S(box(1.02, 0.08, 0.92), 0x2f3416, { p: [x, 0.7 + y * 0.82, z] })
-      }
+      k.P('crateClosed', [x, y * 0.39, z], a + (rand() - 0.5) * 0.1, 1.3)
+    k.P('radio', [-2.4, 0.39, -0.2], 0.3, 1.2)
+    k.P('crateOpen', [-2.3, 0, 1.0], 0.3, 1.2)
+    k.P('ammo', [-1.5, 0, 0.6], 0.5, 1.5)
+    k.P('ammo', [-1.35, 0, 0.95], 0.9, 1.5)
+    k.P('barrel', [2.9, 0, -2.2], 0.3)
+    k.P('barrel', [2.5, 0, -1.5], 1.9)
+    k.P('camera', [1.9, 3.55, -2.45], 0.5, 1.4)
     k.C([1.2, 1.2, 1], [-3.1, 1.2, 0])
     k.S(cyl(0.06, 0.08, 6), STEEL, { p: [3.6, 3, -1.5], metal: 0.8 })
     for (let y = 2; y < 6; y += 1.2) k.S(box(1, 0.04, 0.04), STEEL, { p: [3.6, y, -1.5], metal: 0.8 })
@@ -452,7 +480,9 @@ const SETS: Record<MoonMyth['set'], (k: Kit, rand: () => number) => void> = {
       k.rod([Math.cos(a) * 0.35, 1.1, -0.8 + Math.sin(a) * 0.35], [Math.cos(a) * 1.7, 2.3, -0.8 + Math.sin(a) * 1.7], 0.012, 0, {}, [0.12, 0.5, 0.65])
     }
     for (let i = 0; i < 3; i++) k.rod([0.7, 0.05, -0.8 + i * 0.2], [3, 0.05, 1 + i * 0.3], 0.04, 0x111111)
-    k.S(box(0.8, 1.1, 0.5), DARK, { p: [3.2, 0.55, 1.4], metal: 0.5 })
+    k.P('utility', [3.2, 0, 1.4], -0.6, 1.2)
+    k.P('crateClosed', [2.2, 0, 2.2], -0.4)
+    k.P('laptop', [2.2, 0.3, 2.2], -0.4)
   },
 }
 
@@ -481,14 +511,7 @@ function common(k: Kit) {
   k.G(box(0.8, 0.01, 0.5), [0.35, 0.9, 1.1], { p: [4.4, 1.18, 3.8], r: [0.5, -0.6, 0] })
   k.C([0.35, 0.6, 0.35], [4.4, 0.6, 3.8])
   const [lx, ly, lz] = MYTH_LAMP
-  k.rod([lx, 0, lz], [lx, ly, lz], 0.05, DARK, { metal: 0.7 })
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2
-    k.rod([lx + Math.cos(a) * 0.6, 0, lz + Math.sin(a) * 0.6], [lx, 0.8, lz], 0.03, DARK, { metal: 0.7 })
-  }
-  const yaw = Math.atan2(-lx, -lz)
-  k.S(box(0.7, 0.45, 0.25), DARK, { p: [lx, ly, lz], r: [-0.4, yaw, 0], metal: 0.5 })
-  k.G(box(0.6, 0.35, 0.02), [4, 3.4, 2.6], { p: [lx + Math.sin(yaw) * 0.14, ly - 0.05, lz + Math.cos(yaw) * 0.14], r: [-0.4, yaw, 0] })
+  k.lamp(lx, lz, ly, Math.atan2(-lx, -lz))
 }
 
 function propMaterial() {
@@ -514,6 +537,37 @@ interface Built {
   solid: THREE.BufferGeometry
   glow: THREE.BufferGeometry
   boxes: Box[]
+  props: Placed[]
+}
+
+/** A set's real things, moved from its own frame into the cave's, each on the floor under it. */
+function placeProps(site: { x: number; z: number; yaw: number; chamber: number }, props: Placed[]): Placed[] {
+  return props.map((i) => {
+    const [x, z] = mythLocal(site, i.p[0], i.p[2])
+    return { ...i, p: [x, CHAMBERS[site.chamber].floor + floorNoise(x, z) + i.p[1], z], yaw: (i.yaw ?? 0) + site.yaw }
+  })
+}
+
+/** The first expedition's camp beside the lift's pad (layout CAMP): what they left when they went on in. */
+function camp(k: Kit) {
+  k.P('crateClosed', [-2.6, 0, -0.4], 0.5, 1.3)
+  k.P('crateClosed', [-2.5, 0.39, -0.45], 0.3, 1.3)
+  k.P('crateOpen', [-2.9, 0, 1.0], 0.9, 1.3)
+  k.P('crateClosed', [0.2, 0, -0.6], -0.1, 1.3)
+  k.P('radio', [0.05, 0.39, -0.6], -0.1, 1.2)
+  k.P('laptop', [1.2, 0, -0.1], -0.4)
+  k.P('barrel', [2.6, 0, -0.9], 0.4)
+  k.P('barrel', [3.2, 0, -0.4], 2.1)
+  k.P('toolchest', [2.3, 0, 0.6], -0.8)
+  k.P('instrument', [-1.2, 0, 0.3], 0.3, 1.4)
+  k.P('pick', [-1.75, 0.02, 0.9], 0.2, 1, [-1.5, 0])
+  k.P('torch', [-0.6, 0, 0.8], 0.6, 1.5)
+  k.P('suit', [-1.5, 0, -1.2], 0.35)
+  k.C([1.1, 0.6, 0.9], [-2.6, 0.6, 0.2])
+  k.C([0.6, 0.6, 0.4], [0.2, 0.5, -0.6])
+  k.C([0.9, 0.6, 0.8], [2.7, 0.6, -0.2])
+  k.C([0.35, 1, 0.35], [-1.5, 1, -1.2])
+  k.lamp(1.6, -1.6, 2.6, 0)
 }
 
 export function buildSet(site: MythSite): Built {
@@ -547,7 +601,7 @@ export function buildSet(site: MythSite): Built {
   solid.setAttribute('bake', new THREE.BufferAttribute(bake, 3))
   solid.computeBoundingSphere()
   glow.computeBoundingSphere()
-  return { site, floor, solid, glow, boxes: k.boxes }
+  return { site, floor, solid, glow, boxes: k.boxes, props: placeProps(site, k.props) }
 }
 
 export function MythSets() {
@@ -561,6 +615,15 @@ export function MythSets() {
   )
   // built a set a frame, the nearest first (all at once is ~0.2 s: a hitch on the way down)
   const [sets, setSets] = useState<Built[]>([])
+  const base = useMemo(() => {
+    const k = new Kit()
+    camp(k)
+    const floor = CHAMBERS[CAMP.chamber].floor + floorNoise(CAMP.x, CAMP.z)
+    const glow = mergeGeometries(k.glow)!.applyMatrix4(new THREE.Matrix4().makeRotationY(CAMP.yaw).setPosition(CAMP.x, floor, CAMP.z))
+    return { glow, boxes: k.boxes, props: placeProps(CAMP, k.props), site: CAMP, floor }
+  }, [])
+  // every set's equipment, once they're all built (one field: each kind of thing is drawn in one go)
+  const items = useMemo(() => (sets.length === MYTH_SITES.length ? [...base.props, ...sets.flatMap((s) => s.props)] : null), [sets, base])
   const made = useRef<Built[]>([])
   const todo = useRef<MythSite[]>([...MYTH_SITES])
   useEffect(
@@ -569,11 +632,12 @@ export function MythSets() {
         s.solid.dispose()
         s.glow.dispose()
       })
+      base.glow.dispose()
       mats.solid.dispose()
       mats.glow.dispose()
       if (useMaze.getState().lore !== null) useMaze.setState({ lore: null })
     },
-    [mats],
+    [mats, base],
   )
   // the photos: a picture each, its texture loaded when its set is built
   const pics = useMemo(() => {
@@ -630,6 +694,13 @@ export function MythSets() {
   })
   return (
     <>
+      <mesh geometry={base.glow} material={mats.glow} />
+      <Boxes boxes={base.boxes} site={base.site} floor={base.floor} />
+      {items && (
+        <Later delay={0}>
+          <PropField items={items} lights={GLOWS} show={SHOW_R} />
+        </Later>
+      )}
       {sets.map((s, i) => (
         <group key={s.site.chamber} ref={(g) => void (groups.current[i] = g)}>
           <mesh geometry={s.solid} material={mats.solid} />
@@ -651,18 +722,21 @@ export function MythSets() {
                 />
               )
             })()}
-          <RigidBody type="fixed" colliders={false}>
-            {s.boxes.map((b, j) => {
-              const c = Math.cos(s.site.yaw),
-                n = Math.sin(s.site.yaw)
-              const x = s.site.x + b.p[0] * c + b.p[2] * n,
-                z = s.site.z - b.p[0] * n + b.p[2] * c
-              return <CuboidCollider key={j} args={b.h} position={[x, s.floor + b.p[1], z]} rotation={[0, s.site.yaw + b.ry, 0]} />
-            })}
-          </RigidBody>
+          <Boxes boxes={s.boxes} site={s.site} floor={s.floor} />
         </group>
       ))}
     </>
+  )
+}
+/** A set's solid boxes, in the cave's frame. */
+function Boxes({ boxes, site, floor }: { boxes: Box[]; site: { x: number; z: number; yaw: number }; floor: number }) {
+  return (
+    <RigidBody type="fixed" colliders={false}>
+      {boxes.map((b, j) => {
+        const [x, z] = mythLocal(site, b.p[0], b.p[2])
+        return <CuboidCollider key={j} args={b.h} position={[x, floor + b.p[1], z]} rotation={[0, site.yaw + b.ry, 0]} />
+      })}
+    </RigidBody>
   )
 }
 const U0v = new THREE.Vector3(...U0)

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { flag } from '../stores/profileFlags'
+import { FINDS } from '../content/finds'
+import { useFinds } from '../systems/collect/finds'
 import { CRACK, VILLAGES } from '../content/villages'
 import { SIDE_MISSIONS } from '../content/missions'
 import { useSide } from '../systems/missions/side'
@@ -412,6 +414,23 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
           g.fillText('Patch', sx + 11, sy)
         }
       })
+      // The places to find (content/finds.ts): a white square, its name once found.
+      const seen = useFinds.getState().found
+      for (const f of FINDS) {
+        const [sx, sy] = toScreen(f.x, f.z)
+        const ok = seen.includes(f.id)
+        g.fillStyle = 'rgba(10, 12, 18, 0.8)'
+        g.fillRect(sx - 7, sy - 7, 14, 14)
+        g.fillStyle = ok ? '#ffd27a' : '#f2f5fa'
+        g.fillRect(sx - 4.5, sy - 4.5, 9, 9)
+        g.font = "600 11px ui-sans-serif, system-ui, 'Segoe UI', sans-serif"
+        g.lineWidth = 3
+        g.strokeStyle = 'rgba(10, 12, 18, 0.85)'
+        const name = ok ? f.name : 'Unexplored'
+        g.strokeText(name, sx + 12, sy)
+        g.fillStyle = ok ? '#ffd27a' : '#f2f5fa'
+        g.fillText(name, sx + 12, sy)
+      }
       // The way down to the Deep: the cave's mouth in its crater (a cyan triangle, pointing down).
       {
         const [mx, my] = toScreen(CAVE_CHART.x, CAVE_CHART.z)
@@ -665,6 +684,9 @@ function SurfaceMap({ hidden = false }: { hidden?: boolean }) {
         </li>
         <li>
           <i className="pmap__dot pmap__dot--patch" /> Mission patch
+        </li>
+        <li>
+          <i className="pmap__dot pmap__dot--find" /> Place to explore
         </li>
         <li>
           <i className="pmap__dot pmap__dot--village" /> Village · <b className="pmap__badge">2</b> side missions
