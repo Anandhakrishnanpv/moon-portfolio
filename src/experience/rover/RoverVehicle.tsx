@@ -9,7 +9,6 @@ import { createVehicle, drive, staticSag, VEHICLE, type DriveState, type WheelDe
 import { createRockerBogie } from './rockerBogie'
 import { GroundTracker } from '../physics/groundPatch'
 import { MOON_GRAVITY } from '../world/constants'
-import { isDeep } from '../world/deep'
 import { altitude, chartPoint, frameAt, headingAt, newFrame } from '../world/planet'
 import { controls } from '../../systems/input/controls'
 import { useDrive } from '../../stores/drive'
@@ -22,9 +21,7 @@ import { ContactShadow } from './ContactShadow'
 import { GPU } from '../../app/gpu'
 import { readWheels, roverInput, wheelContacts } from './telemetry'
 import { PHYSICS_STEP } from '../physics/step'
-import { Autopilot, CRUISE, useAutodrive } from '../../systems/autodrive/autopilot'
-import { CAVE_RUN_SPEED, caveApproach, ENTRY_SPEED, mouthToWorld, useCaveRun, worldToMouth } from '../../systems/autodrive/caveRun'
-import { useCave } from '../../stores/cave'
+import { Autopilot, useAutodrive } from '../../systems/autodrive/autopilot'
 import { useOnFoot } from '../../systems/player/onFoot'
 import { currentTarget } from '../../systems/route/target'
 import { stuntStep } from '../../systems/stunts/stunts'
@@ -36,7 +33,6 @@ import { updateHaptics } from '../../systems/input/haptics'
 import { markSince } from '../../utils/perfMarks'
 
 import type { RoverPose } from './pose'
-import { roverControl } from './roverControl'
 import { view } from '../../systems/interaction/view'
 import { physicsQuery } from '../physics/physicsQuery'
 export type { RoverPose }
@@ -106,32 +102,8 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   useEffect(() => drop, [drop])
   // The drawn wheels' state (see the after-step hook and the frame loop below).
   const wheelState = useMemo(() => ({ prev: new Float32Array(18), cur: new Float32Array(18), n: 0, primed: false, acc: 0, settle: new Float32Array(6) }), [])
-  // The story can set the rover down elsewhere (world/story.ts: waking outside the cave).
   useEffect(() => {
     physicsQuery.rover = body.current
-    roverControl.teleport = (p, q) => {
-      const b = body.current
-      if (!b) return
-      b.setTranslation({ x: p.x, y: p.y, z: p.z }, true)
-      b.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true)
-      b.setLinvel({ x: 0, y: 0, z: 0 }, true)
-      b.setAngvel({ x: 0, y: 0, z: 0 }, true)
-      // (then set down on the ground itself, as the reset button does: vehicle.ts recover — a point worked
-      // out from the cave's path stood inside the hill, and the rover woke from the hallucination buried)
-      if (sim.current) sim.current.state.reset = true
-    }
-    roverControl.place = () => {
-      const c = roverControl.carry
-      const o = frame.current?.parent // (the rigid body's own object)
-      if (!c || !o) return
-      o.position.copy(c.p)
-      o.quaternion.copy(c.q)
-      o.updateMatrixWorld(true)
-    }
-    return () => {
-      roverControl.teleport = null
-      roverControl.place = null
-    }
   }, [])
   // Dev-only handle for the headless QA scripts (scripts/qa/drive.js); also in a build made with VITE_QA=1.
   useEffect(() => {
@@ -159,43 +131,12 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
       const rb = createRockerBogie(world as unknown as RAPIER.World, wheels, MOON_GRAVITY)
       s = sim.current = { vc, wheels, state: { steer: 0, flipped: 0, rb }, body: b, rig }
     }
-    // Carried by the caves' lift (roverControl.carry): a kinematic body held to the lift's pose; set free again
-    // where the ride ends, still.
-    const carry = roverControl.carry
-    const KIN = rapier.RigidBodyType.KinematicPositionBased
-    if (carry) {
-      if (b.bodyType() !== KIN) b.setBodyType(KIN, true)
-      if (carry.jump) {
-        // (moved across at once: no sweep, and no speed from the jump)
-        b.setTranslation(carry.p, true)
-        b.setRotation(carry.q, true)
-        b.setLinvel({ x: 0, y: 0, z: 0 }, true)
-        carry.jump = false
-      } else {
-        b.setNextKinematicTranslation(carry.p)
-        b.setNextKinematicRotation(carry.q)
-      }
-      // (held, never "flipped" or reset: recovering would set it down somewhere else)
-      s.state.flipped = 0
-      s.state.reset = false
-    } else if (b.bodyType() === KIN) {
-      b.setBodyType(rapier.RigidBodyType.Dynamic, true)
-      b.setLinvel({ x: 0, y: 0, z: 0 }, true)
-      b.setAngvel({ x: 0, y: 0, z: 0 }, true)
-    }
     const p = b.translation()
     const lv = b.linvel()
-    // (deep in the moon the caves' own rock is the ground: experience/cave/)
-    const deep = isDeep(p.x, p.y, p.z)
-    if (!deep) ground.current.update(p, lv)
+    ground.current.update(p, lv)
     // Autodrive (Q) drives the ORBIT circuit until any driving key takes over.
     const auto = useAutodrive.getState()
-    if (auto.on && (controls.driving() || deep)) auto.set(false)
-    // The cave run (Y: systems/autodrive/caveRun.ts) is autodrive with the cave mouth as its target: it ends
-    // with autodrive, or once the lift has taken the rover (braking while the screen is black).
-    const run = useCaveRun.getState()
-    const cavePhase = useCave.getState().phase
-    if (run.on && (!auto.on || cavePhase !== 'surface') && cavePhase !== 'down') run.set(false)
+    if (auto.on && controls.driving()) auto.set(false)
     const q = b.rotation()
     pv.set(p.x, p.y, p.z)
     pf.set(1, 0, 0).applyQuaternion(pq.set(q.x, q.y, q.z, q.w))
@@ -215,39 +156,13 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
       const ahead = Math.round((9 + 1.6 * Math.abs(s.vc.currentVehicleSpeed())) / STEP)
       aim = route.points[Math.min(route.points.length - 1, guide.at + ahead)]
     }
-    pilot.cruise = run.on ? CAVE_RUN_SPEED : CRUISE
-    pilot.through = run.on ? ENTRY_SPEED : null
-    pilot.direct = false
-    if (run.on && auto.on) {
-      // Near the mouth the pilot steers itself (not the route, nor the planner): to a point in front of the
-      // arch, then, once inside a cone opening south from its face, along the centreline in (a point 8 m
-      // on along it), through the lift's trigger.
-      const l = worldToMouth(pv, ml)
-      if (Math.hypot(l.x, l.z) < 60) {
-        pilot.direct = true
-        if (l.z > 5 && Math.abs(l.x) < 1.5 + 0.4 * (l.z - 5)) {
-          // (the bore is 7 m wide at the floor: in slowly, square to the arch)
-          pilot.cruise = ENTRY_SPEED + 3
-          mouthToWorld(0, 0, -11, goalPos)
-          aim = mouthToWorld(0, 0, Math.max(-11, l.z - 8), mAim)
-        } else if (l.z < 10) {
-          // (beside or behind the outcrop: round its side first)
-          mouthToWorld(Math.sign(l.x || 1) * 18, 0, 16, goalPos)
-          aim = undefined
-        } else {
-          goalPos.copy(caveApproach())
-          aim = undefined
-        }
-      }
-    }
     // Out on foot (systems/player/onFoot.ts): the rover stands parked, brake on; the controls walk.
     const away = useOnFoot.getState().onFoot
-    const input =
-      away || carry || (run.on && cavePhase === 'down')
-        ? { throttle: 0, steer: 0, turbo: false, brake: true }
-        : auto.on && !controls.locked()
-          ? pilot.drive(pv, headingAt(frameAt(pv, pfr), pf), s.vc.currentVehicleSpeed(), w.timestep, goal.current !== -1 ? goalPos : undefined, aim)
-          : { throttle: controls.throttle(), steer: controls.steer(), turbo: controls.turbo(), brake: controls.brake() }
+    const input = away
+      ? { throttle: 0, steer: 0, turbo: false, brake: true }
+      : auto.on && !controls.locked()
+        ? pilot.drive(pv, headingAt(frameAt(pv, pfr), pf), s.vc.currentVehicleSpeed(), w.timestep, goal.current !== -1 ? goalPos : undefined, aim)
+        : { throttle: controls.throttle(), steer: controls.steer(), turbo: controls.turbo(), brake: controls.brake() }
     if (auto.on && pilot.arrived) {
       pilot.arrived = false
       auto.set(false)
@@ -297,24 +212,16 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   useEffect(() => {
     if (!import.meta.env.DEV) return
     const w = window as unknown as { __pilot?: unknown }
-    w.__pilot = pilot // (scripts/qa/caverun.js)
+    w.__pilot = pilot // (QA scripts)
     return () => void delete w.__pilot
   }, [pilot])
   const goalPos = useMemo(() => new THREE.Vector3(), [])
-  const [ml, mAim] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3()], [])
   const stuntUp = useMemo(() => new THREE.Vector3(), [])
   const [pv, pf, pq, pfr] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), newFrame()] as const, [])
   useEffect(
     () =>
       controls.onPress((a) => {
         if (a === 'autodrive' && !controls.locked() && !useOnFoot.getState().onFoot) useAutodrive.getState().set(!useAutodrive.getState().on)
-        // Y: autodrive to the cave mouth at 60 km/h (systems/autodrive/caveRun.ts); Y again stops it.
-        if (a === 'caverun' && !controls.locked() && !useOnFoot.getState().onFoot && useCave.getState().phase === 'surface') {
-          const on = !useCaveRun.getState().on
-          useCaveRun.getState().set(on)
-          useAutodrive.getState().set(on)
-          goal.current = -2 // (pick the target afresh)
-        }
         // The reset button (O / D-pad down): stuck or rolled, the rover is stood upright on the ground where
         // it is, facing the way it was going (vehicle.ts recover), on the next physics step.
         if (a === 'reset' && !controls.locked() && !useOnFoot.getState().onFoot && sim.current) sim.current.state.reset = true
@@ -328,14 +235,10 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
   const fwd = useMemo(() => new THREE.Vector3(), [])
   const setSpeed = useDrive((s) => s.setSpeed)
   const driven = useRef(0) // m
-  const ws0 = useRef(0) // 0…1: the wheels settled flat on the lift's deck
   useFrame((_, dt) => {
     const s = sim.current,
       f = frame.current
     if (!s || !f || !rig) return
-    const held = !!roverControl.carry
-    if (held) roverControl.place?.()
-    ws0.current += ((held ? 1 : 0) - ws0.current) * (1 - Math.exp(-Math.min(dt, 0.1) * 8))
     // The physics step's own interpolation factor, mirrored: <Physics> runs fixed 1/60 s steps from an
     // accumulator of this same frame delta (clamped to 0.5 s), and draws bodies `accumulator / timeStep`
     // of the way from the previous step to the latest.
@@ -360,8 +263,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     for (const [i, w] of rig.wheels.entries()) {
       if (i >= ws.n || !ws.primed) break
       const len = lerp(i * 3)
-      // (on the lift: at rest on the flat deck, not the springs' rays chasing a moving floor)
-      let travel = ((VEHICLE.restLength - sag - len) / ROVER_SCALE) * (1 - ws0.current) // + up (model units)
+      let travel = (VEHICLE.restLength - sag - len) / ROVER_SCALE // + up (model units)
       if (model) {
         wc.set(w.base.x, w.base.y + travel, w.base.z)
         model.localToWorld(wc)
@@ -375,7 +277,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
         // past its suspension's droop, off the end of its arm.
         const raw = over - VEHICLE.wheelRadius // m, + = floating
         const reach = 1 - THREE.MathUtils.smoothstep(raw, 0.2, 0.4)
-        const gap = held ? 0 : THREE.MathUtils.clamp(raw, -0.12, 0.2) * reach
+        const gap = THREE.MathUtils.clamp(raw, -0.12, 0.2) * reach
         ws.settle[i] += (gap - ws.settle[i]) * ease
         travel -= ws.settle[i] / ROVER_SCALE
       }
@@ -416,8 +318,7 @@ export function RoverVehicle({ start, heading, pose }: { start: [number, number]
     const fr = frameAt(pose.current.position, pose.current.frame)
     pose.current.heading = headingAt(fr, fwd)
     pose.current.forward.copy(fwd).addScaledVector(fr.up, -fwd.dot(fr.up)).normalize()
-    // (held on the lift: not driving — the dial reads 0, whatever the platform's speed)
-    pose.current.speed = roverControl.carry ? 0 : s.vc.currentVehicleSpeed()
+    pose.current.speed = s.vc.currentVehicleSpeed()
     pose.current.ready = true
     view.roverPos.copy(pose.current.position)
     view.roverFwd.copy(pose.current.forward)

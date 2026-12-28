@@ -199,8 +199,7 @@ export class TerrainSystem {
   }
 
   /**
-   * Full: the farthest chunk no longer wanted goes, covered or not. After a jump across the moon (down the Crack and up
-   * at the cave's mouth) the old place's chunks waited for their cover, the cover waited for room, and neither ever came:
+   * Full: the farthest chunk no longer wanted goes, covered or not. After a jump across the moon the old place's chunks waited for their cover, the cover waited for room, and neither ever came:
    * the new place kept its coarse ground over the fine, and the workers built the same chunks for ever (2026-12-15).
    */
   private evict() {

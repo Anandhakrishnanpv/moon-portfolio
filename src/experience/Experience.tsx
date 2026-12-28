@@ -2,7 +2,7 @@ import { PhysicsQuery } from './physics/physicsQuery'
 import { MoonEvents } from './world/MoonEvents'
 import { WorldAudio } from './world/WorldAudio'
 import { AlienShip } from './world/AlienShip'
-import { lazy, Suspense, useMemo, useRef, useState } from 'react'
+import { Suspense, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
 import { PHYSICS_STEP } from './physics/step'
@@ -48,16 +48,6 @@ import { flag } from '../stores/profileFlags'
 import { SurfaceOnly } from './world/SurfaceOnly'
 import { Later } from './Later'
 import { fly } from '../systems/flight/flight'
-import { CaveMouth } from './cave/CaveMouth'
-import { CaveDirector } from './cave/CaveDirector'
-import { LiftShaft } from './cave/LiftShaft'
-import { LiftHall } from './cave/LiftHall'
-import { useCave } from '../stores/cave'
-import { Minis } from './minis/Minis'
-import { CrackGate } from './temple/CrackGate'
-
-// The caves under the hidden crater: loaded only when the player goes down (cave/CaveDirector.tsx).
-const CaveWorld = lazy(() => import('./cave/CaveWorld'))
 
 const START: [number, number] = [0, 0]
 const START_HEADING = 0.35
@@ -131,19 +121,8 @@ export function Experience() {
             {/* The one starship, landed beside the Skills station (world/Starship.tsx). */}
             {/* (never hidden: its doorway's light counts in every material's shader) */}
             {!flag('nolife') && <Starship />}
-            {/* The visitor that lands beside the hidden crater (world/AlienShip.tsx); the underground is archived. */}
-            <SurfaceOnly>{!flag('nocave') && <AlienShip pose={pose} />}</SurfaceOnly>
-            {/* The cave's mouth in the crater, and the caves below it, only while you're down there. */}
-            {!flag('nocave') && (
-              <SurfaceOnly>
-                <CaveMouth />
-                <LiftHall />
-                {/* the Crack: the mini workers' way down to their temple (temple/CrackGate.tsx) */}
-                {!flag('nominis') && <CrackGate />}
-              </SurfaceOnly>
-            )}
-            {!flag('nocave') && <Caves />}
-            {!flag('nocave') && <LiftShaft />}
+            {/* The visitor that lands beside the hidden crater (world/AlienShip.tsx). */}
+            <SurfaceOnly>{!flag('novisitor') && <AlienShip pose={pose} />}</SurfaceOnly>
           </Physics>
         )}
         {!flag('nostations') && <StationHologram />}
@@ -160,14 +139,6 @@ export function Experience() {
           <Later delay={1500}>
             <SurfaceOnly>
               <Workers />
-            </SurfaceOnly>
-          </Later>
-        )}
-        {/* The mini workers: six villages of them, and five racers round the moon (minis/Minis.tsx). */}
-        {!flag('nolife') && !flag('nominis') && (
-          <Later delay={2500}>
-            <SurfaceOnly>
-              <Minis />
             </SurfaceOnly>
           </Later>
         )}
@@ -199,7 +170,7 @@ export function Experience() {
       <MoodDirector />
       <SurfaceOnly>{!flag('nolife') && <Life player={player} />}</SurfaceOnly>
       {/* Keepers up on the surface, and the visitor's crew by its ship (world/SurfaceKeepers.tsx). */}
-      <SurfaceOnly>{!flag('nolife') && !flag('nocave') && <SurfaceKeepers pose={player} />}</SurfaceOnly>
+      <SurfaceOnly>{!flag('nolife') && !flag('novisitor') && <SurfaceKeepers pose={player} />}</SurfaceOnly>
       <CameraRig pose={player} />
       {/* One shot, never a cut: the orbit before the start, and every switch flown (camera/CameraShot.tsx). */}
       <CameraShot rover={pose} />
@@ -209,13 +180,12 @@ export function Experience() {
           <Rocket rover={pose} />
         </SurfaceOnly>
       )}
-      {!flag('nocave') && <CaveDirector pose={pose} />}
       {/* The rover's headlights (on at night: world/daynight.ts). */}
       <Headlights pose={pose} />
-      {/* The world's sound: ambience, the cave, the story (systems/audio/worldAudio.ts). */}
+      {/* The world's sound: ambience, the base, the story (systems/audio/worldAudio.ts). */}
       <WorldAudio />
       {/* The moon's hidden events: lights, a streak, a watcher, a whisper, a tremor (world/MoonEvents.tsx). */}
-      {!flag('nocave') && <MoonEvents pose={pose} />}
+      {!flag('novisitor') && <MoonEvents pose={pose} />}
       <RevealDirector pose={pose} />
       <InteractionSystem pose={player} />
     </>
@@ -248,15 +218,4 @@ function HiddenWhenHigh({ children }: { children: React.ReactNode }) {
     if (g.current) g.current.visible = fly.high < 0.985
   })
   return <group ref={g}>{children}</group>
-}
-
-/** The caves, mounted from the lift's start down to its return up (stores/cave.ts); dropped after. */
-function Caves() {
-  const phase = useCave((s) => s.phase)
-  if (phase === 'surface') return null
-  return (
-    <Suspense fallback={null}>
-      <CaveWorld />
-    </Suspense>
-  )
 }

@@ -25,7 +25,7 @@
 
 import { CLEARING_RADIUS, STATIONS } from '../../content/stations'
 import { L, PLANET_CIRCUMFERENCE } from '../../content/scale'
-import { CAVE_OPEN, CAVE_UP, caveShape, dirOfLocal, insideOnTube, localOf, MOUTH, TUBE } from '../world/cavePlace'
+import { CRATER_UP, craterShape } from '../world/craterPlace'
 
 // ── The real ground: NASA's elevation model of Tranquility Base ──
 // LRO's narrow-angle camera stereo model of the Apollo 11 site (NAC_DTM_APOLLO11, NASA/GSFC/Arizona State
@@ -408,7 +408,7 @@ export function dirFromFace(f: number, u: number, v: number, out: number[] = [0,
 const dir3: number[] = [0, 0, 0]
 /** Height (m) above the datum sphere along the unit direction (dx, dy, dz): the cratered ground, levelled
  * under the stations (a pad each, blended into the ground around). */
-export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.25, carve: boolean | 'render' = true): number {
+export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.25): number {
   let h = groundAtDir(dx, dy, dz, minFeature)
   // Every pad in reach blends in, one after another (where two overlap — a station and its lander — taking
   // only the first left a step of up to ~1.2 m in the ground where the second's reach began).
@@ -419,66 +419,14 @@ export function heightAtDir(dx: number, dy: number, dz: number, minFeature = 0.2
     const w = 1 - smooth(p.r, p.r + 9, dist)
     h += (p.h - h) * w
   }
-  // The hidden crater, its cave and the alien ship's pad (world/cavePlace.ts).
-  // (cut at every level of detail alike: cut only on the fine chunks, a fine chunk's edge met a coarse
-  // neighbour's uncut one — cracks along the chunk seams showed the cave's dark through the ground and
-  // drew pale ribbons and dotted lines over the hill; the lid over the passage covers the cut everywhere)
-  return hallFloor(dx, dy, dz, caveShape(dx, dy, dz, h, caveBase(), carve))
+  // The hidden crater and the alien ship's pad (world/craterPlace.ts).
+  return craterShape(dx, dy, dz, h, craterBase())
 }
-let caveH0: number | null = null
-
-// The lift hall behind the cave's arch (cave/LiftHall.tsx, cave/CaveMouth.tsx: x east, z south from the crater-local
-// point (0, −10)): its floor levelled, never raised, to the ground just inside the arch — else the crater's north
-// wall, rising 7 m across it, filled the hall's back.
-let hallH: number | null = null
-let hallBusy = false
-function hallFloor(dx: number, dy: number, dz: number, h: number) {
-  const l = localOf(dx, dy, dz)
-  if (!l) return h
-  const x = l[0],
-    z = l[1] + 10
-  if (Math.abs(x) > 12 || z < -20 || z > 2) return h
-  if (hallH === null) {
-    if (hallBusy) return h
-    hallBusy = true
-    const d = dirOfLocal(0, -10 - 3.5)
-    hallH = heightAtDir(d[0], d[1], d[2], 0.45)
-    hallBusy = false
-  }
-  const w = (1 - smooth(8.6, 11.5, Math.abs(x))) * smooth(-19.5, -16.5, z) * (1 - smooth(-3.5, -1.5, z))
-  return h > hallH ? h + (hallH - h) * w : h
-}
-/**
- * Whether the physics ground under world point (x, y, z) should have the cave's slot cut: near the mouth,
- * or down in the passage. Anywhere else it is the solid ground over it (the hill the lid draws), so a
- * rover crossing above the cave drives on ground, not into the slot (physics/groundPatch.ts).
- */
-export function caveSlotWanted(x: number, y: number, z: number) {
-  if (!CAVE_OPEN) return false
-  const r = Math.hypot(x, y + PLANET_R, z)
-  const dx = x / r,
-    dy = (y + PLANET_R) / r,
-    dz = z / r
-  const l = localOf(dx, dy, dz)
-  if (!l) return false
-  // (past the hall's end wall, where the Throat leaves it for the hollow inside (inner/plan.ts), never: the
-  // slot's rounded end there would stand as a wall of the ground across the Throat's corridor)
-  {
-    const a = TUBE[TUBE.length - 2],
-      b = TUBE[TUBE.length - 1]
-    const vx = b[0] - a[0],
-      vz = b[1] - a[1],
-      len = Math.hypot(vx, vz)
-    if (((l[0] - b[0]) * vx + (l[1] - b[1]) * vz) / len > 3) return false
-  }
-  const n = insideOnTube(l[0], l[1])
-  if (n.i < MOUTH + 0.7 && n.d < n.w + 14) return true
-  return n.d < n.w + 0.8 && r - PLANET_R < caveBase() + n.floor + n.h
-}
+let craterH0: number | null = null
 /** The plain's natural level at the hidden crater's centre (m above the datum). */
-export function caveBase() {
-  if (caveH0 === null) caveH0 = groundAtDir(CAVE_UP[0], CAVE_UP[1], CAVE_UP[2], 0.25)
-  return caveH0
+function craterBase() {
+  if (craterH0 === null) craterH0 = groundAtDir(CRATER_UP[0], CRATER_UP[1], CRATER_UP[2], 0.25)
+  return craterH0
 }
 
 function groundAtDir(dx: number, dy: number, dz: number, minFeature: number): number {
@@ -496,7 +444,11 @@ function groundAtDir(dx: number, dy: number, dz: number, minFeature: number): nu
     if (w < wmax * 0.002) continue
     const f = a * 2 + (dir3[a] >= 0 ? 0 : 1)
     const [u, v] = faceCoords(f, dir3)
-    h += w * (dtm ? dtmAt(f, u, v) + naturalHeight(u + OFFSET[f][0], v + OFFSET[f][1], minFeature, FINE_BAND) : height2D(u + OFFSET[f][0], v + OFFSET[f][1], minFeature))
+    h +=
+      w *
+      (dtm
+        ? dtmAt(f, u, v) + naturalHeight(u + OFFSET[f][0], v + OFFSET[f][1], minFeature, FINE_BAND)
+        : height2D(u + OFFSET[f][0], v + OFFSET[f][1], minFeature))
     wsum += w
   }
   return h / wsum + massifs(dx, dy, dz)

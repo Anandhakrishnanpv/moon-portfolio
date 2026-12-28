@@ -8,8 +8,8 @@ import * as THREE from 'three'
  *    the Sun and everything human (the rover, its lamps, the starship's windows, the UI's accent). The grade
  *    pushes shadows toward the first and highlights toward the second, so every frame carries the contrast.
  *  - One accent outside that axis for what is alien: chartreuse. It sits a third of the wheel from both,
- *    so the eye reads it at once as "not ours": the alien ship's engines, the eyes in the cave, the glow
- *    in their footprints and the moss of their chamber. Nothing else in the game uses it.
+ *    so the eye reads it at once as "not ours": the alien ship's engines and the glow in
+ *    their footprints. Nothing else in the game uses it.
  *  - Values low and blacks lifted a touch toward indigo (night, not void), the brightest light kept rare.
  */
 export const PALETTE = {
@@ -22,11 +22,8 @@ export const PALETTE = {
 /** The alien accent as emitted light (HDR, for bloom). */
 export const ALIEN_GLOW = new THREE.Color(0.75, 1.6, 0.28)
 
-/** Shared each frame: how deep inside the cave the player is (0…1), and the letterbox (0…1). */
+/** Shared each frame: the letterbox (0…1), the shake, and who asks for what. */
 export const cinema = {
-  cave: 0,
-  /** How far into the research hall (0…1): its own lab light comes up, the cave's dark grade eases. */
-  lab: 0,
   /** The hollow moon (inner/zone.ts): 1 past the research hall's door (the Throat, the Void, the inner world). */
   inner: 0,
   /** 1 under the crust's underside (the Void and the inner world): its own light. */
@@ -46,7 +43,7 @@ export const cinema = {
   /** The dread (0…1): the picture closes in and drains (app/RenderPipeline.tsx). */
   dread: 0,
   /** Who wants the letterbox this frame: each sets its own wish; the strongest wins. */
-  wants: { cave: 0, eyes: 0, landing: 0 } as Record<string, number>,
+  wants: { eyes: 0, landing: 0 } as Record<string, number>,
 }
 export function updateBars(dt: number) {
   const want = Math.max(...Object.values(cinema.wants))

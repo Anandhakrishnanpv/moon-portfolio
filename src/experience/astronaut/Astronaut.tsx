@@ -1,4 +1,3 @@
-import { useCave } from '../../stores/cave'
 import { firstHit } from '../physics/physicsQuery'
 import { useEffect, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
@@ -21,12 +20,10 @@ import { scatter, type Rock } from '../terrain/rockScatter'
 import { hapticEvents } from '../../systems/input/haptics'
 import { SHIP_KEEP_OUT } from '../world/shipPlace'
 import { asset } from '../../utils/asset'
-import { isDeep } from '../world/deep'
 
 /**
  * The astronaut on foot (back 2026-12-14, owner: "get off the vehicle and walk in first person"). Getting out puts you
- * behind its eyes; C (left stick click) switches to the view from behind and back. In the caves too: there it stands on
- * the caves' rock (a ray down to it), not the surface's ground.
+ * behind its eyes; C (left stick click) switches to the view from behind and back.
  *
  * F (D-pad up, the touch button) gets out of the rover — the astronaut steps down on
  * its left, and the seated one in the rover is hidden (Rover.tsx) — and back in within ENTER_REACH of it.
@@ -52,20 +49,6 @@ const TURN = 9 // rad/s at most
 const LANDERS = STATIONS.flatMap((s, i) =>
   s.landmark ? [{ c: stationLocal(i, s.landmark.offset[0], 0, s.landmark.offset[1]), r: s.landmark.height * 0.55 }] : [],
 )
-
-/**
- * Where a foot at `at` stands: on the surface, the ground under it; deep in the caves, the rock found by a ray down
- * from a little above (up a step of 0.6 m at most, down any drop), or where it is if there is none.
- */
-const sa = new THREE.Vector3(),
-  sb = new THREE.Vector3()
-function stand(at: THREE.Vector3, up: THREE.Vector3, out: THREE.Vector3) {
-  if (!isDeep(at.x, at.y, at.z)) return groundPoint(at, out)
-  sa.copy(at).addScaledVector(up, 0.6)
-  sb.copy(at).addScaledVector(up, -6)
-  const h = firstHit(sa, sb, true, true)
-  return out.copy(at).addScaledVector(up, h ? 0.6 - h.toi : 0)
-}
 
 export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; rover: React.RefObject<RoverPose> }) {
   const root = useRef<THREE.Group>(null)
@@ -96,9 +79,6 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
     () =>
       controls.onPress((a) => {
         if (a !== 'vehicle' || useReveal.getState().stage !== 'done' || useInteraction.getState().open) return
-        // (not riding the lift: on the surface or below)
-        const ph = useCave.getState().phase
-        if (ph !== 'surface' && ph !== 'below') return
         const r = rover.current,
           p = pose.current
         if (!r.ready) return
@@ -107,7 +87,7 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
           // Out on the rover's left, 2.4 m from its middle, facing the way it faces.
           useAutodrive.getState().set(false)
           v.a.crossVectors(r.frame.up, r.forward).normalize()
-          stand(v.b.copy(r.position).addScaledVector(v.a, 2.4), r.frame.up, p.position)
+          groundPoint(v.b.copy(r.position).addScaledVector(v.a, 2.4), p.position)
           frameAt(p.position, p.frame)
           p.heading = r.heading
           p.speed = 0
@@ -167,9 +147,7 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
     headingDir(f, p.heading, p.forward)
     // Step, then stand on the ground and keep out of solid things.
     v.a.copy(p.position).addScaledVector(p.forward, p.speed * dt)
-    const deep = isDeep(p.position.x, p.position.y, p.position.z)
-    if (deep) s.rocks = []
-    else if (v.a.distanceTo(s.rocksAt) > 6) {
+    if (v.a.distanceTo(s.rocksAt) > 6) {
       s.rocksAt.copy(v.a)
       s.rocks = scatter(v.a)
         .flat()
@@ -187,8 +165,8 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
     const rv = rover.current.position
     push(rv.x, rv.y, rv.z, 1.9)
     for (const r of s.rocks) push(r.x, r.y, r.z, r.d * 0.5 + 0.28)
-    // Everything else solid (station buildings and props, the UFO, the starship's legs and ramp, the cave's
-    // rock, other rovers): cast at knee and chest height along the step; a hit stops the step into it and
+    // Everything else solid (station buildings and props, the UFO, the starship's legs and ramp, other
+    // rovers): cast at knee and chest height along the step; a hit stops the step into it and
     // lets it slide along the surface (physics/physicsQuery.ts).
     for (const h of [0.45, 1.25]) {
       v.c0.copy(p.position).addScaledVector(f.up, h)
@@ -209,7 +187,7 @@ export function Astronaut({ pose, rover }: { pose: React.RefObject<RoverPose>; r
       if (gap < 0) v.step.addScaledVector(hit.normal, -gap)
       v.a.copy(p.position).add(v.step)
     }
-    stand(v.a, f.up, p.position)
+    groundPoint(v.a, p.position)
     frameAt(p.position, p.frame)
 
     // The lunar lope: a bound per step, higher and longer when running; arms out; a forward lean.

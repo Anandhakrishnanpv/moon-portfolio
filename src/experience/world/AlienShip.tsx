@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CENTRE, PLANET_R } from './planet'
 import { heightAtDir } from '../terrain/heightfield'
-import { dirOfLocal, PAD, TUBE } from './cavePlace'
+import { dirOfLocal, FLOOR, PAD } from './craterPlace'
 import { ALIEN_GLOW } from './cinema'
 import { setPhase, story } from './story'
 import { skyFrame } from './skyFrame'
@@ -15,20 +15,19 @@ import type { RoverPose } from '../rover/pose'
 
 /**
  * The visitor: a small ship that leaves the mothership, crosses the sky over the player and sets down on
- * the far side of the moon beside the hidden crater (world/cavePlace.ts). When it has landed, footprints
- * appear one by one from its ramp to the cave — something unseen, walking in.
+ * the far side of the moon beside the hidden crater (world/craterPlace.ts). When it has landed, footprints
+ * appear one by one from its ramp down into the crater — something unseen, walking.
  *
  * Its design: the saucer of a thousand sightings — a wide gunmetal disc, a domed bridge ringed with
  * windows, warm lamps running round its rim, a lit hub beneath with a beam of the alien chartreuse
  * (world/cinema.ts). It turns slowly as it flies. *
  * Timeline (world/story.ts): a minute or two into free roaming — no cutscene, it just happens, seen or
  * not — a light leaves the mothership (`__alien.launch()` in dev); ~32 s in flight, a hover, a 9 s descent on its belly jets
- * with legs out and dust blown flat, then the walk. After the encounter in the cave, it lifts off and climbs
+ * with legs out and dust blown flat, then the walk. In time it lifts off and climbs
  * back to the mothership.
  */
 /** When the ship leaves the mothership: a while into free roaming, never the same (it's not a cutscene). */
 const LAUNCH_AFTER = 50 + Math.random() * 60
-const WAKE_TO_DEPART = 6 // s after waking outside the cave before it lifts off
 const FLIGHT = 34
 const LEG1 = 12 // s: out of the mothership to over the player
 const OVERHEAD = 3.5 // s hanging there
@@ -165,16 +164,10 @@ void main() {
 }
 const veinT = { value: 0 }
 
-/** The footprints: three-toed and narrow, one stride apart, from the ramp to the cave and in. */
+/** The footprints: three-toed and narrow, one stride apart, from the ramp down into the crater. */
 function footprintPath(rampFoot: { e: number; s: number }) {
-  // Round the ship, over the crater's east rim, down its wall, across the floor to the mouth, and in.
-  const pts: [number, number][] = [
-    [rampFoot.e, rampFoot.s],
-    [34, -4],
-    [22, -9],
-    [9, -12.5],
-  ]
-  for (let i = 0; i <= 4; i++) pts.push([TUBE[i][0], TUBE[i][1]])
+  // Round the ship, over the crater's east rim, down its wall, to its floor.
+  const pts: [number, number][] = [[rampFoot.e, rampFoot.s], [34, -4], [22, -9], [9, -12.5], FLOOR]
   const steps: { e: number; s: number; yaw: number; side: number }[] = []
   let side = 1
   for (let k = 0; k < pts.length - 1; k++) {
@@ -212,7 +205,7 @@ export function AlienShip({ pose }: { pose: React.RefObject<RoverPose> }) {
     }),
     [],
   )
-  // The pad, and the ship's resting frame: up, its nose toward the crater (and the cave's mouth).
+  // The pad, and the ship's resting frame: up, its nose toward the crater.
   const site = useMemo(() => {
     const [dx, dy, dz] = dirOfLocal(PAD.e, PAD.s)
     const up = new THREE.Vector3(dx, dy, dz)
@@ -220,15 +213,15 @@ export function AlienShip({ pose }: { pose: React.RefObject<RoverPose> }) {
       .clone()
       .multiplyScalar(PLANET_R + heightAtDir(dx, dy, dz, 0.25))
       .add(CENTRE)
-    const [cx, cy, cz] = dirOfLocal(TUBE[0][0], TUBE[0][1])
-    const toCave = new THREE.Vector3(cx, cy, cz).sub(up)
-    toCave.addScaledVector(up, -toCave.dot(up)).normalize()
-    const right = new THREE.Vector3().crossVectors(up, toCave)
-    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, toCave))
+    const [cx, cy, cz] = dirOfLocal(...FLOOR)
+    const toCrater = new THREE.Vector3(cx, cy, cz).sub(up)
+    toCrater.addScaledVector(up, -toCrater.dot(up)).normalize()
+    const right = new THREE.Vector3().crossVectors(up, toCrater)
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, toCrater))
     // The ramp's foot: behind the ship (its hatch is aft).
     const east = new THREE.Vector3(...dirOfLocal(PAD.e + 1, PAD.s)).sub(up).normalize()
     const south = new THREE.Vector3(...dirOfLocal(PAD.e, PAD.s + 1)).sub(up).normalize()
-    const back = toCave.clone().multiplyScalar(-10.5) // (out from under the rim, aft)
+    const back = toCrater.clone().multiplyScalar(-10.5) // (out from under the rim, aft)
     const rampFoot = { e: PAD.e + back.dot(east), s: PAD.s + back.dot(south) }
     return { up, ground, q, rampFoot }
   }, [])
@@ -443,7 +436,7 @@ void main() {
         }
       }
     }
-    if (S.phase === 'landed' || S.phase === 'encounter' || S.phase === 'trip' || (S.phase === 'wake' && S.t < WAKE_TO_DEPART)) {
+    if (S.phase === 'landed') {
       visible = true
       o.position.copy(site.ground)
       o.quaternion.copy(site.q)
@@ -453,35 +446,8 @@ void main() {
         setLanded(true)
       }
     }
-    if (S.phase === 'wake' && S.t >= WAKE_TO_DEPART) setPhase('depart')
-    // ── 3. It leaves: straight up off its jets, then away and up toward the mothership, gone. ──
-    if (S.phase === 'depart') {
-      if (!s.leftPad) {
-        s.leftPad = true
-        setLanded(false) // (its colliders go with it)
-      }
-      visible = true
-      const e = S.t
-      if (!s.up) s.up = { from: site.ground.clone(), to: camera.position.clone().addScaledVector(mDir, 1450) }
-      if (e < 6) {
-        const u = e / 6
-        o.position.copy(site.ground).addScaledVector(site.up, 46 * u * u)
-        o.quaternion.copy(site.q)
-        jet = 1
-        legOut = 1 - u
-        if (e < 2.5) blowDust(8)
-      } else {
-        const u = Math.min(1, (e - 6) / 13)
-        const k = u * u * (3 - 2 * u)
-        tmp.a.copy(site.ground).addScaledVector(site.up, 46)
-        o.position.copy(tmp.a).lerp(s.up.to, Math.pow(k, 1.6))
-        faceAlong(o, tmp.a.copy(s.up.to).sub(o.position), dt)
-        jet = 0.5
-        if (u >= 1) setPhase('done')
-      }
-    }
     o.scale.setScalar(visible ? 1 : 1e-6)
-    // The walk: a print every 0.62 s from the ramp to the cave, from 4 s after landing.
+    // The walk: a print every 0.62 s from the ramp into the crater, from 4 s after landing.
     if (s.landedAt > 0) {
       const n = Math.min(prints.total, Math.floor(Math.max(0, t - s.landedAt - 4) / 0.62))
       if (n !== prints.mesh.count) prints.mesh.count = n
@@ -504,7 +470,7 @@ void main() {
       ;(beam.current.material as THREE.ShaderMaterial).uniforms.uK.value = jet
     }
     // It turns slowly in flight, settling still once down.
-    if (spin.current) spin.current.rotation.y += dt * (s.landedAt > 0 && S.phase !== 'depart' ? 0.04 : 0.5)
+    if (spin.current) spin.current.rotation.y += dt * (s.landedAt > 0 ? 0.04 : 0.5)
     mats.glow.color.copy(ALIEN_GLOW).multiplyScalar((0.6 + jet) * (s.landedAt > 0 && jet < 0.1 ? 0.55 + 0.25 * Math.sin(t * 0.9) : 1))
     legs.current.forEach((l) => l && (l.scale.y = Math.max(0.05, legOut)))
     stepDust(dt)

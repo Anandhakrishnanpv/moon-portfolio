@@ -10,7 +10,7 @@ const key = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c }))
 key('keydown', 'Space'); await sleep(60); key('keyup', 'Space')
 await sleep(2500)
 const THREE = await import('/node_modules/.vite/deps/three.js')
-const C = await import('/src/experience/world/cavePlace.ts')
+const C = await import('/src/experience/world/craterPlace.ts')
 const PL = await import('/src/experience/world/planet.ts')
 const H = await import('/src/experience/terrain/heightfield.ts')
 const b = window.__rover.sim.current.body

@@ -132,12 +132,6 @@ void main() {
     scene.environmentRotation.setFromQuaternion(envQ)
     hemi.current?.position.copy(skyFrame.frame.up)
     earthLight.current?.position.copy(skyFrame.earth).multiplyScalar(100)
-    // In the cave the open sky's fill is gone: the reflections' and the fill lights' share falls to a
-    // trace, and the rover's headlamp (world/Cave.tsx) is the light.
-    const dark = 1 - 0.94 * cinema.cave
-    // (in the research hall, its own lab lighting: a soft even fill from the ceiling panels — the hemisphere
-    // light raised, no new light, which every material in the scene would pay for)
-    // (and in the hollow: the city's own glow, a cool fill from below and the dark above)
     // (and in the hollow: lit as the surface is — an artificial sun high in the crust's underside, the
     // hollow's own daylight (docs/HOLLOW-MOON.md), its fill and its shadows the surface's)
     const io = cinema.innerOpen * cinema.innerLight
@@ -147,19 +141,17 @@ void main() {
       fog.density = THREE.MathUtils.lerp(LOOK.hazeDensity, 0.021, cinema.innerOpen)
       fog.color.copy(LOOK.haze).lerp(NEST_AIR, cinema.innerOpen)
     }
-    scene.environmentIntensity = dark + 0.8 * cinema.lab + 0.12 * io
-    if (hemi.current) hemi.current.intensity = LOOK.fill * (dark + 6 * cinema.lab + 0.72 * io + 1.2 * Math.max(0, cinema.inner - io))
+    scene.environmentIntensity = 1 + 0.12 * io
+    if (hemi.current) hemi.current.intensity = LOOK.fill * (1 + 0.72 * io + 1.2 * Math.max(0, cinema.inner - io))
     // night (world/daynight.ts): the Sun gone; earthshine, cool, carries the ground; the fill falls away
     const night = dayNight.k
     if (earthLight.current) {
-      earthLight.current.intensity = SUN_INTENSITY * (EARTHSHINE * dark * (1 - night) + 0.13 * night)
+      earthLight.current.intensity = SUN_INTENSITY * (EARTHSHINE * (1 - night) + 0.13 * night)
       earthLight.current.color.setRGB(1 - 0.32 * night, 1 - 0.18 * night, 1)
     }
     scene.environmentIntensity *= 1 - 0.8 * night
     if (hemi.current) hemi.current.intensity *= 1 - 0.72 * night
-    // (all of it, deep in: the buried passage casts no sunlight shadow — world/Cave.tsx — so the ground
-    // overhead is what keeps the Sun out)
-    l.intensity = (SUN_INTENSITY * (1 - cinema.cave) + SUN_INTENSITY * 0.1 * io) * dayNight.sun
+    l.intensity = (SUN_INTENSITY + SUN_INTENSITY * 0.1 * io) * dayNight.sun
     l.shadow.camera.up.copy(skyFrame.frame.up) // (never parallel to the low Sun)
     // Shadows come up at the end of the opening (reveal/reveal.ts).
     l.shadow.intensity = revealUniforms.uRevealShadow.value
@@ -191,8 +183,6 @@ void main() {
     if (pipeline.hz > 75 && !moving && s.count % 2 === 1 && s.frames < 20) return
     // (at night there's no sunlight to cast it)
     if (dayNight.sun < 0.001) return
-    // (nor in the caves: the Sun is out, and the surface is undrawn)
-    if (cinema.cave > 0.99) return
     s.frames--
     s.drawn.copy(f)
     s.sunDrawn.copy(skyFrame.sun)

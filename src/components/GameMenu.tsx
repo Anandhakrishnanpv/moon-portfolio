@@ -21,6 +21,7 @@ import { STATIONS } from '../content/stations'
 import { PATCHES } from '../content/patches'
 import { STUNT_JUMPS } from '../content/stunts'
 import { Wordmark } from './Wordmark'
+import { CreditList } from './CreditList'
 import { controls, type PressAction } from '../systems/input/controls'
 import { useCinematic } from '../experience/camera/cinematic'
 import { useAutodrive } from '../systems/autodrive/autopilot'
@@ -32,9 +33,9 @@ import { switchMode } from './SiteShell'
  * The pause menu, as in any game: Esc opens it (and so does the Esc that lets go of a captured mouse); on a phone,
  * the touch menu's "Pause menu". Everything the game can do is here, so the screen keeps no buttons of its own:
  * Play (the actions as large tiles, with their keys: map, photo, garage, cameras, radio, sound, day and night,
- * the work as a page), then Progress, Settings, Controls and Contact. The rover holds still while it's open.
+ * the work as a page), then Progress, Settings, Controls, Contact and Credits. The rover holds still while it's open.
  */
-type Tab = 'play' | 'progress' | 'controls' | 'settings' | 'contact'
+type Tab = 'play' | 'progress' | 'controls' | 'settings' | 'contact' | 'credits'
 export const useGameMenu = create<{ open: boolean; tab: Tab; set: (open: boolean, tab?: Tab) => void }>((set) => ({
   open: false,
   tab: 'play',
@@ -102,6 +103,7 @@ const TABS: [Tab, string][] = [
   ['settings', 'Settings'],
   ['controls', 'Controls'],
   ['contact', 'Contact'],
+  ['credits', 'Credits'],
 ]
 
 function Menu({ tab }: { tab: Tab }) {
@@ -158,6 +160,7 @@ function Menu({ tab }: { tab: Tab }) {
           {tab === 'controls' && <Controls />}
           {tab === 'settings' && <Settings />}
           {tab === 'contact' && <Contact />}
+          {tab === 'credits' && <CreditList />}
         </section>
       </div>
     </div>
@@ -249,7 +252,6 @@ const ROVER: [string, string][] = [
   ['Space', 'Brake'],
   ['E', 'Open a station'],
   ['Q', 'Autodrive to the next station'],
-  ['Y', 'Autodrive to the cave (60 km/h)'],
   ['Tab', 'Map (set a waypoint)'],
   ['Click, then mouse', 'Look around'],
   ['Wheel', 'Zoom; scroll up past the farthest for orbit'],

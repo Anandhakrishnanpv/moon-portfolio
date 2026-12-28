@@ -16,7 +16,7 @@ import type { RoverPose } from '../rover/pose'
  *    a moment the world bends (a touch of the hallucination: world/story.ts);
  *  - a whisper on the radio;
  *  - a tremor: the ground shivers, a deep rumble.
- * One every ~70–160 s, never while in the cave or the encounter. (Dev: `__moonEvent('watcher')`.)
+ * One every ~70–160 s, never two at once. (Dev: `__moonEvent('watcher')`.)
  */
 type Kind = 'lights' | 'streak' | 'watcher' | 'whisper' | 'tremor'
 const KINDS: Kind[] = ['lights', 'streak', 'watcher', 'whisper', 'tremor', 'watcher', 'lights']
@@ -113,14 +113,13 @@ export function MoonEvents({ pose }: { pose: React.RefObject<RoverPose> }) {
   useFrame(({ clock, camera }, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
     const t = clock.elapsedTime
-    // The hallucination wears off: ~10 s from the watcher's 0.75 to nothing. (Its fade lived in the cave's
-    // director, world/Cave.tsx, archived with the underground on 2026-11-28; since then it never ended.)
-    if (story.trip > 0 && story.phase !== 'encounter' && story.phase !== 'trip') story.trip = Math.max(0, story.trip - dt * 0.075)
+    // The hallucination wears off: ~10 s from the watcher's 0.75 to nothing.
+    if (story.trip > 0) story.trip = Math.max(0, story.trip - dt * 0.075)
     const P = pose.current
     const s = st.current
     if (!P.ready) return
     const up = P.frame.up
-    const busy = cinema.cave > 0.05 || story.phase === 'encounter' || story.phase === 'trip' || story.phase === 'wake'
+    const busy = false
     // ── Start one ──
     if (!s.kind) {
       s.next -= dt

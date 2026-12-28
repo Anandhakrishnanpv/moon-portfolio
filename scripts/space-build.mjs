@@ -34,21 +34,11 @@ const SPACE = {
 /** Props, each one node of props.glb, standing at its own origin: source, which nodes, budget. */
 const PROPS = {
   floodlight: ['flood_lights', /standing_double_a_(?!cable)/, 5000],
-  crateClosed: ['old_military_crate', /_a$/, 2200],
-  crateOpen: ['old_military_crate', /_b$/, 2600],
-  ammo: ['ammo_box', /./, 900],
-  radio: ['vintage_radio_transceiver', /^(?!.*curve)/, 7000],
   instrument: ['vintage_spacecraft_instrument', /./, 4000],
-  toolbox: ['metal_toolbox', /./, 3000],
   toolchest: ['metal_tool_chest', /./, 3000],
-  pick: ['picke_dirty_01', /./, 1200],
-  torch: ['pastic_torch_6v', /./, 1500],
   laptop: ['classic_laptop', /./, 3500],
   barrel: ['barrel_03', /./, 1400],
-  ladder: ['ladder_sectioned_01', /section/, 3000],
-  powerbox: ['power_box_01', /./, 4000],
   utility: ['utility_box_01', /./, 1800],
-  sconce: ['industrial_caged_sconce', /sconce_a$/, 2500],
   camera: ['security_camera_01', /./, 2500],
 }
 /** The scanned rocks, in the atlas's tile order (scripts/surfaces-bake.py). */

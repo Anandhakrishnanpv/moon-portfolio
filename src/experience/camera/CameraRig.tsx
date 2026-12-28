@@ -25,8 +25,6 @@ import { ensureHologram } from '../stations/holoAnchor'
 import { useInteraction } from '../../systems/interaction/interaction'
 import { useOnFoot } from '../../systems/player/onFoot'
 import type { RoverPose } from '../rover/RoverVehicle'
-import { CRACK_H, crackToWorld, DAIS_R, worldToCrack } from '../temple/crackPlace'
-import { SHAFT_R } from '../cave/consts'
 
 const FOCUS_HEIGHT = 1.15 // m above the rover's origin: the middle of the rover
 const CHASE_AFTER = 1.5 // s without looking around before the camera swings back behind a moving rover
@@ -60,7 +58,6 @@ function follow(x: THREE.Vector3, w0: THREE.Vector3, w1: THREE.Vector3, k: numbe
     .addScaledVector(up, oUp * eu - (dUp * (1 - eu)) / (kUp * dt))
 }
 
-const kq = new THREE.Vector3()
 function keepOut(p: THREE.Vector3) {
   for (const { c, r } of LANDMARKS) {
     const d = p.distanceTo(c)
@@ -68,24 +65,6 @@ function keepOut(p: THREE.Vector3) {
       p.sub(c)
         .multiplyScalar(r / Math.max(d, 1e-3))
         .add(c)
-  }
-  // The Crack's dais: a drum of rock (temple/CrackGate.tsx), its walls drawn from outside only — the lens inside it
-  // saw through them, the dais's red underside hanging over the plain (owner's screenshot, 2026-12-14). Out of it:
-  // up onto its top or out past its wall, whichever is nearer. (Not in the bore: the lift's ride.)
-  const q = worldToCrack(p, kq)
-  const r = Math.hypot(q.x, q.z)
-  if (q.y < CRACK_H + 0.5 && q.y > -8 && r > SHAFT_R + 0.5) {
-    const wall = DAIS_R + 1.6 * Math.min(1, Math.max(0, (CRACK_H - q.y) / (CRACK_H + 6))) + 0.6
-    if (r < wall) {
-      const dUp = CRACK_H + 0.5 - q.y,
-        dOut = wall - r
-      if (dUp < dOut) q.y = CRACK_H + 0.5
-      else {
-        q.x *= wall / Math.max(r, 1e-3)
-        q.z *= wall / Math.max(r, 1e-3)
-      }
-      crackToWorld(q.x, q.y, q.z, p)
-    }
   }
   return p
 }
@@ -140,9 +119,6 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     allow: 1e9, // m: how far the lens may be from the subject (something solid nearer pulls it in)
     holoT: 0, // s the framing has been held (its slow drift)
     inTour: false, // "View the Work" has the camera (systems/tour/tour.ts)
-    caveDist: 6, // m: the cave chase's lens from its pivot, after the rock in the way (eased: in fast, out slow)
-    caveFocus: new THREE.Vector3(), // the cave chase's pivot, trailing the rover (its bumps filtered out)
-    caveOn: false,
     fpv: false, // through the astronaut's eyes (on foot)
     bob: 0, // the first-person view's bob, its phase
   })
@@ -284,7 +260,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       return
     }
     if (cinema.camYaw !== null) {
-      // (a cut handing the camera back, framed where the chase picks up: cave/CaveDirector.tsx, the lift)
+      // (a cut handing the camera back, framed where the chase picks up: a shot of its own)
       s.yaw = cinema.camYaw
       s.pitch = PITCH
       s.dist = DIST
@@ -377,7 +353,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     // Looking around: the captured mouse, a finger on the screen, or the gamepad's right stick.
     const aiming = mouse.locked && mouse.aim
     // Through the astronaut's eyes (systems/player/onFoot.ts): the pitch is the eyes' (down positive: the mouse's sense
-    // as in the orbit), from near straight up to near straight down — the Maker's figure in the Hall is 38 m tall.
+    // as in the orbit), from near straight up to near straight down.
     const fpv = foot && useOnFoot.getState().fpv && !aiming
     if (fpv !== s.fpv) {
       s.fpv = fpv
@@ -386,7 +362,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
         s.pitch = 0
       } else s.pitch = PITCH
     }
-    const LOW = fpv ? -1.4 : cinema.cave > 0.3 ? -0.42 : -0.15 // (underground you can look up at the roof)
+    const LOW = fpv ? -1.4 : -0.15
     const HIGH = fpv ? 1.4 : MAX_PITCH
     let looked = false
     const prefs = usePrefs.getState()
@@ -430,7 +406,10 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
         .copy(p.position)
         .addScaledVector(f.up, 1.6 + 0.035 * Math.abs(Math.sin(s.bob)) * Math.min(1, Math.abs(p.speed)))
         .addScaledVector(v.dir, 0.12)
-      v.aim.copy(camera.position).addScaledVector(v.dir, Math.cos(-s.pitch) * 10).addScaledVector(f.up, Math.sin(-s.pitch) * 10)
+      v.aim
+        .copy(camera.position)
+        .addScaledVector(v.dir, Math.cos(-s.pitch) * 10)
+        .addScaledVector(f.up, Math.sin(-s.pitch) * 10)
       cam.up.copy(f.up)
       s.target.copy(v.aim)
       camera.lookAt(v.aim)
@@ -470,26 +449,6 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       pitch += (0.1 - pitch) * s.side
       dist += (13 - dist) * s.side
       lead += 0.5 * s.side
-    }
-    // In the cave: low and close behind, swung in line with the rover (under the roof, inside the walls).
-    // (free to look round, as on the surface; left alone in the passage it settles in line behind)
-    // (2026-12-14, owner: "the camera underground is terrible, it needs to be smooth, like GTA's": before, the yaw was set
-    // straight to the rover's heading each frame — every twitch of the steering swung the lens — and the lens snapped
-    // in whenever the rough rock crossed its ray. Now the yaw and pitch only ease, on a spring whose rate grows with
-    // speed, and the distance is the cave chase's below.)
-    const caveChase = cinema.cave > 0.5 && !aiming && !foot && s.holo < 0.001
-    if (cinema.cave > 0.01 && !aiming) {
-      const under = cinema.inner > 0.5
-      const k = under ? 0 : cinema.cave * THREE.MathUtils.smoothstep(s.idle, CHASE_AFTER, CHASE_AFTER + 1.5)
-      if (k > 0 && Math.abs(p.speed) > 0.3) {
-        const behind = p.speed < -0.2 ? p.heading + Math.PI : p.heading
-        const rate = Math.min(3.2, 0.9 + 0.22 * Math.abs(p.speed))
-        s.yaw += Math.atan2(Math.sin(behind - s.yaw), Math.cos(behind - s.yaw)) * (1 - Math.exp(-dt * rate)) * k
-        s.pitch += (0.26 - s.pitch) * (1 - Math.exp(-dt * 1.5)) * k // (over the dish)
-        yaw = s.yaw
-        pitch = s.pitch
-      }
-      dist += (Math.min(dist, under ? 9 : 7) - dist) * cinema.cave
     }
     headingDir(f, yaw, v.dir) // the way the camera looks, along the ground
     v.want
@@ -547,37 +506,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     // real landing (a fast fall stopped short) reaches the camera: one soft dip and back, no wobble. The
     // aim's height is eased the same way. (Shaking the lens with noise, as before, read as cheap.)
     const ride = s.ride
-    if (caveChase) {
-      // The cave chase: an orbit round a pivot that trails the rover — along the ground on a quick spring, its
-      // height on a slow one (the rover's bumps stay off the lens) — and no other lag: the yaw and pitch are already
-      // eased above. Rock between the pivot and the lens (five rays: a rough sphere 0.5 m round) pulls it in at once,
-      // and it eases back out over a second or so — never pumping in and out along the rough walls.
-      if (!s.caveOn || s.caveFocus.distanceToSquared(v.focus) > 100) {
-        s.caveFocus.copy(v.focus)
-        s.caveDist = Math.min(dist, camera.position.distanceTo(v.focus))
-      }
-      s.caveOn = true
-      v.c.copy(v.focus).sub(s.caveFocus)
-      const cUp = v.c.dot(f.up)
-      s.caveFocus.addScaledVector(v.c.addScaledVector(f.up, -cUp), 1 - Math.exp(-dt * 16)).addScaledVector(f.up, cUp * (1 - Math.exp(-dt * 5)))
-      v.a.copy(s.caveFocus).addScaledVector(f.up, 0.75) // the pivot
-      headingDir(f, yaw, v.dir)
-      v.d.copy(v.dir).multiplyScalar(-Math.cos(pitch)).addScaledVector(f.up, Math.sin(pitch)).normalize() // pivot → lens
-      let clear = dist
-      v.c.crossVectors(v.d, f.up).normalize() // (sideways)
-      for (let i = 0; i < 5; i++) {
-        const sx = i === 1 ? 0.5 : i === 2 ? -0.5 : 0,
-          sy = i === 3 ? 0.45 : i === 4 ? -0.35 : 0
-        v.b.copy(v.a).addScaledVector(v.d, dist + 0.6).addScaledVector(v.c, sx).addScaledVector(f.up, sy)
-        const h = firstHit(v.a, v.b)
-        if (h) clear = Math.min(clear, h.toi * ((dist + 0.6) / Math.max(1e-3, v.b.distanceTo(v.a))) - 0.25)
-      }
-      clear = Math.max(1.6, clear)
-      s.caveDist += (clear - s.caveDist) * (1 - Math.exp(-dt * (clear < s.caveDist ? 20 : 1.6)))
-      camera.position.copy(v.a).addScaledVector(v.d, s.caveDist)
-      v.aim.copy(s.caveFocus).addScaledVector(f.up, 0.5).addScaledVector(headingDir(f, p.heading, v.b), 1.2 * (p.speed < -0.2 ? -1 : 1))
-      ride.primed = false
-    } else if (aiming || foot) {
+    if (aiming || foot) {
       camera.position.lerp(v.want, aiming ? 1 : 1 - Math.exp(-dt * 12))
       ride.primed = false
     } else {
@@ -595,15 +524,13 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
       ride.off += ride.vel * dt
       camera.position.addScaledVector(f.up, ride.off)
     }
-    if (!caveChase) s.caveOn = false
     keepOut(camera.position)
     keepAbove(camera.position, 0.4)
     // Never inside or behind a model: a ray from the subject to the lens; anything solid across it (the
-    // starship, the UFO, a station's buildings, the cave's rock, a rover) pulls the lens in in front of it
+    // starship, the UFO, a station's buildings, a rover) pulls the lens in in front of it
     // at once, letting it back out smoothly. Under an overhang (a ceiling in the way: driving under the
     // UFO or the starship's belly) the lens drops to a low chase angle beneath it instead of climbing into it.
-    if (caveChase) s.allow = 1e9
-    else {
+    {
       v.a.copy(v.focus).addScaledVector(f.up, foot ? 0.5 : 0.7)
       let hit = firstHit(v.a, camera.position)
       const ceiling = !!hit && hit.normal.dot(f.up) < -0.35
@@ -636,7 +563,7 @@ export function CameraRig({ pose }: { pose: React.RefObject<RoverPose> }) {
     s.chasing = true
     camera.lookAt(s.target)
     // The story draws the eye (world/story.ts): the view turns toward its subject — the mothership, the
-    // ship crossing the sky, what stands in the cave — as strongly as it asks, and lets go.
+    // ship crossing the sky — as strongly as it asks, and lets go.
     if (story.look.w > 0.001) {
       v.q0.copy(camera.quaternion)
       camera.lookAt(story.look.at)

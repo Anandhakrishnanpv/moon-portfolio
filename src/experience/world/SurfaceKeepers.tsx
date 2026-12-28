@@ -4,7 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { RoverPose } from '../rover/RoverVehicle'
 import { CENTRE, chartPoint, groundPoint } from './planet'
-import { dirOfLocal, PAD, TUBE, CAVE_CHART } from './cavePlace'
+import { CRATER_CHART, dirOfLocal, FLOOR, PAD } from './craterPlace'
 import { story } from './story'
 import { cinema } from './cinema'
 import { createKeeper, keeperTime, type Caste, type KeeperPose, type Task } from '../keepers/keeper'
@@ -22,7 +22,20 @@ import { GPU } from '../../app/gpu'
 const V3 = THREE.Vector3
 const SEEN = GPU.mobile ? 55 : 80
 type Place = { p: THREE.Vector3; face: THREE.Vector3; task: Task; carry?: boolean }
-type One = { caste: Caste; places: Place[]; at: number; p: THREE.Vector3; f: THREE.Vector3; dist: number; speed: number; to: number; next: number; seed: number; ship: boolean; carry: number }
+type One = {
+  caste: Caste
+  places: Place[]
+  at: number
+  p: THREE.Vector3
+  f: THREE.Vector3
+  dist: number
+  speed: number
+  to: number
+  next: number
+  seed: number
+  ship: boolean
+  carry: number
+}
 
 const up = (p: THREE.Vector3) => p.clone().sub(CENTRE).normalize()
 const flat = (v: THREE.Vector3, u: THREE.Vector3) => v.addScaledVector(u, -v.dot(u)).normalize()
@@ -35,13 +48,26 @@ function chartPlace(cx: number, cz: number, e: number, s: number, task: Task, lo
 function parties(): One[] {
   const out: One[] = []
   const add = (caste: Caste, places: Place[], ship = false) =>
-    out.push({ caste, places, at: 0, p: places[0].p.clone(), f: places[0].face.clone(), dist: 0, speed: 0, to: 0, next: 8 + Math.random() * 20, seed: Math.random(), ship, carry: 0 })
+    out.push({
+      caste,
+      places,
+      at: 0,
+      p: places[0].p.clone(),
+      f: places[0].face.clone(),
+      dist: 0,
+      speed: 0,
+      to: 0,
+      next: 8 + Math.random() * 20,
+      seed: Math.random(),
+      ship,
+      carry: 0,
+    })
   // four parties out on the plains (clear of the stations and their roads)
   const SITES: [number, number][] = [
     [L(118), L(150)],
     [L(-170), L(40)],
     [L(40), L(-205)],
-    [CAVE_CHART.x - 52, CAVE_CHART.z + 24],
+    [CRATER_CHART.x - 52, CRATER_CHART.z + 24],
   ]
   SITES.forEach(([x, z], k) => {
     const c: [number, number] = [0, 0]
@@ -54,20 +80,20 @@ function parties(): One[] {
   const [dx, dy, dz] = dirOfLocal(PAD.e, PAD.s)
   const u = new V3(dx, dy, dz)
   const centre = groundPoint(u.clone().multiplyScalar(500).add(CENTRE))
-  const [cx, cy, cz] = dirOfLocal(TUBE[0][0], TUBE[0][1])
-  const toCave = flat(new V3(cx, cy, cz).sub(u), u)
-  const right = new V3().crossVectors(u, toCave)
+  const [cx, cy, cz] = dirOfLocal(...FLOOR)
+  const toCrater = flat(new V3(cx, cy, cz).sub(u), u)
+  const right = new V3().crossVectors(u, toCrater)
   const at = (f: number, r: number, task: Task, face: THREE.Vector3, carry = false): Place => {
-    const p = groundPoint(centre.clone().addScaledVector(toCave, f).addScaledVector(right, r))
+    const p = groundPoint(centre.clone().addScaledVector(toCrater, f).addScaledVector(right, r))
     return { p, face: flat(face.clone(), up(p)), task, carry }
   }
-  const aft = toCave.clone().negate()
-  add('engineer', [at(-12.5, 1.5, 'console', toCave)], true)
-  add('engineer', [at(-12, -1.8, 'talk', right), at(-11, 4, 'console', toCave)], true)
+  const aft = toCrater.clone().negate()
+  add('engineer', [at(-12.5, 1.5, 'console', toCrater)], true)
+  add('engineer', [at(-12, -1.8, 'talk', right), at(-11, 4, 'console', toCrater)], true)
   add('miner', [at(-2, 10.5, 'strike', right.clone().negate()), at(6, 9.8, 'reach', right.clone().negate())], true)
-  add('hauler', [at(-12.5, -4, 'reach', toCave, true), at(-15, -13, 'sort', aft)], true)
-  add('hauler', [at(-15, -14.5, 'reach', aft, true), at(-13, -3, 'sort', toCave)], true)
-  add('watcher', [at(4, -13, 'console', right.clone().negate()), at(14, 2, 'console', toCave)], true)
+  add('hauler', [at(-12.5, -4, 'reach', toCrater, true), at(-15, -13, 'sort', aft)], true)
+  add('hauler', [at(-15, -14.5, 'reach', aft, true), at(-13, -3, 'sort', toCrater)], true)
+  add('watcher', [at(4, -13, 'console', right.clone().negate()), at(14, 2, 'console', toCrater)], true)
   return out
 }
 
@@ -84,7 +110,10 @@ function Parties({ pose, body }: { pose: React.RefObject<RoverPose>; body: [Body
     ks.forEach((k) => g.add(k.root))
     return { keepers: ks, group: g }
   }, [ones, body])
-  const poses = useMemo(() => ones.map((o): KeeperPose => ({ dist: 0, speed: 0, task: o.places[0].task, work: 1, carry: 0, yaw: 0, pitch: 0, attn: 0, seed: o.seed })), [ones])
+  const poses = useMemo(
+    () => ones.map((o): KeeperPose => ({ dist: 0, speed: 0, task: o.places[0].task, work: 1, carry: 0, yaw: 0, pitch: 0, attn: 0, seed: o.seed })),
+    [ones],
+  )
   const { gl, camera, scene } = useThree()
   // (a stack of cargo by the ship, for the haulers)
   const stack = useMemo(() => {
@@ -116,7 +145,7 @@ function Parties({ pose, body }: { pose: React.RefObject<RoverPose>; body: [Body
     keeperTime.value = t
     const R = pose.current.position
     // the ship's crew are out only while it stands landed
-    const shipDown = story.phase === 'landed' || story.phase === 'encounter' || story.phase === 'trip' || story.phase === 'wake'
+    const shipDown = story.phase === 'landed'
     stack.visible = shipDown
     ones.forEach((o, i) => {
       const k = keepers[i]

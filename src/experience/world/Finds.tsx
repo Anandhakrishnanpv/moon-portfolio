@@ -3,7 +3,6 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { FINDS, FIND_R, type Find } from '../../content/finds'
 import { useFinds } from '../../systems/collect/finds'
-import { useCave } from '../../stores/cave'
 import { PropField, type Placed } from '../props/PropField'
 import { SpaceModel } from '../props/SpaceModel'
 import { chartPoint, frameAt, frameQuaternion, groundPoint, newFrame } from './planet'
@@ -15,7 +14,9 @@ const LIT = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.4, 2.6) })
 
 /** A point (x east, z south, m) beside a find, on the ground: in the find's own frame. */
 function onGround(c: THREE.Vector3, q: THREE.Quaternion, inv: THREE.Quaternion, x: number, z: number) {
-  return groundPoint(new THREE.Vector3(x, 0, z).applyQuaternion(q).add(c)).sub(c).applyQuaternion(inv)
+  return groundPoint(new THREE.Vector3(x, 0, z).applyQuaternion(q).add(c))
+    .sub(c)
+    .applyQuaternion(inv)
 }
 
 function FindSite({ find }: { find: Find }) {
@@ -27,10 +28,24 @@ function FindSite({ find }: { find: Find }) {
     const models = find.models.map((m) => {
       // (on the lowest ground under its feet)
       const r = Math.min(4, m.height * 0.7)
-      const y = Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => at(m.at[0] + a * 0.7, m.at[1] + b * 0.7).y))
+      const y = Math.min(
+        ...[
+          [0, 0],
+          [r, 0],
+          [-r, 0],
+          [0, r],
+          [0, -r],
+        ].map(([a, b]) => at(m.at[0] + a * 0.7, m.at[1] + b * 0.7).y),
+      )
       return { ...m, p: [m.at[0], y - 0.04, m.at[1]] as [number, number, number] }
     })
-    const props: Placed[] = (find.props ?? []).map((i) => ({ prop: i.prop, p: [i.at[0], at(...i.at).y + (i.y ?? 0) - 0.03, i.at[1]], yaw: i.yaw, s: i.s, lean: i.lean }))
+    const props: Placed[] = (find.props ?? []).map((i) => ({
+      prop: i.prop,
+      p: [i.at[0], at(...i.at).y + (i.y ?? 0) - 0.03, i.at[1]],
+      yaw: i.yaw,
+      s: i.s,
+      lean: i.lean,
+    }))
     return { c, q, models, props }
   }, [find])
   return (
@@ -63,7 +78,7 @@ export function Finds({ pose }: { pose: React.RefObject<RoverPose> }) {
     next.current = clock.elapsedTime + 0.3
     const p = pose.current?.position
     if (!p) return
-    const i = useCave.getState().phase === 'surface' ? at.findIndex((a, k) => a.distanceTo(p) < (FINDS[k].r ?? FIND_R)) : -1
+    const i = at.findIndex((a, k) => a.distanceTo(p) < (FINDS[k].r ?? FIND_R))
     const here = i < 0 ? null : i
     if (here !== useFinds.getState().here) useFinds.getState().arrive(here)
   })

@@ -1,4 +1,3 @@
-import { cinema } from '../world/cinema'
 import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -139,8 +138,7 @@ void main() {
     }
     if (p.ready) updateGuide(p.position, t, Math.min(dt, 0.1))
     // The destination marker's place on screen (components/WaypointMarker.tsx): above the target.
-    // (not in the hidden cave: the line would run through its rock in the dark, and there's nowhere to go but out)
-    const on = p.ready && !!t && useReveal.getState().stage === 'done' && !useCinematic.getState().on && cinema.cave < 0.05
+    const on = p.ready && !!t && useReveal.getState().stage === 'done' && !useCinematic.getState().on
     marker.visible = on && p.position.distanceTo(t!.pos) > 12
     if (marker.visible && t) {
       v.q.copy(t.pos).sub(CENTRE).normalize()
@@ -158,14 +156,7 @@ void main() {
     mat.uniforms.uTime.value = clock.elapsedTime
     const r = guide.route
     const show =
-      p.ready &&
-      r &&
-      t &&
-      guide.goal === t.key &&
-      useReveal.getState().stage === 'done' &&
-      !useCinematic.getState().on &&
-      cinema.cave < 0.05 &&
-      p.position.distanceTo(t.pos) > 7
+      p.ready && r && t && guide.goal === t.key && useReveal.getState().stage === 'done' && !useCinematic.getState().on && p.position.distanceTo(t.pos) > 7
     if (!show) {
       // (behind the loader it is drawn once, as nothing: the graphics card finishes its shader only at a first drawing)
       mesh.visible = useReveal.getState().stage === 'loading'

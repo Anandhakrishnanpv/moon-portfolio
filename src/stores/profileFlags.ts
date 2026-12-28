@@ -24,9 +24,8 @@ export const flag = (
     | 'noskull' // (profiling: the giant's skull by the hover bike left out)
     | 'day' // (QA: the clock held at the designed morning, world/daynight.ts)
     | 'night' // (QA: the clock held at midnight)
-    | 'nominis' // (profiling: the mini workers, their villages and the Crack left out)
     | 'noworkers' // (profiling: the worker rovers and their lanes left out)
-    | 'nocave'
+    | 'novisitor' // (profiling: the alien ship, its crew and the moon's hidden events left out)
     | 'noinner'
     | 'nosun'
     | 'noearth'

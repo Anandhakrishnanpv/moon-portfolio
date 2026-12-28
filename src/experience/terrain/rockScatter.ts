@@ -5,7 +5,7 @@ import { roadDistance } from '../../content/orbit'
 import { STATION_POS, stationLocal } from '../stations/stationPlace'
 import { FINDS } from '../../content/finds'
 import { chartPoint } from '../world/planet'
-import { CAVE_CLEARINGS, dirOfLocal } from '../world/cavePlace'
+import { dirOfLocal, PAD } from '../world/craterPlace'
 
 /**
  * Where the rocks lie: the cobbles and boulders that litter the regolith, thickest on the ejecta of young
@@ -65,11 +65,11 @@ export const CLEARINGS: [number, number, number, number][] = [
     const p = chartPoint(f.x, f.z)
     return [p.x, p.y, p.z, 11] as [number, number, number, number]
   }),
-  // The cave's passage and the alien ship's pad (world/cavePlace.ts).
-  ...CAVE_CLEARINGS.map(([e, s, r]) => {
+  // The alien ship's pad (world/craterPlace.ts).
+  ...[PAD].map(({ e, s, r }) => {
     const [dx, dy, dz] = dirOfLocal(e, s)
     const k = PLANET_R + heightAtDir(dx, dy, dz, 0.45)
-    return [dx * k, dy * k - PLANET_R, dz * k, r] as [number, number, number, number]
+    return [dx * k, dy * k - PLANET_R, dz * k, r + 2] as [number, number, number, number]
   }),
 ]
 

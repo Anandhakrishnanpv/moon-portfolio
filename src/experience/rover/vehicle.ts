@@ -1,4 +1,4 @@
-import { DEEP_R, upAt } from '../world/deep'
+import { upAt } from '../world/localUp'
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type { RockerBogie } from './rockerBogie'
 import { heightAtDir, PLANET_R } from '../terrain/heightfield'
@@ -109,8 +109,6 @@ export interface DriveInput {
   steer: number // −1…1, positive = left
   turbo: boolean
   brake: boolean
-  /** A top speed in place of the usual one (m/s): the cave run's 60 km/h (systems/autodrive/caveRun.ts). */
-  top?: number
 }
 export interface DriveState {
   steer: number // current corner-wheel angle (rad)
@@ -127,7 +125,7 @@ export const steering = { middle: 'ackermann' as 'fixed' | 'front' | 'ackermann'
 /** Applies the driver's input to the wheels for one physics step, then steps the vehicle. */
 export function drive(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelDef[], input: DriveInput, state: DriveState, dt: number) {
   const v = vc.currentVehicleSpeed()
-  const top = input.top ?? (input.turbo ? VEHICLE.turboSpeed : VEHICLE.topSpeed)
+  const top = input.turbo ? VEHICLE.turboSpeed : VEHICLE.topSpeed
   // Steering: rate-limited, and at speed limited to the lock whose turn the regolith can hold. The rear
   // corners counter-steer for tight turns at walking pace and straighten out by 3.5 m/s (rear steer at
   // speed makes a vehicle oversteer). The turn radius is R ≈ L / ((1 + r) tan δ), r the rear share;
@@ -308,7 +306,6 @@ function groundForces(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
   // Gravity, toward the moon's centre (the physics world has none of its own).
   const bp = body.translation()
   const [lx, ly, lz, gl] = upAt(bp.x, bp.y, bp.z)
-  const deep = gl < DEEP_R
   const gj = -m * MOON_G * dt
   body.applyImpulse({ x: lx * gj, y: ly * gj, z: lz * gj }, true)
   // Chassis up (the grip force acts along it, as a ground-normal load would).
@@ -340,8 +337,7 @@ function groundForces(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
   // The grip force: in proportion to the wheels on the ground, or in full while the chassis is still
   // close over the ground (terrain following: its height over the drawn surface; the chassis origin
   // rests ~0.02 m up, and the band starts 0.1 m up), plus downforce growing with the square of the ground speed.
-  // (deep in the moon there's no surface under it: the wheels on the cave's floor are all it has)
-  const gap = deep ? Infinity : gl - PLANET_R - heightAtDir(lx, ly, lz, 0.45)
+  const gap = gl - PLANET_R - heightAtDir(lx, ly, lz, 0.45)
   const near = Math.max(0, Math.min(1, 1 - (gap - 0.1) / VEHICLE.followBand))
   const share = Math.max(on / wheels.length, near)
   if (share === 0) return
@@ -395,7 +391,7 @@ function groundForces(vc: RAPIER.DynamicRayCastVehicleController, wheels: WheelD
 function recover(body: RAPIER.RigidBody, state: DriveState, dt: number) {
   const q = body.rotation()
   const p = body.translation()
-  const [ux, uy, uz, l] = upAt(p.x, p.y, p.z) // the local vertical
+  const [ux, uy, uz] = upAt(p.x, p.y, p.z) // the local vertical
   // chassis up · local up
   const up = 2 * (q.x * q.y - q.w * q.z) * ux + (1 - 2 * (q.x * q.x + q.z * q.z)) * uy + 2 * (q.y * q.z + q.w * q.x) * uz
   const lv = body.linvel()
@@ -425,16 +421,6 @@ function recover(body: RAPIER.RigidBody, state: DriveState, dt: number) {
   let rx = fy * uz - fz * uy,
     ry = fz * ux - fx * uz,
     rz = fx * uy - fy * ux
-  // Deep inside the moon (the caves: world/deep.ts), the surface's ground means nothing: stood upright where
-  // it is, a little above, to settle onto whatever it lay on.
-  if (l < DEEP_R) {
-    body.setTranslation({ x: p.x + ux * 1.2, y: p.y + uy * 1.2, z: p.z + uz * 1.2 }, true)
-    body.setRotation(quatFromBasis(fx, fy, fz, ux, uy, uz, rx, ry, rz), true)
-    body.setLinvel({ x: 0, y: 0, z: 0 }, true)
-    body.setAngvel({ x: 0, y: 0, z: 0 }, true)
-    state.flipped = 0
-    return
-  }
   // Set down on the ground itself, not just lifted from where the body lay: rolled on a slope or a crater
   // wall, the ground under the wheels stood higher than that, and the rover came back sunk into the hill.
   // The ground is sampled under its footprint; it's laid on the slope's plane (tilted at most 25°) and
@@ -447,8 +433,7 @@ function recover(body: RAPIER.RigidBody, state: DriveState, dt: number) {
     const dx = qx / ql,
       dy = qy / ql,
       dz = qz / ql
-    // (the higher of the ground as drawn and as the physics may cut it: never set down inside either)
-    const r = PLANET_R + Math.max(heightAtDir(dx, dy, dz, 0.25), heightAtDir(dx, dy, dz, 0.25, 'render'))
+    const r = PLANET_R + heightAtDir(dx, dy, dz, 0.25)
     return [dx * r, dy * r - PLANET_R, dz * r]
   }
   const F = g(1.7, 0),

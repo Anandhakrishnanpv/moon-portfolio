@@ -1,0 +1,63 @@
+/* The credits (components/CreditList.tsx): in the pause menu and at the end of the work page. */
+.credits__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.credits__list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 120px;
+  gap: 4px 20px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-top: 1px solid rgb(236 233 227 / 0.12);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.credits__use,
+.credits__licence,
+.credits__note {
+  color: rgb(236 233 227 / 0.66);
+}
+.credits__licence {
+  font-size: 12px;
+  text-align: right;
+}
+.credits a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(236 233 227 / 0.35);
+  text-underline-offset: 3px;
+}
+.credits a:hover {
+  text-decoration-color: currentcolor;
+}
+.credits__note {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+/* (the work page: folded away until asked for) */
+.credits-fold {
+  margin-top: 40px;
+  max-width: 860px;
+}
+.credits-fold summary {
+  width: fit-content;
+  padding: 8px 0;
+  font-size: 13px;
+  color: rgb(236 233 227 / 0.82);
+  cursor: pointer;
+}
+.credits-fold .credits {
+  margin-top: 8px;
+}
+@media (max-width: 640px) {
+  .credits__list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .credits__use {
+    grid-column: 1 / -1;
+    font-size: 12px;
+  }
+}

@@ -3,7 +3,6 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { CENTRE, PLANET_R } from './planet'
-import { useCave } from '../../stores/cave'
 import { asset } from '../../utils/asset'
 
 /**
@@ -49,7 +48,10 @@ const UP = new THREE.Vector3(0, 1, 0)
 function orbitAt(o: Orbit, t: number, out: THREE.Vector3, vel: THREE.Vector3) {
   const v = new THREE.Vector3().crossVectors(o.n, UP).normalize()
   const a = (t / o.period) * Math.PI * 2 + o.phase
-  out.copy(CENTRE).addScaledVector(UP, Math.cos(a) * o.r).addScaledVector(v, Math.sin(a) * o.r)
+  out
+    .copy(CENTRE)
+    .addScaledVector(UP, Math.cos(a) * o.r)
+    .addScaledVector(v, Math.sin(a) * o.r)
   vel.copy(UP).multiplyScalar(-Math.sin(a)).addScaledVector(v, Math.cos(a)).normalize()
   return out
 }
@@ -95,7 +97,8 @@ export function Satellite() {
       if (!m.isMesh) return
       m.castShadow = false
       m.receiveShadow = false
-      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) if ((mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) tuneMaterial(mat as THREE.MeshStandardMaterial)
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material])
+        if ((mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) tuneMaterial(mat as THREE.MeshStandardMaterial)
     })
     // (its middle at the group's origin)
     const box = new THREE.Box3().setFromObject(root)
@@ -117,14 +120,10 @@ export function Satellite() {
   }, [])
   const s = useMemo(() => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Vector3(), x: new THREE.Vector3(), m: new THREE.Matrix4() }), [])
   useFrame(({ clock }) => {
-    const below = useCave.getState().phase === 'below'
     const t = clock.elapsedTime
     ORBITS.forEach((o, i) => {
       const g = groups.current[i]
       if (!g) return
-      // (under the rock in the caves: nothing of it to see)
-      g.visible = !below
-      if (below) return
       orbitAt(o, t, s.p, s.v)
       g.position.copy(s.p)
       // Its frame from the orbit alone (the same at any frame rate): forward along its way, the moon below it.

@@ -1,8 +1,8 @@
 /**
  * Places to find, away from the stations: real machines of spaceflight standing out on the plain (NASA's own models,
  * docs/ASSETS.md). Chart metres (x east, z south of the landing point) on this moon, found by a search over the open
- * ground (2026-12-16): level to within ~1 m across 24 m, 55 m or more from every station, 60 m from the villages, and
- * clear of the worker lanes, the loop road, the race, the cave's mouth and the Crack. Checked in tests/finds.test.ts.
+ * ground (2026-12-16): level to within ~1 m across 24 m, 55 m or more from every station, and clear
+ * of the worker lanes, the loop road, the stunt jumps and the hidden crater. Checked in tests/finds.test.ts.
  * Marked on the map; coming within FIND_R shows its card and counts it found (systems/collect/finds.ts).
  */
 export interface Find {

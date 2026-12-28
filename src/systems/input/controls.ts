@@ -6,7 +6,7 @@ import { ROCKET_FLIGHT } from '../flight/flight'
  * need them.
  *
  *   W / ↑ forward · S / ↓ reverse · A / ← steer left · D / → steer right
- *   Shift turbo · Space brake · E interact · Esc leave an interaction · Q autodrive · Y autodrive to the cave · R cinematic camera
+ *   Shift turbo · Space brake · E interact · Esc leave an interaction · Q autodrive · R cinematic camera
  *   F get out of the rover and walk, or back in · C first person / behind, on foot (systems/player/onFoot.ts)
  *   Tab pause map · N radio · P photo mode
  *   V controller vibration on/off (systems/input/haptics.ts) · O reset the rover: upright on the ground where it is
@@ -28,7 +28,8 @@ import { ROCKET_FLIGHT } from '../flight/flight'
  */
 
 export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'turbo' | 'brake'
-export type PressAction = 'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'view' | 'map' | 'radio' | 'photo' | 'garage' | 'reset' | 'night' | 'caverun' | 'ride'
+export type PressAction =
+  'interact' | 'exit' | 'autodrive' | 'cinematic' | 'vehicle' | 'view' | 'map' | 'radio' | 'photo' | 'garage' | 'reset' | 'night' | 'ride'
 
 const HELD: Record<string, HeldAction> = {
   KeyW: 'forward',
@@ -49,7 +50,6 @@ const PRESS: Record<string, PressAction> = {
   KeyQ: 'autodrive',
   KeyF: 'vehicle',
   KeyC: 'view',
-  KeyY: 'caverun',
   KeyR: 'cinematic',
   Tab: 'map',
   KeyN: 'radio',
@@ -128,8 +128,7 @@ export function pollGamepad() {
   if (dl && !pad.nav[14] && ROCKET_FLIGHT) {
     dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2', key: '2' }))
     dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit2', key: '2' }))
-  }
-  else if (dl && !pad.nav[14]) press('ride') // (D-pad left: the Perseverance-class rover and back)
+  } else if (dl && !pad.nav[14]) press('ride') // (D-pad left: the Perseverance-class rover and back)
   pad.nav[14] = dl
   // A controller in use: the prompts show its buttons (systems/input/device.ts).
   if (g.buttons.some((x) => x.value > 0.5) || g.axes.some((x) => Math.abs(x) > 0.4)) noteInput('gamepad')
@@ -141,7 +140,8 @@ export const controls = {
    *  yaw, right stick pitch and roll) */
   pad: () => pad as Readonly<typeof pad>,
   /** −1…1: forward minus reverse. */
-  throttle: () => (locked() ? 0 : clamp1((held.forward ? 1 : 0) - (held.back ? 1 : 0) + pad.throttle + (touch.turbo && touch.throttle > -0.2 ? 1 : touch.throttle))),
+  throttle: () =>
+    locked() ? 0 : clamp1((held.forward ? 1 : 0) - (held.back ? 1 : 0) + pad.throttle + (touch.turbo && touch.throttle > -0.2 ? 1 : touch.throttle)),
   /** −1…1: left minus right (positive turns left, counter-clockwise seen from above). */
   steer: () => (locked() ? 0 : clamp1((held.left ? 1 : 0) - (held.right ? 1 : 0) + pad.steer + touch.steer)),
   turbo: () => !locked() && (held.turbo || pad.turbo || touch.turbo),

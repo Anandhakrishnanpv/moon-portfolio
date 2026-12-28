@@ -2790,3 +2790,26 @@ and night cycle is not proper … randomly changing".
   so the ground went black and then bright again. The two now cross over the Sun's last 10° (about a minute).
   The clock itself was steady, and the same all round the moon; the old L time-lapse's code is gone. The map's
   sunset/sunrise countdown reads the clock itself.
+
+## 2026-12-16 to 18: real machines of spaceflight, places to find
+
+The owner: "find good proper 3D models and download them". Landed on master with the entry below.
+
+- NASA's own models stand at the start and every station's side (experience/props/SpaceModel.tsx, content/stations.ts
+  `real`): the Apollo lunar module, Clementine, Voyager, the habitat and exploration vehicle, Hubble, a 34 m dish.
+- Four places to find out on the plain (content/finds.ts, world/Finds.tsx): a 45 m Saturn V, a Viking lander, a
+  regolith mine with three RASSOR robots, a far camp. Marked on the map; each shows a card and counts as found.
+- Rocks and the ground's relief from Poly Haven scans. Sources and licences: docs/ASSETS.md.
+
+## 2026-12-28: the caves and the villages removed; credits
+
+The owner: "no need the cave, remove them completely"; "also the villages of the mini workers … I only need the 10
+workers in each station and their routine"; "add the credits".
+
+- **Everything underground is gone**: the Deep, its lift and mouth, the maze, the myth sets and photos, the Heart's
+  hologram, the Crack and the Hall of the Maker, the Y cave run, and the ground's open shaft. The crater itself, the
+  visitor's ship and its crew stay (world/craterPlace.ts, was cavePlace.ts).
+- **The mini workers are gone**: six villages, racers, side missions, storytellers, the journal, the night procession.
+  The worker rovers (ten at each station, their work, lanes and visits) are as they were.
+- **Kept in git**: the tag `caves-final` holds the last version with all of it.
+- **Credits**: content/credits.ts, in the pause menu, at the end of the work page (and the phone's page), and in the plain document.

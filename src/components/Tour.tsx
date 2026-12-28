@@ -1,3 +1,4 @@
+import { CreditFold } from './CreditList'
 import { DotNum } from './DotNum'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTour, TOUR_STOPS } from '../systems/tour/tour'
@@ -272,6 +273,7 @@ export function Tour() {
             </div>
           </dl>
         </div>
+        <CreditFold />
       </section>
     </div>
   )

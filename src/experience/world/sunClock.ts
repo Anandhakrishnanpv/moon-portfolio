@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { SITE, SUN_DIR } from './constants'
 
 /**
- * The moon's clock: a day of 10 minutes and a night of 10 (docs/MINI-WORKERS.md, Phase 1). The Sun moves on its real
+ * The moon's clock: a day of 10 minutes and a night of 10. The Sun moves on its real
  * path through this sky. The moon turns about its axis, so the Sun wheels round the celestial pole: rising in the east,
  * climbing to ~47° in the north at noon (the site is at 42.9° S), setting in the west. Earth stays where it is (the
  * moon keeps one face to it); the stars are held (their figures were placed for this view: docs/SKY.md).

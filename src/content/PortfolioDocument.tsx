@@ -1,6 +1,7 @@
 import { STATIONS } from './stations'
 import { SECTION_CONTENT } from './sections'
 import { OWNER } from './work'
+import { CREDITS, CREDITS_NOTE } from './credits'
 
 /**
  * The whole portfolio as a plain HTML document: the same content as the stations (sections.tsx, from the
@@ -41,6 +42,16 @@ export function PortfolioDocument() {
       ))}
       <footer className="pf__foot">
         <p>The interactive version is a lunar rover exploring a small moon: each section is a station to drive to.</p>
+        <h2>Credits</h2>
+        <ul>
+          {CREDITS.map((c) => (
+            <li key={c.title}>
+              {c.use}: <a href={c.href}>{c.title}</a>
+              {c.by !== c.title && ` by ${c.by}`}, {c.licenceHref ? <a href={c.licenceHref}>{c.licence}</a> : c.licence}
+            </li>
+          ))}
+        </ul>
+        <p>{CREDITS_NOTE}</p>
       </footer>
     </>
   )

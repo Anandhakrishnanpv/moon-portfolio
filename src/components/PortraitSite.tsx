@@ -3,6 +3,7 @@ import { OWNER, INTROS } from '../content/work'
 import { SECTION_CONTENT } from '../content/sections'
 import { STATIONS } from '../content/stations'
 import { Emblem } from './Emblem'
+import { CreditFold } from './CreditList'
 import { asset } from '../utils/asset'
 import { PORTFOLIO } from '../content/portfolioData'
 import { createFluid } from '../systems/fluid/fluidSim'
@@ -992,6 +993,7 @@ export function PortraitSite({ onEnter, onClose, wide = false }: { onEnter: () =
         <button type="button" className="ps-up ps-in" onClick={() => root.current?.scrollTo({ top: 0, behavior: 'smooth' })}>
           Back to the top <i aria-hidden>↑</i>
         </button>
+        <CreditFold />
       </section>
     </div>
   )

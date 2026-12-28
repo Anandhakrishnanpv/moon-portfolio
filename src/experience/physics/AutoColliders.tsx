@@ -7,7 +7,7 @@ import { altitude } from '../world/planet'
 /**
  * Solid where it's drawn: a convex hull collider fitted to every static mesh under `root` that stands
  * where a rover or the astronaut could touch it (the props of the station sites, the landers, the ramps'
- * supports, the cave's furnishings). The hand-placed boxes before this covered the main shapes only, and
+ * supports). The hand-placed boxes before this covered the main shapes only, and
  * a collision audit (scripts/qa/collide.js) found most props open: driven and walked through.
  *
  * Skipped: what can't be touched (glowing, see-through or shader-drawn things: beams, holograms, decals),

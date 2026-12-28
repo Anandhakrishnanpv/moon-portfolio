@@ -1,6 +1,5 @@
 """Packs the scanned surfaces (art_source/, scripts/fetch-assets.mjs) into the textures the shaders sample.
  regolith-scan.jpg   R: the orbital photo (regolith-detail.jpg), G/B: moon_02's relief (normal x, y)
- cave-rock.jpg       R/G: rock_face_03's relief (normal x, y), B: its tone, high-passed (mid = 128)
  rocks-atlas.jpg     the same packing for the eight scanned rocks, 4 x 2 tiles (scripts/space-build.mjs: ROCKS)
 Run: python scripts/surfaces-bake.py"""
 import numpy as np
@@ -31,7 +30,6 @@ def save(r, g, b, name):
 nor = np.asarray(load('moon_02', 'nor_gl'), np.float32)
 save(np.asarray(Image.open(OUT + 'regolith-detail.jpg').convert('L')), nor[..., 0], nor[..., 1], 'regolith-scan.jpg')
 nor = np.asarray(load('rock_face_03', 'nor_gl'), np.float32)
-save(nor[..., 0], nor[..., 1], tone(load('rock_face_03', 'diff')), 'cave-rock.jpg')
 T = 512
 at = np.full((T * 2, T * 4, 3), 128, np.float32)
 for i, n in enumerate(ROCKS):

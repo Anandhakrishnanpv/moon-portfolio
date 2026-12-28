@@ -5,17 +5,14 @@
  *  - Outside: a low, slow bed (a deep drone, the mothership's hum, the hiss of the suit's air), and life
  *    going on round you — radio chatter from somewhere, metal creaking as it cools, a servo turning, a far
  *    thump — each now and then, panned, set back in a long reverb. The moon is inhabited.
- *  - The cave: the bed falls away; a rumble in the rock, a thin whistle, ticks and drips in a big reverb,
- *    groans as the rock settles. Nearer the end, something else: a dissonance, whispers, a heartbeat.
  *  - The story (world/story.ts): a trailer horn as the light leaves the mothership; the ship's pass
  *    overhead (a thrum and a whoosh, pitch-shifted as it comes and goes); its jets on landing and lift-off;
- *    a scare as it looks at you in the cave; the hallucination's warped choir and the rush before white.
+ *    the hallucination's warped choir.
  * Silent when muted (M); starts once the visitor has interacted with the page.
  */
 import * as THREE from 'three'
 import { soundLevel, useMusic } from './music'
 import { story, type Phase } from '../../experience/world/story'
-import { cinema } from '../../experience/world/cinema'
 import { audioCtx, audioOut, noiseBuffer as engineNoise } from './engine'
 
 const MASTER = 0.5
@@ -25,13 +22,8 @@ type G = {
   verb: ConvolverNode
   verbIn: GainNode
   bed: GainNode
-  cave: GainNode
   noise: AudioBuffer
   brown: AudioBuffer
-  caveWhistle: BiquadFilterNode
-  presence: GainNode
-  cluster: OscillatorNode[]
-  whisper: { gain: GainNode; f1: BiquadFilterNode; f2: BiquadFilterNode }
   trip: { gain: GainNode; oscs: OscillatorNode[]; filter: BiquadFilterNode }
   ship: {
     gain: GainNode
@@ -122,37 +114,6 @@ function build(): G | null {
   hissG.gain.value = 0.05
   loop(noise).connect(hiss).connect(hissG).connect(bed)
 
-  // ── The cave ──
-  const cave = ctx.createGain()
-  cave.gain.value = 0
-  cave.connect(master)
-  cave.connect(verbIn)
-  const rumbleF = filt('lowpass', 85)
-  const rumbleG = ctx.createGain()
-  rumbleG.gain.value = 1.4
-  loop(brown).connect(rumbleF).connect(rumbleG).connect(cave)
-  const caveWhistle = filt('bandpass', 420, 9)
-  const whG = ctx.createGain()
-  whG.gain.value = 0.25
-  loop(noise).connect(caveWhistle).connect(whG).connect(cave)
-
-  // ── Presence: what waits in the chamber ──
-  const presence = ctx.createGain()
-  presence.gain.value = 0
-  presence.connect(master)
-  presence.connect(verbIn)
-  const clusterF = filt('lowpass', 900)
-  clusterF.connect(presence)
-  const cluster = [146.8, 155.6, 220, 233.1].map((f, i) => osc(i < 2 ? 'sine' : 'triangle', f, 0.18, clusterF))
-  const wG = ctx.createGain()
-  wG.gain.value = 0
-  const f1 = filt('bandpass', 700, 6),
-    f2 = filt('bandpass', 1250, 7)
-  const wsrc = loop(noise)
-  wsrc.connect(f1).connect(wG)
-  wsrc.connect(f2).connect(wG)
-  wG.connect(presence)
-
   // ── The hallucination's choir ──
   const tripF = filt('lowpass', 600, 4)
   const tripG = ctx.createGain()
@@ -186,13 +147,8 @@ function build(): G | null {
     verb,
     verbIn,
     bed,
-    cave,
     noise,
     brown,
-    caveWhistle,
-    presence,
-    cluster,
-    whisper: { gain: wG, f1, f2 },
     trip: { gain: tripG, oscs, filter: tripF },
     ship: { gain: shipG, pan, o: so, o2: so2, whoosh, whooshGain, jets, jetFilter },
   }
@@ -307,40 +263,6 @@ const SOUNDS = {
     o.stop(at + 0.6)
     return 0.8
   },
-  /** In the cave: a tick, a drip of grit, a ringing tink. */
-  tick(c: AudioContext, out: AudioNode, at: number) {
-    const o = c.createOscillator(),
-      e = c.createGain()
-    o.frequency.value = 1800 + Math.random() * 1800
-    o.connect(e).connect(out)
-    env(e, at, 0.001, 0.05, 0.25)
-    o.start(at)
-    o.stop(at + 0.3)
-    const n = noiseSrc(c, at, 0.03)
-    const hp = c.createBiquadFilter()
-    hp.type = 'highpass'
-    hp.frequency.value = 3000
-    const ne = c.createGain()
-    n.connect(hp).connect(ne).connect(out)
-    env(ne, at, 0.001, 0.08, 0.03)
-    return 0.4
-  },
-  /** The rock settling: a groan. */
-  groan(c: AudioContext, out: AudioNode, at: number) {
-    const o = c.createOscillator()
-    o.type = 'sawtooth'
-    o.frequency.setValueAtTime(48, at)
-    o.frequency.linearRampToValueAtTime(36, at + 2.2)
-    const lp = c.createBiquadFilter()
-    lp.type = 'lowpass'
-    lp.frequency.value = 160
-    const e = c.createGain()
-    o.connect(lp).connect(e).connect(out)
-    env(e, at, 0.6, 0.18, 1.8)
-    o.start(at)
-    o.stop(at + 2.6)
-    return 2.8
-  },
   /** The trailer's horn: a low brass-like swell, the filter opening and closing. */
   braam(c: AudioContext, out: AudioNode, at: number) {
     const lp = c.createBiquadFilter()
@@ -368,81 +290,6 @@ const SOUNDS = {
       o.stop(at + 6)
     }
     return 6
-  },
-  /** The scare: a deep hit and a high, rising screech. */
-  scare(c: AudioContext, out: AudioNode, at: number) {
-    const hit = c.createOscillator()
-    hit.frequency.setValueAtTime(90, at)
-    hit.frequency.exponentialRampToValueAtTime(30, at + 1.2)
-    const he = c.createGain()
-    hit.connect(he).connect(out)
-    env(he, at, 0.005, 0.5, 1.4)
-    hit.start(at)
-    hit.stop(at + 1.6)
-    const bp = c.createBiquadFilter()
-    bp.type = 'bandpass'
-    bp.Q.value = 8
-    bp.frequency.setValueAtTime(1400, at)
-    bp.frequency.linearRampToValueAtTime(2600, at + 1.6)
-    const se = c.createGain()
-    bp.connect(se).connect(out)
-    env(se, at, 1.2, 0.06, 1.2)
-    for (const d of [-25, 0, 18]) {
-      const o = c.createOscillator()
-      o.type = 'sawtooth'
-      o.frequency.value = 1400
-      o.detune.value = d
-      o.frequency.linearRampToValueAtTime(1900, at + 1.8)
-      o.connect(bp)
-      o.start(at)
-      o.stop(at + 2.6)
-    }
-    return 2.8
-  },
-  /** A heartbeat: lub-dub. */
-  heart(c: AudioContext, out: AudioNode, at: number) {
-    for (const [d, k] of [
-      [0, 1],
-      [0.22, 0.7],
-    ]) {
-      const o = c.createOscillator()
-      o.frequency.setValueAtTime(62, at + d)
-      o.frequency.exponentialRampToValueAtTime(40, at + d + 0.15)
-      const e = c.createGain()
-      o.connect(e).connect(out)
-      env(e, at + d, 0.008, 0.35 * k, 0.18)
-      o.start(at + d)
-      o.stop(at + d + 0.3)
-    }
-    return 0.6
-  },
-  /** The rush into white: noise swelling, cut. */
-  rush(c: AudioContext, out: AudioNode, at: number) {
-    const n = noiseSrc(c, at, 1.6)
-    const bp = c.createBiquadFilter()
-    bp.type = 'bandpass'
-    bp.Q.value = 0.7
-    bp.frequency.setValueAtTime(300, at)
-    bp.frequency.exponentialRampToValueAtTime(5000, at + 1.4)
-    const e = c.createGain()
-    n.connect(bp).connect(e).connect(out)
-    e.gain.setValueAtTime(0.0001, at)
-    e.gain.exponentialRampToValueAtTime(0.25, at + 1.4)
-    e.gain.linearRampToValueAtTime(0, at + 1.45)
-    return 1.6
-  },
-  /** Waking: a high, thin shimmer, fading. */
-  wake(c: AudioContext, out: AudioNode, at: number) {
-    for (const f of [1318.5, 1975.5, 2637]) {
-      const o = c.createOscillator(),
-        e = c.createGain()
-      o.frequency.value = f
-      o.connect(e).connect(out)
-      env(e, at, 0.8, 0.02, 5)
-      o.start(at)
-      o.stop(at + 6)
-    }
-    return 6.5
   },
 }
 
@@ -567,10 +414,10 @@ export function worldEvent(kind: keyof typeof EVENT_SOUNDS) {
   oneShot(EVENT_SOUNDS[kind], Math.random() * 1.2 - 0.6, 1.1, kind === 'tremor' ? 0.9 : 0.8)
 }
 
-const st = { next: 3, caveNext: 2, groanNext: 9, heartNext: 0, phase: 'quiet' as Phase, flashSent: false }
+const st = { next: 3, phase: 'quiet' as Phase }
 const tmp = { v: new THREE.Vector3(), r: new THREE.Vector3() }
 
-/** Per frame: follows the world, the cave and the story. `camera` for panning and the ship's distance. */
+/** Per frame: follows the world and the story. `camera` for panning and the ship's distance. */
 // ── The base's machines (stations/Sites.tsx): each site's own sound, heard within ~35 m, panned ──
 export type SiteSoundKind = 'hum' | 'life' | 'servo' | 'drill' | 'grind' | 'pump'
 type SiteSrc = { kind: SiteSoundKind; at: THREE.Object3D; level: () => number; gain?: GainNode; pan?: StereoPannerNode; mod?: OscillatorNode }
@@ -676,7 +523,7 @@ function updateSiteSounds(camera: THREE.Camera, t: number) {
     s.at.getWorldPosition(sitePos)
     const d = sitePos.distanceTo(camera.position)
     const near = Math.max(0, 1 - d / 35)
-    const lvl = near * near * SITE_BASE[s.kind] * THREE.MathUtils.clamp(s.level(), 0, 1) * (1 - cinema.cave)
+    const lvl = near * near * SITE_BASE[s.kind] * THREE.MathUtils.clamp(s.level(), 0, 1)
     s.gain.gain.setTargetAtTime(lvl, t, 0.25)
     siteDir.copy(sitePos).sub(camera.position).normalize()
     s.pan.pan.setTargetAtTime(THREE.MathUtils.clamp(siteDir.dot(siteRight), -1, 1) * 0.85, t, 0.1)
@@ -709,7 +556,6 @@ export function updateWorldAudio(dt: number, camera: THREE.Camera) {
   if (c.state !== 'running') return
   const t = c.currentTime
   dt = Math.min(dt, 0.1)
-  const cave = cinema.cave
   const S = story
 
   updateSiteSounds(camera, t)
@@ -717,53 +563,18 @@ export function updateWorldAudio(dt: number, camera: THREE.Camera) {
   // Beds.
   // The constant outdoor bed — drone, hum, the suit's air hiss — the moon's own sound, always there: back on
   // at the owner's request (2026-12-10) at half the level it had before it was turned off (0.5 → 0.25: then
-  // it read as background noise); it falls away in the cave and under the hallucination, as before.
-  g.bed.gain.setTargetAtTime(0.25 * (1 - cave) * (1 - S.trip * 0.7), t, 0.4)
-  g.cave.gain.setTargetAtTime(0.45 * cave * (1 - S.trip * 0.5), t, 0.5)
-  g.verbIn.gain.setTargetAtTime(0.35 + 0.65 * cave, t, 0.5)
-  g.caveWhistle.frequency.setTargetAtTime(380 + 120 * Math.sin(t * 0.13) + 60 * Math.sin(t * 0.37), t, 0.5)
+  // it read as background noise); it falls away under the hallucination, as before.
+  g.bed.gain.setTargetAtTime(0.25 * (1 - S.trip * 0.7), t, 0.4)
+  g.verbIn.gain.setTargetAtTime(0.35, t, 0.5)
 
   // Life outside: something, somewhere, every few seconds.
   st.next -= dt
-  if (st.next <= 0 && cave < 0.3) {
+  if (st.next <= 0) {
     st.next = 4 + Math.random() * 9
     const kinds = ['chatter', 'chatter', 'creak', 'servo', 'thump'] as const
     const k = kinds[Math.floor(Math.random() * kinds.length)]
-    oneShot(SOUNDS[k], Math.random() * 1.6 - 0.8, 0.8, 0.55 * (1 - cave))
+    oneShot(SOUNDS[k], Math.random() * 1.6 - 0.8, 0.8, 0.55)
   }
-  // The cave's own small sounds.
-  if (cave > 0.3) {
-    st.caveNext -= dt
-    if (st.caveNext <= 0) {
-      st.caveNext = 1.2 + Math.random() * 3.5
-      oneShot(SOUNDS.tick, Math.random() * 1.6 - 0.8, 1.6, 0.6 * cave)
-    }
-    st.groanNext -= dt
-    if (st.groanNext <= 0) {
-      st.groanNext = 10 + Math.random() * 14
-      oneShot(SOUNDS.groan, Math.random() - 0.5, 1.4, 0.8 * cave)
-    }
-  }
-
-  // Presence: nearer the chamber, the dissonance and the whispers.
-  const near = cave * (1 - THREE.MathUtils.smoothstep(S.creature.dist, 8, 30))
-  const alive = S.phase === 'trip' || S.phase === 'wake' || S.phase === 'depart' || S.phase === 'done' ? 0 : 1
-  g.presence.gain.setTargetAtTime(0.35 * near * alive + (S.phase === 'encounter' ? 0.25 : 0), t, 0.6)
-  g.cluster.forEach((o, i) => o.detune.setTargetAtTime(Math.sin(t * (0.2 + i * 0.07)) * 30, t, 0.3))
-  const wh = near * (0.4 + 0.6 * Math.max(0, Math.sin(t * 2.3) * Math.sin(t * 0.71)))
-  g.whisper.gain.gain.setTargetAtTime(wh * 0.5, t, 0.08)
-  g.whisper.f1.frequency.setTargetAtTime(600 + 300 * Math.sin(t * 3.1), t, 0.1)
-  g.whisper.f2.frequency.setTargetAtTime(1100 + 500 * Math.sin(t * 2.3 + 1), t, 0.1)
-  // The heartbeat: when it's near, and through the encounter and the trip.
-  const beat = S.phase === 'encounter' || S.phase === 'trip' ? 1 : near > 0.5 ? 0.6 : 0
-  if (beat > 0) {
-    st.heartNext -= dt
-    if (st.heartNext <= 0) {
-      st.heartNext = S.phase === 'trip' ? 0.62 : 0.85
-      oneShot(SOUNDS.heart, 0, 0.3, beat)
-    }
-  }
-
   // The hallucination's choir: chords bending down, the filter opening.
   g.trip.gain.gain.setTargetAtTime(S.trip * 0.22, t, 0.3)
   g.trip.filter.frequency.setTargetAtTime(400 + 2200 * S.trip * (0.5 + 0.5 * Math.sin(t * 0.6)), t, 0.2)
@@ -772,17 +583,8 @@ export function updateWorldAudio(dt: number, camera: THREE.Camera) {
   // Story beats.
   if (S.phase !== st.phase) {
     if (S.phase === 'launch') oneShot(SOUNDS.braam, 0, 0.9, 0.3) // (far off, low: something happening, not a cue)
-    if (S.phase === 'encounter') oneShot(SOUNDS.scare, 0, 1.2, 1)
-    if (S.phase === 'wake') oneShot(SOUNDS.wake, 0, 1.2, 1)
-    if (S.phase === 'depart') oneShot(SOUNDS.braam, 0, 0.9, 0.6)
     st.phase = S.phase
-    st.flashSent = false
   }
-  if (S.phase === 'trip' && S.t > 7 && !st.flashSent) {
-    st.flashSent = true
-    oneShot(SOUNDS.rush, 0, 0.6, 1)
-  }
-
   // The ship: louder near, panned to where it is, its pitch bent by its speed toward or away from us.
   if (S.ship.on) {
     const d = S.ship.pos.distanceTo(camera.position)
